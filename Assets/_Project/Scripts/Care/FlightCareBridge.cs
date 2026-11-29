@@ -52,6 +52,8 @@ namespace DragonRecipe.Care
             if (session && session.spawner) session.spawner.awarenessScale = data.preyAwarenessScale * DragonCare.Upgrades.preyAwareness;
             // 드래곤 피어: 동물·유닛이 겁에 질려 느려진다
             DragonFear.SpeedScale = Mathf.Clamp(DragonCare.Upgrades.fearSpeed, 0.2f, 1f);
+            // 큰 발톱: 낚아채는 범위와 발톱 모습이 함께 커진다
+            if (session && session.snatchZone) session.snatchZone.SetClawSize(DragonCare.Upgrades.clawSize);
         }
 
         void OnFlightEnded(FlightResult result) => DragonCare.ApplyFlightResult(result);

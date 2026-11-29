@@ -225,10 +225,9 @@ namespace DragonRecipe.UI
             {
                 _statsNext = Time.unscaledTime + StatsInterval;
                 float speed = dragon.IsFlying ? m.Velocity.magnitude : dragon.RunUp?.RunSpeed ?? 0f;
-                string stall = dragon.IsFlying && m.IsStalling ? "  <color=#ff7766>실속!</color>" : "";
                 statsText.text =
                     $"고도 {dragon.Altitude:0} m\n" +
-                    $"속도 {speed * 3.6f:0} km/h{stall}\n" +
+                    $"속도 {speed * 3.6f:0} km/h\n" +
                     $"체공 {session.Result.airtime:0.0} s\n" +
                     $"먹이 {session.Result.caught.Count}" +
                     CareLine();

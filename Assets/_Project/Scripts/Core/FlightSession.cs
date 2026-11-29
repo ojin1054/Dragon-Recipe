@@ -64,8 +64,6 @@ namespace DragonRecipe.Core
         /// <summary>힘이 얼마나 넘치는지 0~1 (0 = 감당할 만함)</summary>
         public float OverloadAmount => HuntRules.Overload(CarriedStrength, DragonStrength, hunt);
 
-        static readonly Color Good = new Color(1f, 0.85f, 0.3f);
-        static readonly Color Bad = new Color(1f, 0.45f, 0.4f);
         static readonly Color Info = new Color(0.85f, 0.95f, 1f);
 
         void OnEnable()
@@ -161,19 +159,9 @@ namespace DragonRecipe.Core
 
         void Launch()
         {
-            var plan = dragon.Launch();
+            dragon.Launch();
             if (snatchZone) snatchZone.Armed = true;
             SetState(State.Flying);
-
-            switch (plan.grade)
-            {
-                case LaunchGrade.Perfect: Feedback?.Invoke("완벽한 도약!", Good); break;
-                case LaunchGrade.Good: Feedback?.Invoke("좋은 도약!", Info); break;
-                case LaunchGrade.Stumble: Feedback?.Invoke("앗, 발을 헛디뎠어요!", Bad); break;
-                default:
-                    Feedback?.Invoke(plan.depth < 1f ? "덜 웅크렸어요" : "너무 일찍 뛰었어요", Bad);
-                    break;
-            }
         }
 
         void OnSnatched(Prey prey)
@@ -240,11 +228,6 @@ namespace DragonRecipe.Core
             {
                 // 쓰러진 모습
                 dragon.SetRestPose(Quaternion.Euler(0, dragon.Model.Yaw, 80f));
-                Feedback?.Invoke("쾅! 드래곤이 다쳤어요", Bad);
-            }
-            else
-            {
-                Feedback?.Invoke("사뿐히 착지!", Good);
             }
 
             SetState(State.Ended);

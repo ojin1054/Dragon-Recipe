@@ -70,7 +70,9 @@ namespace DragonRecipe.Upgrades
         /// <summary>텃밭에서 희귀 식물이 열릴 확률 + value</summary>
         GardenRare,
         /// <summary>조합에 걸리는 시간 배율</summary>
-        CombineTime
+        CombineTime,
+        /// <summary>발톱 크기 배율: 낚아채는 범위가 넓어지고, 드래곤의 발톱도 실제로 커진다</summary>
+        ClawSize
     }
 
     [Serializable]
@@ -285,6 +287,11 @@ namespace DragonRecipe.Upgrades
                 .Cost(Wind, 3).Cost(Water, 1).Fx(UpgradeEffectKind.PreyAwareness, 0.9f),
             N("h_lift", "힘찬 날갯짓", "날갯짓 상승력 +10%", UpgradeBranch.Hunt, "wing", 0, 0, "h_carry2")
                 .Cost(Earth, 3).Cost(Fire, 1).Stat(BuffStat.FlapLift, 1.1f),
+            // 큰 발톱: 낚아채는 범위가 넓어지고 발톱이 눈에 띄게 커진다
+            N("h_claw1", "큰 발톱", "발톱이 커져 낚아채는 범위 +20%", UpgradeBranch.Hunt, "claw", 0, 0, "h_carry1")
+                .Cost(Earth, 2).Cost(Fire, 1).Fx(UpgradeEffectKind.ClawSize, 1.2f),
+            N("h_claw2", "거대한 발톱", "발톱이 더 커져 낚아채는 범위 +20%", UpgradeBranch.Hunt, "claw", 0, 0, "h_claw1")
+                .Cost(Earth, 3).Cost(Fire, 2).Rare(1).Fx(UpgradeEffectKind.ClawSize, 1.2f),
             N("h_carry3", "무쇠 발톱", "드는 힘 +15%", UpgradeBranch.Hunt, "claw", 0, 0, "h_carry2")
                 .Cost(Earth, 4).Rare(1).Stat(BuffStat.CarryStrength, 1.15f),
             // 드래곤 피어: 동물과 유닛(주민·병사·사냥꾼·그리핀)이 겁에 질려 느려진다
