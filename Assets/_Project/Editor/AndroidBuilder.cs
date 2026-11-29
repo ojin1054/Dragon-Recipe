@@ -103,6 +103,59 @@ namespace DragonRecipe.EditorTools
             EditorApplication.Exit(path != null ? 0 : 1);
         }
 
+        /// <summary>
+        /// 이전 빌드가 남긴 Gradle·Burst 출력 폴더를 지운다.
+        /// 남아 있으면 Gradle·Burst가 그 폴더를 지우다 AccessDenied / Unable to delete로 실패할 때가 있다
+        /// 빌드마다 다시 만드는 출력이라 지워도 된다. 못 지우면 그대로 빌드한다.
+        /// 원인: 이 프로젝트의 Library·Temp 폴더들에 '읽기 전용' 속성이 붙어 있으면 Gradle(Java)·Burst·.NET이 폴더를 못 지운다.
+        /// 그래서 먼저 빌드 폴더 아래 모든 폴더의 읽기 전용을 푼다.
+        /// </summary>
+        static void ClearStaleGradleLibs()
+        {
+            int cleared = 0;
+            foreach (var root in new[] { "Library/Bee/Android", "Temp" })
+            {
+                if (!Directory.Exists(root)) continue;
+                try
+                {
+                    foreach (var d in Directory.EnumerateDirectories(root, "*", SearchOption.AllDirectories).Prepend(root))
+                    {
+                        var info = new DirectoryInfo(d);
+                        if ((info.Attributes & FileAttributes.ReadOnly) == 0) continue;
+                        info.Attributes &= ~FileAttributes.ReadOnly;
+                        cleared++;
+                    }
+                }
+                catch (Exception e)
+                {
+                    Debug.LogWarning($"[AndroidBuilder] 읽기 전용을 다 풀지 못했습니다: {root} {e.Message}");
+                }
+            }
+            if (cleared > 0) Debug.Log($"[AndroidBuilder] 빌드 폴더 {cleared}개의 읽기 전용을 풀었습니다.");
+
+            string[] dirs =
+            {
+                // Gradle 출력 전체: 남은 폴더(arm64-v8a, packageRelease/tmp 등)를 못 지워 실패하는 일이 잦다
+                "Library/Bee/Android/Prj/IL2CPP/Gradle/unityLibrary/build",
+                "Library/Bee/Android/Prj/IL2CPP/Gradle/launcher/build",
+                "Temp/BurstOutput", // Burst도 tempburstlibs/arm64-v8a를 못 지워 실패할 때가 있다
+            };
+            foreach (var dir in dirs)
+            {
+                try
+                {
+                    if (!Directory.Exists(dir)) continue;
+                    foreach (var f in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
+                        File.SetAttributes(f, FileAttributes.Normal);
+                    Directory.Delete(dir, true);
+                }
+                catch (Exception e)
+                {
+                    Debug.LogWarning($"[AndroidBuilder] 이전 빌드 캐시를 지우지 못했습니다 (빌드는 계속): {dir} {e.Message}");
+                }
+            }
+        }
+
         /// <summary>APK를 뽑는다. 성공하면 경로, 실패하면 null과 이유</summary>
         static string Build(out string error)
         {
@@ -126,6 +179,7 @@ namespace DragonRecipe.EditorTools
 
             Directory.CreateDirectory(OutputDir);
             var path = Path.Combine(OutputDir, FileName());
+            ClearStaleGradleLibs();
 
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
