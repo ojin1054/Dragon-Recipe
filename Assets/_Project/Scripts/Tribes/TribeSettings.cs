@@ -163,11 +163,28 @@ namespace DragonRecipe.Tribes
         [Tooltip("이륙 뒤 첫 무리가 출발할 때까지 (초)")]
         public float warFirstDelay = 3f;
         public float warInterval = 16f;
-        [Tooltip("첫 무리 병사 수, 무리마다 늘어나는 수")]
-        public int warBaseSize = 10;
-        public int warGrowth = 4;
-        [Tooltip("한 줄에 서는 병사 수 (넘치면 뒷줄로)")]
-        public int warRankWidth = 10;
+        [Tooltip("첫 무리 병사 수(세 라인 합), 무리마다 늘어나는 수. 적은 드래곤과 편든 종족을 함께 상대하니 많다")]
+        public int warBaseSize = 24;
+        public int warGrowth = 6;
+        [Tooltip("한 라인에서 한 줄에 서는 병사 수 (넘치면 뒷줄로)")]
+        public int warRankWidth = 6;
+        [Tooltip("한꺼번에 살아 있는 침입자 최대 수 (성능)")]
+        public int warMaxRaiders = 90;
+        [Tooltip("성채에서 적 진영까지 거리 중 라인 마을이 서는 자리 (0 성채 ~ 1 적 진영)")]
+        [Range(0.2f, 0.8f)] public float warLaneVillageAt = 0.45f;
+        [Tooltip("가운데 라인에서 좌우 라인 마을까지 거리")]
+        public float warLaneSpread = 85f;
+        [Tooltip("라인 마을 하나를 무너뜨리는 데 닿아야 하는 침입자 수")]
+        public int warVillageHits = 6;
+        [Tooltip("라인 마을마다 서 있는 편든 쪽 병사 수")]
+        public int warLaneSoldiers = 4;
+        [Tooltip("라인 마을을 점령한 적이 남겨 두는 수비대 수 (드래곤을 쏜다)")]
+        public int warOccupyGarrison = 4;
+        [Tooltip("편든 쪽이 무리마다 세 라인으로 보내는 병사 수(합), 무리마다 늘어나는 수. 적보다 적다")]
+        public int warAllyBaseSize = 9;
+        public int warAllyGrowth = 3;
+        [Tooltip("한꺼번에 행군하는 편든 쪽 병사 최대 수 (성능)")]
+        public int warMaxAllies = 40;
         public float warRaidSpeed = 4.5f;
         [Tooltip("이만큼 진영에 닿아야 한 번 뚫린 것으로 센다 (방어 칸·승률·호감도)")]
         public int warRaidersPerBreach = 5;

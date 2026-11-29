@@ -164,8 +164,13 @@ namespace DragonRecipe.Tribes
             for (int i = _members.Count - 1; i >= 0; i--)
             {
                 var m = _members[i];
-                if (!m || !m.IsRaider) continue;
-                if (m.pendingBreach)
+                if (!m || !(m.IsRaider || m.pendingVanish)) continue;
+                if (m.pendingVanish)
+                {
+                    Destroy(m.gameObject);
+                    _members.RemoveAt(i);
+                }
+                else if (m.pendingBreach)
                 {
                     if (joined) RaiderReached(war.joined);
                     Destroy(m.gameObject);
@@ -182,7 +187,11 @@ namespace DragonRecipe.Tribes
             if (_wave >= WaveCount) return;
             _raidTimer -= dt;
             if (_raidTimer > 0f) return;
-            if (_warMap) SpawnWarWave(war.joined, war.Enemy(war.joined), _wave);
+            if (_warMap)
+            {
+                SpawnWarWave(war.joined, war.Enemy(war.joined), _wave);
+                SpawnAllyWave(war.joined, _wave); // 편든 쪽도 세 라인으로 병사를 보낸다
+            }
             else SpawnWave(war.joined, war.Enemy(war.joined), _wave);
             _wave++;
             _raidTimer = _warMap ? Settings.warInterval : Settings.raidInterval;
@@ -221,8 +230,11 @@ namespace DragonRecipe.Tribes
                 SetPose(m, pos, m.transform.rotation, 0f);
                 return;
             }
+            if (m.pendingVanish) return;
+            if (_warMap) LaneRetarget(m); // 가는 길에 라인 마을이 무너졌으면 성채로
             if (to.magnitude <= s.breachRadius)
             {
+                if (_warMap && LaneArrive(m)) return; // 라인 마을을 쳤거나, 성채로 방향을 돌림
                 m.pendingBreach = true;
                 return;
             }
@@ -239,6 +251,18 @@ namespace DragonRecipe.Tribes
                 if (m.aim > 0f)
                 {
                     face = new Vector3(toTarget.x, 0f, toTarget.z);
+                    speedScale = 0.35f;
+                }
+            }
+            else if (_warMap && NearestAlly(pos, st.war.joined, combat.range * 0.6f) is TribeMember foe)
+            {
+                // 드래곤이 멀면 편든 종족과 싸운다: 가까운 주민·병사를 쏜다
+                Vector3 aimAt = foe.transform.position + Vector3.up * 1f;
+                m.aimOffset = aimAt - pos;
+                AimAndFire(m, dt, aimAt, Vector3.zero, false, null, st.war.joined);
+                if (m.aim > 0f)
+                {
+                    face = new Vector3(m.aimOffset.x, 0f, m.aimOffset.z);
                     speedScale = 0.35f;
                 }
             }
@@ -285,7 +309,7 @@ namespace DragonRecipe.Tribes
             float bestD = combat.range * combat.range;
             foreach (var r in _members)
             {
-                if (!r || !r.IsRaider || r.IsDown) continue;
+                if (!r || !(r.IsRaider || r.garrison) || r.IsDown) continue;
                 float d = (r.transform.position - pos).sqrMagnitude;
                 if (d < bestD)
                 {
@@ -296,7 +320,7 @@ namespace DragonRecipe.Tribes
             if (!best) return false;
 
             Vector3 aimAt = best.transform.position + Vector3.up * 1f;
-            Vector3 vel = best.home - best.transform.position;
+            Vector3 vel = best.IsRaider ? best.home - best.transform.position : Vector3.zero;
             vel.y = 0f;
             vel = vel.sqrMagnitude > 0.01f ? vel.normalized * RaidSpeed : Vector3.zero;
             m.aimOffset = aimAt - pos;
@@ -310,7 +334,7 @@ namespace DragonRecipe.Tribes
         {
             foreach (var r in _members)
             {
-                if (!r || !r.IsRaider || r.IsDown || r.Tribe != raiderTribe) continue;
+                if (!r || !(r.IsRaider || r.garrison) || r.IsDown || r.Tribe != raiderTribe) continue;
                 if (HostileRules.SegmentDistance(from, to, r.transform.position + Vector3.up * 1f) > 0.9f) continue;
                 KnockDown(r);
                 return true;

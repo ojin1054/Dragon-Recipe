@@ -41,5 +41,15 @@ namespace DragonRecipe.Tribes
         internal Vector3 aimOffset;
         /// <summary>방어전: 마을 가운데에 닿음 (다음 정리 때 뚫림 처리)</summary>
         internal bool pendingBreach;
+        /// <summary>전쟁 맵: 라인 마을을 치고 사라짐 (뚫림으로 세지 않음)</summary>
+        internal bool pendingVanish;
+        /// <summary>전쟁 맵: 내려오는 라인 (0 왼쪽 · 1 가운데 · 2 오른쪽, 아니면 -1)</summary>
+        internal int lane = -1;
+        /// <summary>전쟁 맵: 라인 마을을 지나 성채로 가는 중</summary>
+        internal bool pastVillage;
+        /// <summary>전쟁 맵: 편든 쪽 병사가 성채에서 라인을 따라 행군 중 (라인 마을을 지키거나 되찾으러)</summary>
+        internal bool marcher;
+        /// <summary>전쟁 맵: 점령한 라인 마을을 지키는 적 수비대</summary>
+        internal bool garrison;
     }
 }

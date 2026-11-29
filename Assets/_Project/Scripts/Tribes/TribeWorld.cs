@@ -53,6 +53,7 @@ namespace DragonRecipe.Tribes
         {
             public Tribe tribe;
             public Vector3 center;
+            public Transform root;
             public Renderer flag;
             public float flash;
             public float shownRep;
@@ -69,6 +70,9 @@ namespace DragonRecipe.Tribes
             /// <summary>방어전: 이 종족의 침입자를 맞히면 쓰러뜨린다 (편든 쪽 병사가 쏜 화살)</summary>
             public bool hitsRaiders;
             public Tribe raiderTribe;
+            /// <summary>전쟁 맵: 이 종족의 주민·병사를 맞히면 쓰러뜨린다 (침입자가 쏜 화살)</summary>
+            public bool hitsAllies;
+            public Tribe allyTribe;
         }
 
         static readonly Color TipIdle = new Color(0.55f, 0.55f, 0.6f);
@@ -343,6 +347,11 @@ namespace DragonRecipe.Tribes
                 UpdateRaider(m, dt, pos, flying, target, targetVel);
                 return;
             }
+            if (m.marcher)
+            {
+                UpdateMarcher(m, dt, pos);
+                return;
+            }
 
             Vector3 toTarget = target - pos;
             float flat = new Vector2(toTarget.x, toTarget.z).magnitude;
@@ -471,15 +480,16 @@ namespace DragonRecipe.Tribes
         }
 
         /// <param name="raiderTribe">방어전: 이 종족의 침입자를 맞히는 화살 (편든 쪽 병사)</param>
-        void AimAndFire(TribeMember m, float dt, Vector3 target, Vector3 targetVel, bool atDragon, Tribe? raiderTribe = null)
+        /// <param name="allyTribe">전쟁 맵: 이 종족의 주민·병사를 맞히는 화살 (침입자)</param>
+        void AimAndFire(TribeMember m, float dt, Vector3 target, Vector3 targetVel, bool atDragon, Tribe? raiderTribe = null, Tribe? allyTribe = null)
         {
             var combat = Settings.Combat(m.Tribe);
             if (m.aim > 0f)
             {
                 m.aim -= dt;
                 if (m.aim > 0f) return;
-                Fire(m, combat, target, targetVel, atDragon, raiderTribe);
-                float scale = atDragon ? 1f : raiderTribe.HasValue ? Settings.allyReloadScale : 1.5f;
+                Fire(m, combat, target, targetVel, atDragon, raiderTribe, allyTribe);
+                float scale = atDragon || allyTribe.HasValue ? 1f : raiderTribe.HasValue ? Settings.allyReloadScale : 1.5f;
                 m.reload = Random.Range(combat.reloadMin, combat.reloadMax) * scale;
                 return;
             }
@@ -487,11 +497,11 @@ namespace DragonRecipe.Tribes
             if (m.reload <= 0f) m.aim = combat.aimTime;
         }
 
-        void Fire(TribeMember m, TribeCombat combat, Vector3 target, Vector3 targetVel, bool atDragon, Tribe? raiderTribe = null)
+        void Fire(TribeMember m, TribeCombat combat, Vector3 target, Vector3 targetVel, bool atDragon, Tribe? raiderTribe = null, Tribe? allyTribe = null)
         {
             Vector3 from = m.tip ? m.tip.transform.position : m.transform.position + Vector3.up * 1.4f;
             HostileRules.LeadDirection(from, target, targetVel, combat.projectileSpeed, out var dir);
-            float spread = combat.spread * (atDragon || raiderTribe.HasValue ? 1f : 3f);
+            float spread = combat.spread * (atDragon || raiderTribe.HasValue || allyTribe.HasValue ? 1f : 3f);
             dir = Quaternion.Euler(Random.Range(-spread, spread), Random.Range(-spread, spread), 0f) * dir;
 
             bool spear = m.Tribe == Tribe.Orc;
@@ -511,7 +521,8 @@ namespace DragonRecipe.Tribes
             _projectiles.Add(new Projectile
             {
                 t = go.transform, velocity = dir * combat.projectileSpeed, damage = combat.damage, hurtsDragon = atDragon,
-                hitsRaiders = raiderTribe.HasValue, raiderTribe = raiderTribe ?? Tribe.Human
+                hitsRaiders = raiderTribe.HasValue, raiderTribe = raiderTribe ?? Tribe.Human,
+                hitsAllies = allyTribe.HasValue, allyTribe = allyTribe ?? Tribe.Human
             });
         }
 
@@ -536,7 +547,7 @@ namespace DragonRecipe.Tribes
 
                 Vector3 from = p.t.position;
                 Vector3 to = from + p.velocity * dt;
-                if (p.hitsRaiders && HitRaider(from, to, p.raiderTribe))
+                if ((p.hitsRaiders && HitRaider(from, to, p.raiderTribe)) || (p.hitsAllies && HitAlly(from, to, p.allyTribe)))
                 {
                     Destroy(p.t.gameObject);
                     _projectiles.RemoveAt(i);
@@ -619,10 +630,11 @@ namespace DragonRecipe.Tribes
                 for (int i = 0; i < residentsPerVillage; i++) Spawn(v, Around(v.center, 9f), false, false);
                 for (int i = 0; i < soldiers; i++) Spawn(v, Around(v.center, 14f), true, false);
             }
+            if (_warMap) PopulateLanes(); // 성채에서 뻗은 세 라인의 마을
 
-            // 전쟁터: 두 마을 사이 한가운데서 마주 본다
+            // 전쟁터: 두 마을 사이 한가운데서 마주 본다 (전쟁 맵은 라인 마을이 대신한다)
             var war = st.war;
-            if (war.Active)
+            if (war.Active && !_warMap)
             {
                 var a = _villages[(int)war.sideA];
                 var b = _villages[(int)war.sideB];
@@ -669,15 +681,17 @@ namespace DragonRecipe.Tribes
             return false;
         }
 
-        void BuildVillage(Tribe tribe, Vector3 wanted)
+        /// <param name="register">종족 대표 마을로 둔다 (깃발 색·땅·제물 기준). 전쟁 맵의 라인 마을은 false</param>
+        Village BuildVillage(Tribe tribe, Vector3 wanted, bool register = true, string name = null)
         {
             GroundAt(wanted, 40f, out var center);
             var v = new Village { tribe = tribe, center = center };
-            _villages[(int)tribe] = v;
+            if (register) _villages[(int)tribe] = v;
 
-            var root = new GameObject($"Village_{tribe}").transform;
+            var root = new GameObject(name ?? $"Village_{tribe}").transform;
             root.SetParent(transform, false);
             root.position = center;
+            v.root = root;
 
             // 깃발 (색 = 호감도 단계)
             Part(PrimitiveType.Cylinder, "BannerPole", root, new Vector3(0, 4f, 0), new Vector3(0.25f, 4f, 0.25f), new Color(0.35f, 0.25f, 0.15f));
@@ -741,6 +755,7 @@ namespace DragonRecipe.Tribes
                     DragonRecipe.Food.PreyObstacles.AddCircle(t.gameObject, t.position, 0.6f);
                 }
             }
+            return v;
         }
 
         void HumanHouse(Transform t)

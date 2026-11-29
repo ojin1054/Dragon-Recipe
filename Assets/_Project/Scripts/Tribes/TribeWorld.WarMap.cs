@@ -1,19 +1,52 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace DragonRecipe.Tribes
 {
     /// <summary>
     /// 전쟁 맵(WarMap이 있는 씬)일 때의 배치.
-    /// - 세 마을 대신 편든 쪽 진영(절벽 아래)과 적 진영(반대편 끝)만 세운다.
-    /// - 적 무리는 적 진영 앞에서 여러 줄로 늘어서서 편든 쪽 진영으로 행군한다. 무리마다 더 많아진다.
+    /// - 편든 쪽: 절벽 아래 성채 하나 + 성채에서 적 진영 쪽으로 세 갈래(왼쪽·가운데·오른쪽) 라인, 라인마다 마을 하나.
+    /// - 적 무리는 세 라인으로 나뉘어 내려온다. 먼저 그 라인의 마을을 치고, 마을이 무너지면 적이 점령한다.
+    ///   점령한 마을에는 적 수비대가 서고, 그 라인의 다음 무리는 거기서 나와 곧장 성채로 간다.
+    ///   적은 드래곤과 편든 종족을 함께 상대하니 수가 훨씬 많고, 드래곤이 멀면 마을 병사·주민을 쏜다.
+    /// - 마을이 무너지면 한 번 뚫린 것(방어 칸·승률·호감도), 성채는 warRaidersPerBreach명이 닿을 때마다 한 번 뚫린다.
     /// </summary>
     public partial class TribeWorld
     {
         WarMap _warMap;
         int _reachedSinceBreach;
 
+        /// <summary>라인 하나: 적 출발점 → 마을 → 성채 문</summary>
+        class Lane
+        {
+            public Village village;
+            public Transform root;
+            public Transform flagPole;
+            public Vector3 start;
+            public Vector3 gate;
+            public int hits;
+            public bool fallen;
+            /// <summary>점령된 마을에 닿은 편든 쪽 병사 수 (warVillageHits가 되면 되찾는다)</summary>
+            public int retake;
+        }
+
+        readonly List<Lane> _lanes = new List<Lane>();
+        Transform _fortressRoot;
+
         /// <summary>지금 전쟁 맵에서 날고 있는지</summary>
         public bool OnWarMap => _warMap;
+        /// <summary>전쟁 맵: 아직 버티는 라인 마을 수</summary>
+        public int LaneVillagesStanding
+        {
+            get
+            {
+                int n = 0;
+                foreach (var l in _lanes)
+                    if (!l.fallen) n++;
+                return n;
+            }
+        }
+        public int LaneCount => _lanes.Count;
 
         void BuildWarCamps()
         {
@@ -22,41 +55,319 @@ namespace DragonRecipe.Tribes
             Tribe enemy = war.Enemy(ally);
             BuildVillage(ally, _warMap.allyCamp);
             BuildVillage(enemy, _warMap.enemyCamp);
+            BuildFortress(ally);
+            BuildLanes(ally);
             _warMap.Paint(ally, enemy);
             foreach (var v in _villages)
                 if (v != null) v.shownRep = TribeLogic.Reputation(State, v.tribe);
             Populate();
         }
 
-        void SpawnWarWave(Tribe ally, Tribe enemy, int wave)
+        // ───────── 성채 · 라인 만들기 ─────────
+
+        /// <summary>편든 쪽 진영 둘레의 돌 성벽과 망루. 세 라인이 들어오는 자리는 문으로 비워 둔다</summary>
+        void BuildFortress(Tribe ally)
         {
+            if (_fortressRoot) Destroy(_fortressRoot.gameObject);
             var a = _villages[(int)ally];
-            var e = _villages[(int)enemy];
-            if (a == null || e == null) return;
-            var s = Settings;
+            if (a == null) return;
+            _fortressRoot = new GameObject($"Fortress_{ally}").transform;
+            _fortressRoot.SetParent(transform, false);
+            _fortressRoot.position = a.center;
 
-            Vector3 dir = a.center - e.center; // 적 진영 → 편든 쪽 진영
-            dir.y = 0f;
-            dir = dir.sqrMagnitude > 0.01f ? dir.normalized : Vector3.back;
-            Vector3 side = Vector3.Cross(Vector3.up, dir);
-            // 무리마다 가운데·왼쪽·오른쪽을 번갈아 출발
-            Vector3 front = e.center + dir * s.warSpawnAhead + side * (((wave % 3) - 1) * 18f);
-
-            int n = TribeLogic.WarRaidSize(wave, s);
-            int width = Mathf.Max(1, s.warRankWidth);
-            for (int i = 0; i < n; i++)
+            var stone = new Color(0.55f, 0.55f, 0.58f);
+            var dark = new Color(0.4f, 0.4f, 0.43f);
+            const float radius = 30f;
+            const int segments = 28;
+            Vector3 toEnemy = FlatDir(a.center, _warMap.enemyCamp);
+            for (int i = 0; i < segments; i++)
             {
-                int row = i / width;
-                int inRow = Mathf.Min(width, n - row * width);
-                float lateral = ((i % width) - (inRow - 1) * 0.5f) * 2.4f + Random.Range(-0.5f, 0.5f);
-                float back = row * 2.8f + Random.Range(0f, 0.8f);
-                var m = Spawn(e, front + side * lateral - dir * back, true, false);
-                // 목표: 편든 쪽 진영 가운데 (옆으로 조금씩 퍼져서)
-                if (m) MakeRaider(m, a.center + side * (lateral * 0.5f));
+                float ang = (i + 0.5f) / segments * Mathf.PI * 2f;
+                var dir = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang));
+                // 문: 적 쪽 세 방향 (가운데, 좌우 40도)
+                float off = Vector3.SignedAngle(toEnemy, dir, Vector3.up);
+                if (Mathf.Abs(off) < 7f || Mathf.Abs(Mathf.Abs(off) - 40f) < 7f) continue;
+                var wall = Part(PrimitiveType.Cube, "Wall", _fortressRoot, dir * radius + Vector3.up * 2.5f,
+                    new Vector3(radius * 2f * Mathf.PI / segments + 0.4f, 5f, 1.6f), stone);
+                wall.transform.localRotation = Quaternion.LookRotation(dir);
+                // 성가퀴
+                var crenel = Part(PrimitiveType.Cube, "Crenel", _fortressRoot, dir * radius + Vector3.up * 5.6f,
+                    new Vector3(1.2f, 1.2f, 1.7f), dark);
+                crenel.transform.localRotation = Quaternion.LookRotation(dir);
+            }
+            // 둘레 망루 네 개
+            for (int i = 0; i < 4; i++)
+            {
+                float ang = (i * 90f + 45f) * Mathf.Deg2Rad;
+                var at = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)) * radius;
+                Part(PrimitiveType.Cylinder, "Tower", _fortressRoot, at + Vector3.up * 4.5f, new Vector3(4f, 4.5f, 4f), stone);
+                Part(PrimitiveType.Cylinder, "TowerTop", _fortressRoot, at + Vector3.up * 9.4f, new Vector3(4.8f, 0.4f, 4.8f), dark);
+                Part(PrimitiveType.Cube, "TowerFlag", _fortressRoot, at + Vector3.up * 11.5f, new Vector3(1.6f, 1f, 0.06f), TribeLook.Skin(ally));
             }
         }
 
-        /// <summary>침입자가 진영에 닿음. 전쟁 맵은 군대가 크니 여러 명이 닿아야 한 번 뚫린 것으로 센다</summary>
+        /// <summary>성채에서 적 진영 쪽으로 세 갈래 라인과 라인마다 편든 쪽 마을</summary>
+        void BuildLanes(Tribe ally)
+        {
+            foreach (var l in _lanes)
+                if (l.root) Destroy(l.root.gameObject);
+            _lanes.Clear();
+            var a = _villages[(int)ally];
+            if (a == null) return;
+
+            var s = Settings;
+            Vector3 fwd = FlatDir(a.center, _warMap.enemyCamp);
+            Vector3 side = Vector3.Cross(Vector3.up, fwd);
+            float length = Vector3.Distance(Flat(a.center), Flat(_warMap.enemyCamp));
+            for (int i = -1; i <= 1; i++)
+            {
+                Vector3 villageAt = a.center + fwd * (length * s.warLaneVillageAt) + side * (i * s.warLaneSpread);
+                Vector3 start = _warMap.enemyCamp - fwd * s.warSpawnAhead + side * (i * s.warLaneSpread * 0.6f);
+                Vector3 gate = a.center + Quaternion.AngleAxis(i * 40f, Vector3.up) * fwd * 32f;
+                var v = BuildVillage(ally, villageAt, register: false, name: $"LaneVillage_{i + 1}");
+                var lane = new Lane { village = v, start = start, gate = gate };
+                lane.root = v.root;
+                lane.flagPole = lane.root ? lane.root.Find("FlagPivot") : null;
+                if (v.flag) Tint(v.flag, TribeLook.Skin(ally));
+                _lanes.Add(lane);
+
+                // 길: 적 출발점 → 마을 → 성채 문 (짓밟힌 흙, 콜라이더 없음)
+                Road(lane.root, start, v.center, 14f);
+                Road(lane.root, v.center, gate, 12f);
+            }
+        }
+
+        void Road(Transform parent, Vector3 from, Vector3 to, float width)
+        {
+            Vector3 d = Flat(to) - Flat(from);
+            if (d.sqrMagnitude < 1f) return;
+            var road = Part(PrimitiveType.Cube, "LaneRoad", null, Vector3.zero, new Vector3(width, 0.04f, d.magnitude), new Color(0.45f, 0.36f, 0.24f));
+            road.transform.SetParent(parent ? parent : transform, true);
+            road.transform.SetPositionAndRotation(new Vector3((from.x + to.x) * 0.5f, 0.03f, (from.z + to.z) * 0.5f), Quaternion.LookRotation(d));
+            road.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        /// <summary>다시 날 때: 라인 마을을 되살리고 병사·주민을 세운다 (Populate가 부른다)</summary>
+        void PopulateLanes()
+        {
+            var s = Settings;
+            foreach (var l in _lanes)
+            {
+                l.hits = 0;
+                l.retake = 0;
+                l.fallen = false;
+                var v = l.village;
+                if (v.flag) Tint(v.flag, TribeLook.Skin(v.tribe)); // 점령됐던 마을도 다시 편든 쪽으로
+                for (int i = 0; i < 3; i++) Spawn(v, Around(v.center, 9f), false, false);
+                for (int i = 0; i < s.warLaneSoldiers; i++) Spawn(v, Around(v.center, 12f), true, false);
+            }
+        }
+
+        // ───────── 적 무리 ─────────
+
+        /// <summary>무리 하나를 세 라인에 나눠 보낸다. 살아 있는 침입자가 너무 많으면 그만큼 덜 보낸다</summary>
+        void SpawnWarWave(Tribe ally, Tribe enemy, int wave)
+        {
+            var e = _villages[(int)enemy];
+            if (e == null || _lanes.Count == 0) return;
+            var s = Settings;
+
+            int total = Mathf.Min(TribeLogic.WarRaidSize(wave, s), Mathf.Max(0, s.warMaxRaiders - RaidersAlive));
+            int width = Mathf.Max(1, s.warRankWidth);
+            for (int li = 0; li < _lanes.Count; li++)
+            {
+                var lane = _lanes[li];
+                int n = total / _lanes.Count + (li < total % _lanes.Count ? 1 : 0);
+                // 점령한 마을이 있으면 거기서 곧장 성채 문으로
+                Vector3 from = LaneSpawn(lane);
+                Vector3 target = lane.fallen ? lane.gate : lane.village.center;
+                Vector3 dir = FlatDir(from, target);
+                Vector3 side = Vector3.Cross(Vector3.up, dir);
+                for (int i = 0; i < n; i++)
+                {
+                    int row = i / width;
+                    int inRow = Mathf.Min(width, n - row * width);
+                    float lateral = ((i % width) - (inRow - 1) * 0.5f) * 2.4f + Random.Range(-0.5f, 0.5f);
+                    float back = row * 2.8f + Random.Range(0f, 0.8f);
+                    var m = Spawn(e, from + side * lateral - dir * back, true, false);
+                    if (!m) continue;
+                    MakeRaider(m, target + side * (lateral * 0.4f));
+                    m.lane = li;
+                    m.pastVillage = lane.fallen;
+                }
+            }
+        }
+
+        /// <summary>
+        /// 라인 침입자가 목표에 닿음. 마을이 버티면 마을을 치고 사라진다(true).
+        /// 마을이 이미 무너졌으면 성채 문으로 방향을 돌린다(true). 성채에 닿은 거면 false (뚫림 처리)
+        /// </summary>
+        bool LaneArrive(TribeMember m)
+        {
+            if (m.lane < 0 || m.lane >= _lanes.Count || m.pastVillage) return false;
+            var lane = _lanes[m.lane];
+            if (lane.fallen)
+            {
+                ToGate(m, lane);
+                return true;
+            }
+            m.pendingVanish = true;
+            if (++lane.hits >= Mathf.Max(1, Settings.warVillageHits)) FallVillage(lane);
+            return true;
+        }
+
+        /// <summary>길을 가는 동안 마을이 무너졌으면 곧장 성채 문으로</summary>
+        void LaneRetarget(TribeMember m)
+        {
+            if (m.lane < 0 || m.lane >= _lanes.Count || m.pastVillage) return;
+            var lane = _lanes[m.lane];
+            if (lane.fallen) ToGate(m, lane);
+        }
+
+        void ToGate(TribeMember m, Lane lane)
+        {
+            m.pastVillage = true;
+            Vector3 side = Vector3.Cross(Vector3.up, FlatDir(lane.village.center, lane.gate));
+            m.home = lane.gate + side * Random.Range(-3f, 3f);
+        }
+
+        /// <summary>
+        /// 라인 마을이 무너짐: 적 종족이 점령한다. 주민·병사가 쓰러지고, 깃발이 적 색으로 바뀌고,
+        /// 적 수비대가 서서 드래곤을 쏜다. 그 라인의 다음 무리는 이 마을에서 나온다. 한 번 뚫린 것으로 센다
+        /// </summary>
+        void FallVillage(Lane lane)
+        {
+            if (lane.fallen) return;
+            lane.fallen = true;
+            foreach (var m in _members)
+            {
+                if (!m || m.IsRaider || m.villageCenter != lane.village.center) continue;
+                KnockDown(m);
+                m.downUntil = float.MaxValue; // 이번 비행 동안은 일어나지 않는다
+            }
+            var st = State;
+            if (st == null || st.war.status != WarStatus.Joined) return;
+            Tribe enemy = st.war.Enemy(st.war.joined);
+            if (lane.village.flag) Tint(lane.village.flag, TribeLook.Skin(enemy));
+
+            // 점령 수비대: 마을에 남아 드래곤을 쏜다 (참전한 드래곤은 적 편이 단계와 상관없이 쏜다)
+            var e = _villages[(int)enemy];
+            if (e != null)
+            {
+                for (int i = 0; i < Settings.warOccupyGarrison; i++)
+                {
+                    var g = Spawn(e, Around(lane.village.center, 10f), true, false);
+                    if (!g) continue;
+                    g.villageCenter = lane.village.center;
+                    g.garrison = true;
+                }
+            }
+            Breach(st.war.joined);
+        }
+
+        // ───────── 편든 쪽 무리 ─────────
+
+        /// <summary>
+        /// 편든 쪽도 무리마다 성채 문에서 세 라인으로 병사를 보낸다 (적보다 적다).
+        /// 자기 마을이면 가서 지키고, 점령된 마을이면 쳐서 되찾는다
+        /// </summary>
+        void SpawnAllyWave(Tribe ally, int wave)
+        {
+            var a = _villages[(int)ally];
+            if (a == null || _lanes.Count == 0) return;
+            var s = Settings;
+            int alive = 0;
+            foreach (var m in _members)
+                if (m && m.marcher && !m.IsDown) alive++;
+            int total = Mathf.Min(s.warAllyBaseSize + wave * s.warAllyGrowth, Mathf.Max(0, s.warMaxAllies - alive));
+            for (int li = 0; li < _lanes.Count; li++)
+            {
+                var lane = _lanes[li];
+                int n = total / _lanes.Count + (li < total % _lanes.Count ? 1 : 0);
+                Vector3 dir = FlatDir(lane.gate, lane.village.center);
+                Vector3 side = Vector3.Cross(Vector3.up, dir);
+                for (int i = 0; i < n; i++)
+                {
+                    float lateral = (i - (n - 1) * 0.5f) * 2.4f + Random.Range(-0.4f, 0.4f);
+                    var m = Spawn(a, lane.gate + side * lateral - dir * Random.Range(0f, 3f), true, false);
+                    if (!m) continue;
+                    m.marcher = true;
+                    m.lane = li;
+                    m.home = lane.village.center + side * (lateral * 0.4f);
+                }
+            }
+        }
+
+        /// <summary>행군하는 편든 쪽 병사: 라인 마을로 가며 침입자·수비대를 쏜다</summary>
+        void UpdateMarcher(TribeMember m, float dt, Vector3 pos)
+        {
+            var st = State;
+            if (m.pendingVanish || st == null || st.war.status != WarStatus.Joined)
+            {
+                SetPose(m, pos, m.transform.rotation, 0f);
+                return;
+            }
+            Vector3 to = m.home - pos;
+            to.y = 0f;
+            if (to.magnitude <= Settings.breachRadius)
+            {
+                MarcherArrive(m, pos);
+                return;
+            }
+            Vector3 face = to;
+            float speedScale = 1f;
+            if (TryDefend(m, dt, pos, out var aim) && m.aim > 0f)
+            {
+                face = aim;
+                speedScale = 0.35f;
+            }
+            pos += to.normalized * RaidSpeed * speedScale * dt;
+            float bob = Mathf.Abs(Mathf.Sin(Time.time * 7f + m.phase)) * 0.12f;
+            var rot = face.sqrMagnitude > 0.001f ? Quaternion.Slerp(m.transform.rotation, Quaternion.LookRotation(face), 6f * dt) : m.transform.rotation;
+            SetPose(m, pos, rot, bob);
+            AnimateWeapon(m, dt);
+        }
+
+        /// <summary>라인 마을에 닿음: 점령돼 있으면 치고 사라진다(되찾기), 아니면 그 마을 병사가 되어 지킨다</summary>
+        void MarcherArrive(TribeMember m, Vector3 pos)
+        {
+            m.marcher = false;
+            if (m.lane < 0 || m.lane >= _lanes.Count) return;
+            var lane = _lanes[m.lane];
+            if (lane.fallen)
+            {
+                m.pendingVanish = true;
+                if (++lane.retake >= Mathf.Max(1, Settings.warVillageHits)) RetakeVillage(lane);
+                return;
+            }
+            m.home = pos;
+            m.wanderTarget = pos;
+            m.villageCenter = lane.village.center;
+        }
+
+        /// <summary>점령된 라인 마을을 되찾음: 깃발이 편든 쪽 색으로 돌아오고, 수비대가 쓰러지고, 적 무리는 다시 적 진영에서 나온다</summary>
+        void RetakeVillage(Lane lane)
+        {
+            if (!lane.fallen) return;
+            lane.fallen = false;
+            lane.hits = 0;
+            lane.retake = 0;
+            if (lane.village.flag) Tint(lane.village.flag, TribeLook.Skin(lane.village.tribe));
+            foreach (var m in _members)
+            {
+                if (!m || !m.garrison || m.villageCenter != lane.village.center) continue;
+                KnockDown(m);
+                m.downUntil = float.MaxValue;
+                m.garrison = false;
+            }
+            // 성채로 가던 그 라인의 침입자는 그대로 성채로, 새로 오는 무리는 다시 마을부터
+        }
+
+        /// <summary>그 라인의 적 무리가 나오는 자리: 점령한 마을(성채 쪽 끝), 아니면 적 진영 앞</summary>
+        Vector3 LaneSpawn(Lane lane)
+            => lane.fallen ? lane.village.center + FlatDir(lane.village.center, lane.gate) * 10f : lane.start;
+
+        /// <summary>침입자가 성채에 닿음. 전쟁 맵은 군대가 크니 여러 명이 닿아야 한 번 뚫린 것으로 센다</summary>
         void RaiderReached(Tribe ally)
         {
             if (_warMap && ++_reachedSinceBreach < Mathf.Max(1, Settings.warRaidersPerBreach)) return;
@@ -72,6 +383,45 @@ namespace DragonRecipe.Tribes
             m.reload = Random.Range(1f, 3f);
             var torch = Part(PrimitiveType.Cube, "Torch", m.transform, new Vector3(-0.35f, 2.3f, 0.1f), new Vector3(0.22f, 0.35f, 0.22f), new Color(1f, 0.55f, 0.1f));
             torch.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        /// <summary>침입자가 드래곤 대신 쏠 편든 쪽 주민·병사 (사거리 안 가장 가까운). 없으면 null</summary>
+        TribeMember NearestAlly(Vector3 pos, Tribe ally, float range)
+        {
+            TribeMember best = null;
+            float bestD = range * range;
+            foreach (var o in _members)
+            {
+                if (!o || o.IsRaider || o.IsDown || o.Tribe != ally) continue;
+                float d = (o.transform.position - pos).sqrMagnitude;
+                if (d < bestD)
+                {
+                    bestD = d;
+                    best = o;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>적 화살이 편든 쪽 주민·병사에 맞았는지. 맞으면 쓰러뜨린다</summary>
+        bool HitAlly(Vector3 from, Vector3 to, Tribe ally)
+        {
+            foreach (var o in _members)
+            {
+                if (!o || o.IsRaider || o.IsDown || o.Tribe != ally) continue;
+                if (DragonRecipe.Hostile.HostileRules.SegmentDistance(from, to, o.transform.position + Vector3.up * 1f) > 0.9f) continue;
+                KnockDown(o);
+                return true;
+            }
+            return false;
+        }
+
+        static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
+
+        static Vector3 FlatDir(Vector3 from, Vector3 to)
+        {
+            Vector3 d = Flat(to) - Flat(from);
+            return d.sqrMagnitude > 0.01f ? d.normalized : Vector3.forward;
         }
     }
 }

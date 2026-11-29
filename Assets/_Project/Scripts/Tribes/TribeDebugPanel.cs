@@ -60,13 +60,13 @@ namespace DragonRecipe.Tribes
         {
             if (!(Application.isEditor || Debug.isDebugBuild)) return;
             if (FindAnyObjectByType<TribeDebugPanel>()) return;
-            if (!FindAnyObjectByType<FlightSession>() && !FindAnyObjectByType<DragonRecipe.UI.NestUI>()) return;
-            foreach (var c in FindObjectsByType<Canvas>(FindObjectsSortMode.None))
-            {
-                if (!c.isRootCanvas || c.renderMode == RenderMode.WorldSpace) continue;
-                c.gameObject.AddComponent<TribeDebugPanel>();
-                return;
-            }
+            // HUD 캔버스에 붙인다. 아무 캔버스나 고르면 경계 표시·체력바처럼 HUD 뒤에 깔리고
+            // 클릭을 못 받는 표시용 캔버스(GraphicRaycaster 없음)에 붙어 버튼이 안 눌린다.
+            Component host = FindAnyObjectByType<DragonRecipe.UI.NestUI>();
+            if (!host) host = FindAnyObjectByType<DragonRecipe.UI.FlightHUD>();
+            if (!host) return;
+            var canvas = host.GetComponentInParent<Canvas>();
+            if (canvas) canvas.rootCanvas.gameObject.AddComponent<TribeDebugPanel>();
         }
 
         // ───────── 수명 ─────────
@@ -108,6 +108,11 @@ namespace DragonRecipe.Tribes
             _panel.anchorMin = _panel.anchorMax = new Vector2(0.5f, 0.5f);
             _panel.sizeDelta = new Vector2(1100f, 800f);
             go.GetComponent<Image>().color = new Color(0.06f, 0.07f, 0.1f, 0.95f);
+            // HUD·팝업이 나중에 위로 올라와 클릭을 가로채지 않게, 패널은 따로 맨 위에 그린다
+            var top = go.AddComponent<Canvas>();
+            top.overrideSorting = true;
+            top.sortingOrder = 900;
+            go.AddComponent<GraphicRaycaster>();
 
             MakeLabel(_panel, "개발자 모드: 종족·전쟁", new Vector2(0f, 360f), new Vector2(1000f, 56f), 36);
 
@@ -196,6 +201,7 @@ namespace DragonRecipe.Tribes
             var r = st?.Get(t);
             if (r == null) return;
             r.reputation = rep;
+            Debug.Log($"[TribeDebug] {t} 호감도 = {rep}");
             Changed();
         }
 

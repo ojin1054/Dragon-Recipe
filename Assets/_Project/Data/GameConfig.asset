@@ -150,9 +150,18 @@ MonoBehaviour:
     warWaves: 5
     warFirstDelay: 3
     warInterval: 16
-    warBaseSize: 10
-    warGrowth: 4
-    warRankWidth: 10
+    warBaseSize: 24
+    warGrowth: 6
+    warRankWidth: 6
+    warMaxRaiders: 90
+    warLaneVillageAt: 0.45
+    warLaneSpread: 85
+    warVillageHits: 6
+    warLaneSoldiers: 4
+    warOccupyGarrison: 4
+    warAllyBaseSize: 9
+    warAllyGrowth: 3
+    warMaxAllies: 40
     warRaidSpeed: 4.5
     warRaidersPerBreach: 5
     warSpawnAhead: 25
