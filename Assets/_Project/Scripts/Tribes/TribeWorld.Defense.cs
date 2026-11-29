@@ -32,7 +32,7 @@ namespace DragonRecipe.Tribes
         /// <summary>비행 한 번에 오는 적 무리 수 (전쟁 맵은 더 많다)</summary>
         int WaveCount => _warMap ? Settings.warWaves : Settings.raidWaves;
         /// <summary>침입자 행군 속도</summary>
-        float RaidSpeed => _warMap ? Settings.warRaidSpeed : Settings.raidSpeed;
+        float RaidSpeed => (_warMap ? Settings.warRaidSpeed : Settings.raidSpeed) * DragonFear.SpeedScale;
         /// <summary>쓰러지지 않은 침입자 수</summary>
         public int RaidersAlive
         {

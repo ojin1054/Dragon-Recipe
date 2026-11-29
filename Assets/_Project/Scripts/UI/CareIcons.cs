@@ -22,42 +22,6 @@ namespace DragonRecipe.UI
             return Mood.Happy;
         }
 
-        /// <summary>둥지 상태: 기분 얼굴 + 그 기분이 뜻하는 것</summary>
-        public static void Status(IconFlow flow, UIIconSet set, DragonState s, CareSettings c, bool celebrating)
-        {
-            flow.Clear();
-            if (celebrating)
-            {
-                // 성장했어요!
-                flow.AddRow().Icon(set.star, 1.4f).Icon(set.sprout, 1.4f).Icon(set.star, 1.4f);
-            }
-
-            switch (MoodOf(s, c))
-            {
-                case Mood.Starving:
-                    // 굶주림 → 성장 멈춤, 비행 약해짐
-                    flow.AddRow().Icon(set.faceStarving, 1.6f)
-                        .Gap().Icon(set.sprout).Icon(set.no)
-                        .Gap().Icon(set.wing).Icon(set.arrowDown);
-                    break;
-                case Mood.Hungry:
-                    // 배고파요 → 사냥하러 날아가요
-                    flow.AddRow().Icon(set.faceHungry, 1.6f).Gap().Icon(set.arrowRight).Icon(set.wing).Icon(set.meat);
-                    break;
-                case Mood.Full:
-                    // 배불러요 → 잡은 먹이는 창고로
-                    flow.AddRow().Icon(set.faceFull, 1.6f).Gap().Icon(set.meat).Icon(set.arrowRight).Icon(set.basket);
-                    break;
-                default:
-                    flow.AddRow().Icon(set.faceHappy, 1.6f);
-                    break;
-            }
-
-            // 다쳤어요 → 치료약 필요
-            if (s.injured)
-                flow.AddRow().Icon(set.bandage, 1.2f).Icon(set.arrowRight).Icon(set.potion, 1.2f);
-        }
-
         static readonly Color Faded = new Color(1f, 1f, 1f, 0.45f);
 
         /// <summary>지난 비행이 드래곤에게 남긴 것 (먹이 / 공중에서 먹음 / 창고 / 떨어뜨림 / 도감 / 성장 / 부상)</summary>
@@ -143,15 +107,14 @@ namespace DragonRecipe.UI
 
         /// <summary>
         /// 비행 결과 화면 하단 띠 (두 줄).
-        /// 첫 줄: 체공 · 최고 속도 · 아슬아슬 · 연속 사냥 | 잡은 먹이.
+        /// 첫 줄: 체공 · 최고 속도 · 연속 사냥 | 잡은 먹이.
         /// 둘째 줄: 그 먹이가 어디로 갔는지 (먹음 / 창고 / 떨어뜨림 / 도감 / 희귀) 와 성장 · 부상.
         /// </summary>
         public static void ResultStrip(IconFlow flow, UIIconSet set, FlightResult r, FlightCareReport report)
         {
             flow.Clear();
             var top = flow.AddRow().Icon(set.clock).Text($"{r.airtime:0.0}s")
-                .Gap(28f).Icon(set.wind).Text($"{r.maxSpeed * 3.6f:0}")
-                .Gap(28f).Icon(set.target).Text($"{r.nearMissCount}");
+                .Gap(28f).Icon(set.wind).Text($"{r.maxSpeed * 3.6f:0}");
             if (r.maxCombo >= 2) top.Gap(28f).Icon(set.claw).Text($"x{r.maxCombo}", Good); // 연속 사냥
 
             var foods = new List<FoodData>();

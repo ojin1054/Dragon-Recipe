@@ -164,8 +164,8 @@ namespace DragonRecipe.Tests
         {
             var c = Care();
             var s = DragonState.CreateNew(c, T0);
-            for (int i = 0; i < 3; i++) Assert.IsTrue(CareLogic.Store(s, c, "sheep", 10f, FoodTrait.Meat, false));
-            Assert.IsFalse(CareLogic.Store(s, c, "sheep", 10f, FoodTrait.Meat, false));
+            for (int i = 0; i < 3; i++) Assert.IsTrue(CareLogic.Store(s, c, "sheep", 10f, FoodTrait.Earth, false));
+            Assert.IsFalse(CareLogic.Store(s, c, "sheep", 10f, FoodTrait.Earth, false));
             Assert.AreEqual(3, s.storage.Count);
         }
 
@@ -174,13 +174,13 @@ namespace DragonRecipe.Tests
         {
             var c = Care();
             var s = DragonState.CreateNew(c, T0);
-            CareLogic.Store(s, c, "salmon", 20f, FoodTrait.Fish, false);
-            CareLogic.Store(s, c, "salmon", 20f, FoodTrait.Fish, false);
+            CareLogic.Store(s, c, "salmon", 20f, FoodTrait.Water, false);
+            CareLogic.Store(s, c, "salmon", 20f, FoodTrait.Water, false);
 
             Assert.IsTrue(CareLogic.FeedFromStorage(s, c, 0, out var o));
             Assert.AreEqual(70f, s.hunger, 0.01f);
             Assert.AreEqual(20f, o.absorbed, 0.01f);
-            Assert.AreEqual(20f, s.GetTrait(FoodTrait.Fish), 0.01f);
+            Assert.AreEqual(20f, s.GetTrait(FoodTrait.Water), 0.01f);
             Assert.AreEqual(1, s.storage.Count);
 
             s.hunger = c.maxHunger;
@@ -195,8 +195,8 @@ namespace DragonRecipe.Tests
         {
             var c = Care();
             var s = DragonState.CreateNew(c, T0);
-            s.AddTrait(FoodTrait.Fish, 60f);
-            s.AddTrait(FoodTrait.Meat, 40f);
+            s.AddTrait(FoodTrait.Water, 60f);
+            s.AddTrait(FoodTrait.Earth, 40f);
             Assert.AreEqual(DragonForm.Tide, CareLogic.FormFor(s, c));
         }
 
@@ -251,9 +251,9 @@ namespace DragonRecipe.Tests
             s.codexForms.Add(DragonForm.Grove);
             s.growthXp = 500f;
             s.totalFlights = 12;
-            s.AddTrait(FoodTrait.Plant, 300f);
+            s.AddTrait(FoodTrait.Wind, 300f);
             CareLogic.RecordCatch(s, "golden_melon", false);
-            CareLogic.Store(s, c, "sheep", 10f, FoodTrait.Meat, false);
+            CareLogic.Store(s, c, "sheep", 10f, FoodTrait.Earth, false);
 
             var egg = CareLogic.HatchNewEgg(s, c, T0);
             Assert.AreEqual(GrowthStage.Hatchling, egg.stage);

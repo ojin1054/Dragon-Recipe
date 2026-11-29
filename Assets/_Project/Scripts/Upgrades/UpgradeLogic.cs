@@ -38,7 +38,18 @@ namespace DragonRecipe.Upgrades
         public int storageSlots;
         public int combineSlots;
         public float hungerDecay = 1f;
+        /// <summary>드래곤의 인기척 (동물이 알아채는 거리 배율)</summary>
         public float preyAwareness = 1f;
+        /// <summary>드래곤 피어: 동물·유닛의 움직임 속도 배율</summary>
+        public float fearSpeed = 1f;
+        /// <summary>속도 고리를 지날 때 붙는 추가 속도 (m/s). 0이면 고리가 없다</summary>
+        public float ringBoost;
+        /// <summary>천리안: 도감에서 지정할 수 있는 동물 수 (0 = 천리안 없음)</summary>
+        public int watchSlots;
+        /// <summary>천리안: 희귀 동물 표시</summary>
+        public bool seeRare;
+        /// <summary>천리안: 침입자 표시</summary>
+        public bool seeRaiders;
         public bool healOnReturn;
         /// <summary>종족별 정기 제물 주기 (시간, 0 = 없음). Tribe 순서</summary>
         public readonly float[] offeringHours = new float[3];
@@ -88,19 +99,19 @@ namespace DragonRecipe.Upgrades
                 if (!up.Has(req)) return UpgradeStatus.Locked;
 
             if (s.stage < n.minStage) return UpgradeStatus.Gated;
-            if (n.tribeGate && TribeLogic.StandingOf(s.tribes, n.tribe, ts) < n.standing) return UpgradeStatus.Gated;
+            if (n.tribeGate && TribeLogic.Reputation(s.tribes, n.tribe) < n.minReputation) return UpgradeStatus.Gated;
             return UpgradeStatus.Available;
         }
 
         /// <summary>종족 업그레이드는 그 종족이 경계·적대가 되면 잠든다 (다시 사이가 풀리면 깨어남)</summary>
         public static bool IsDormant(UpgradeNode n, DragonState s, TribeSettings ts)
-            => n.tribeGate && TribeLogic.StandingOf(s.tribes, n.tribe, ts) < (n.standing < Standing.Neutral ? n.standing : Standing.Neutral);
+            => n.tribeGate && TribeLogic.StandingOf(s.tribes, n.tribe, ts) < Standing.Neutral;
 
         public static int CountTrait(List<StoredFood> storage, FoodTrait t)
         {
             int n = 0;
             foreach (var f in storage)
-                if (f.trait == t) n++;
+                if (!f.hybrid && f.trait == t) n++;
             return n;
         }
 
@@ -108,7 +119,7 @@ namespace DragonRecipe.Upgrades
         {
             int n = 0;
             foreach (var f in storage)
-                if (f.rare) n++;
+                if (!f.hybrid && f.rare) n++;
             return n;
         }
 
@@ -127,7 +138,7 @@ namespace DragonRecipe.Upgrades
                     for (int i = 0; i < storage.Count; i++)
                     {
                         var f = storage[i];
-                        if (f.trait != cost.trait || picked.Contains(i)) continue;
+                        if (f.hybrid || f.trait != cost.trait || picked.Contains(i)) continue;
                         if (best < 0 || Cheaper(f, storage[best])) best = i;
                     }
                     if (best < 0) return null;
@@ -140,7 +151,7 @@ namespace DragonRecipe.Upgrades
                 for (int i = 0; i < storage.Count; i++)
                 {
                     var f = storage[i];
-                    if (!f.rare || picked.Contains(i)) continue;
+                    if (f.hybrid || !f.rare || picked.Contains(i)) continue;
                     if (best < 0 || f.satiety < storage[best].satiety) best = i;
                 }
                 if (best < 0) return null;
@@ -201,7 +212,12 @@ namespace DragonRecipe.Upgrades
                         case UpgradeEffectKind.StorageSlots: b.storageSlots += Mathf.RoundToInt(e.value); break;
                         case UpgradeEffectKind.HungerDecay: b.hungerDecay *= e.value; break;
                         case UpgradeEffectKind.PreyAwareness: b.preyAwareness *= e.value; break;
+                        case UpgradeEffectKind.Fear: b.fearSpeed *= e.value; break;
+                        case UpgradeEffectKind.SpeedRings: b.ringBoost += e.value; break;
                         case UpgradeEffectKind.HealOnReturn: b.healOnReturn = true; break;
+                        case UpgradeEffectKind.Clairvoyance: b.watchSlots += Mathf.RoundToInt(e.value); break;
+                        case UpgradeEffectKind.SeeRare: b.seeRare = true; break;
+                        case UpgradeEffectKind.SeeRaiders: b.seeRaiders = true; break;
                         case UpgradeEffectKind.TimedOffering: b.offeringHours[(int)n.tribe] = e.value; break;
                         case UpgradeEffectKind.OfferingInterval: interval[(int)n.tribe] *= e.value; break;
                         // PenLevel, CombineSlots: 살 때 농장 상태에 이미 반영됨
@@ -216,6 +232,29 @@ namespace DragonRecipe.Upgrades
         /// 정기 제물: 주기가 지난 만큼 그 종족의 제물을 제단에 올린다 (게임을 꺼 둔 동안도 쌓임). 올린 개수를 돌려준다.
         /// 제단이 가득 차면 거기서 멈추고, 자리가 날 때부터 다시 센다.
         /// </summary>
+        /// <summary>
+        /// 천리안 지정을 켜고 끈다. 이미 지정한 동물이면 풀고, 칸이 다 찼으면 가장 오래된 지정을 밀어낸다.
+        /// 돌려주는 값 = 이제 지정되어 있는지
+        /// </summary>
+        public static bool ToggleWatch(UpgradeState u, string foodId, int slots)
+        {
+            if (u == null || string.IsNullOrEmpty(foodId)) return false;
+            u.watched ??= new List<string>();
+            if (u.watched.Remove(foodId)) return false;
+            if (slots <= 0) return false;
+            while (u.watched.Count >= slots) u.watched.RemoveAt(0);
+            u.watched.Add(foodId);
+            return true;
+        }
+
+        /// <summary>지금 천리안으로 보이는 동물인지 (칸이 줄었으면 최근에 지정한 것부터 칸 수만큼)</summary>
+        public static bool IsWatched(UpgradeState u, string foodId, int slots)
+        {
+            if (u?.watched == null || slots <= 0 || string.IsNullOrEmpty(foodId)) return false;
+            int i = u.watched.LastIndexOf(foodId);
+            return i >= 0 && i >= u.watched.Count - slots;
+        }
+
         public static int TickOfferings(DragonState s, TribeSettings ts, UpgradeBonus bonus, System.DateTime nowUtc)
         {
             if (s == null || s.upgrades == null || s.tribes == null || bonus == null) return 0;

@@ -18,16 +18,20 @@ namespace DragonRecipe.Care
     {
         /// <summary>아직 성체가 아님</summary>
         None,
-        /// <summary>고기를 많이 먹음: 큰 뿔과 등 가시</summary>
+        /// <summary>땅 원소를 많이 먹음: 큰 뿔과 등 가시</summary>
         Hunter,
-        /// <summary>물고기를 많이 먹음: 등지느러미와 물빛 비늘</summary>
+        /// <summary>물 원소를 많이 먹음: 등지느러미와 물빛 비늘</summary>
         Tide,
-        /// <summary>불 먹이를 많이 먹음: 불꽃 갈기</summary>
+        /// <summary>불 원소를 많이 먹음: 불꽃 갈기</summary>
         Ember,
-        /// <summary>식물을 많이 먹음: 잎사귀 날개</summary>
+        /// <summary>바람 원소를 많이 먹음: 깃 같은 날개 끝</summary>
         Grove,
         /// <summary>골고루 먹음: 무지갯빛 수정</summary>
-        Prism
+        Prism,
+        /// <summary>빛 원소를 많이 먹음: 금빛 수정 왕관</summary>
+        Radiant,
+        /// <summary>어둠 원소를 많이 먹음: 검보랏빛 가시</summary>
+        Umbra
     }
 
     /// <summary>먹이 창고에 보관된 먹이 한 개</summary>
@@ -35,10 +39,12 @@ namespace DragonRecipe.Care
     public class StoredFood
     {
         public string id;
-        /// <summary>아슬아슬 / 연속 사냥 / 희귀 보너스가 적용된 포만도</summary>
+        /// <summary>희귀 · 익힘 보너스가 적용된 포만도</summary>
         public float satiety;
         public FoodTrait trait;
         public bool rare;
+        /// <summary>조합으로 만든 동물 (id는 조합 동물 id). 먹이면 버프가 붙고, 업그레이드 값으로는 못 낸다</summary>
+        public bool hybrid;
     }
 
     /// <summary>도감: 먹이 한 종류의 기록</summary>
@@ -56,7 +62,8 @@ namespace DragonRecipe.Care
     [Serializable]
     public class DragonState
     {
-        public const int CurrentVersion = 3;
+        /// <summary>4: 먹이 성질 → 원소 (창고·농장 먹이의 원소를 먹이 id로 다시 붙임)</summary>
+        public const int CurrentVersion = 4;
 
         public int version = CurrentVersion;
         public string dragonName = "새끼 드래곤";

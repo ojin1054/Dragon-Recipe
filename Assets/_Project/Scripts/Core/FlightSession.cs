@@ -26,10 +26,6 @@ namespace DragonRecipe.Core
         public Transform nest;
         [Tooltip("절벽 끝 (도약 지점). 비우면 둥지 바로 앞이 도약 구간")]
         public Transform launchEdge;
-        [Tooltip("이 고도 아래에서 낚아채면 아슬아슬 보너스 계산")]
-        public float nearMissAltitude = 3.5f;
-        [Tooltip("아슬아슬 최대 보너스 (1 = 포만도 최대 2배)")]
-        public float nearMissMaxBonus = 1f;
         public HuntSettings hunt = new HuntSettings();
 
         public State Current { get; private set; } = State.Ready;
@@ -76,7 +72,6 @@ namespace DragonRecipe.Core
         {
             if (dragon)
             {
-                dragon.Flapped += OnFlapped;
                 dragon.Impacted += OnImpacted;
             }
             if (snatchZone) snatchZone.Snatched += OnSnatched;
@@ -86,7 +81,6 @@ namespace DragonRecipe.Core
         {
             if (dragon)
             {
-                dragon.Flapped -= OnFlapped;
                 dragon.Impacted -= OnImpacted;
             }
             if (snatchZone) snatchZone.Snatched -= OnSnatched;
@@ -182,22 +176,10 @@ namespace DragonRecipe.Core
             }
         }
 
-        void OnFlapped(FlapOutcome outcome)
-        {
-            switch (outcome)
-            {
-                case FlapOutcome.Failed: Feedback?.Invoke("지쳤어요… 활공해서 쉬세요", Bad); break;
-            }
-        }
-
         void OnSnatched(Prey prey)
         {
             if (Current != State.Flying) return;
 
-            float speed = dragon.Model.Velocity.magnitude;
-            float factor = FlightRules.NearMissFactor(dragon.Altitude, speed, dragon.Model.Params, nearMissAltitude);
-            float mult = FlightRules.SnatchMultiplier(factor, nearMissMaxBonus);
-            bool nearMiss = factor >= FlightRules.NearMissThreshold;
             bool rare = prey.IsRare;
 
             // 힘 겨루기: 동물 힘의 합이 한계를 넘으면 들어 올리지 못하고 놓친다
@@ -218,13 +200,11 @@ namespace DragonRecipe.Core
             Result.caught.Add(new CaughtFood
             {
                 food = prey.Data,
-                satiety = prey.Data.satiety * mult * (rare ? hunt.rareSatietyMultiplier : 1f)
+                satiety = prey.Data.satiety * (rare ? hunt.rareSatietyMultiplier : 1f)
                           * (prey.IsCooked ? Prey.CookedSatietyMultiplier : 1f), // 불 스킬로 익힌 먹이
-                nearMiss = nearMiss,
                 rare = rare,
                 combo = CurrentCombo
             });
-            if (nearMiss) Result.nearMissCount++;
             spawner.OnCaught(prey);
             UpdatePayload();
             // 연속 사냥 보상: 스태미나가 차오르고 잠깐 속도가 붙어 다음 먹이로 이어 가기 쉬워진다
@@ -239,14 +219,10 @@ namespace DragonRecipe.Core
 
             _nextStruggle = Time.time + hunt.struggleInterval;
 
-            Feedback?.Invoke(nearMiss
-                    ? $"아슬아슬! {prey.Data.displayName} 낚아챔 x{mult:0.0}"
-                    : $"{prey.Data.displayName} 낚아챔",
-                nearMiss ? Good : Info);
+            Feedback?.Invoke($"{prey.Data.displayName} 낚아챔", Info);
 
-            // 버둥거리는 먹이를 어설프게(느리게 / 높게) 잡으면 걷어차인다
-            // 공격력이 동물 힘 이상이면 제압해서 걷어차이지 않는다
-            if (prey.Data.struggles && !nearMiss && HuntRules.Kicks(preyStrength, DragonAttack)) dragon.ApplyDamage(hunt.kickDamage);
+            // 버둥거리는 먹이는 잡는 순간 걷어찬다. 공격력이 동물 힘 이상이면 제압해서 걷어차이지 않는다
+            if (prey.Data.struggles && HuntRules.Kicks(preyStrength, DragonAttack)) dragon.ApplyDamage(hunt.kickDamage);
         }
 
         void OnImpacted(ImpactType type, Vector3 velocity)

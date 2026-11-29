@@ -276,6 +276,9 @@ namespace DragonRecipe.Skills
         }
 
         /// <summary>날아가는 구체(from→to)가 먹이·적·땅에 닿았는지</summary>
+        /// <summary>구체 길 위 땅·나무 판정에 다시 쓰는 버퍼 (RaycastAll은 부를 때마다 배열을 새로 만든다)</summary>
+        static readonly RaycastHit[] _rayHits = new RaycastHit[16];
+
         internal bool OrbCollides(SkillSpec s, Vector3 from, Vector3 to, out Vector3 point)
         {
             float r = s.projectileSize * 0.5f;
@@ -316,8 +319,10 @@ namespace DragonRecipe.Skills
             float len = dir.magnitude;
             if (len > 1e-4f)
             {
-                foreach (var h in Physics.RaycastAll(from, dir / len, len, ~0, QueryTriggerInteraction.Ignore))
+                int n = Physics.RaycastNonAlloc(from, dir / len, _rayHits, len, ~0, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < n; i++)
                 {
+                    var h = _rayHits[i];
                     if (dragon && h.transform.IsChildOf(dragon.transform)) continue;
                     float d = (h.point - from).sqrMagnitude;
                     if (d < best)

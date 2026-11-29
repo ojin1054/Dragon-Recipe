@@ -36,7 +36,6 @@ namespace DragonRecipe.UI
 
         static readonly Color StripColor = new Color(0.086f, 0.118f, 0.173f, 0.88f);
         static readonly Color LandedColor = new Color(0.11f, 0.62f, 0.46f, 0.95f);
-        static readonly Color CrashedColor = new Color(0.82f, 0.25f, 0.25f, 0.95f);
         static readonly Color GaugeBack = new Color(1f, 1f, 1f, 0.14f);
         static readonly Color GaugeBefore = new Color(0.54f, 0.63f, 0.76f);
         static readonly Color GaugeGain = new Color(0.36f, 0.79f, 0.65f);
@@ -92,14 +91,11 @@ namespace DragonRecipe.UI
 
             // 드래곤 상태에 반영된 결과 (먹이 섭취 / 성장 / 부상)는 DragonCare가 이미 계산해 둠
             var report = DragonCare.LastFlightReport;
-            if (_badge)
-            {
-                _badge.color = CrashedColor;
-                _badge.gameObject.SetActive(r.Injured); // 무사히 내리면 배지 없음
-            }
+            // 상단 제목 배지(추락 등)는 띄우지 않는다
+            if (_badge) _badge.gameObject.SetActive(false);
+            if (titleIcons) titleIcons.Clear();
             if (icons)
             {
-                if (titleIcons) CareIcons.ResultTitle(titleIcons, icons, r);
                 if (bodyIcons) CareIcons.ResultStrip(bodyIcons, icons, r, report);
             }
             ShowHunger(report);

@@ -30,6 +30,53 @@ namespace DragonRecipe.Tests
         static UpgradeNode Node(string id) => UpgradeCatalog.Find(id);
 
         [Test]
+        public void Clairvoyance_AddsWatchSlots_AndToggleKeepsNewestWithinSlots()
+        {
+            var s = NewState();
+            Assert.AreEqual(0, UpgradeLogic.BonusOf(s, _ts).watchSlots);
+            Assert.IsFalse(UpgradeLogic.ToggleWatch(s.upgrades, "rabbit", 0), "천리안 없으면 지정 못 함");
+
+            s.upgrades.owned.Add("h_eye1");
+            var b = UpgradeLogic.BonusOf(s, _ts);
+            Assert.AreEqual(1, b.watchSlots);
+            Assert.IsFalse(b.seeRare);
+            Assert.IsTrue(UpgradeLogic.ToggleWatch(s.upgrades, "rabbit", 1));
+            Assert.IsTrue(UpgradeLogic.IsWatched(s.upgrades, "rabbit", 1));
+            // 칸이 하나뿐이면 새로 지정한 것이 밀어낸다
+            Assert.IsTrue(UpgradeLogic.ToggleWatch(s.upgrades, "fish", 1));
+            Assert.IsFalse(UpgradeLogic.IsWatched(s.upgrades, "rabbit", 1));
+            Assert.IsTrue(UpgradeLogic.IsWatched(s.upgrades, "fish", 1));
+            // 한 번 더 누르면 풀린다
+            Assert.IsFalse(UpgradeLogic.ToggleWatch(s.upgrades, "fish", 1));
+            Assert.AreEqual(0, s.upgrades.watched.Count);
+
+            s.upgrades.owned.Add("h_eye2");
+            s.upgrades.owned.Add("h_eye_rare");
+            s.upgrades.owned.Add("h_eye_raid");
+            b = UpgradeLogic.BonusOf(s, _ts);
+            Assert.AreEqual(2, b.watchSlots);
+            Assert.IsTrue(b.seeRare);
+            Assert.IsTrue(b.seeRaiders);
+            UpgradeLogic.ToggleWatch(s.upgrades, "rabbit", 2);
+            UpgradeLogic.ToggleWatch(s.upgrades, "fish", 2);
+            Assert.IsTrue(UpgradeLogic.IsWatched(s.upgrades, "rabbit", 2));
+            Assert.IsTrue(UpgradeLogic.IsWatched(s.upgrades, "fish", 2));
+            // 칸이 줄면 최근 것만
+            Assert.IsFalse(UpgradeLogic.IsWatched(s.upgrades, "rabbit", 1));
+            Assert.IsTrue(UpgradeLogic.IsWatched(s.upgrades, "fish", 1));
+        }
+
+        [Test]
+        public void Clairvoyance_BranchesThreeWays()
+        {
+            int kids = 0;
+            foreach (var n in UpgradeCatalog.All)
+                if (n.requires.Length > 0 && n.requires[0] == "h_eye1") kids++;
+            Assert.AreEqual(3, kids);
+            Assert.AreEqual("h_quiet1", Node("h_eye1").requires[0]);
+        }
+
+        [Test]
         public void Catalog_IdsAreUnique_AndRequirementsExist()
         {
             var seen = new HashSet<string>();
@@ -48,7 +95,7 @@ namespace DragonRecipe.Tests
             var s = NewState();
             Assert.AreEqual(UpgradeStatus.Available, UpgradeLogic.StatusOf(Node("f_glide"), s, _ts));
             Assert.AreEqual(UpgradeStatus.Locked, UpgradeLogic.StatusOf(Node("f_speed"), s, _ts));
-            Stock(s, FoodTrait.Fish, 2);
+            Stock(s, FoodTrait.Water, 2);
             Assert.IsTrue(UpgradeLogic.Buy(Node("f_glide"), s, _ts));
             Assert.AreEqual(UpgradeStatus.Owned, UpgradeLogic.StatusOf(Node("f_glide"), s, _ts));
             Assert.AreEqual(UpgradeStatus.Available, UpgradeLogic.StatusOf(Node("f_speed"), s, _ts));
@@ -58,16 +105,16 @@ namespace DragonRecipe.Tests
         public void Buy_TakesCheapCommonFoodFirst_AndFailsWhenShort()
         {
             var s = NewState();
-            Stock(s, FoodTrait.Fish, 1, rare: true, satiety: 30f);
-            Stock(s, FoodTrait.Fish, 1, satiety: 20f);
+            Stock(s, FoodTrait.Water, 1, rare: true, satiety: 30f);
+            Stock(s, FoodTrait.Water, 1, satiety: 20f);
             Assert.IsFalse(UpgradeLogic.CanAfford(Node("f_glide"), new List<StoredFood> { s.storage[0] }));
-            Stock(s, FoodTrait.Fish, 1, satiety: 5f);
-            Stock(s, FoodTrait.Meat, 1);
+            Stock(s, FoodTrait.Water, 1, satiety: 5f);
+            Stock(s, FoodTrait.Earth, 1);
             Assert.IsTrue(UpgradeLogic.Buy(Node("f_glide"), s, _ts));
             // 희귀 물고기와 고기는 남는다
             Assert.AreEqual(2, s.storage.Count);
-            Assert.IsTrue(s.storage.Exists(f => f.rare && f.trait == FoodTrait.Fish));
-            Assert.IsTrue(s.storage.Exists(f => f.trait == FoodTrait.Meat));
+            Assert.IsTrue(s.storage.Exists(f => f.rare && f.trait == FoodTrait.Water));
+            Assert.IsTrue(s.storage.Exists(f => f.trait == FoodTrait.Earth));
             Assert.IsFalse(UpgradeLogic.Buy(Node("f_glide"), s, _ts), "두 번은 못 배움");
         }
 
@@ -77,9 +124,9 @@ namespace DragonRecipe.Tests
             var s = NewState();
             foreach (var id in new[] { "f_glide", "f_speed", "f_agility" }) s.upgrades.owned.Add(id);
             var n = Node("f_health"); // 고기 4 + 희귀 1
-            Stock(s, FoodTrait.Meat, 4);
+            Stock(s, FoodTrait.Earth, 4);
             Assert.IsFalse(UpgradeLogic.CanAfford(n, s.storage));
-            Stock(s, FoodTrait.Plant, 1, rare: true);
+            Stock(s, FoodTrait.Wind, 1, rare: true);
             Assert.IsTrue(UpgradeLogic.CanAfford(n, s.storage));
             Assert.IsTrue(UpgradeLogic.Buy(n, s, _ts));
             Assert.AreEqual(0, s.storage.Count);
@@ -95,18 +142,39 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void Fear_Rings_AndFlapCost_AddUp()
+        {
+            var s = NewState();
+            var none = UpgradeLogic.BonusOf(s, _ts);
+            Assert.AreEqual(1f, none.fearSpeed, 1e-4f);
+            Assert.AreEqual(0f, none.ringBoost, 1e-4f, "바람 고리를 안 배웠으면 고리가 없다");
+
+            foreach (var id in new[] { "h_fear1", "h_fear2", "f_rings1", "f_rings2", "f_thrift1", "f_agility", "f_agility2" }) s.upgrades.owned.Add(id);
+            var b = UpgradeLogic.BonusOf(s, _ts);
+            Assert.AreEqual(0.81f, b.fearSpeed, 1e-3f, "드래곤 피어는 곱해진다");
+            Assert.AreEqual(18f, b.ringBoost, 1e-3f, "거센 고리는 바람 고리에 더해진다");
+
+            var basic = new FlightParams();
+            var p = FarmBuffs.Apply(basic, new[] { b.AsBuff() });
+            Assert.Less(p.flapStaminaCost, basic.flapStaminaCost, "날갯짓이 스태미나를 덜 쓴다");
+            Assert.AreEqual(basic.turnRate * 1.15f * 1.15f, p.turnRate, 1e-2f, "선회 업그레이드 두 개가 곱해진다");
+        }
+
+        [Test]
         public void TribeGate_NeedsStanding_AndGoesDormantWhenRelationsSour()
         {
             var s = NewState();
-            var n = Node("th_t2"); // 사람 2단: 우호
+            var n = Node("th_t2"); // 사람 2단: 호감도 40
             foreach (var id in new[] { "th_a1", "th_a2", "th_t1", "th_b1", "th_b2" }) s.upgrades.owned.Add(id);
             int before = UpgradeLogic.BonusOf(s, _ts).storageSlots;
-            s.tribes.Get(Tribe.Human).reputation = 0f; // 중립에서 시작
+            s.tribes.Get(Tribe.Human).reputation = 0f; // 0에서 시작
             Assert.AreEqual(UpgradeStatus.Gated, UpgradeLogic.StatusOf(n, s, _ts));
-            s.tribes.Get(Tribe.Human).reputation = _ts.friendlyAt + 1f;
+            s.tribes.Get(Tribe.Human).reputation = n.minReputation - 1f;
+            Assert.AreEqual(UpgradeStatus.Gated, UpgradeLogic.StatusOf(n, s, _ts), "필요 호감도 바로 아래");
+            s.tribes.Get(Tribe.Human).reputation = n.minReputation;
             Assert.AreEqual(UpgradeStatus.Available, UpgradeLogic.StatusOf(n, s, _ts));
-            Stock(s, FoodTrait.Meat, 3);
-            Stock(s, FoodTrait.Plant, 3);
+            Stock(s, FoodTrait.Earth, 3);
+            Stock(s, FoodTrait.Wind, 3);
             Assert.IsTrue(UpgradeLogic.Buy(n, s, _ts));
             Assert.AreEqual(before + 6, UpgradeLogic.BonusOf(s, _ts).storageSlots);
 
@@ -133,9 +201,17 @@ namespace DragonRecipe.Tests
                     Assert.AreEqual((i + 1) % 3 == 0 ? (i + 1) / 3 : 0, n.tier, n.id);
                     if (i > 0) Assert.AreEqual($"{prefix}_{trunk[i - 1]}", n.requires[0], n.id);
                 }
-                Assert.AreEqual(Standing.Neutral, Node($"{prefix}_t1").standing);
-                Assert.AreEqual(Standing.Friendly, Node($"{prefix}_t2").standing);
-                Assert.AreEqual(Standing.Revered, Node($"{prefix}_t3").standing);
+                // 필요 호감도: 줄기를 따라 계속 올라가고, 1단 우호 · 3단 숭배
+                for (int i = 1; i < trunk.Length; i++)
+                    Assert.Greater(Node($"{prefix}_{trunk[i]}").minReputation, Node($"{prefix}_{trunk[i - 1]}").minReputation, $"{prefix}_{trunk[i]}");
+                Assert.Greater(Node($"{prefix}_a1").minReputation, 0f, "첫 스킬도 호감도를 올려야 열림");
+                Assert.AreEqual(_ts.friendlyAt, Node($"{prefix}_t1").minReputation, 1e-3f);
+                Assert.AreEqual(40f, Node($"{prefix}_t2").minReputation, 1e-3f);
+                Assert.AreEqual(_ts.reveredAt, Node($"{prefix}_t3").minReputation, 1e-3f);
+                // 곁가지는 갈라져 나온 칸보다 높다
+                foreach (var n in UpgradeCatalog.All)
+                    if (n.id.StartsWith(prefix + "_s"))
+                        Assert.Greater(n.minReputation, Node(n.requires[0]).minReputation, n.id);
 
                 int sides = 0;
                 foreach (var n in UpgradeCatalog.All)
@@ -145,16 +221,83 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
-        public void TribeSkill_BeforeFirstTier_OnlyNeedsNotHostile()
+        public void TribeSkills_StartLocked_ForEveryTribe_AndOpenAtSameReputation()
         {
             var s = NewState();
-            var n = Node("to_a1");
-            s.tribes.Get(Tribe.Orc).reputation = _ts.waryAt - 1f; // 경계
-            Assert.AreEqual(UpgradeStatus.Available, UpgradeLogic.StatusOf(n, s, _ts));
-            s.upgrades.owned.Add(n.id);
-            Assert.AreEqual(UpgradeStatus.Owned, UpgradeLogic.StatusOf(n, s, _ts), "경계여도 켜져 있음");
-            s.tribes.Get(Tribe.Orc).reputation = _ts.hostileAt - 1f;
-            Assert.AreEqual(UpgradeStatus.Dormant, UpgradeLogic.StatusOf(n, s, _ts));
+            foreach (var t in TribeLogic.All)
+                Assert.AreEqual(0f, TribeLogic.Reputation(s.tribes, t), $"{t} 시작 호감도");
+            Assert.AreEqual(0f, _ts.StartReputation(Tribe.Human));
+            Assert.AreEqual(0f, _ts.StartReputation(Tribe.Orc));
+            Assert.AreEqual(0f, _ts.StartReputation(Tribe.Elf));
+
+            // 처음에는 어느 종족 스킬도 열려 있지 않다
+            foreach (var n in UpgradeCatalog.All)
+                if (n.branch == UpgradeBranch.Tribe)
+                    Assert.AreNotEqual(UpgradeStatus.Available, UpgradeLogic.StatusOf(n, s, _ts), n.id);
+
+            // 세 종족 모두 같은 호감도에서 첫 스킬이 열린다
+            float need = Node("th_a1").minReputation;
+            foreach (var prefix in new[] { "th", "to", "te" })
+            {
+                var n = Node($"{prefix}_a1");
+                Assert.AreEqual(need, n.minReputation, 1e-3f, n.id);
+                s.tribes.Get(n.tribe).reputation = need;
+                Assert.AreEqual(UpgradeStatus.Available, UpgradeLogic.StatusOf(n, s, _ts), n.id);
+            }
+
+            // 배운 뒤에는 호감도가 0으로 돌아가도 켜져 있고, 경계까지 떨어지면 잠든다
+            var a1 = Node("to_a1");
+            s.upgrades.owned.Add(a1.id);
+            s.tribes.Get(Tribe.Orc).reputation = 0f;
+            Assert.AreEqual(UpgradeStatus.Owned, UpgradeLogic.StatusOf(a1, s, _ts));
+            s.tribes.Get(Tribe.Orc).reputation = _ts.waryAt - 1f;
+            Assert.AreEqual(UpgradeStatus.Dormant, UpgradeLogic.StatusOf(a1, s, _ts));
+        }
+
+        [Test]
+        public void TribeTrunks_HaveMatchingValue_AndOwnStats()
+        {
+            string[] slots = { "a1", "a2", "s1", "t1", "b1", "s2", "b2", "t2", "c1", "s3", "s4", "c2", "t3" };
+            var statsOf = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.HashSet<string>>();
+            foreach (var slot in slots)
+            {
+                int cost = -1, rare = -1, effects = -1;
+                foreach (var prefix in new[] { "th", "to", "te" })
+                {
+                    var n = Node($"{prefix}_{slot}");
+                    Assert.IsNotNull(n, $"{prefix}_{slot}");
+                    int c = 0;
+                    foreach (var k in n.costs) c += k.count;
+                    // 같은 자리끼리 값(먹이 수 · 희귀 수)과 효과 수가 같다
+                    if (cost < 0) { cost = c; rare = n.rareCost; effects = n.effects.Count; }
+                    Assert.AreEqual(cost, c, $"{n.id} 값");
+                    Assert.AreEqual(rare, n.rareCost, $"{n.id} 희귀");
+                    Assert.AreEqual(effects, n.effects.Count, $"{n.id} 효과 수");
+
+                    if (!statsOf.TryGetValue(prefix, out var set)) statsOf[prefix] = set = new System.Collections.Generic.HashSet<string>();
+                    foreach (var e in n.effects)
+                    {
+                        if (e.kind == UpgradeEffectKind.TimedOffering || e.kind == UpgradeEffectKind.OfferingInterval) continue;
+                        set.Add(e.kind == UpgradeEffectKind.FlightStat ? e.stat.ToString() : e.kind.ToString());
+                        // 효과 크기: 일반 스킬 3~10%, 단계 노드 10~30%
+                        if (e.kind == UpgradeEffectKind.FlightStat || e.kind == UpgradeEffectKind.HungerDecay || e.kind == UpgradeEffectKind.PreyAwareness)
+                        {
+                            float pct = System.Math.Abs(e.value - 1f);
+                            Assert.LessOrEqual(pct, n.tier > 0 ? 0.31f : 0.101f, $"{n.id} 효과가 너무 큼");
+                        }
+                    }
+                }
+            }
+
+            // 종족마다 다루는 능력치가 겹치지 않는다 (개성)
+            foreach (var a in statsOf)
+            foreach (var b in statsOf)
+            {
+                if (string.CompareOrdinal(a.Key, b.Key) >= 0) continue;
+                var common = new System.Collections.Generic.HashSet<string>(a.Value);
+                common.IntersectWith(b.Value);
+                Assert.IsEmpty(common, $"{a.Key} · {b.Key} 가 같은 능력치를 다룸: {string.Join(", ", common)}");
+            }
         }
 
         [Test]
@@ -164,18 +307,18 @@ namespace DragonRecipe.Tests
             foreach (var id in new[] { "th_a1", "th_a2", "th_t1" }) s.upgrades.owned.Add(id);
             var t0 = new System.DateTime(2026, 1, 1, 0, 0, 0, System.DateTimeKind.Utc);
             var bonus = UpgradeLogic.BonusOf(s, _ts);
-            Assert.AreEqual(4f, bonus.offeringHours[(int)Tribe.Human], 0.001f);
+            Assert.AreEqual(5f, bonus.offeringHours[(int)Tribe.Human], 0.001f);
             Assert.AreEqual(0f, bonus.offeringHours[(int)Tribe.Orc]);
 
             Assert.AreEqual(0, UpgradeLogic.TickOfferings(s, _ts, bonus, t0), "처음에는 세기 시작만");
-            Assert.AreEqual(0, UpgradeLogic.TickOfferings(s, _ts, bonus, t0.AddHours(3.9)));
-            Assert.AreEqual(2, UpgradeLogic.TickOfferings(s, _ts, bonus, t0.AddHours(9)), "4시간마다 하나");
+            Assert.AreEqual(0, UpgradeLogic.TickOfferings(s, _ts, bonus, t0.AddHours(4.9)));
+            Assert.AreEqual(2, UpgradeLogic.TickOfferings(s, _ts, bonus, t0.AddHours(11)), "5시간마다 하나");
             Assert.AreEqual(Tribe.Human, s.tribes.altar[0].from);
             Assert.AreEqual(_ts.OfferingFood(Tribe.Human), s.tribes.altar[0].foodId);
 
             // 넉넉한 제물: 25% 자주
             s.upgrades.owned.Add("th_b1");
-            Assert.AreEqual(3f, UpgradeLogic.BonusOf(s, _ts).offeringHours[(int)Tribe.Human], 0.001f);
+            Assert.AreEqual(3.75f, UpgradeLogic.BonusOf(s, _ts).offeringHours[(int)Tribe.Human], 0.001f);
 
             // 오래 비워 둬도 제단 크기까지만
             UpgradeLogic.TickOfferings(s, _ts, bonus, t0.AddHours(1000));
@@ -224,7 +367,7 @@ namespace DragonRecipe.Tests
             Stock(s, FoodTrait.Fire, 1, rare: true);
             Assert.IsTrue(UpgradeLogic.Buy(Node("s_power"), s, _ts));
             Assert.AreEqual(UpgradeStatus.Excluded, UpgradeLogic.StatusOf(Node("s_control"), s, _ts));
-            Stock(s, FoodTrait.Plant, 4, rare: true);
+            Stock(s, FoodTrait.Wind, 4, rare: true);
             Assert.IsFalse(UpgradeLogic.Buy(Node("s_control"), s, _ts));
         }
 
@@ -263,12 +406,12 @@ namespace DragonRecipe.Tests
         {
             var s = NewState();
             s.upgrades.owned.Add("n_storage1");
-            Stock(s, FoodTrait.Meat, 2);
-            Stock(s, FoodTrait.Plant, 1);
+            Stock(s, FoodTrait.Earth, 2);
+            Stock(s, FoodTrait.Wind, 1);
             Assert.IsTrue(UpgradeLogic.Buy(Node("n_pen1"), s, _ts));
             Assert.AreEqual(1, s.farm.penUpgradeLevel);
             Stock(s, FoodTrait.Fire, 2);
-            Stock(s, FoodTrait.Fish, 2);
+            Stock(s, FoodTrait.Water, 2);
             Assert.IsTrue(UpgradeLogic.Buy(Node("n_combine"), s, _ts));
             Assert.AreEqual(1, s.farm.bonusCombineSlots);
             Assert.AreEqual(4, UpgradeLogic.BonusOf(s, _ts).storageSlots);

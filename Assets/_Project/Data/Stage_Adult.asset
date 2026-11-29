@@ -32,7 +32,7 @@ MonoBehaviour:
     drag: 0.007
     minSpeed: 3
     stallSpeed: 8
-    maxSpeed: 48
+    maxSpeed: 50
     runTapAccel: 1.5
     runMaxSpeed: 11
     runFriction: 3

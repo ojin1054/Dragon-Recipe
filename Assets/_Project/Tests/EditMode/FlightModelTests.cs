@@ -172,11 +172,92 @@ namespace DragonRecipe.Tests
             Assert.AreEqual(0f, m.Bank, 2f);
         }
 
+        /// <summary>stick으로 seconds 동안 돌리며 몸이 옆으로 돈 총 각도 (deg, + = 오른쪽)</summary>
+        static float RollAngle(FlightModel m, float seconds, Vector2 stick)
+        {
+            float total = 0f;
+            for (float t = 0; t < seconds; t += Dt)
+            {
+                float before = m.Bank;
+                m.Step(Dt, stick);
+                total += Mathf.DeltaAngle(before, m.Bank);
+            }
+            return total;
+        }
+
+        [Test]
+        public void Roll_HoldingFullStick_GoesAllTheWayAround()
+        {
+            var m = NewHatchling(altitude: 300f, speed: 25f);
+            float rolled = RollAngle(m, 4f, new Vector2(1, 0));
+            Assert.Greater(rolled, 360f, "스틱을 계속 밀어도 옆으로 한 바퀴를 못 돎");
+            Assert.LessOrEqual(Mathf.Abs(m.Bank), 180f);
+
+            var left = NewHatchling(altitude: 300f, speed: 25f);
+            Assert.Less(RollAngle(left, 4f, new Vector2(-1, 0)), -360f, "왼쪽으로도 돌아야 함");
+        }
+
+        [Test]
+        public void Roll_IsSmooth_NeverPausesOrSlowsWhileHeld()
+        {
+            // 계속 밀면 45도(maxBank)에서 멈칫하지 않고 점점 빨라지며 돈다
+            var m = NewHatchling(altitude: 300f, speed: 25f);
+            float lastStep = 0f;
+            for (float t = 0; t < 2f; t += Dt)
+            {
+                float before = m.Bank;
+                m.Step(Dt, new Vector2(1, 0));
+                float step = Mathf.DeltaAngle(before, m.Bank);
+                Assert.Greater(step, 0f, $"{t:0.00}초에 멈춤 (기울기 {before:0})");
+                Assert.GreaterOrEqual(step, lastStep - 1e-4f, $"{t:0.00}초에 느려짐 (기울기 {before:0})");
+                lastStep = step;
+            }
+        }
+
+        [Test]
+        public void Roll_Released_KeepsWhateverAngle_EvenUpsideDown()
+        {
+            // 손을 떼면 어느 각도든 그대로 유지한다 (저절로 한 바퀴를 마저 돌거나 수평으로 돌아가지 않음)
+            foreach (float seconds in new[] { 0.3f, 0.6f, 0.9f, 1.2f })
+            {
+                var m = NewHatchling(altitude: 300f, speed: 25f);
+                Run(m, seconds, new Vector2(1, 0));
+                float held = m.Bank;
+                Run(m, 2f, Vector2.zero);
+                Assert.AreEqual(held, m.Bank, 0.01f, $"{seconds}초 밀고 뗐더니 {held:0}도에서 저절로 움직임");
+            }
+            var over = NewHatchling(altitude: 300f, speed: 25f);
+            for (float t = 0; t < 3f && !over.IsRolledOver; t += Dt) over.Step(Dt, new Vector2(1, 0));
+            Run(over, 2f, Vector2.zero);
+            Assert.IsTrue(over.IsRolledOver, "뒤집힌 채 손을 떼도 뒤집힌 채로 남아야 함");
+        }
+
+        [Test]
+        public void Roll_Disabled_ClampsAtMaxBank()
+        {
+            var m = new FlightModel(new FlightParams { allowRolls = false });
+            m.Reset(new Vector3(0, 300f, 0), 0f, 25f);
+            Run(m, 3f, new Vector2(1, 0));
+            Assert.AreEqual(m.Params.maxBank, m.Bank, 0.01f);
+        }
+
+        [Test]
+        public void TurnFactor_FullFromMaxBankToKnifeEdge_ZeroUpsideDown()
+        {
+            Assert.AreEqual(0.5f, FlightModel.TurnFactor(22.5f, 45f), 1e-4f);
+            Assert.AreEqual(1f, FlightModel.TurnFactor(45f, 45f), 1e-4f);
+            Assert.AreEqual(1f, FlightModel.TurnFactor(90f, 45f), 1e-4f);
+            Assert.AreEqual(0f, FlightModel.TurnFactor(180f, 45f), 1e-4f);
+            Assert.AreEqual(-1f, FlightModel.TurnFactor(-60f, 45f), 1e-4f);
+            Assert.AreEqual(-0.5f, FlightModel.TurnFactor(225f, 45f), 1e-4f, "225 = -135");
+        }
+
         [Test]
         public void Turning_ChangesYaw()
         {
             var m = NewHatchling();
-            Run(m, 1f, new Vector2(1, 0));
+            Run(m, 0.4f, new Vector2(1, 0)); // 기울인 뒤 손을 떼도 기울기만큼 돈다
+            Run(m, 1f, Vector2.zero);
             Assert.Greater(m.Yaw, 30f);
         }
 
@@ -202,16 +283,6 @@ namespace DragonRecipe.Tests
             var p = new FlightParams();
             var v = new Vector3(0, 0f, 5f);
             Assert.AreEqual(ImpactType.Crashed, FlightRules.ClassifyImpact(v, Vector3.back, p));
-        }
-
-        [Test]
-        public void NearMiss_IsHigherWhenLowAndFast()
-        {
-            var p = new FlightParams();
-            float lowFast = FlightRules.NearMissFactor(0.5f, 30f, p, 4f);
-            float highSlow = FlightRules.NearMissFactor(3.5f, 10f, p, 4f);
-            Assert.Greater(lowFast, highSlow);
-            Assert.Greater(FlightRules.SnatchMultiplier(lowFast), FlightRules.SnatchMultiplier(highSlow));
         }
 
         // ── 이륙: 달리기(파워) + 웅크리기(높이) ──

@@ -9,20 +9,24 @@ namespace DragonRecipe.CameraRig
     /// - 카메라 떨림: 일정 속도를 넘으면 잔잔하게 떨리고, 빠를수록 세진다.
     /// - 날개 끝 비행운: 빠를 때 양 날개 끝에서 흰 꼬리가 뻗는다.
     /// - 속도 단계: 정해 둔 속도를 넘는 순간 시야각이 '펑' 넓어지고, 카메라가 툭 튀고, 바람 줄기가 한꺼번에 쏟아진다.
+    ///   마지막 단계가 '초음속'. 기준은 절대 속도(m/s)라서, 제 최고 속도가 그 단계에 못 미치는 드래곤(새끼)은
+    ///   급강하나 연속 사냥 가속으로 잠깐 빨라져도 그 단계에 들지 못한다.
     /// <see cref="FollowCamera"/>에 자동으로 붙는다.
     /// </summary>
     [RequireComponent(typeof(FollowCamera))]
     public class SpeedJuice : MonoBehaviour
     {
-        [Header("속도 구간 (드래곤 최고 속도 대비 비율)")]
-        [Tooltip("이 비율부터 연출이 시작된다")]
-        public float startRatio = 0.55f;
-        [Tooltip("이 비율에서 연출이 가장 세다")]
-        public float fullRatio = 1f;
-        [Tooltip("이 비율들을 넘는 순간 한 번씩 '펑' (낮은 순서)")]
-        public float[] tierRatios = { 0.75f, 0.95f };
-        [Tooltip("단계를 넘은 뒤 최고 속도의 이 비율만큼 느려져야 다시 '펑'할 수 있다")]
-        public float tierHysteresis = 0.1f;
+        [Header("속도 구간 (m/s)")]
+        [Tooltip("이 속도부터 연출이 시작된다")]
+        public float startSpeed = 26f;
+        [Tooltip("이 속도에서 연출이 가장 세다")]
+        public float fullSpeed = 50f;
+        [Tooltip("이 속도들을 넘는 순간 한 번씩 '펑' (낮은 순서). 마지막이 초음속")]
+        public float[] tierSpeeds = { 38f, 46f };
+        [Tooltip("단계를 넘은 뒤 이만큼 느려져야 다시 '펑'할 수 있다 (m/s)")]
+        public float tierHysteresis = 4f;
+        [Tooltip("드래곤의 제 최고 속도(수평 비행)가 단계 속도에 닿아야 그 단계에 들 수 있다. 급강하·가속만으로는 안 된다")]
+        public bool needOwnTopSpeed = true;
 
         [Header("바람 줄기")]
         public bool windStreaks = true;
@@ -83,23 +87,33 @@ namespace DragonRecipe.CameraRig
             var dragon = _follow ? _follow.target : null;
             bool flying = dragon && dragon.IsFlying && dragon.Model != null;
             float speed = flying ? dragon.Model.Velocity.magnitude : 0f;
-            float top = flying ? Mathf.Max(1f, dragon.Model.Params.maxSpeed) : 1f;
-            float ratio = speed / top;
+            float top = flying ? dragon.Model.Params.maxSpeed : 0f;
             float dt = Time.deltaTime;
 
-            float goal = Mathf.Clamp01(Mathf.InverseLerp(startRatio, fullRatio, ratio));
+            // 제 최고 속도로 낼 수 있는 만큼만 세진다 (새끼는 급강하해도 약한 연출까지만)
+            float felt = needOwnTopSpeed ? Mathf.Min(speed, top) : speed;
+            float goal = Mathf.Clamp01(Mathf.InverseLerp(startSpeed, fullSpeed, felt));
             // 올라갈 때는 빠르게, 내려갈 때는 천천히 풀린다
             float rate = goal > Intensity ? 6f : 2.5f;
             Intensity = Mathf.MoveTowards(Intensity, goal, rate * dt);
             if (!flying) Intensity = 0f;
 
-            UpdateTiers(ratio, flying);
+            UpdateTiers(speed, top, flying);
             UpdateStreaks();
             UpdateShake(dt);
             UpdateContrails(dragon, flying);
         }
 
-        void UpdateTiers(float ratio, bool flying)
+        /// <summary>이 드래곤이 들 수 있는 단계 수 (제 최고 속도 기준)</summary>
+        public int ReachableTiers(float ownTopSpeed)
+        {
+            if (!needOwnTopSpeed) return tierSpeeds.Length;
+            int n = 0;
+            while (n < tierSpeeds.Length && ownTopSpeed >= tierSpeeds[n]) n++;
+            return n;
+        }
+
+        void UpdateTiers(float speed, float ownTopSpeed, bool flying)
         {
             if (!flying)
             {
@@ -107,14 +121,15 @@ namespace DragonRecipe.CameraRig
                 return;
             }
             // 떨어질 때: 단계 속도보다 충분히 느려지면 그 단계를 다시 열어 둔다
-            while (CurrentTier > 0 && ratio < tierRatios[CurrentTier - 1] - tierHysteresis)
+            while (CurrentTier > 0 && speed < tierSpeeds[CurrentTier - 1] - tierHysteresis)
                 CurrentTier--;
             // 올라갈 때: 넘은 단계마다 '펑'
-            while (CurrentTier < tierRatios.Length && ratio >= tierRatios[CurrentTier])
+            int reachable = ReachableTiers(ownTopSpeed);
+            while (CurrentTier < reachable && speed >= tierSpeeds[CurrentTier])
             {
                 CurrentTier++;
                 TierHits++;
-                float strength = (float)CurrentTier / Mathf.Max(1, tierRatios.Length);
+                float strength = (float)CurrentTier / Mathf.Max(1, tierSpeeds.Length);
                 _kick = Mathf.Max(_kick, tierKickShake * Mathf.Lerp(0.6f, 1f, strength));
                 _punch = Mathf.Max(_punch, tierFovPunch * Mathf.Lerp(0.6f, 1f, strength));
                 if (_streaks) _streaks.Emit(Mathf.RoundToInt(tierBurst * Mathf.Lerp(0.6f, 1f, strength)));

@@ -59,7 +59,7 @@ namespace DragonRecipe.Care
             if (wasStarving) xp = Mathf.Max(0f, xp - c.starvationRecovery);
             o.xpGained = xp;
             s.growthXp += xp;
-            s.AddTrait(trait, o.absorbed);
+            if (FoodElements.IsElement(trait)) s.AddTrait(trait, o.absorbed); // 식물은 원소가 없다
 
             var stage = StageForXp(s.growthXp, c);
             if (stage > s.stage)
@@ -92,11 +92,11 @@ namespace DragonRecipe.Care
         /// <summary>가장 많이 먹은 성질. 아무것도 안 먹었으면 false</summary>
         public static bool DominantTrait(DragonState s, out FoodTrait trait, out float share)
         {
-            trait = FoodTrait.Meat;
+            trait = FoodTrait.Earth;
             share = 0f;
             float total = s.TotalTraits;
             if (total <= 0f) return false;
-            foreach (FoodTrait t in Enum.GetValues(typeof(FoodTrait)))
+            foreach (var t in FoodElements.All)
             {
                 float sh = s.GetTrait(t) / total;
                 if (sh > share)
@@ -116,19 +116,50 @@ namespace DragonRecipe.Care
 
         public static DragonForm FormOf(FoodTrait t) => t switch
         {
-            FoodTrait.Meat => DragonForm.Hunter,
-            FoodTrait.Fish => DragonForm.Tide,
+            FoodTrait.Earth => DragonForm.Hunter,
+            FoodTrait.Water => DragonForm.Tide,
             FoodTrait.Fire => DragonForm.Ember,
-            _ => DragonForm.Grove
+            FoodTrait.Wind => DragonForm.Grove,
+            FoodTrait.Light => DragonForm.Radiant,
+            FoodTrait.Dark => DragonForm.Umbra,
+            _ => DragonForm.Prism
         };
+
+        /// <summary>
+        /// 원소로 바뀐 뒤 처음 불러온 저장: 창고와 농장(일반 동물·조합 중인 재료) 먹이의 원소를 먹이 id로 다시 붙인다.
+        /// elementOf가 모르는 id(조합 동물 등)는 그대로 둔다.
+        /// </summary>
+        public static void RetagElements(DragonState s, Func<string, FoodTrait?> elementOf)
+        {
+            if (s == null || elementOf == null) return;
+            if (s.storage != null)
+                foreach (var f in s.storage)
+                    if (f != null && !f.hybrid && elementOf(f.id) is FoodTrait t) f.trait = t;
+            var farm = s.farm;
+            if (farm == null) return;
+            if (farm.animals != null)
+                foreach (var a in farm.animals) Retag(a, elementOf);
+            if (farm.jobs != null)
+                foreach (var j in farm.jobs)
+                {
+                    if (j == null) continue;
+                    Retag(j.inputA, elementOf);
+                    Retag(j.inputB, elementOf);
+                }
+        }
+
+        static void Retag(DragonRecipe.Farm.FarmAnimal a, Func<string, FoodTrait?> elementOf)
+        {
+            if (a != null && !a.hybrid && elementOf(a.id) is FoodTrait t) a.trait = t;
+        }
 
         // ───────────── 먹이 창고 ─────────────
 
         /// <summary>창고에 넣는다. 가득 차 있으면 false (버려짐)</summary>
-        public static bool Store(DragonState s, CareSettings c, string id, float satiety, FoodTrait trait, bool rare)
+        public static bool Store(DragonState s, CareSettings c, string id, float satiety, FoodTrait trait, bool rare, bool hybrid = false)
         {
             if (s.storage.Count >= c.storageCapacity) return false;
-            s.storage.Add(new StoredFood { id = id, satiety = satiety, trait = trait, rare = rare });
+            s.storage.Add(new StoredFood { id = id, satiety = satiety, trait = trait, rare = rare, hybrid = hybrid });
             return true;
         }
 
@@ -206,6 +237,16 @@ namespace DragonRecipe.Care
                 p.maxStamina *= c.starvingStaminaMultiplier;
                 p.flapLift *= c.starvingFlapLiftMultiplier;
             }
+            if (s.injured)
+            {
+                // 다친 몸: 달리기가 느려 도약이 약하고, 날아도 속도가 안 난다
+                p.runTapAccel *= c.injuredRunMultiplier;
+                p.runMaxSpeed *= c.injuredRunMultiplier;
+                p.launchSpeed *= c.injuredSpeedMultiplier;
+                p.launchMaxSpeed *= c.injuredSpeedMultiplier;
+                p.maxSpeed *= c.injuredSpeedMultiplier;
+                p.flapThrust *= c.injuredSpeedMultiplier;
+            }
             return p;
         }
 
@@ -218,8 +259,12 @@ namespace DragonRecipe.Care
             DragonForm.Tide => new DragonStats { strength = 0f, stamina = 50f, health = 10f, attack = 0f },
             // 불: 공격력
             DragonForm.Ember => new DragonStats { strength = 5f, stamina = 0f, health = 0f, attack = 12f },
-            // 식물: 튼튼한 몸
-            DragonForm.Grove => new DragonStats { strength = 5f, stamina = 10f, health = 50f, attack = 0f },
+            // 바람: 지구력과 몸놀림
+            DragonForm.Grove => new DragonStats { strength = 5f, stamina = 35f, health = 20f, attack = 0f },
+            // 빛: 튼튼한 몸
+            DragonForm.Radiant => new DragonStats { strength = 5f, stamina = 15f, health = 45f, attack = 2f },
+            // 어둠: 힘과 공격력
+            DragonForm.Umbra => new DragonStats { strength = 10f, stamina = 5f, health = 5f, attack = 15f },
             // 골고루: 조금씩 다
             DragonForm.Prism => new DragonStats { strength = 6f, stamina = 15f, health = 15f, attack = 4f },
             _ => new DragonStats { strength = 0f, stamina = 0f, health = 0f, attack = 0f },

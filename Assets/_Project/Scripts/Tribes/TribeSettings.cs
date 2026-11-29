@@ -46,11 +46,10 @@ namespace DragonRecipe.Tribes
         [Tooltip("이 값 이상 = 숭배")]
         public float reveredAt = 60f;
 
-        [Header("처음 호감도")]
+        [Header("처음 호감도 (세 종족 모두 0에서 시작)")]
         public float startHuman = 0f;
-        [Tooltip("오크는 처음부터 조금 경계한다")]
-        public float startOrc = -25f;
-        public float startElf = 10f;
+        public float startOrc = 0f;
+        public float startElf = 0f;
 
         [Header("공격받았을 때")]
         [Tooltip("사람·오크가 공격받으면 잃는 호감도")]

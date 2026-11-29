@@ -30,13 +30,17 @@ namespace DragonRecipe.Care
         [Range(0.1f, 1f)] public float starvingStaminaMultiplier = 0.6f;
         [Tooltip("굶주린 채 비행하면 날갯짓 상승력 배율")]
         [Range(0.1f, 1f)] public float starvingFlapLiftMultiplier = 0.8f;
+        [Tooltip("다친 채 비행하면 도움닫기(달리기) 속도 배율")]
+        [Range(0.1f, 1f)] public float injuredRunMultiplier = 0.6f;
+        [Tooltip("다친 채 비행하면 나는 속도 배율 (도약 속도·최고 속도·날갯짓 추진력)")]
+        [Range(0.1f, 1f)] public float injuredSpeedMultiplier = 0.75f;
 
         [Header("먹이 창고")]
         [Tooltip("창고에 둘 수 있는 먹이 수. 넘치면 버려진다")]
         public int storageCapacity = 12;
 
         [Header("성체 모습")]
-        [Tooltip("한 성질이 전체 먹이의 이 비율 이상이면 그 성질의 모습, 아니면 골고루 먹은 모습")]
+        [Tooltip("한 원소가 전체 먹이의 이 비율 이상이면 그 원소의 모습, 아니면 골고루 먹은 모습")]
         [Range(0.26f, 1f)] public float formDominance = 0.4f;
 
         public CareSettings Clone() => (CareSettings)MemberwiseClone();

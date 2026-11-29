@@ -30,8 +30,21 @@ namespace DragonRecipe.Tests
             if (System.IO.File.Exists(_savePath)) System.IO.File.Delete(_savePath);
         }
 
+        /// <summary>seconds 동안 매 프레임 속도를 speed로 맞춘다 (땅에 닿지 않게 계속 띄움)</summary>
+        static IEnumerator Fly(DragonRecipe.Flight.FlightModel model, float speed, float seconds, System.Action each = null)
+        {
+            for (float t = 0f; t < seconds; t += Time.deltaTime)
+            {
+                model.Position += Vector3.up * 2f;
+                model.Speed = speed;
+                model.VerticalSpeed = 0f;
+                each?.Invoke();
+                yield return null;
+            }
+        }
+
         [UnityTest]
-        public IEnumerator FastFlight_AddsStreaksShakeContrails_AndTierPunch()
+        public IEnumerator Hatchling_NeverReachesSpeedTiers_GrownDragonsDo()
         {
             yield return SceneManager.LoadSceneAsync("FlightPrototype");
             yield return null;
@@ -48,34 +61,44 @@ namespace DragonRecipe.Tests
             yield return null;
             var model = session.dragon.Model;
             var cam = follow.GetComponent<Camera>();
+            float sonic = juice.tierSpeeds[juice.tierSpeeds.Length - 1];
 
-            // 느릴 때: 연출 없음
-            for (int i = 0; i < 10; i++)
-            {
-                model.Position += Vector3.up * 5f;
-                model.Speed = model.Params.maxSpeed * 0.3f;
-                model.VerticalSpeed = 0f;
-                yield return null;
-            }
-            Assert.AreEqual(0f, juice.Intensity, 0.01f, "느린데 속도 연출이 나옴");
+            // ── 새끼 드래곤: 제 최고 속도가 느려서 어떤 속도 단계에도 못 든다 ──
+            Assert.Less(model.Params.maxSpeed, juice.tierSpeeds[0], "새끼 드래곤 최고 속도가 첫 속도 단계보다 느려야 함");
+            Assert.AreEqual(0, juice.ReachableTiers(model.Params.maxSpeed));
+
+            yield return Fly(model, model.Params.maxSpeed, 1f);
+            Assert.AreEqual(0, juice.CurrentTier, "새끼 드래곤이 최고 속도에서 속도 단계에 듦");
+
+            // 급강하·연속 사냥 가속으로 초음속 속도를 넘겨도 마찬가지
+            yield return Fly(model, sonic + 15f, 1f);
+            Assert.AreEqual(0, juice.CurrentTier, "새끼 드래곤이 초음속 연출에 듦");
+            Assert.AreEqual(0, juice.TierHits, "새끼 드래곤에게 '펑'이 터짐");
+            Assert.Less(juice.Intensity, 0.3f, "새끼 드래곤의 속도 연출이 너무 셈");
+            Assert.IsFalse(juice.LeftContrail && juice.LeftContrail.emitting, "새끼 드래곤에게 비행운이 나옴");
+
+            // ── 청소년급(최고 속도 40): 첫 단계까지만 ──
+            model.Params.maxSpeed = 40f;
+            yield return Fly(model, sonic + 15f, 1f);
+            Assert.AreEqual(1, juice.CurrentTier, "청소년은 첫 속도 단계까지만");
+            Assert.AreEqual(1, juice.TierHits);
+            yield return Fly(model, 8f, 1.5f);
             Assert.AreEqual(0, juice.CurrentTier);
             float slowFov = cam.fieldOfView;
 
-            // 최고 속도로: 단계마다 '펑', 줄기·떨림·비행운
+            // ── 성체급(최고 속도 50): 초음속까지. 단계마다 '펑', 줄기·떨림·비행운 ──
+            model.Params.maxSpeed = 50f;
+            Assert.AreEqual(juice.tierSpeeds.Length, juice.ReachableTiers(50f), "성체는 초음속까지 들 수 있어야 함");
             int hitsBefore = juice.TierHits;
             float maxPunch = 0f, maxShake = 0f;
-            for (float t = 0f; t < 1.2f; t += Time.deltaTime)
+            yield return Fly(model, 50f, 1.2f, () =>
             {
-                model.Position += Vector3.up * 2f; // 땅에 닿지 않게
-                model.Speed = model.Params.maxSpeed;
-                model.VerticalSpeed = 0f;
                 maxPunch = Mathf.Max(maxPunch, follow.ExtraFov);
                 maxShake = Mathf.Max(maxShake, follow.ShakeOffset.magnitude);
-                yield return null;
-            }
+            });
             Assert.Greater(juice.Intensity, 0.9f, "최고 속도인데 연출이 약함");
-            Assert.AreEqual(juice.tierRatios.Length, juice.CurrentTier, "모든 속도 단계를 넘어야 함");
-            Assert.AreEqual(hitsBefore + juice.tierRatios.Length, juice.TierHits, "단계마다 한 번씩만 '펑'");
+            Assert.AreEqual(juice.tierSpeeds.Length, juice.CurrentTier, "성체가 초음속에 들지 못함");
+            Assert.AreEqual(hitsBefore + juice.tierSpeeds.Length, juice.TierHits, "단계마다 한 번씩만 '펑'");
             Assert.Greater(maxPunch, 1f, "단계를 넘는 순간 시야각 펀치가 없음");
             Assert.Greater(maxShake, 0.01f, "빠른데 카메라가 떨리지 않음");
             Assert.Greater(juice.Streaks.emission.rateOverTime.constant, 10f, "빠른데 바람 줄기가 적음");
@@ -86,22 +109,11 @@ namespace DragonRecipe.Tests
 
             // 같은 속도를 유지하면 다시 '펑'하지 않는다
             int hits = juice.TierHits;
-            for (int i = 0; i < 10; i++)
-            {
-                model.Position += Vector3.up * 2f;
-                model.Speed = model.Params.maxSpeed;
-                yield return null;
-            }
+            yield return Fly(model, 50f, 0.3f);
             Assert.AreEqual(hits, juice.TierHits);
 
             // 느려지면 풀리고, 단계도 다시 열린다
-            for (float t = 0f; t < 1.5f; t += Time.deltaTime)
-            {
-                model.Position += Vector3.up * 2f;
-                model.Speed = model.Params.maxSpeed * 0.3f;
-                model.VerticalSpeed = 0f;
-                yield return null;
-            }
+            yield return Fly(model, 8f, 1.5f);
             Assert.Less(juice.Intensity, 0.05f, "느려졌는데 연출이 남아 있음");
             Assert.AreEqual(0, juice.CurrentTier);
             Assert.IsFalse(juice.LeftContrail.emitting, "느려졌는데 비행운이 계속 나옴");

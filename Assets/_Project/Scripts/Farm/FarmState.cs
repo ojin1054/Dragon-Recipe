@@ -11,7 +11,7 @@ namespace DragonRecipe.Farm
     {
         [Header("우리")]
         [Tooltip("처음 키울 수 있는 동물 수")]
-        [Min(1)] public int basePenCapacity = 4;
+        [Min(1)] public int basePenCapacity = 2;
         [Tooltip("상점에서 사는 우리 확장. 순서대로 산다")]
         public List<PenUpgrade> penUpgrades = new List<PenUpgrade>
         {
@@ -110,6 +110,8 @@ namespace DragonRecipe.Farm
         public List<CombineJob> jobs = new List<CombineJob>();
         public List<ActiveBuff> buffs = new List<ActiveBuff>();
         public List<RecipeRecord> recipes = new List<RecipeRecord>();
+        /// <summary>만들어 둔 치료약 수 (개수 제한 없음, 우리 칸을 차지하지 않음)</summary>
+        public int potions;
 
         public RecipeRecord Record(string recipeId)
         {

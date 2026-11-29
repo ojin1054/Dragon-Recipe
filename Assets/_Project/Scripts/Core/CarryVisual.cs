@@ -112,7 +112,11 @@ namespace DragonRecipe.Core
             {
                 if (!c.Carried || !c.food) continue;
                 var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                DestroyImmediate(go.GetComponent<Collider>()); // 드래곤 SphereCast / 낚아채기에 걸리지 않게
+                // 드래곤 SphereCast / 낚아채기에 걸리지 않게. 낚아채기(트리거 콜백) 중에 불리므로
+                // DestroyImmediate는 쓸 수 없다 → 바로 끄고 프레임 끝에 지운다
+                var col = go.GetComponent<Collider>();
+                col.enabled = false;
+                Destroy(col);
                 go.name = c.food.id;
                 go.transform.SetParent(_root, false);
                 var size = c.food.bodySize * scale * (c.rare ? Food.Prey.RareScale : 1f);

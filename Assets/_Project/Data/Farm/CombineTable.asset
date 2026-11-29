@@ -157,6 +157,18 @@ MonoBehaviour:
     result: {fileID: 11400000, guid: 5d162ad8e7e5c6b44b2f7f0aed47a87a, type: 2}
     successChance: 0.45
     durationMinutes: 90
+  - id: mushroom_rabbit
+    a:
+      kind: 1
+      trait: 0
+      animalId: mushroom
+    b:
+      kind: 1
+      trait: 0
+      animalId: rabbit
+    result: {fileID: 11400000, guid: b647c2fd8fa24e899d5890db5aaad333, type: 2}
+    successChance: 1
+    durationMinutes: 3
   rareBonus: 0.1
   pityPerFail: 0.1
   maxSuccessChance: 0.95

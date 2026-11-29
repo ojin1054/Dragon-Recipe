@@ -12,11 +12,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0aab56ee24598744da4a962e0513aa3c, type: 3}
   m_Name: Food_deer
   m_EditorClassIdentifier: DragonRecipe.Runtime::DragonRecipe.Food.FoodData
-  schema: 2
+  schema: 3
   id: deer
   displayName: "\uC0AC\uC2B4"
   satiety: 16
-  trait: 0
+  trait: 3
   icon: {fileID: 21300000, guid: 7b47da822764481095e5994837ee8abf, type: 3}
   color: {r: 0.66, g: 0.44, b: 0.26, a: 1}
   bodySize: {x: 0.6, y: 1, z: 1.4}

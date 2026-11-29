@@ -63,7 +63,7 @@ namespace DragonRecipe.Tests
         {
             var c = Settings();
             var s = DragonState.CreateNew(c, T0); // 50
-            var o = CareLogic.Feed(s, c, 70f, FoodTrait.Meat);
+            var o = CareLogic.Feed(s, c, 70f, FoodTrait.Earth);
             Assert.AreEqual(100f, s.hunger, 0.01f);
             Assert.AreEqual(50f, o.absorbed, 0.01f);
             Assert.AreEqual(20f, o.wasted, 0.01f);
@@ -75,12 +75,12 @@ namespace DragonRecipe.Tests
         {
             var c = Settings();
             var s = DragonState.CreateNew(c, T0);
-            CareLogic.Feed(s, c, 10f, FoodTrait.Fish);
-            CareLogic.Feed(s, c, 5f, FoodTrait.Fish);
+            CareLogic.Feed(s, c, 10f, FoodTrait.Water);
+            CareLogic.Feed(s, c, 5f, FoodTrait.Water);
             CareLogic.Feed(s, c, 8f, FoodTrait.Fire);
-            Assert.AreEqual(15f, s.GetTrait(FoodTrait.Fish), 0.01f);
+            Assert.AreEqual(15f, s.GetTrait(FoodTrait.Water), 0.01f);
             Assert.AreEqual(8f, s.GetTrait(FoodTrait.Fire), 0.01f);
-            Assert.AreEqual(0f, s.GetTrait(FoodTrait.Plant));
+            Assert.AreEqual(0f, s.GetTrait(FoodTrait.Wind));
         }
 
         [Test]
@@ -89,7 +89,7 @@ namespace DragonRecipe.Tests
             var c = Settings();
             var s = DragonState.CreateNew(c, T0);
             s.hunger = 0f;
-            var o = CareLogic.Feed(s, c, 30f, FoodTrait.Meat);
+            var o = CareLogic.Feed(s, c, 30f, FoodTrait.Earth);
             Assert.AreEqual(30f, s.hunger, 0.01f);
             Assert.AreEqual(10f, o.xpGained, 0.01f);
         }
@@ -101,13 +101,13 @@ namespace DragonRecipe.Tests
             var s = DragonState.CreateNew(c, T0);
             s.growthXp = 140f;
             s.hunger = 0.5f; // 굶주림 아님
-            var o = CareLogic.Feed(s, c, 20f, FoodTrait.Meat);
+            var o = CareLogic.Feed(s, c, 20f, FoodTrait.Earth);
             Assert.IsTrue(o.stageChanged);
             Assert.AreEqual(GrowthStage.Juvenile, s.stage);
 
             s.growthXp = 449f;
             s.hunger = 50f;
-            CareLogic.Feed(s, c, 5f, FoodTrait.Meat);
+            CareLogic.Feed(s, c, 5f, FoodTrait.Earth);
             Assert.AreEqual(GrowthStage.Adult, s.stage);
         }
 
@@ -139,6 +139,29 @@ namespace DragonRecipe.Tests
             Assert.AreEqual(stamina * 0.6f, weak.maxStamina, 0.01f);
             Assert.AreEqual(lift * 0.8f, weak.flapLift, 0.01f);
             Assert.AreEqual(stamina, original.maxStamina, "원본 에셋 값이 바뀌면 안 됨");
+        }
+
+        [Test]
+        public void Injured_RunsAndFliesSlower()
+        {
+            var c = Settings();
+            var s = DragonState.CreateNew(c, T0);
+            var original = new FlightParams();
+
+            var healthy = CareLogic.FlightParamsFor(original, s, c);
+            Assert.AreEqual(original.runMaxSpeed, healthy.runMaxSpeed, 0.001f);
+            Assert.AreEqual(original.maxSpeed, healthy.maxSpeed, 0.001f);
+
+            s.injured = true;
+            var hurt = CareLogic.FlightParamsFor(original, s, c);
+            Assert.AreEqual(original.runMaxSpeed * c.injuredRunMultiplier, hurt.runMaxSpeed, 0.001f, "다치면 달리기가 느려져야 함");
+            Assert.AreEqual(original.runTapAccel * c.injuredRunMultiplier, hurt.runTapAccel, 0.001f);
+            Assert.AreEqual(original.maxSpeed * c.injuredSpeedMultiplier, hurt.maxSpeed, 0.001f, "다치면 나는 속도가 줄어야 함");
+            Assert.AreEqual(original.launchMaxSpeed * c.injuredSpeedMultiplier, hurt.launchMaxSpeed, 0.001f);
+            Assert.Less(hurt.flapThrust, original.flapThrust);
+            Assert.Less(c.injuredRunMultiplier, 1f);
+            Assert.Less(c.injuredSpeedMultiplier, 1f);
+            Assert.AreEqual(new FlightParams().maxSpeed, original.maxSpeed, "원본 값이 바뀌면 안 됨");
         }
 
         [Test]

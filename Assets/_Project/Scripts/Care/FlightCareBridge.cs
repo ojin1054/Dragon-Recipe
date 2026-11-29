@@ -50,6 +50,8 @@ namespace DragonRecipe.Care
             dragon.SetStage(data, DragonCare.CurrentFlightParams(), CareStats.Current());
             // 자랄수록 동물이 드래곤을 늦게 알아챈다
             if (session && session.spawner) session.spawner.awarenessScale = data.preyAwarenessScale * DragonCare.Upgrades.preyAwareness;
+            // 드래곤 피어: 동물·유닛이 겁에 질려 느려진다
+            DragonFear.SpeedScale = Mathf.Clamp(DragonCare.Upgrades.fearSpeed, 0.2f, 1f);
         }
 
         void OnFlightEnded(FlightResult result) => DragonCare.ApplyFlightResult(result);

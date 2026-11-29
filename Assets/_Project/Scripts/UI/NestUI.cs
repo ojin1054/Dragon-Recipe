@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace DragonRecipe.UI
 {
     /// <summary>
-    /// 둥지 화면: 허기·성장 표시, 상태 안내, 지난 비행 결과, 비행 나가기.
+    /// 둥지 화면: 허기·성장 표시, 능력치, 지난 비행 결과, 비행 나가기. (기분은 드래곤 머리 위 말풍선: NestMoodBubble)
     /// </summary>
     public class NestUI : MonoBehaviour
     {
@@ -18,7 +18,7 @@ namespace DragonRecipe.UI
         public Text hungerLabel;
         public Image growthFill;
         public Text growthLabel;
-        [Tooltip("드래곤 기분·상태를 아이콘으로")]
+        [Tooltip("예전 기분 아이콘 칸. 기분은 이제 드래곤 머리 위 말풍선(NestMoodBubble)에 나오고, 이 칸 자리에는 능력치가 온다")]
         public IconFlow statusIcons;
         [Tooltip("지난 비행 결과를 아이콘으로")]
         public IconFlow reportIcons;
@@ -42,8 +42,6 @@ namespace DragonRecipe.UI
         float _resetConfirmUntil;
         float _eggConfirmUntil;
         GrowthStage _shownStage;
-        float _celebrateUntil;
-        string _statusKey;
         FlightCareReport _shownReport;
         int _shownFlights = -1;
         string _statsKey;
@@ -58,6 +56,33 @@ namespace DragonRecipe.UI
             if (debugRoot) debugRoot.SetActive(Application.isEditor || Debug.isDebugBuild);
             if (DragonCare.IsLoaded) _shownStage = DragonCare.State.stage;
             if (!statsIcons && statusIcons) statsIcons = BuildStatsFlow();
+            MoveStatsIntoStatusSlot();
+        }
+
+        /// <summary>
+        /// 기분은 말풍선(배고픔)과 드래곤 몸의 상처(부상)로 보여 주므로, 패널의 기분 칸을 감추고 능력치 줄을 그 자리로 올린다.
+        /// 남는 높이만큼 패널도 줄인다.
+        /// </summary>
+        void MoveStatsIntoStatusSlot()
+        {
+            if (!statusIcons) return;
+            var slot = (RectTransform)statusIcons.transform;
+            statusIcons.Clear();
+            statusIcons.gameObject.SetActive(false);
+            if (!statsIcons) return;
+            var stats = (RectTransform)statsIcons.transform;
+            if (stats.parent != slot.parent) return;
+            stats.pivot = new Vector2(slot.pivot.x, 1f);
+            stats.anchoredPosition = slot.anchoredPosition + new Vector2(0f, slot.sizeDelta.y * (1f - slot.pivot.y));
+            float freed = slot.sizeDelta.y - stats.sizeDelta.y - 14f;
+            var panel = slot.parent as RectTransform;
+            if (panel && panel.GetComponent<Image>() && freed > 0f && panel.anchorMin.y == panel.anchorMax.y)
+            {
+                // 위쪽 가장자리는 그대로 두고 아래를 줄인다
+                float top = panel.anchoredPosition.y + panel.sizeDelta.y * (1f - panel.pivot.y);
+                panel.sizeDelta -= new Vector2(0f, freed);
+                panel.anchoredPosition = new Vector2(panel.anchoredPosition.x, top - panel.sizeDelta.y * (1f - panel.pivot.y));
+            }
         }
 
         IconFlow BuildStatsFlow()
@@ -102,7 +127,6 @@ namespace DragonRecipe.UI
                 if (DragonCare.HatchNewEgg())
                 {
                     _shownStage = DragonCare.State.stage;
-                    _celebrateUntil = Time.time + 4f;
                 }
                 return;
             }
@@ -131,7 +155,6 @@ namespace DragonRecipe.UI
             if (s.stage != _shownStage)
             {
                 _shownStage = s.stage;
-                _celebrateUntil = Time.time + 4f;
             }
 
             if (titleText) titleText.text = $"{s.dragonName} · {CareLogic.StageName(s.stage)}";
@@ -161,7 +184,6 @@ namespace DragonRecipe.UI
                 };
             }
 
-            RefreshStatusIcons(s, c);
             RefreshStatsIcons();
             UpdateEggButton(s);
             RefreshReportIcons(s);
@@ -171,16 +193,6 @@ namespace DragonRecipe.UI
         }
 
         // 아이콘은 GameObject를 만들기 때문에, 내용이 바뀔 때만 다시 그린다
-        void RefreshStatusIcons(DragonState s, CareSettings c)
-        {
-            if (!statusIcons || !icons) return;
-            bool celebrating = Time.time < _celebrateUntil;
-            string key = $"{CareIcons.MoodOf(s, c)}|{s.injured}|{celebrating}";
-            if (key == _statusKey) return;
-            _statusKey = key;
-            CareIcons.Status(statusIcons, icons, s, c, celebrating);
-        }
-
         /// <summary>힘 · 스태미나 · 체력 · 공격력 (굶주림·버프 반영)</summary>
         void RefreshStatsIcons()
         {

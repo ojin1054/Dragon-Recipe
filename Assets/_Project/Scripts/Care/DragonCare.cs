@@ -94,12 +94,22 @@ namespace DragonRecipe.Care
             s.tribes ??= TribeLogic.CreateNew(Config.tribes ?? new TribeSettings());
             TribeLogic.Ensure(s.tribes, Config.tribes ?? new TribeSettings());
             if (s.generation <= 0) s.generation = 1;
+            if (s.version < 4) CareLogic.RetagElements(s, ElementOf);
             if (s.stage == GrowthStage.Adult && s.form == DragonForm.None)
             {
                 s.form = CareLogic.FormFor(s, Config.care);
                 if (!s.codexForms.Contains(s.form)) s.codexForms.Add(s.form);
             }
             s.version = DragonState.CurrentVersion;
+        }
+
+        /// <summary>먹이 id의 원소 (모르는 id면 null)</summary>
+        static FoodTrait? ElementOf(string id)
+        {
+            if (Config == null || Config.foods == null) return null;
+            foreach (var f in Config.foods)
+                if (f && f.id == id) return f.trait;
+            return null;
         }
 
         /// <summary>흐른 시간만큼 허기 반영 (매 프레임 불러도 됨)</summary>
@@ -133,6 +143,7 @@ namespace DragonRecipe.Care
             Tick();
             var p = CareLogic.FlightParamsFor(data.FlightWithStats(CareStats.Base()), State, Config.care); // 능력치(힘·스태미나·체력) → 굶주림 → 버프
             p = FarmBuffs.Apply(p, State.farm.buffs);
+            p = FarmBuffs.Apply(p, new[] { PenLessons.Buff(State.farm, Config.combineTable) }); // 우리 동물을 지켜보며 배운 것
             p = FarmBuffs.Apply(p, new[] { Upgrades.AsBuff() }); // 배운 업그레이드
             return FarmBuffs.Apply(p, TribeLogic.Blessings(State.tribes, TribeSettings));
         }
@@ -207,6 +218,24 @@ namespace DragonRecipe.Care
         {
             if (!IsLoaded) return false;
             Tick();
+            // 바구니의 조합 동물: 우리 동물처럼 먹인다 (성질 비율대로 + 버프)
+            if (index >= 0 && index < State.storage.Count && State.storage[index].hybrid)
+            {
+                if (!FarmReady || !Config.combineTable) return false;
+                var a = StorageAnimal(index);
+                State.farm.animals.Add(a);
+                if (!FarmLogic.Feed(State.farm, Config.farm, Config.combineTable, State, Config.care, a.uid, out var ho))
+                {
+                    State.farm.animals.Remove(a);
+                    return false;
+                }
+                State.storage.RemoveAt(index);
+                Save();
+                FarmChanged?.Invoke();
+                Fed?.Invoke(ho.feed);
+                if (ho.feed.stageChanged) StageChanged?.Invoke(ho.feed.newStage);
+                return true;
+            }
             if (!CareLogic.FeedFromStorage(State, Config.care, index, out var o)) return false;
             Save();
             Fed?.Invoke(o);
@@ -229,7 +258,9 @@ namespace DragonRecipe.Care
         {
             if (!FarmReady || index < 0 || index >= State.storage.Count) return false;
             var f = State.storage[index];
-            if (FarmLogic.AddAnimal(State.farm, Config.farm, f.id, f.trait, f.satiety, f.rare) == null) return false;
+            var moved = FarmLogic.AddAnimal(State.farm, Config.farm, f.id, f.trait, f.satiety, f.rare);
+            if (moved == null) return false;
+            moved.hybrid = f.hybrid;
             State.storage.RemoveAt(index);
             Save();
             FarmChanged?.Invoke();
@@ -265,11 +296,52 @@ namespace DragonRecipe.Care
             return true;
         }
 
+        /// <summary>바구니(창고) 먹이 하나를 조합 재료로 쓸 동물로. 우리에는 넣지 않는다</summary>
+        public static FarmAnimal StorageAnimal(int index)
+        {
+            if (!IsLoaded || index < 0 || index >= State.storage.Count) return null;
+            var f = State.storage[index];
+            return FarmLogic.FromStorage(f.id, f.trait, f.satiety, f.rare, f.hybrid);
+        }
+
+        /// <summary>
+        /// 우리 동물(uid)이나 바구니 먹이(창고 index)를 섞어 조합을 시작한다. uid가 null이면 index를 쓴다.
+        /// 바구니 먹이는 우리를 거치지 않고 바로 조합 칸으로 들어간다 (우리가 가득 차도 된다)
+        /// </summary>
+        public static bool StartCombine(string uidA, int storageA, string uidB, int storageB)
+        {
+            if (!FarmReady || !Config.combineTable) return false;
+            if (uidA == null && uidB == null && storageA == storageB) return false;
+            var a = uidA != null ? FarmLogic.Find(State.farm, uidA) : StorageAnimal(storageA);
+            var b = uidB != null ? FarmLogic.Find(State.farm, uidB) : StorageAnimal(storageB);
+            if (FarmLogic.StartCombine(State.farm, Config.farm, Config.combineTable, a, b, Clock()) == null) return false;
+            // 창고에서 뺀다 (뒤쪽 index부터 빼야 앞쪽 index가 안 밀린다)
+            var used = new List<int>();
+            if (uidA == null) used.Add(storageA);
+            if (uidB == null) used.Add(storageB);
+            used.Sort();
+            for (int i = used.Count - 1; i >= 0; i--) State.storage.RemoveAt(used[i]);
+            Save();
+            FarmChanged?.Invoke();
+            return true;
+        }
+
+        /// <summary>만들어 둔 치료약으로 부상을 고친다</summary>
+        public static bool UsePotion()
+        {
+            if (!FarmReady || !FarmLogic.UsePotion(State.farm, State)) return false;
+            Save();
+            FarmChanged?.Invoke();
+            return true;
+        }
+
         /// <summary>끝난 조합을 거둔다 (둥지에서 주기적으로 부름)</summary>
         public static List<CombineResult> CollectCombines()
         {
             if (!FarmReady || !Config.combineTable || State.farm.jobs.Count == 0) return null;
-            var results = FarmLogic.CollectReady(State.farm, Config.farm, Config.combineTable, Clock());
+            // 결과는 바구니로 (꽉 찼으면 우리로)
+            var results = FarmLogic.CollectReady(State.farm, Config.farm, Config.combineTable, Clock(),
+                a => CareLogic.Store(State, Config.care, a.id, a.satiety, a.trait, a.rare, a.hybrid));
             if (results.Count == 0) return results;
             Save();
             FarmChanged?.Invoke();
@@ -535,7 +607,7 @@ namespace DragonRecipe.Care
             if (stage == GrowthStage.Adult && form == DragonForm.Prism)
             {
                 // 골고루 먹은 드래곤
-                foreach (FoodTrait t in Enum.GetValues(typeof(FoodTrait))) State.AddTrait(t, 25f);
+                foreach (var t in FoodElements.All) State.AddTrait(t, 25f);
             }
             else if (stage != GrowthStage.Hatchling) // 새끼는 아직 아무것도 안 먹은 상태
             {
@@ -552,10 +624,12 @@ namespace DragonRecipe.Care
 
         static FoodTrait FormTrait(DragonForm form, FoodTrait fallback) => form switch
         {
-            DragonForm.Hunter => FoodTrait.Meat,
-            DragonForm.Tide => FoodTrait.Fish,
+            DragonForm.Hunter => FoodTrait.Earth,
+            DragonForm.Tide => FoodTrait.Water,
             DragonForm.Ember => FoodTrait.Fire,
-            DragonForm.Grove => FoodTrait.Plant,
+            DragonForm.Grove => FoodTrait.Wind,
+            DragonForm.Radiant => FoodTrait.Light,
+            DragonForm.Umbra => FoodTrait.Dark,
             _ => fallback
         };
 

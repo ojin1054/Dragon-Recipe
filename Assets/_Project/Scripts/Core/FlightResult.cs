@@ -18,9 +18,8 @@ namespace DragonRecipe.Core
     public struct CaughtFood
     {
         public FoodData food;
-        /// <summary>아슬아슬 / 연속 사냥 / 희귀 보너스가 적용된 포만도</summary>
+        /// <summary>희귀 · 익힘 보너스가 적용된 포만도</summary>
         public float satiety;
-        public bool nearMiss;
         /// <summary>희귀 개체 (황금빛)</summary>
         public bool rare;
         /// <summary>몇 번째 연속 사냥이었는지 (1 = 단독)</summary>
@@ -43,7 +42,6 @@ namespace DragonRecipe.Core
         public float airtime;
         public FlightEndReason reason;
         public List<CaughtFood> caught = new List<CaughtFood>();
-        public int nearMissCount;
         public int perfectFlapCount;
         public float maxSpeed;
         /// <summary>가장 길게 이어 간 연속 사냥</summary>
@@ -106,7 +104,7 @@ namespace DragonRecipe.Core
         public float strugglePitch = 5f;
         [UnityEngine.Tooltip("버둥거릴 때마다 줄어드는 스태미나")]
         public float struggleStamina = 3f;
-        [UnityEngine.Tooltip("아슬아슬하지 않게(느리게/높게) 잡으면 걷어차여 받는 피해")]
+        [UnityEngine.Tooltip("버둥거리는 동물을 제압하지 못하고 잡으면 걷어차여 받는 피해")]
         public float kickDamage = 12f;
 
         [UnityEngine.Header("희귀 개체")]

@@ -322,8 +322,8 @@ namespace DragonRecipe.Tribes
 
             if (!war.Active)
             {
-                // 방금 끝난 전쟁 결과: 이긴 쪽 얼굴이 크게, 진 쪽은 어둡게
-                if (r != null && r.warEnded)
+                // 방금 끝난 전쟁 결과: 이긴 쪽 얼굴이 크게, 진 쪽은 어둡게 (참전한 전쟁만)
+                if (r != null && r.warEnded && r.warJoined)
                 {
                     var bg = Img(_war, "Bg", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, PanelBg);
                     bg.raycastTarget = false;
@@ -335,6 +335,9 @@ namespace DragonRecipe.Tribes
                 }
                 return;
             }
+
+            // 드래곤과 상관없는 전쟁 (요청도 없고 참전도 안 함 · 거절함)은 둥지에 보이지 않는다
+            if (war.status != WarStatus.Requested && war.status != WarStatus.Joined) return;
 
             var panel = Img(_war, "Bg", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.25f, 0.06f, 0.06f, 0.8f));
             panel.raycastTarget = false;
@@ -363,10 +366,6 @@ namespace DragonRecipe.Tribes
                     fill.type = Image.Type.Filled;
                     fill.fillMethod = Image.FillMethod.Horizontal;
                     fill.fillAmount = TribeLogic.WinChance(war, s);
-                    break;
-                case WarStatus.Declined:
-                case WarStatus.Bystander:
-                    a.color = b.color = new Color(0.8f, 0.8f, 0.8f);
                     break;
             }
         }

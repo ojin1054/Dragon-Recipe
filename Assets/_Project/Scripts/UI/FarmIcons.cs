@@ -22,8 +22,31 @@ namespace DragonRecipe.UI
             BuffStat.Agility => set.target,
             BuffStat.CarryStrength => set.claw,
             BuffStat.MaxHealth => set.heart ? set.heart : set.bandage,
+            BuffStat.StaminaCost => set.stamina ? set.stamina : set.potion,
             _ => set.bandage
         };
+
+        public static string BuffName(BuffStat stat) => stat switch
+        {
+            BuffStat.MaxStamina => "최대 스태미나",
+            BuffStat.StaminaRegen => "스태미나 회복",
+            BuffStat.FlapLift => "날갯짓 상승력",
+            BuffStat.Speed => "속도",
+            BuffStat.Glide => "활공",
+            BuffStat.Agility => "선회",
+            BuffStat.CarryStrength => "드는 힘",
+            BuffStat.MaxHealth => "최대 체력",
+            BuffStat.DamageTaken => "받는 피해",
+            BuffStat.StaminaCost => "날갯짓 소모",
+            _ => stat.ToString()
+        };
+
+        /// <summary>"속도 +5%" / "받는 피해 -8%"</summary>
+        public static string BuffText(BuffEffect e)
+        {
+            float pct = (e.multiplier - 1f) * 100f;
+            return $"{BuffName(e.stat)} {(pct >= 0f ? "+" : "")}{pct:0.#}%";
+        }
 
         /// <summary>버프 하나: 효과 아이콘들 + 남은 비행 횟수 점</summary>
         public static IconFlow.Row Buff(IconFlow.Row row, UIIconSet set, ActiveBuff b, float scale = 1f)

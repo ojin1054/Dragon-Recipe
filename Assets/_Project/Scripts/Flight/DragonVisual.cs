@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace DragonRecipe.Flight
 {
-    /// <summary>프리미티브 드래곤의 날개 애니메이션 (날갯짓 / 활공 / 접기).</summary>
+    /// <summary>프리미티브 드래곤의 날개 애니메이션 (날갯짓 / 활공 / 접기 / 헤엄).</summary>
     public class DragonVisual : MonoBehaviour
     {
         public DragonFlightController controller;
@@ -19,12 +19,24 @@ namespace DragonRecipe.Flight
         public float flapDownAngle = -40f;
         public float flapDuration = 0.35f;
 
+        [Header("헤엄")]
+        [Tooltip("물속에서 몸통을 좌우로 굽히는 폭 (deg)")]
+        public float swimBodyWag = 12f;
+        [Tooltip("물속에서 꼬리를 좌우로 흔드는 폭 (deg)")]
+        public float swimTailWag = 40f;
+        [Tooltip("물에 뛰어드는 순간 날개를 바짝 접고 있는 시간 (초)")]
+        public float plungeTime = 0.45f;
+
         float _flapT = 1f;
         float _flapStrength = 1f;
         float _current;
         Vector3 _bodyBase;
         float _crouch;
         float _chew;
+        float _swim;      // 0 = 공중, 1 = 물속 (자세가 부드럽게 바뀜)
+        float _swimPhase;
+        float _plunge;    // 뛰어든 뒤 남은 시간
+        float _kick;      // 물속 날갯짓 = 꼬리를 세게 한 번 차기 (1 → 0)
 
         void Awake()
         {
@@ -37,6 +49,7 @@ namespace DragonRecipe.Flight
             if (!controller) return;
             controller.Flapped += OnFlapped;
             controller.Launched += OnLaunched;
+            controller.Splashed += OnSplashed;
         }
 
         void OnDisable()
@@ -44,6 +57,19 @@ namespace DragonRecipe.Flight
             if (!controller) return;
             controller.Flapped -= OnFlapped;
             controller.Launched -= OnLaunched;
+            controller.Splashed -= OnSplashed;
+        }
+
+        void OnSplashed(Vector3 at, bool entering, float strength)
+        {
+            if (entering)
+            {
+                _plunge = plungeTime; // 날개를 접고 쏙 들어간다
+                return;
+            }
+            // 물 밖으로 나오며 날개를 크게 한 번 털어 낸다
+            _flapT = 0f;
+            _flapStrength = 1.3f;
         }
 
         void OnLaunched(LaunchPlan plan)
@@ -57,6 +83,12 @@ namespace DragonRecipe.Flight
 
         void OnFlapped(FlapOutcome outcome)
         {
+            if (controller && controller.IsUnderwater)
+            {
+                // 물속: 날개는 접은 채, 몸과 꼬리를 크게 휘둘러 차고 나간다
+                if (outcome != FlapOutcome.Failed) _kick = 1f;
+                return;
+            }
             if (outcome == FlapOutcome.Failed)
             {
                 _flapT = 0f;
@@ -71,6 +103,12 @@ namespace DragonRecipe.Flight
         {
             float target;
             bool flying = controller && controller.IsFlying;
+            bool swimming = flying && controller.IsUnderwater;
+            _swim = Mathf.MoveTowards(_swim, swimming ? 1f : 0f, 4f * Time.deltaTime);
+            _plunge = swimming ? Mathf.Max(0f, _plunge - Time.deltaTime) : 0f;
+            _kick = Mathf.Max(0f, _kick - Time.deltaTime * 1.8f);
+            if (swimming && controller.Model != null)
+                _swimPhase += Time.deltaTime * (Mathf.Lerp(5f, 9f, Mathf.Clamp01(controller.Model.Speed / (WaterRules.SwimSpeed * 1.5f))) + _kick * 8f);
             var run = !flying && controller ? controller.RunUp : null;
             var p = controller ? controller.Model?.Params : null;
             float bob = 0f;
@@ -95,9 +133,19 @@ namespace DragonRecipe.Flight
             {
                 target = foldedAngle;
             }
+            else if (_plunge > 0f)
+            {
+                target = foldedAngle + 10f; // 뛰어드는 중: 날개를 등 뒤로 바짝
+            }
+            else if (swimming)
+            {
+                // 헤엄: 날개를 몸에 바짝 붙이고 물고기처럼 몸과 꼬리로 나아간다
+                target = foldedAngle + Mathf.Sin(_swimPhase * 2f) * 3f;
+            }
             else if (_flapT < 1f)
             {
-                _flapT += Time.deltaTime / flapDuration;
+                // 물속 날갯짓은 물을 크게 한 번 젓는 것이라 더 느리고 묵직하다
+                _flapT += Time.deltaTime / (flapDuration * (swimming ? 1.7f : 1f));
                 float s = Mathf.Sin(Mathf.Clamp01(_flapT) * Mathf.PI * 2f); // 위 → 아래 → 원위치
                 float amp = s >= 0 ? flapUpAngle - glideAngle : glideAngle - flapDownAngle;
                 target = glideAngle + s * amp * _flapStrength;
@@ -122,12 +170,22 @@ namespace DragonRecipe.Flight
             if (body && controller)
             {
                 body.localPosition = _bodyBase + Vector3.up * (bob - 0.35f * _crouch);
+                // 헤엄: 몸을 물결치듯 좌우·위아래로 굽힌다
+                // 물고기처럼: 몸통이 먼저 휘고 꼬리가 뒤따라 휘는 물결 (차고 나갈 때 더 크게)
+                float wag = swimBodyWag * (1f + _kick) * _swim;
+                var swimPose = Quaternion.Euler(Mathf.Sin(_swimPhase * 2f) * 2f * _swim, Mathf.Sin(_swimPhase) * wag, Mathf.Sin(_swimPhase) * wag * 0.3f);
                 body.localRotation = eating ? Quaternion.Euler(12f + Mathf.Sin(_chew) * 10f, 0f, 0f)
-                    : Quaternion.Slerp(body.localRotation, Quaternion.identity, 10f * Time.deltaTime);
+                    : Quaternion.Slerp(body.localRotation, swimPose, 10f * Time.deltaTime);
             }
             if (leftWing) leftWing.localRotation = Quaternion.Euler(0, 0, _current);
             if (rightWing) rightWing.localRotation = Quaternion.Euler(0, 0, -_current);
-            if (tail) tail.localRotation = Quaternion.Euler(Mathf.Sin(Time.time * 4f) * 6f, Mathf.Sin(Time.time * 2.3f) * 10f, 0);
+            if (tail)
+            {
+                // 물속에서는 꼬리를 크게 흔들어 나아간다
+                float pitchWag = Mathf.Lerp(Mathf.Sin(Time.time * 4f) * 6f, Mathf.Sin(_swimPhase * 2f) * 4f, _swim);
+                float yawWag = Mathf.Lerp(Mathf.Sin(Time.time * 2.3f) * 10f, Mathf.Sin(_swimPhase - 1.3f) * swimTailWag * (1f + 0.6f * _kick), _swim);
+                tail.localRotation = Quaternion.Euler(pitchWag, yawWag, 0);
+            }
         }
     }
 }

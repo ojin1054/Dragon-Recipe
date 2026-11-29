@@ -42,6 +42,7 @@ namespace DragonRecipe.CameraRig
         {
             _cam = GetComponent<Camera>();
             if (!GetComponent<SpeedJuice>()) gameObject.AddComponent<SpeedJuice>();
+            if (!GetComponent<UnderwaterView>()) gameObject.AddComponent<UnderwaterView>();
         }
 
         void Start() => Snap();
@@ -73,6 +74,9 @@ namespace DragonRecipe.CameraRig
             }
             // 흔들림은 따라가기 계산과 따로 더한다 (흔들림이 다음 프레임 위치에 쌓이지 않게)
             _rigPos = Vector3.Lerp(_rigPos, pos, k);
+            // 물속을 따라가는 중: 이미 물에 들어온 카메라는 연못 밖(땅속)이나 바닥 아래로 빠지지 않게
+            if (Underwater && _rigPos.y < target.WaterSurfaceY)
+                _rigPos = WaterRules.KeepInWater(target.Ponds, target.transform.position, _rigPos, surfaceY: target.WaterSurfaceY);
             _rigRot = Quaternion.Slerp(_rigRot, rot, kr);
             transform.SetPositionAndRotation(_rigPos + _rigRot * ShakeOffset, _rigRot * Quaternion.Euler(0f, 0f, ShakeRoll));
             float boost = target.IsFlying && target.Model.IsBoosting ? boostFov : 0f;
@@ -104,9 +108,16 @@ namespace DragonRecipe.CameraRig
                 && hit.point.y < tr.position.y)
                 pos.y = Mathf.Max(pos.y, hit.point.y + 1f);
 
+            // 드래곤이 물속이면 카메라도 물속 (연못 가장자리 안쪽, 바닥과 수면 사이)
+            if (Underwater) pos = WaterRules.KeepInWater(target.Ponds, tr.position, pos, surfaceY: target.WaterSurfaceY);
+
             Vector3 look = tr.position + (target.IsFlying ? target.Model.Velocity.normalized : flatForward) * lookAhead;
             rot = Quaternion.LookRotation(look - pos, up);
         }
+
+        /// <summary>드래곤이 수면 바로 아래(떠 있는 중)보다 깊이 들어감 → 카메라도 물속으로</summary>
+        bool Underwater => target && target.IsFlying && target.IsUnderwater
+                           && target.transform.position.y < target.WaterSurfaceY - 1.2f;
 
         /// <summary>
         /// 공중제비를 따라 도는 정도 (0 = 평소 수평 추적, 1 = 기체를 그대로 따라감).

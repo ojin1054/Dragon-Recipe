@@ -32,18 +32,15 @@ namespace DragonRecipe.Tribes
         /// <summary>진영 깃발을 두 종족 색으로 칠한다</summary>
         public void Paint(Tribe ally, Tribe enemy)
         {
-            var block = new MaterialPropertyBlock();
-            Paint(allyBanners, TribeLook.Skin(ally), block);
-            Paint(enemyBanners, TribeLook.Skin(enemy), block);
+            Paint(allyBanners, TribeLook.Skin(ally));
+            Paint(enemyBanners, TribeLook.Skin(enemy));
         }
 
-        static void Paint(Renderer[] list, Color c, MaterialPropertyBlock block)
+        static void Paint(Renderer[] list, Color c)
         {
             if (list == null) return;
-            block.SetColor("_BaseColor", c);
-            block.SetColor("_Color", c);
             foreach (var r in list)
-                if (r) r.SetPropertyBlock(block);
+                DragonRecipe.Core.TintCache.Apply(r, c);
         }
     }
 }

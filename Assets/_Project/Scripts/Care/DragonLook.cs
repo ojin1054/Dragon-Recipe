@@ -34,19 +34,24 @@ namespace DragonRecipe.Care
 
         public static Color TraitColor(FoodTrait t) => t switch
         {
-            FoodTrait.Meat => new Color(0.78f, 0.3f, 0.25f),
-            FoodTrait.Fish => new Color(0.25f, 0.5f, 0.92f),
+            FoodTrait.Earth => new Color(0.62f, 0.44f, 0.26f),
+            FoodTrait.Water => new Color(0.25f, 0.5f, 0.92f),
             FoodTrait.Fire => new Color(1f, 0.45f, 0.1f),
+            FoodTrait.Wind => new Color(0.45f, 0.85f, 0.72f),
+            FoodTrait.Light => new Color(1f, 0.85f, 0.35f),
+            FoodTrait.Dark => new Color(0.45f, 0.3f, 0.72f),
             _ => new Color(0.38f, 0.78f, 0.3f)
         };
 
         public static Color FormColor(DragonForm f) => f switch
         {
-            DragonForm.Hunter => TraitColor(FoodTrait.Meat),
-            DragonForm.Tide => TraitColor(FoodTrait.Fish),
+            DragonForm.Hunter => TraitColor(FoodTrait.Earth),
+            DragonForm.Tide => TraitColor(FoodTrait.Water),
             DragonForm.Ember => TraitColor(FoodTrait.Fire),
-            DragonForm.Grove => TraitColor(FoodTrait.Plant),
+            DragonForm.Grove => TraitColor(FoodTrait.Wind),
             DragonForm.Prism => new Color(0.82f, 0.62f, 1f),
+            DragonForm.Radiant => TraitColor(FoodTrait.Light),
+            DragonForm.Umbra => TraitColor(FoodTrait.Dark),
             _ => new Color(0.3f, 0.65f, 0.55f)
         };
 
@@ -71,6 +76,7 @@ namespace DragonRecipe.Care
         {
             if (!model) model = transform.Find("Model");
             if (!model) model = transform;
+            if (!GetComponent<DragonWounds>()) gameObject.AddComponent<DragonWounds>().model = model; // 다치면 몸에 상처
             foreach (var r in model.GetComponentsInChildren<Renderer>(true))
             {
                 var name = r.sharedMaterial ? r.sharedMaterial.name : "";
@@ -172,7 +178,7 @@ namespace DragonRecipe.Care
                         _flames.Add(Deco(PrimitiveType.Cube, pos, new Vector3(0, 45, 0), Vector3.one * Mathf.Lerp(0.35f, 0.22f, t), col));
                     }
                     break;
-                case DragonForm.Grove: // 머리의 잎 + 날개 끝 잎사귀
+                case DragonForm.Grove: // 머리의 깃 + 날개 끝 깃
                     Deco(PrimitiveType.Cube, new Vector3(-0.15f, 1.0f, 1.35f), new Vector3(0, 0, 35), new Vector3(0.45f, 0.05f, 0.25f), light);
                     Deco(PrimitiveType.Cube, new Vector3(0.15f, 1.0f, 1.35f), new Vector3(0, 0, -35), new Vector3(0.45f, 0.05f, 0.25f), light);
                     AddWingLeaf("WingL", -1, main);
@@ -188,6 +194,23 @@ namespace DragonRecipe.Care
                     for (int i = 0; i < rainbow.Length; i++)
                         Deco(PrimitiveType.Cube, new Vector3(0, 0.55f, 0.8f - i * 0.4f), new Vector3(45, 45, 0), new Vector3(0.18f, 0.45f, 0.18f), rainbow[i]);
                     Deco(PrimitiveType.Cube, new Vector3(0, 1.05f, 1.4f), new Vector3(45, 45, 0), Vector3.one * 0.22f, Color.white);
+                    break;
+                case DragonForm.Radiant: // 머리 둘레 금빛 수정 왕관 + 등의 빛 구슬
+                    for (int i = 0; i < 5; i++)
+                    {
+                        float a = Mathf.Lerp(-60f, 60f, i / 4f) * Mathf.Deg2Rad;
+                        Deco(PrimitiveType.Cube, new Vector3(Mathf.Sin(a) * 0.35f, 1.1f, 1.25f + Mathf.Cos(a) * 0.15f),
+                            new Vector3(0, 0, -Mathf.Rad2Deg * a * 0.6f), new Vector3(0.1f, 0.38f, 0.1f), light);
+                    }
+                    for (int i = 0; i < 3; i++)
+                        Deco(PrimitiveType.Sphere, new Vector3(0, 0.6f, 0.5f - i * 0.6f), Vector3.zero, Vector3.one * 0.26f, Color.white);
+                    break;
+                case DragonForm.Umbra: // 등과 꼬리를 따라 검보랏빛 가시
+                    for (int i = 0; i < 6; i++)
+                        Deco(PrimitiveType.Cube, new Vector3(0, 0.55f - i * 0.04f, 1.0f - i * 0.6f), new Vector3(-30, 0, 0),
+                            new Vector3(0.12f, 0.5f - i * 0.05f, 0.12f), i % 2 == 0 ? dark : main);
+                    Deco(PrimitiveType.Cube, new Vector3(-0.22f, 1.0f, 1.2f), new Vector3(-70, -20, 0), new Vector3(0.1f, 0.55f, 0.1f), dark);
+                    Deco(PrimitiveType.Cube, new Vector3(0.22f, 1.0f, 1.2f), new Vector3(-70, 20, 0), new Vector3(0.1f, 0.55f, 0.1f), dark);
                     break;
             }
         }

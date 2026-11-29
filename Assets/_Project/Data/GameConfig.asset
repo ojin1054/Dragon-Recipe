@@ -23,6 +23,8 @@ MonoBehaviour:
     starvationRecovery: 20
     starvingStaminaMultiplier: 0.6
     starvingFlapLiftMultiplier: 0.8
+    injuredRunMultiplier: 0.6
+    injuredSpeedMultiplier: 0.75
     storageCapacity: 12
     formDominance: 0.4
   stages:
@@ -43,8 +45,12 @@ MonoBehaviour:
   - {fileID: 11400000, guid: ad6051d2918049c9b9e1cebc315a948a, type: 2}
   - {fileID: 11400000, guid: 7f4e4aa2444740c290a94344a4fa0321, type: 2}
   - {fileID: 11400000, guid: 0b8cbb03ef4246d3933a97c60f348670, type: 2}
+  - {fileID: 11400000, guid: d58360e08ced47fbb7d928b0afc01e73, type: 2}
+  - {fileID: 11400000, guid: d133e5ea85314cefb15806a0539cf824, type: 2}
+  - {fileID: 11400000, guid: 8160bd0b324e434cbb0bfe2a7d52e73f, type: 2}
+  - {fileID: 11400000, guid: f91bf2ebee09419cb4e276a5239f5275, type: 2}
   farm:
-    basePenCapacity: 4
+    basePenCapacity: 2
     penUpgrades:
     - cost: 100
       addCapacity: 2
@@ -63,8 +69,8 @@ MonoBehaviour:
     friendlyAt: 20
     reveredAt: 60
     startHuman: 0
-    startOrc: -25
-    startElf: 10
+    startOrc: 0
+    startElf: 0
     attackedLoss: 15
     elfAttackedLoss: 40
     rivalGain: 10

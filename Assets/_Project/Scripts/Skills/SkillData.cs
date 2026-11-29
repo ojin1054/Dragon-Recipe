@@ -167,8 +167,8 @@ namespace DragonRecipe.Skills
 
         public SkillSpec Orb(FoodTrait t) => t switch
         {
-            FoodTrait.Meat => rockOrb,
-            FoodTrait.Fish => waterOrb,
+            FoodTrait.Earth => rockOrb,
+            FoodTrait.Water => waterOrb,
             FoodTrait.Fire => fireOrb,
             _ => seedOrb
         };

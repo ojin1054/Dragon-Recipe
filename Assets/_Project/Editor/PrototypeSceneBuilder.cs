@@ -479,7 +479,7 @@ namespace DragonRecipe.EditorTools
             hatch.stage = GrowthStage.Hatchling;
             hatch.displayName = "어린 드래곤";
             hatch.bodyScale = 1f;
-            hatch.flight = new FlightParams(); // 기본값이 어린 드래곤 튜닝
+            hatch.flight = new FlightParams { maxSpeed = 30f }; // 나머지는 기본값이 어린 드래곤 튜닝. 느려서 속도 단계(38·46)에 못 든다
             EditorUtility.SetDirty(hatch);
             }
 
@@ -492,7 +492,8 @@ namespace DragonRecipe.EditorTools
             juv.flight = new FlightParams
             {
                 liftCoefficient = 0.8f, flapLift = 4.5f, flapThrust = 2f, maxStamina = 140f,
-                staminaRegen = 9f, turnRate = 65f, safeLandingSink = 5.5f, safeLandingSpeed = 19f
+                staminaRegen = 9f, turnRate = 65f, safeLandingSink = 5.5f, safeLandingSpeed = 19f,
+                maxSpeed = 40f // 첫 속도 단계(38)까지
             };
             EditorUtility.SetDirty(juv);
             }
@@ -506,7 +507,7 @@ namespace DragonRecipe.EditorTools
             adult.flight = new FlightParams
             {
                 needsFlapping = false, liftCoefficient = 1.15f, flapLift = 5f, flapThrust = 3f,
-                maxStamina = 200f, staminaRegen = 14f, maxSpeed = 48f, turnRate = 60f,
+                maxStamina = 200f, staminaRegen = 14f, maxSpeed = 50f, turnRate = 60f, // 초음속(46)에 드는 유일한 단계
                 safeLandingSink = 7f, safeLandingSpeed = 22f
             };
             EditorUtility.SetDirty(adult);
@@ -534,32 +535,41 @@ namespace DragonRecipe.EditorTools
         {
             return new[]
             {
-                Hunt(Food("sheep", "양", 12, FoodTrait.Meat, new Color(0.95f, 0.95f, 0.9f), new Vector3(0.9f, 0.7f, 1.3f),
+                Hunt(Food("sheep", "양", 12, FoodTrait.Wind, new Color(0.95f, 0.95f, 0.9f), new Vector3(0.9f, 0.7f, 1.3f),
                     wander: 0.8f, flees: false, flee: 0f, weight: 3f), strength: 10f, herdMin: 3, herdMax: 5),
-                Hunt(Food("boar", "멧돼지", 20, FoodTrait.Meat, new Color(0.45f, 0.3f, 0.2f), new Vector3(0.8f, 0.7f, 1.5f),
+                Hunt(Food("boar", "멧돼지", 20, FoodTrait.Earth, new Color(0.45f, 0.3f, 0.2f), new Vector3(0.8f, 0.7f, 1.5f),
                     wander: 1.5f, flees: true, flee: 7f, weight: 2f), strength: 16f, struggles: true),
-                Hunt(Food("salmon", "연어", 10, FoodTrait.Fish, new Color(1f, 0.55f, 0.45f), new Vector3(0.4f, 0.35f, 1.1f),
+                Hunt(Food("salmon", "연어", 10, FoodTrait.Water, new Color(1f, 0.55f, 0.45f), new Vector3(0.4f, 0.35f, 1.1f),
                     wander: 2f, flees: true, flee: 4f, weight: 2f), strength: 5f),
                 Hunt(Food("ember_lizard", "불꽃도마뱀", 8, FoodTrait.Fire, new Color(1f, 0.3f, 0.05f), new Vector3(0.4f, 0.25f, 0.9f),
                     wander: 3f, flees: true, flee: 9f, weight: 1f), strength: 3f),
-                Hunt(Food("golden_melon", "황금멜론", 6, FoodTrait.Plant, new Color(1f, 0.85f, 0.2f), new Vector3(0.7f, 0.7f, 0.7f),
+                Hunt(Food("golden_melon", "황금멜론", 6, FoodTrait.None, new Color(1f, 0.85f, 0.2f), new Vector3(0.7f, 0.7f, 0.7f),
                     wander: 0f, flees: false, flee: 0f, weight: 1.5f), strength: 6f),
-                Hunt(Food("rabbit", "산토끼", 6, FoodTrait.Meat, new Color(0.92f, 0.88f, 0.8f), new Vector3(0.35f, 0.35f, 0.6f),
+                Hunt(Food("rabbit", "산토끼", 6, FoodTrait.Wind, new Color(0.92f, 0.88f, 0.8f), new Vector3(0.35f, 0.35f, 0.6f),
                     wander: 2.5f, flees: true, flee: 10f, weight: 2.5f), strength: 3f, herdMin: 2, herdMax: 4),
-                Hunt(Food("deer", "사슴", 16, FoodTrait.Meat, new Color(0.66f, 0.44f, 0.26f), new Vector3(0.6f, 1f, 1.4f),
+                Hunt(Food("deer", "사슴", 16, FoodTrait.Wind, new Color(0.66f, 0.44f, 0.26f), new Vector3(0.6f, 1f, 1.4f),
                     wander: 1.2f, flees: true, flee: 9f, weight: 1.5f), strength: 13f, herdMin: 2, herdMax: 3, struggles: true),
-                Hunt(Food("crab", "바위게", 7, FoodTrait.Fish, new Color(0.85f, 0.27f, 0.2f), new Vector3(0.7f, 0.3f, 0.6f),
+                Hunt(Food("crab", "바위게", 7, FoodTrait.Water, new Color(0.85f, 0.27f, 0.2f), new Vector3(0.7f, 0.3f, 0.6f),
                     wander: 0.6f, flees: false, flee: 0f, weight: 2f), strength: 4f, herdMin: 2, herdMax: 4),
                 Hunt(Food("fire_goat", "화염염소", 14, FoodTrait.Fire, new Color(0.8f, 0.3f, 0.14f), new Vector3(0.6f, 0.8f, 1.1f),
                     wander: 1.4f, flees: true, flee: 7f, weight: 1f), strength: 12f, herdMin: 1, herdMax: 2, struggles: true),
-                Hunt(Food("mushroom", "숲버섯", 5, FoodTrait.Plant, new Color(0.82f, 0.2f, 0.24f), new Vector3(0.5f, 0.6f, 0.5f),
+                Hunt(Food("mushroom", "숲버섯", 5, FoodTrait.None, new Color(0.82f, 0.2f, 0.24f), new Vector3(0.5f, 0.6f, 0.5f),
                     wander: 0f, flees: false, flee: 0f, weight: 1.5f), strength: 2f, herdMin: 2, herdMax: 4),
+                // 몬스터 (모양은 PreyShapes)
+                Hunt(Food("slime", "슬라임", 5, FoodTrait.Earth, new Color(0.45f, 0.85f, 0.4f), new Vector3(0.8f, 0.6f, 0.8f),
+                    wander: 1f, flees: true, flee: 3.5f, weight: 2f), strength: 3f, herdMin: 2, herdMax: 4),
+                Hunt(Food("goblin", "고블린", 11, FoodTrait.Dark, new Color(0.45f, 0.62f, 0.3f), new Vector3(0.45f, 0.85f, 0.35f),
+                    wander: 1.6f, flees: true, flee: 8f, weight: 1.5f), strength: 8f, herdMin: 2, herdMax: 4, struggles: true),
+                Hunt(Food("lizardman", "리자드맨", 13, FoodTrait.Water, new Color(0.3f, 0.6f, 0.5f), new Vector3(0.5f, 1f, 0.45f),
+                    wander: 1f, flees: true, flee: 7f, weight: 1.2f), strength: 11f, herdMin: 1, herdMax: 3, struggles: true),
+                Hunt(Food("wolf", "늑대", 15, FoodTrait.Dark, new Color(0.5f, 0.52f, 0.58f), new Vector3(0.5f, 0.6f, 1.2f),
+                    wander: 2f, flees: true, flee: 11f, weight: 1.2f), strength: 11f, herdMin: 3, herdMax: 4, struggles: true),
                 // 종족이 기르는 가축: 야생으로는 나오지 않고(weight 0) 목동 곁 목장에만 있다 (TribeHerds)
-                Hunt(Food("cow", "소", 26, FoodTrait.Meat, new Color(0.93f, 0.9f, 0.84f), new Vector3(1f, 0.95f, 1.8f),
+                Hunt(Food("cow", "소", 26, FoodTrait.Earth, new Color(0.93f, 0.9f, 0.84f), new Vector3(1f, 0.95f, 1.8f),
                     wander: 0.6f, flees: false, flee: 0f, weight: 0f), strength: 22f, herdMin: 3, herdMax: 4),
-                Hunt(Food("bison", "들소", 30, FoodTrait.Meat, new Color(0.3f, 0.2f, 0.15f), new Vector3(1.1f, 1.1f, 1.9f),
+                Hunt(Food("bison", "들소", 30, FoodTrait.Earth, new Color(0.3f, 0.2f, 0.15f), new Vector3(1.1f, 1.1f, 1.9f),
                     wander: 0.9f, flees: false, flee: 0f, weight: 0f), strength: 28f, herdMin: 2, herdMax: 3, struggles: true),
-                Hunt(Food("moon_deer", "달사슴", 18, FoodTrait.Plant, new Color(0.8f, 0.86f, 0.96f), new Vector3(0.6f, 1.05f, 1.4f),
+                Hunt(Food("moon_deer", "달사슴", 18, FoodTrait.Light, new Color(0.8f, 0.86f, 0.96f), new Vector3(0.6f, 1.05f, 1.4f),
                     wander: 1.3f, flees: true, flee: 10f, weight: 0f), strength: 12f, herdMin: 2, herdMax: 3),
             };
         }
@@ -576,7 +586,7 @@ namespace DragonRecipe.EditorTools
                 f.scatterSpeed = 5f;
             }
             f.strength = strength; // 예전 무게(1 = 양)를 힘 단위(10 = 양)로
-            f.schema = 2;
+            f.schema = 3;
             EditorUtility.SetDirty(f);
             return f;
         }
@@ -585,7 +595,17 @@ namespace DragonRecipe.EditorTools
             float wander, bool flees, float flee, float weight)
         {
             var f = LoadOrCreate<FoodData>($"{DataDir}/Food_{id}.asset", out bool created);
-            if (!created) return f; // 기존 값 보존
+            if (!created)
+            {
+                // 기존 값 보존. 단, 성질 → 원소로 바뀐 것만 한 번 맞춘다 (schema 3)
+                if (f.schema == 2)
+                {
+                    f.trait = trait;
+                    f.schema = 3;
+                    EditorUtility.SetDirty(f);
+                }
+                return f;
+            }
             f.id = id;
             f.displayName = name;
             f.satiety = satiety;
@@ -695,9 +715,9 @@ namespace DragonRecipe.EditorTools
             Prim(PrimitiveType.Cube, "JumpLine", world, new Vector3(0, CliffHeight + 0.05f, CliffEdgeZ - line * 0.5f),
                 new Vector3(4f, 0.05f, line), mats.JumpLine, keepCollider: false);
 
-            // 연못 (장식, 콜라이더 없음)
-            Prim(PrimitiveType.Cylinder, "Pond", world, new Vector3(-40, 0.02f, 140), new Vector3(40, 0.02f, 30), mats.Water, keepCollider: false);
-            Prim(PrimitiveType.Cylinder, "Pond2", world, new Vector3(60, 0.02f, 260), new Vector3(30, 0.02f, 45), mats.Water, keepCollider: false);
+            // 연못 (콜라이더 없음. 드래곤이 들어가 헤엄칠 수 있다)
+            foreach (var pond in Ponds)
+                Prim(PrimitiveType.Cylinder, pond.name, world, pond.center, pond.size, mats.Water, keepCollider: false);
 
             var rng = new System.Random(1234);
             var obstacles = new GameObject("Obstacles").transform;
@@ -847,12 +867,32 @@ namespace DragonRecipe.EditorTools
             return go;
         }
 
+        /// <summary>비행 씬의 연못 (원기둥: 지름 = 크기 x·z)</summary>
+        static readonly (string name, Vector3 center, Vector3 size)[] Ponds =
+        {
+            ("Pond", new Vector3(-40, 0.02f, 140), new Vector3(70, 0.02f, 56)),
+            ("Pond2", new Vector3(60, 0.02f, 260), new Vector3(56, 0.02f, 80)),
+        };
+
+        /// <summary>연못 안(가장자리 margin배까지)인지</summary>
+        static bool InPond(Vector3 p, float margin = 1.1f)
+        {
+            foreach (var pond in Ponds)
+            {
+                float dx = (p.x - pond.center.x) / (pond.size.x * 0.5f * margin);
+                float dz = (p.z - pond.center.z) / (pond.size.z * 0.5f * margin);
+                if (dx * dx + dz * dz < 1f) return true;
+            }
+            return false;
+        }
+
         static Vector3 RandomPoint(System.Random rng, float keepOut)
         {
             while (true)
             {
                 var p = new Vector3(Range(rng, -200, 200), 0, Range(rng, -40, 420));
                 bool inWall = p.z < CliffEdgeZ + 4f; // 절벽 벽 속
+                if (InPond(p)) continue; // 나무·바위가 물속에 서 있지 않게
                 if (!inWall && new Vector2(p.x, p.z).magnitude > keepOut) return p;
             }
         }

@@ -186,21 +186,25 @@ namespace DragonRecipe.Food
                 case "golden_melon":
                 case "cow":
                 case "bison":
+                case "wolf":
                     return Habitat.Meadow;
                 case "boar":
                 case "deer":
                 case "moon_deer":
                 case "mushroom":
+                case "slime":
                     return Habitat.Forest;
                 case "salmon":
                     return Habitat.Water;
                 case "crab":
+                case "lizardman":
                     return Habitat.Shore;
                 case "ember_lizard":
                 case "fire_goat":
+                case "goblin":
                     return Habitat.Rocky;
                 default:
-                    return trait == FoodTrait.Fish ? Habitat.Water : Habitat.Anywhere;
+                    return trait == FoodTrait.Water ? Habitat.Water : Habitat.Anywhere;
             }
         }
     }

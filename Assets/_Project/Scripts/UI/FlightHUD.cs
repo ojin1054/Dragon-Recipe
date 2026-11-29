@@ -42,8 +42,13 @@ namespace DragonRecipe.UI
         static readonly Color HealthOk = new Color(0.45f, 0.9f, 0.45f);
         static readonly Color HealthLow = new Color(1f, 0.35f, 0.3f);
         static readonly Color HurtColor = new Color(1f, 0.2f, 0.15f);
+        static readonly Color BreathOk = new Color(0.75f, 0.95f, 1f);
 
         float _feedbackTimer;
+        /// <summary>고도·속도 글자를 다시 쓸 시각. 매 프레임 쓰면 글자 메시와 HUD 캔버스를 매번 다시 만든다</summary>
+        float _statsNext;
+        /// <summary>고도·속도 글자를 다시 쓰는 간격 (초)</summary>
+        public const float StatsInterval = 0.1f;
         float _flash; // 1 → 0
         RectTransform _bar;
         Vector3 _barScale = Vector3.one;
@@ -52,6 +57,9 @@ namespace DragonRecipe.UI
         float _hurtStrength;
         RectTransform _healthBar;
         Vector2 _healthBarPos;
+        /// <summary>숨 바: 물속에서 숨이 줄어드는 동안만 보인다</summary>
+        Image _breathFill;
+        GameObject _breathBar;
 
         void Awake()
         {
@@ -68,6 +76,18 @@ namespace DragonRecipe.UI
                 healthFill = clone.transform.Find(staminaFill.name)?.GetComponent<Image>();
                 var label = clone.transform.Find("Label")?.GetComponent<Text>();
                 if (label) label.text = "체력";
+            }
+            if (staminaFill && staminaFill.transform.parent is RectTransform sBar)
+            {
+                // 숨 바: 체력 바 아래. 물속에서 숨이 모자랄 때만 켠다
+                var clone = Instantiate(sBar.gameObject, sBar.parent);
+                clone.name = "BreathBar";
+                ((RectTransform)clone.transform).anchoredPosition = sBar.anchoredPosition + new Vector2(0f, -160f);
+                _breathFill = clone.transform.Find(staminaFill.name)?.GetComponent<Image>();
+                var label = clone.transform.Find("Label")?.GetComponent<Text>();
+                if (label) label.text = "숨";
+                _breathBar = clone;
+                clone.SetActive(false);
             }
             if (healthFill)
             {
@@ -141,6 +161,20 @@ namespace DragonRecipe.UI
             healthFill.color = color;
         }
 
+        /// <summary>숨 바: 물속에서 줄어들고, 다 차면 숨는다. 바닥나면 빨갛게 깜빡인다</summary>
+        void UpdateBreath()
+        {
+            if (!_breathBar) return;
+            float t = dragon.Breath01;
+            bool show = dragon.IsFlying && (dragon.IsUnderwater || t < 0.999f);
+            if (_breathBar.activeSelf != show) _breathBar.SetActive(show);
+            if (!show || !_breathFill) return;
+            _breathFill.fillAmount = t;
+            var c = t > 0.3f ? BreathOk : Color.Lerp(BreathOk, HealthLow, 1f - t / 0.3f);
+            if (t <= 0f) c = Color.Lerp(HealthLow, HurtColor, Mathf.PingPong(Time.time * 4f, 1f));
+            _breathFill.color = c;
+        }
+
         /// <summary>연속 사냥: 스태미나가 차오르니 바가 번뜩인다</summary>
         void OnCaught(int combo)
         {
@@ -187,15 +221,16 @@ namespace DragonRecipe.UI
             if (!session || !dragon) return;
             var m = dragon.Model;
 
-            if (statsText)
+            if (statsText && Time.unscaledTime >= _statsNext)
             {
+                _statsNext = Time.unscaledTime + StatsInterval;
                 float speed = dragon.IsFlying ? m.Velocity.magnitude : dragon.RunUp?.RunSpeed ?? 0f;
                 string stall = dragon.IsFlying && m.IsStalling ? "  <color=#ff7766>실속!</color>" : "";
                 statsText.text =
                     $"고도 {dragon.Altitude:0} m\n" +
                     $"속도 {speed * 3.6f:0} km/h{stall}\n" +
                     $"체공 {session.Result.airtime:0.0} s\n" +
-                    $"먹이 {session.Result.caught.Count}  (아슬아슬 {session.Result.nearMissCount})" +
+                    $"먹이 {session.Result.caught.Count}" +
                     CareLine();
             }
 
@@ -224,6 +259,7 @@ namespace DragonRecipe.UI
             }
             UpdatePerfectFlash();
             UpdateHealth(m);
+            UpdateBreath();
             if (staminaLabel)
                 staminaLabel.text = run == null ? "스태미나" : ""; // 이륙 전에는 글자 없이 바 색으로만 구분한다 (달리기 = 주황, 웅크리기 = 노랑)
 

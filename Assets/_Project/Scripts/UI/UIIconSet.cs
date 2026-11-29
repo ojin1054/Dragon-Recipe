@@ -45,7 +45,7 @@ namespace DragonRecipe.UI
         public Sprite egg;
         public Sprite dragon;
 
-        [Header("먹이 성질")]
+        [Header("먹이 (땅·물 아이콘이 없을 때 대신 씀)")]
         public Sprite flame;
         public Sprite leaf;
         public Sprite fish;
@@ -58,11 +58,21 @@ namespace DragonRecipe.UI
         public Sprite strength;
         public Sprite stamina;
 
+        [Header("원소 (불 = flame, 바람 = wind)")]
+        public Sprite earth;
+        public Sprite water;
+        public Sprite light;
+        public Sprite dark;
+
+        /// <summary>원소 아이콘. 식물(원소 없음)은 잎</summary>
         public Sprite Trait(DragonRecipe.Food.FoodTrait t) => t switch
         {
-            DragonRecipe.Food.FoodTrait.Meat => meat,
-            DragonRecipe.Food.FoodTrait.Fish => fish,
+            DragonRecipe.Food.FoodTrait.Earth => earth ? earth : meat,
+            DragonRecipe.Food.FoodTrait.Water => water ? water : fish,
             DragonRecipe.Food.FoodTrait.Fire => flame,
+            DragonRecipe.Food.FoodTrait.Wind => wind,
+            DragonRecipe.Food.FoodTrait.Light => light ? light : sparkle,
+            DragonRecipe.Food.FoodTrait.Dark => dark ? dark : star,
             _ => leaf
         };
     }

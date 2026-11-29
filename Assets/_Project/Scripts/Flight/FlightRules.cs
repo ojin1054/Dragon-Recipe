@@ -55,20 +55,5 @@ namespace DragonRecipe.Flight
         public static float TouchdownSpeedLoss(float impactAngle, FlightParams p)
             => TouchdownStrength(impactAngle, p) * p.groundImpactLoss;
 
-        /// <summary>
-        /// 아슬아슬 계수 (0~1): 지면에 가까울수록, 빠를수록 1에 가깝다.
-        /// </summary>
-        public static float NearMissFactor(float altitude, float speed, FlightParams p, float nearMissAltitude)
-        {
-            float lowness = 1f - Mathf.Clamp01(altitude / Mathf.Max(0.01f, nearMissAltitude));
-            float fastness = Mathf.InverseLerp(p.stallSpeed, p.maxSpeed * 0.75f, speed);
-            return lowness * fastness;
-        }
-
-        /// <summary>포만도 배율: 1 ~ 1 + maxBonus</summary>
-        public static float SnatchMultiplier(float nearMissFactor, float maxBonus = 1f)
-            => 1f + Mathf.Clamp01(nearMissFactor) * maxBonus;
-
-        public const float NearMissThreshold = 0.35f;
     }
 }

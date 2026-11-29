@@ -28,6 +28,8 @@ namespace DragonRecipe.Farm
         public bool firstDiscovery;
         /// <summary>성공: 새 조합 동물 / 실패: 돌아온 재료 (없으면 null)</summary>
         public FarmAnimal animal;
+        /// <summary>치료약이 하나 만들어짐 (animal은 null)</summary>
+        public bool potion;
     }
 
     /// <summary>농장 동물을 먹인 결과</summary>
@@ -89,14 +91,46 @@ namespace DragonRecipe.Farm
         public static CombineBlock CanCombine(FarmState f, FarmSettings s, CombineTable t, string uidA, string uidB,
             out CombineRecipe recipe)
         {
+            return CanCombine(f, s, t, Find(f, uidA), Find(f, uidB), out recipe);
+        }
+
+        /// <summary>우리 밖의 동물(바구니 먹이 등)도 함께 따져 본다</summary>
+        public static CombineBlock CanCombine(FarmState f, FarmSettings s, CombineTable t, FarmAnimal a, FarmAnimal b,
+            out CombineRecipe recipe)
+        {
             recipe = null;
-            var a = Find(f, uidA);
-            var b = Find(f, uidB);
             if (a == null || b == null) return CombineBlock.MissingAnimal;
             if (a == b) return CombineBlock.SameAnimal;
-            if (!HasCombineSlot(f, s)) return CombineBlock.NoSlot;
-            recipe = t.Find(a, b);
-            return recipe == null ? CombineBlock.NoRecipe : CombineBlock.None;
+            recipe = t ? t.Find(a, b) : null;
+            if (recipe == null) return CombineBlock.NoRecipe;
+            return HasCombineSlot(f, s) ? CombineBlock.None : CombineBlock.NoSlot;
+        }
+
+        /// <summary>바구니 먹이를 우리 동물처럼 다루기 위한 동물 (우리에는 넣지 않는다)</summary>
+        public static FarmAnimal FromStorage(string foodId, FoodTrait trait, float satiety, bool rare, bool hybrid = false)
+            => new FarmAnimal { uid = NewUid(), id = foodId, trait = trait, satiety = satiety, rare = rare, hybrid = hybrid };
+
+        /// <summary>
+        /// 우리에 없는 동물(바구니 먹이)이 섞여 있어도 조합을 시작한다. 우리 칸은 차지하지 않는다.
+        /// 시작하지 못하면 우리는 그대로 두고 null
+        /// </summary>
+        public static CombineJob StartCombine(FarmState f, FarmSettings s, CombineTable t, FarmAnimal a, FarmAnimal b,
+            DateTime nowUtc, Random rng = null)
+        {
+            if (a == null || b == null || a == b) return null;
+            if (string.IsNullOrEmpty(a.uid)) a.uid = NewUid();
+            if (string.IsNullOrEmpty(b.uid)) b.uid = NewUid();
+            bool addA = !f.animals.Contains(a);
+            bool addB = !f.animals.Contains(b);
+            if (addA) f.animals.Add(a);
+            if (addB) f.animals.Add(b);
+            var job = StartCombine(f, s, t, a.uid, b.uid, nowUtc, rng);
+            if (job == null)
+            {
+                if (addA) f.animals.Remove(a);
+                if (addB) f.animals.Remove(b);
+            }
+            return job;
         }
 
         /// <summary>현재 보정을 반영한 성공 확률. 조합이 없으면 0</summary>
@@ -141,10 +175,12 @@ namespace DragonRecipe.Farm
         }
 
         /// <summary>
-        /// 끝난 조합을 모두 거둔다. 우리에 자리가 없으면 그 조합은 칸에 남아 기다린다.
-        /// 조합표에서 사라진 조합은 재료를 둘 다 돌려준다 (자리가 날 때까지 기다림).
+        /// 끝난 조합을 모두 거둔다. 결과는 바구니(toBasket)로 먼저 보내고,
+        /// 바구니가 없거나 꽉 찼으면 우리에 넣는다 (우리가 꽉 차도 넣는다: 조합이 칸에 갇혀 멈추지 않게).
+        /// 조합표에서 사라진 조합은 재료를 둘 다 돌려준다.
         /// </summary>
-        public static List<CombineResult> CollectReady(FarmState f, FarmSettings s, CombineTable t, DateTime nowUtc)
+        public static List<CombineResult> CollectReady(FarmState f, FarmSettings s, CombineTable t, DateTime nowUtc,
+            Func<FarmAnimal, bool> toBasket = null)
         {
             var results = new List<CombineResult>();
             for (int i = 0; i < f.jobs.Count; i++)
@@ -155,19 +191,21 @@ namespace DragonRecipe.Farm
                 var recipe = t.ById(job.recipeId);
                 if (recipe == null || recipe.result == null)
                 {
-                    if (PenCapacity(f, s) - f.animals.Count < 2) continue;
-                    f.animals.Add(job.inputA);
-                    f.animals.Add(job.inputB);
+                    Deliver(f, job.inputA, toBasket);
+                    Deliver(f, job.inputB, toBasket);
                     f.jobs.RemoveAt(i--);
                     continue;
                 }
 
-                FarmAnimal back = job.success ? NewHybrid(recipe.result)
+                // 치료약은 우리가 아니라 약 보관함으로 간다 (자리 걱정 없음)
+                bool potion = job.success && recipe.result.healsInjury;
+                FarmAnimal back = potion ? null
+                    : job.success ? NewHybrid(recipe.result)
                     : job.returnedInput == 0 ? job.inputA
                     : job.returnedInput == 1 ? job.inputB
                     : null;
-                if (back != null && !HasPenRoom(f, s)) continue;
-                if (back != null) f.animals.Add(back);
+                if (back != null) Deliver(f, back, toBasket);
+                if (potion) f.potions++;
                 f.jobs.RemoveAt(i--);
 
                 var rec = f.Record(recipe.id);
@@ -189,10 +227,19 @@ namespace DragonRecipe.Farm
                     recipeId = recipe.id,
                     success = job.success,
                     firstDiscovery = first,
-                    animal = back
+                    animal = back,
+                    potion = potion
                 });
             }
             return results;
+        }
+
+        /// <summary>조합 결과를 바구니로, 안 되면 우리로</summary>
+        static void Deliver(FarmState f, FarmAnimal a, Func<FarmAnimal, bool> toBasket)
+        {
+            if (a == null) return;
+            if (toBasket != null && toBasket(a)) return;
+            f.animals.Add(a);
         }
 
         public static FarmAnimal NewHybrid(HybridAnimalData h) => new FarmAnimal
@@ -207,7 +254,7 @@ namespace DragonRecipe.Farm
         /// <summary>조합 동물에서 비율이 가장 큰 성질 (아이콘 표시용)</summary>
         public static FoodTrait MainTrait(HybridAnimalData h)
         {
-            var best = FoodTrait.Meat;
+            var best = FoodTrait.Earth;
             float share = -1f;
             foreach (var t in h.traits)
             {
@@ -266,6 +313,17 @@ namespace DragonRecipe.Farm
                 if (o.newForm != DragonForm.None) sum.newForm = o.newForm;
             }
             return sum;
+        }
+
+        // ───────────── 치료약 ─────────────
+
+        /// <summary>다친 드래곤에게 치료약을 하나 먹인다. 약이 없거나 다치지 않았으면 false</summary>
+        public static bool UsePotion(FarmState f, DragonState dragon)
+        {
+            if (f == null || dragon == null || f.potions <= 0 || !dragon.injured) return false;
+            f.potions--;
+            dragon.injured = false;
+            return true;
         }
 
         // ───────────── 버프 ─────────────

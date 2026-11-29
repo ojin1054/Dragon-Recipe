@@ -3,13 +3,33 @@ using UnityEngine.Serialization;
 
 namespace DragonRecipe.Food
 {
-    /// <summary>먹이 성질. 어떤 성질을 많이 먹었는지로 성체 외형이 갈린다.</summary>
+    /// <summary>
+    /// 먹이 원소. 어떤 원소를 많이 먹었는지로 성체 외형이 갈리고, 업그레이드 값도 원소로 치른다.
+    /// 숫자는 저장 데이터와 맞춰 둔다 (예전 고기 = 땅, 물고기 = 물, 불 = 불, 식물 = 바람).
+    /// 식물(버섯·멜론)은 원소가 없는 조합 재료라 None.
+    /// </summary>
     public enum FoodTrait
     {
-        Meat,
-        Fish,
-        Fire,
-        Plant
+        Earth = 0,
+        Water = 1,
+        Fire = 2,
+        Wind = 3,
+        Light = 4,
+        Dark = 5,
+        None = 6
+    }
+
+    public static class FoodElements
+    {
+        /// <summary>원소 여섯 개 (None 빼고, 숫자 순서)</summary>
+        public static readonly FoodTrait[] All =
+            { FoodTrait.Earth, FoodTrait.Water, FoodTrait.Fire, FoodTrait.Wind, FoodTrait.Light, FoodTrait.Dark };
+
+        /// <summary>화면에 늘어놓는 순서: 불 · 물 · 땅 · 바람 · 빛 · 어둠</summary>
+        public static readonly FoodTrait[] Display =
+            { FoodTrait.Fire, FoodTrait.Water, FoodTrait.Earth, FoodTrait.Wind, FoodTrait.Light, FoodTrait.Dark };
+
+        public static bool IsElement(FoodTrait t) => t >= FoodTrait.Earth && t <= FoodTrait.Dark;
     }
 
     [CreateAssetMenu(menuName = "Dragon Recipe/Food", fileName = "Food_")]
@@ -22,7 +42,8 @@ namespace DragonRecipe.Food
         public string displayName = "먹이";
         [Tooltip("허기를 채우는 양")]
         public int satiety = 10;
-        public FoodTrait trait = FoodTrait.Meat;
+        [Tooltip("원소. 식물(조합 재료)은 None")]
+        public FoodTrait trait = FoodTrait.Earth;
 
         [Tooltip("결과 화면 등에 쓰는 아이콘")]
         public Sprite icon;
@@ -50,7 +71,7 @@ namespace DragonRecipe.Food
         [Tooltip("동물의 힘. 매단 동물 힘의 합이 드래곤 힘보다 크면 비행이 흔들리고, 무거울수록 둔해진다")]
         [FormerlySerializedAs("carryWeight")]
         public float strength = 10f;
-        [Tooltip("매달린 채 버둥거려 드래곤을 흔든다. 제대로(아슬아슬하게) 못 잡으면 걷어차인다")]
+        [Tooltip("매달린 채 버둥거려 드래곤을 흔든다. 제압하지 못하면 잡는 순간 걷어차인다")]
         public bool struggles;
 
         [Header("서식지")]

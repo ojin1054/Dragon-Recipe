@@ -203,7 +203,8 @@ namespace DragonRecipe.Food
                 if (hit.normal.y < 0.95f || hit.point.y > 1f) continue; // 나무/바위/절벽 위는 제외
                 if (!map.Fits(habitat, hit.point)) continue;
                 prey.Place(hit.point, rare);
-                prey.SetHabitat(hit.point, pt => map.Fits(habitat, pt), habitat == Habitat.Water);
+                prey.SetHabitat(hit.point, pt => map.Fits(habitat, pt), habitat == Habitat.Water,
+                    habitat == Habitat.Water ? pt => DragonRecipe.Flight.WaterRules.DepthAt(map.ponds, pt) : null);
                 return;
             }
             prey.MarkCaught(); // 자리를 못 찾으면 잠시 숨겨 둠
@@ -220,21 +221,24 @@ namespace DragonRecipe.Food
             col.size = food.bodySize + Vector3.one * 0.4f;
 
             var parts = new List<Renderer>();
-            parts.Add(AddPart(root.transform, PrimitiveType.Cube, Vector3.zero, food.bodySize));
-            float headSize = Mathf.Min(food.bodySize.x, food.bodySize.y) * 0.7f;
-            parts.Add(AddPart(root.transform, PrimitiveType.Cube,
-                new Vector3(0, food.bodySize.y * 0.35f, food.bodySize.z * 0.5f + headSize * 0.3f),
-                Vector3.one * headSize));
+            // 몬스터(슬라임·고블린·리자드맨·늑대)는 제 모양, 나머지는 몸통 상자 + 머리 상자
+            if (!PreyShapes.TryBuild(food, root.transform, parts, AddPart))
+            {
+                parts.Add(AddPart(root.transform, PrimitiveType.Cube, Vector3.zero, food.bodySize));
+                float headSize = Mathf.Min(food.bodySize.x, food.bodySize.y) * 0.7f;
+                parts.Add(AddPart(root.transform, PrimitiveType.Cube,
+                    new Vector3(0, food.bodySize.y * 0.35f, food.bodySize.z * 0.5f + headSize * 0.3f),
+                    Vector3.one * headSize));
+            }
 
             // 희귀 개체 표시: 머리 위에서 도는 반짝이
             var sparkle = AddPart(root.transform, PrimitiveType.Cube,
                 new Vector3(0, food.bodySize.y + 0.6f, 0), Vector3.one * 0.3f).gameObject;
             sparkle.name = "RareSparkle";
             sparkle.transform.localRotation = Quaternion.Euler(45f, 0f, 45f);
-            var sb = new MaterialPropertyBlock();
-            sb.SetColor("_BaseColor", new Color(1f, 0.95f, 0.5f));
-            sb.SetColor("_Color", new Color(1f, 0.95f, 0.5f));
-            sparkle.GetComponent<Renderer>().SetPropertyBlock(sb);
+            var sr = sparkle.GetComponent<Renderer>();
+            DragonRecipe.Core.TintCache.Apply(sr, new Color(1f, 0.95f, 0.5f));
+            sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             sparkle.SetActive(false);
 
             var prey = root.AddComponent<Prey>();

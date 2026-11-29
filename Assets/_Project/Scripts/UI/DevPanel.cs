@@ -30,17 +30,21 @@ namespace DragonRecipe.UI
             new[] { new Choice { label = "새끼", stage = GrowthStage.Hatchling } },
             new[]
             {
-                new Choice { label = "청소년\n고기", stage = GrowthStage.Juvenile, trait = FoodTrait.Meat },
-                new Choice { label = "청소년\n물고기", stage = GrowthStage.Juvenile, trait = FoodTrait.Fish },
                 new Choice { label = "청소년\n불", stage = GrowthStage.Juvenile, trait = FoodTrait.Fire },
-                new Choice { label = "청소년\n식물", stage = GrowthStage.Juvenile, trait = FoodTrait.Plant },
+                new Choice { label = "청소년\n물", stage = GrowthStage.Juvenile, trait = FoodTrait.Water },
+                new Choice { label = "청소년\n땅", stage = GrowthStage.Juvenile, trait = FoodTrait.Earth },
+                new Choice { label = "청소년\n바람", stage = GrowthStage.Juvenile, trait = FoodTrait.Wind },
+                new Choice { label = "청소년\n빛", stage = GrowthStage.Juvenile, trait = FoodTrait.Light },
+                new Choice { label = "청소년\n어둠", stage = GrowthStage.Juvenile, trait = FoodTrait.Dark },
             },
             new[]
             {
                 new Choice { label = "성체\n사냥꾼", stage = GrowthStage.Adult, form = DragonForm.Hunter },
                 new Choice { label = "성체\n물빛", stage = GrowthStage.Adult, form = DragonForm.Tide },
                 new Choice { label = "성체\n불꽃", stage = GrowthStage.Adult, form = DragonForm.Ember },
-                new Choice { label = "성체\n잎사귀", stage = GrowthStage.Adult, form = DragonForm.Grove },
+                new Choice { label = "성체\n바람", stage = GrowthStage.Adult, form = DragonForm.Grove },
+                new Choice { label = "성체\n빛", stage = GrowthStage.Adult, form = DragonForm.Radiant },
+                new Choice { label = "성체\n어둠", stage = GrowthStage.Adult, form = DragonForm.Umbra },
                 new Choice { label = "성체\n무지개", stage = GrowthStage.Adult, form = DragonForm.Prism },
             }
         };

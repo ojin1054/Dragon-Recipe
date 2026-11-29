@@ -55,8 +55,6 @@ namespace DragonRecipe.Hostile
             public bool stuck;
         }
 
-        static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
-        static readonly int ColorId = Shader.PropertyToID("_Color");
         static readonly Color TipIdle = new Color(0.55f, 0.55f, 0.6f);
         static readonly Color TipAim = new Color(1f, 0.15f, 0.1f);
         static readonly Color EyeIdle = new Color(1f, 0.85f, 0.3f);
@@ -73,7 +71,6 @@ namespace DragonRecipe.Hostile
         readonly List<Hunter> _hunters = new List<Hunter>();
         readonly List<Monster> _monsters = new List<Monster>();
         readonly List<Arrow> _arrows = new List<Arrow>();
-        MaterialPropertyBlock _block;
         bool _built;
 
         // ───────── 자동 부착 ─────────
@@ -232,7 +229,7 @@ namespace DragonRecipe.Hostile
 
             if (speed > 0f)
             {
-                pos += move * speed * dt;
+                pos += move * (speed * DragonFear.SpeedScale * dt);
                 if (area) pos = area.ClampToArea(pos);
                 pos.y = h.groundY;
                 h.root.position = pos;
@@ -351,7 +348,7 @@ namespace DragonRecipe.Hostile
             }
 
             m.forward = HostileRules.Steer(m.forward, desired, p.monsterTurnRate * dt);
-            pos += m.forward * speed * dt;
+            pos += m.forward * (speed * DragonFear.SpeedScale * dt);
             // 땅 속으로 파고들지 않게
             if (Physics.Raycast(pos + Vector3.up * 50f, Vector3.down, out var ground, 100f, ~0, QueryTriggerInteraction.Ignore))
                 pos.y = Mathf.Max(pos.y, ground.point.y + 1.5f);
@@ -548,11 +545,7 @@ namespace DragonRecipe.Hostile
 
         void SetColor(Renderer r, Color c)
         {
-            if (!r) return;
-            _block ??= new MaterialPropertyBlock();
-            _block.SetColor(BaseColorId, c);
-            _block.SetColor(ColorId, c);
-            r.SetPropertyBlock(_block);
+            DragonRecipe.Core.TintCache.Apply(r, c); // 색별 공유 머티리얼 (PropertyBlock은 SRP Batcher를 끊는다)
         }
 
         static Material Mat

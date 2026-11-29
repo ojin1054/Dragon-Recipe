@@ -49,9 +49,75 @@ namespace DragonRecipe.Tests
             var ui = UnityEngine.Object.FindFirstObjectByType<DragonRecipe.UI.NestUI>();
             Assert.IsNotNull(ui.icons, "아이콘 세트가 연결되지 않음");
             Assert.IsNotNull(ui.icons.faceHappy, "아이콘 스프라이트가 비어 있음");
-            Assert.Greater(ui.statusIcons.transform.childCount, 0, "상태 아이콘이 그려지지 않음");
-            var faces = ui.statusIcons.GetComponentsInChildren<UnityEngine.UI.Image>();
-            Assert.IsTrue(System.Array.Exists(faces, i => i.sprite == ui.icons.faceHappy), "포만도 50%인데 기분 좋음 얼굴이 없음");
+
+            // 배가 차 있으면 말풍선이 없다 (상태 패널에도 기분 칸이 없다)
+            yield return null;
+            yield return null;
+            var bubble = DragonRecipe.UI.NestMoodBubble.Instance;
+            Assert.IsNotNull(bubble, "말풍선이 붙지 않음");
+            Assert.IsFalse(bubble.IsShown, "배고프지 않은데 말풍선이 뜸");
+            Assert.IsFalse(ui.statusIcons.gameObject.activeSelf, "상태 패널에 기분 칸이 남아 있음");
+            Assert.IsTrue(ui.statsIcons.gameObject.activeSelf, "능력치 줄이 사라짐");
+
+            // 배고프면: 드래곤 머리 위 말풍선에 먹이 아이콘 하나만
+            DragonCare.State.hunger = 1f;
+            yield return null;
+            yield return null;
+            Assert.AreEqual(DragonRecipe.UI.CareIcons.Mood.Hungry, bubble.ShownMood);
+            Assert.IsTrue(bubble.IsShown, "배고픈데 말풍선이 안 뜸");
+            var shown = bubble.Flow.GetComponentsInChildren<UnityEngine.UI.Image>();
+            Assert.AreEqual(1, shown.Length, "말풍선에는 아이콘 하나만");
+            Assert.AreEqual(ui.icons.meat, shown[0].sprite, "말풍선에 먹이 아이콘이 없음");
+
+            var dragon = UnityEngine.Object.FindFirstObjectByType<NestDragonView>();
+            Vector3 dragonScreen = Camera.main.WorldToScreenPoint(dragon.transform.position);
+            Vector3 bubbleScreen = RectTransformUtility.WorldToScreenPoint(null, bubble.Bubble.position);
+            Assert.Greater(bubbleScreen.y, dragonScreen.y, "말풍선이 드래곤 위에 있지 않음");
+            Assert.Less(Mathf.Abs(bubbleScreen.x - dragonScreen.x), Screen.width * 0.25f, "말풍선이 드래곤에서 너무 멀리 있음");
+
+            // 굶주려도 먹이 아이콘 하나
+            DragonCare.State.hunger = 0f;
+            yield return null;
+            yield return null;
+            Assert.AreEqual(DragonRecipe.UI.CareIcons.Mood.Starving, bubble.ShownMood);
+            Assert.AreEqual(1, bubble.Flow.GetComponentsInChildren<UnityEngine.UI.Image>().Length);
+
+            // 다치면: 말풍선이 아니라 드래곤 몸에 상처가 붙는다
+            var wounds = dragon.GetComponent<DragonWounds>();
+            Assert.IsNotNull(wounds, "드래곤에 상처 표시가 붙지 않음");
+            Assert.IsFalse(wounds.IsShown, "다치지 않았는데 상처가 보임");
+            DragonCare.State.injured = true;
+            yield return null;
+            yield return null;
+            Assert.IsTrue(wounds.IsShown, "다쳤는데 상처가 안 보임");
+            Assert.Greater(wounds.PartCount, 20, "상처가 너무 적음");
+            // 다치면 말풍선에 물약 아이콘도 붙는다 (먹이 다음)
+            var both = bubble.Flow.GetComponentsInChildren<UnityEngine.UI.Image>();
+            Assert.AreEqual(2, both.Length, "배고프고 다치면 아이콘 두 개");
+            Assert.AreEqual(ui.icons.potion ? ui.icons.potion : ui.icons.bandage, both[1].sprite, "다쳤는데 물약 아이콘이 없음");
+            CollectionAssert.AreEqual(new[] { DragonRecipe.UI.CareNeed.Food, DragonRecipe.UI.CareNeed.Potion }, bubble.Needs);
+
+            // 말풍선 아이콘을 누르면 그 목록이 펼쳐진다: 물약 → 물약 칸 (없으면 빈 칸 표시)
+            bubble.Toggle(DragonRecipe.UI.CareNeed.Potion);
+            yield return null;
+            Assert.IsTrue(bubble.Picker.IsOpen, "물약 목록이 안 열림");
+            Assert.AreEqual(DragonRecipe.UI.CareNeed.Potion, bubble.Picker.Need);
+            DragonCare.State.farm.potions = 2;
+            yield return null;
+            Assert.AreEqual(1, bubble.Picker.SlotCount, "물약 칸이 없음");
+            // 칸 하나면 판도 칸 하나 폭 (예전엔 5칸 폭으로 넓게 나왔다), 4칸 이하면 끌 필요 없음
+            var picker = bubble.Picker;
+            Assert.Less(picker.Root.sizeDelta.x, picker.cell * 2f, "칸 하나인데 판이 넓음");
+            Assert.IsFalse(picker.Scrolls, "칸 하나인데 좌우 스크롤이 켜짐");
+            bubble.Toggle(DragonRecipe.UI.CareNeed.Food);
+            yield return null;
+            Assert.AreEqual(DragonRecipe.UI.CareNeed.Food, bubble.Picker.Need, "먹이 목록으로 바뀌지 않음");
+            bubble.Toggle(DragonRecipe.UI.CareNeed.Food);
+            Assert.IsFalse(bubble.Picker.IsOpen, "같은 아이콘을 다시 누르면 닫힘");
+
+            DragonCare.State.injured = false;
+            yield return null;
+            Assert.IsFalse(wounds.IsShown, "나았는데 상처가 남아 있음");
         }
 
         [UnityTest]
@@ -76,7 +142,7 @@ namespace DragonRecipe.Tests
 
             float before = DragonCare.State.hunger;
             var food = ScriptableObject.CreateInstance<FoodData>();
-            food.trait = FoodTrait.Fish;
+            food.trait = FoodTrait.Water;
             var result = new FlightResult { reason = FlightEndReason.Crashed };
             result.caught.Add(new CaughtFood { food = food, satiety = 15f, eaten = true }); // 날면서 먹음
 
@@ -86,7 +152,7 @@ namespace DragonRecipe.Tests
             Assert.IsTrue(DragonCare.State.injured);
             Assert.AreEqual(1, DragonCare.State.totalFlights);
             Assert.IsTrue(SaveSystem.TryLoad(out var saved));
-            Assert.AreEqual(15f, saved.GetTrait(FoodTrait.Fish), 0.01f);
+            Assert.AreEqual(15f, saved.GetTrait(FoodTrait.Water), 0.01f);
             UnityEngine.Object.Destroy(food);
         }
 
@@ -124,22 +190,59 @@ namespace DragonRecipe.Tests
         public IEnumerator Nest_StorageButtons_FeedDragon()
         {
             var s = new DragonState { hunger = 40f, lastTickUtc = DateTime.UtcNow.Ticks };
-            s.storage.Add(new StoredFood { id = "sheep", satiety = 12f, trait = FoodTrait.Meat });
-            s.storage.Add(new StoredFood { id = "sheep", satiety = 12f, trait = FoodTrait.Meat });
+            s.storage.Add(new StoredFood { id = "sheep", satiety = 12f, trait = FoodTrait.Earth });
+            s.storage.Add(new StoredFood { id = "sheep", satiety = 12f, trait = FoodTrait.Earth });
             SaveSystem.Save(s);
 
             yield return SceneManager.LoadSceneAsync("Nest");
             yield return null;
             yield return null;
 
-            var panel = UnityEngine.Object.FindFirstObjectByType<DragonRecipe.UI.StoragePanel>();
-            Assert.IsNotNull(panel, "창고 패널 없음");
-            var buttons = panel.grid.GetComponentsInChildren<UnityEngine.UI.Button>();
+            // 바구니는 농장 화면에 합쳐졌다: 바구니 먹이를 고르고 먹이기
+            var farm = UnityEngine.Object.FindFirstObjectByType<DragonRecipe.UI.FarmPanel>();
+            Assert.IsNotNull(farm, "농장 화면 없음");
+            farm.Open();
+            yield return null;
+            yield return null;
+            var storage = farm.box.Find("CareTab/Storage");
+            Assert.IsNotNull(storage, "돌보기 탭에 바구니 줄이 없음");
+            var buttons = storage.GetComponentsInChildren<UnityEngine.UI.Button>();
             Assert.AreEqual(1, buttons.Length, "같은 먹이는 버튼 하나로 묶여야 함");
-            buttons[0].onClick.Invoke();
+            // 포만도·성장 게이지는 농장 안에 따로 두지 않는다 (둥지 게이지가 그대로 보인다)
+            Assert.IsNull(farm.box.Find("Hunger"), "농장 화면에 게이지가 겹쳐 있음");
+            Assert.IsNull(farm.box.Find("Growth"), "농장 화면에 게이지가 겹쳐 있음");
+
+            // 조합 탭: 같은 바구니 먹이를 두 번 넣으면 시작이 켜진다 (우리를 거치지 않음)
+            farm.box.Find("TabCombine").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+            yield return null;
+            Assert.IsFalse(farm.box.Find("CareTab").gameObject.activeSelf, "조합 탭인데 돌보기 탭이 보임");
+            var materials = farm.box.Find("ComboTab/Materials");
+            var start = farm.box.Find("ComboTab/Start").GetComponent<UnityEngine.UI.Button>();
+            Assert.IsFalse(start.interactable);
+            materials.GetComponentsInChildren<UnityEngine.UI.Button>()[0].onClick.Invoke();
+            yield return null;
+            materials.GetComponentsInChildren<UnityEngine.UI.Button>()[0].onClick.Invoke();
+            yield return null;
+            Assert.IsTrue(start.interactable, "재료 두 개를 넣었는데 시작이 꺼져 있음");
+            Assert.IsNotNull(farm.box.Find("ComboTab/Result/Fill/Mystery"), "처음 만드는 결과는 ?로만 보여야 함");
+            // 재료 칸을 누르면 빠진다
+            farm.box.Find("ComboTab/SlotB").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+            yield return null;
+            Assert.IsFalse(start.interactable);
+            Assert.Greater(farm.box.Find("ComboTab/Known/Content").childCount, 0, "아는 조합 목록이 비어 있음");
+
+            // 돌보기 탭으로 돌아와 바구니 먹이를 고르고 먹이기
+            farm.box.Find("TabCare").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+            yield return null;
+            storage.GetComponentsInChildren<UnityEngine.UI.Button>()[0].onClick.Invoke();
+            yield return null;
+            var feed = farm.box.Find("CareTab/Feed").GetComponent<UnityEngine.UI.Button>();
+            Assert.IsTrue(feed.interactable, "바구니 먹이를 골랐는데 먹이기가 꺼져 있음");
+            feed.onClick.Invoke();
             Assert.AreEqual(52f, DragonCare.State.hunger, 0.5f);
             Assert.AreEqual(1, DragonCare.State.storage.Count);
-            Assert.Greater(DragonCare.State.GetTrait(FoodTrait.Meat), 0f);
+            Assert.Greater(DragonCare.State.GetTrait(FoodTrait.Earth), 0f);
+            farm.Close();
 
             var codex = UnityEngine.Object.FindFirstObjectByType<DragonRecipe.UI.CodexPanel>();
             Assert.IsNotNull(codex, "도감 없음");

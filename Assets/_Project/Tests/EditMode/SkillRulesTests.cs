@@ -22,17 +22,17 @@ namespace DragonRecipe.Tests
         [Test]
         public void Juvenile_ShootsOrbOfDominantTrait_NoBreath()
         {
-            Assert.AreSame(_book.rockOrb, SkillRules.PickOrb(_book, GrowthStage.Juvenile, true, FoodTrait.Meat));
-            Assert.AreSame(_book.waterOrb, SkillRules.PickOrb(_book, GrowthStage.Juvenile, true, FoodTrait.Fish));
+            Assert.AreSame(_book.rockOrb, SkillRules.PickOrb(_book, GrowthStage.Juvenile, true, FoodTrait.Earth));
+            Assert.AreSame(_book.waterOrb, SkillRules.PickOrb(_book, GrowthStage.Juvenile, true, FoodTrait.Water));
             Assert.AreSame(_book.fireOrb, SkillRules.PickOrb(_book, GrowthStage.Juvenile, true, FoodTrait.Fire));
-            Assert.AreSame(_book.seedOrb, SkillRules.PickOrb(_book, GrowthStage.Juvenile, true, FoodTrait.Plant));
+            Assert.AreSame(_book.seedOrb, SkillRules.PickOrb(_book, GrowthStage.Juvenile, true, FoodTrait.Wind));
             Assert.IsNull(SkillRules.PickBreath(_book, GrowthStage.Juvenile, DragonForm.Ember));
         }
 
         [Test]
         public void Juvenile_WithoutTraits_HasNoSkill()
         {
-            Assert.IsNull(SkillRules.PickOrb(_book, GrowthStage.Juvenile, false, FoodTrait.Meat));
+            Assert.IsNull(SkillRules.PickOrb(_book, GrowthStage.Juvenile, false, FoodTrait.Earth));
         }
 
         [Test]
@@ -51,7 +51,7 @@ namespace DragonRecipe.Tests
         public void Pick_FromState_UsesMostEatenTraitAndForm()
         {
             var s = new DragonState { stage = GrowthStage.Juvenile };
-            s.AddTrait(FoodTrait.Fish, 30f);
+            s.AddTrait(FoodTrait.Water, 30f);
             s.AddTrait(FoodTrait.Fire, 10f);
             Assert.AreSame(_book.waterOrb, SkillRules.PickOrb(_book, s));
             Assert.IsNull(SkillRules.PickBreath(_book, s));

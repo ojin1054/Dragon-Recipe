@@ -41,6 +41,10 @@ namespace DragonRecipe.Flight
         public float BoostSpeed { get; private set; }
         public float BoostTimeLeft { get; private set; }
         public bool IsBoosting => BoostTimeLeft > 0f;
+        /// <summary>물속에 있음: 양력·중력 대신 헤엄 규칙으로 움직인다 (<see cref="WaterRules"/>)</summary>
+        public bool Submerged;
+        /// <summary>물속일 때 수면에서 몸 중심까지 깊이 (m). 수면 가까이 오면 더 떠오르지 않고 둥둥 뜬다</summary>
+        public float SurfaceGap = float.PositiveInfinity;
 
         /// <summary>매단 무게 / 드는 힘 (0 = 빈 발톱)</summary>
         public float LoadFactor => Mathf.Max(0f, Payload) / Mathf.Max(0.01f, Params.carryStrength);
@@ -49,6 +53,9 @@ namespace DragonRecipe.Flight
         public float TurnLoadMultiplier => 1f - Mathf.Min(0.6f, LoadFactor * Params.payloadTurnPenalty);
 
         float _lastFlapTime = float.NegativeInfinity;
+        /// <summary>지금 옆으로 도는 속도 (deg/s). 계속 밀면 빨라진다</summary>
+        float _rollRate;
+        const float RollInputDeadzone = 0.05f;
 
         const float StallNoseDownPitch = -30f;
         const float StallNoseDropRate = 45f;
@@ -74,6 +81,52 @@ namespace DragonRecipe.Flight
         }
         /// <summary>기수가 수직을 넘어가 등이 땅을 향함 (공중제비 윗부분)</summary>
         public bool IsInverted => Pitch > 90f || Pitch < -90f;
+        /// <summary>옆으로 굴러 등이 하늘보다 땅 쪽을 향함 (배럴 롤 가운데)</summary>
+        public bool IsRolledOver => Mathf.Abs(Bank) > 90f;
+
+        /// <summary>
+        /// 기울기 → 선회 세기 (-1~1). maxBank에서 최대이고 옆으로 선 90도까지 유지,
+        /// 그 너머 뒤집힐수록 줄어 완전히 뒤집히면(180) 돌지 않는다.
+        /// </summary>
+        public static float TurnFactor(float bank, float maxBank)
+        {
+            bank = Mathf.DeltaAngle(0f, bank);
+            float a = Mathf.Abs(bank);
+            float f = a <= 90f ? Mathf.Min(1f, a / Mathf.Max(1f, maxBank)) : (180f - a) / 90f;
+            return Mathf.Sign(bank) * f;
+        }
+
+        /// <summary>
+        /// 스틱 좌우로 몸을 기울인다. 손을 떼면 그 기울기를 유지한다.
+        /// 한 바퀴를 허용하면 기울기에 한계가 없다: 처음엔 bankResponse로 기울기 시작해
+        /// 계속 밀수록 rollResponse까지 부드럽게 빨라져 그대로 옆으로 한 바퀴 돈다 (배럴 롤).
+        /// 손을 떼면 어느 각도든(뒤집혀 있어도) 그 자리에서 멈춰 유지한다. 저절로 돌지 않는다.
+        /// </summary>
+        void StepBank(float dt, float stickX, float turnLoad)
+        {
+            var p = Params;
+            if (!p.allowRolls)
+            {
+                Bank = Mathf.Clamp(Bank + stickX * p.bankResponse * turnLoad * dt, -p.maxBank, p.maxBank);
+                return;
+            }
+
+            if (Mathf.Abs(stickX) >= RollInputDeadzone)
+            {
+                // 새로 밀거나 반대로 밀면 평소 기울이는 속도에서 시작 (반대로 밀 때 미끄러지지 않게)
+                if (_rollRate == 0f || Mathf.Sign(_rollRate) != Mathf.Sign(stickX))
+                    _rollRate = stickX * p.bankResponse;
+                float target = stickX * Mathf.Max(p.bankResponse, p.rollResponse);
+                _rollRate = Mathf.MoveTowards(_rollRate, target, p.rollAcceleration * dt);
+            }
+            else
+            {
+                _rollRate = 0f;
+                return;
+            }
+
+            Bank = Mathf.DeltaAngle(0f, Bank + _rollRate * turnLoad * dt);
+        }
 
         /// <summary>
         /// 기수 각도 정리. 공중제비를 허용하면 (-180, 180]로 감기만 하고,
@@ -105,7 +158,9 @@ namespace DragonRecipe.Flight
             Payload = 0f;
             BoostSpeed = 0f;
             BoostTimeLeft = 0f;
+            Submerged = false;
             _lastFlapTime = float.NegativeInfinity;
+            _rollRate = 0f;
         }
 
         /// <summary>잠깐 속도를 붙인다: 바로 extraSpeed만큼 빨라지고, duration 동안은 최고 속도 제한도 그만큼 풀린다</summary>
@@ -120,7 +175,9 @@ namespace DragonRecipe.Flight
         /// <summary>매달린 먹이가 버둥거려 몸이 흔들린다</summary>
         public void Jolt(float bankDelta, float pitchDelta, float staminaCost)
         {
-            Bank = Mathf.Clamp(Bank + bankDelta, -Params.maxBank, Params.maxBank);
+            Bank = Params.allowRolls
+                ? Mathf.DeltaAngle(0f, Bank + bankDelta)
+                : Mathf.Clamp(Bank + bankDelta, -Params.maxBank, Params.maxBank);
             Pitch = ClampPitch(Pitch, Pitch + pitchDelta, Params);
             Stamina = Mathf.Max(0f, Stamina - staminaCost);
         }
@@ -215,6 +272,24 @@ namespace DragonRecipe.Flight
             return FlightRules.TouchdownStrength(angle, Params);
         }
 
+        /// <summary>물에 들어가는 순간: 속도가 꺾이고 내리꽂던 기세가 죽는다</summary>
+        public void EnterWater(float speedKeep)
+        {
+            Speed = Mathf.Max(Params.minSpeed, Speed * speedKeep);
+            VerticalSpeed *= 0.5f;
+        }
+
+        /// <summary>
+        /// 물 밖으로 나오는 순간: 기수가 위를 향하고 있으면 수면을 박차고 튀어 오른다.
+        /// 날 수 있는 속도도 챙겨 줘서 바로 실속하지 않는다.
+        /// </summary>
+        public void ExitWater(float hop)
+        {
+            float up = Forward.y;
+            if (up > 0.1f) VerticalSpeed = Mathf.Max(VerticalSpeed, hop * up);
+            Speed = Mathf.Max(Speed, Params.stallSpeed * 1.2f);
+        }
+
         /// <summary>지면에 닿아 미끄러지는 중: 파고들지 않게 하고 마찰로 감속</summary>
         public void Skid(float dt)
         {
@@ -226,6 +301,12 @@ namespace DragonRecipe.Flight
                 Bank = -Bank;
                 Pitch = 0f;
             }
+            if (IsRolledOver)
+            {
+                // 옆으로 뒤집힌 채 닿음: 몸을 바로 세운다
+                Bank = 0f;
+                _rollRate = 0f;
+            }
             if (Pitch < 0f) Pitch = 0f;
             Speed = Mathf.Max(Params.minSpeed, Speed - Params.groundFriction * dt);
             Health = Mathf.Max(0f, Health - Params.skidDamagePerSecond * dt);
@@ -236,6 +317,11 @@ namespace DragonRecipe.Flight
         {
             var p = Params;
             stick = Vector2.ClampMagnitude(stick, 1f);
+            if (Submerged)
+            {
+                Swim(dt, stick);
+                return;
+            }
 
             // 기수: 스틱은 기수를 "돌리는" 입력. 손을 떼면 그 각도를 그대로 유지한다 (자동 수평 복귀 없음)
             float before = Pitch;
@@ -255,11 +341,10 @@ namespace DragonRecipe.Flight
             // 기울어진 만큼 계속 선회한다 (수평으로 돌리려면 반대로 밀어야 함)
             // 무거운 먹이를 매달면 몸이 둔해진다
             float turnLoad = TurnLoadMultiplier;
-            Bank += stick.x * p.bankResponse * turnLoad * dt;
-            Bank = Mathf.Clamp(Bank, -p.maxBank, p.maxBank);
+            StepBank(dt, stick.x, turnLoad);
             // 뒤집혀 있을 때(공중제비 윗부분)는 같은 쪽으로 기울여도 진행 방향이 반대로 돈다
             float upright = IsInverted ? -1f : 1f;
-            Yaw += upright * (Bank / Mathf.Max(1f, p.maxBank)) * p.turnRate * turnLoad * dt;
+            Yaw += upright * TurnFactor(Bank, p.maxBank) * p.turnRate * turnLoad * dt;
 
             // 속도: 내려가면 가속, 올라가면 감속
             // 하강: 숙인 만큼(dive 0~1) 중력을 더 크게 받고, 날개를 접어 공기 저항이 줄고, 최고 속도도 더 열린다
@@ -297,6 +382,38 @@ namespace DragonRecipe.Flight
             if (Time - _lastFlapTime >= p.staminaRegenDelay)
                 Stamina = Mathf.Min(p.maxStamina, Stamina + p.staminaRegen * dt);
 
+            Time += dt;
+        }
+
+        /// <summary>
+        /// 물속 한 걸음. 기수가 향하는 쪽으로 일정한 속도(<see cref="WaterRules.SwimSpeed"/>)로 헤엄친다.
+        /// - 기수를 숙이면 깊이 들어가고, 들면 올라간다. 실속·양력이 없다.
+        /// - 날갯짓은 물을 한 번 크게 젓는 것: 앞·위로 밀려 나간 뒤 물의 저항으로 서서히 풀린다.
+        /// - 가만히 있으면 천천히 떠오른다 (<see cref="WaterRules.Buoyancy"/>).
+        /// </summary>
+        void Swim(float dt, Vector2 stick)
+        {
+            var p = Params;
+            float before = Pitch;
+            Pitch += stick.y * p.pitchResponse * dt;
+            Pitch = ClampPitch(before, Pitch, p);
+
+            float turnLoad = TurnLoadMultiplier;
+            StepBank(dt, stick.x, turnLoad);
+            float upright = IsInverted ? -1f : 1f;
+            Yaw += upright * TurnFactor(Bank, p.maxBank) * p.turnRate * WaterRules.TurnScale * turnLoad * dt;
+
+            float cruise = Mathf.Max(p.minSpeed, WaterRules.SwimSpeed);
+            float rate = Speed > cruise ? WaterRules.Drag : WaterRules.SwimAccel;
+            Speed = Mathf.MoveTowards(Speed, cruise, rate * dt);
+            float rise = WaterRules.Buoyancy * Mathf.Clamp01(SurfaceGap - WaterRules.FloatDepth);
+            VerticalSpeed = Mathf.MoveTowards(VerticalSpeed, rise, WaterRules.VerticalDrag * dt);
+            if (BoostTimeLeft > 0f) BoostTimeLeft = Mathf.Max(0f, BoostTimeLeft - dt);
+
+            Position += Velocity * dt;
+
+            if (Time - _lastFlapTime >= p.staminaRegenDelay)
+                Stamina = Mathf.Min(p.maxStamina, Stamina + p.staminaRegen * dt);
             Time += dt;
         }
     }

@@ -10,8 +10,10 @@ namespace DragonRecipe.UI
 {
     /// <summary>
     /// 둥지 화면을 단순하게 다시 배치한다 (씬은 그대로 두고 실행 중에 옮김).
-    /// - 항상 보이는 것: 왼쪽 위 허기·성장 게이지, 왼쪽 아래 둥근 버튼 5개(창고·우리·종족·도감·업그레이드), 오른쪽 아래 비행 버튼.
+    /// - 항상 보이는 것: 왼쪽 위 허기·성장 게이지와 물약 개수, 왼쪽 아래 둥근 버튼 5개(창고·우리·종족·도감·업그레이드), 오른쪽 아래 비행 버튼.
     /// - 상태 패널·창고·종족 패널은 눌렀을 때만 열린다 (한 번에 하나).
+    /// - 우리(농장)를 열어도 게이지·물약·버튼 줄은 그대로 남는다. 비행 버튼만 감춘다.
+    ///   우리 버튼은 열린 동안 켜진 색이고, 다시 누르면 닫힌다. 다른 버튼을 누르면 우리는 닫힌다.
     /// - 디버그 버튼(+1시간·저장 초기화·우리 확장·DEV·WAR)은 "디버그" 버튼 하나로 여는 팝업에 모은다 (에디터 / 개발 빌드에서만).
     /// 둥지 씬 캔버스에 스스로 붙는다.
     /// </summary>
@@ -25,6 +27,8 @@ namespace DragonRecipe.UI
         static readonly Color HungerEmpty = new Color(1f, 0.4f, 0.35f);
         static readonly Color Growth = new Color(0.36f, 0.79f, 0.65f);
         static readonly Color Alert = new Color(0.89f, 0.29f, 0.29f);
+        static readonly Color Ghost = new Color(1f, 1f, 1f, 0.45f);
+        static readonly Color Waste = new Color(1f, 0.35f, 0.3f, 0.6f);
 
         const float ButtonSize = 110f;
         const float ButtonGap = 20f;
@@ -40,8 +44,17 @@ namespace DragonRecipe.UI
         FarmPanel _farm;
         CanvasGroup _hud;
         RectTransform _hungerFill, _growthFill;
+        // 우리에서 먹이를 고르면 먹였을 때 찰 만큼을 게이지 뒤에 흐리게 비춘다 (넘치면 붉게)
+        RectTransform _hungerGhost, _growthGhost;
+        Image _hungerGhostImage;
         Image _hungerImage;
         Image _tribeDot;
+        Image _farmButton;
+        bool _farmWasOpen;
+        // 물약: 따로 인벤토리가 없어 둥지에 개수를 늘 보여 준다. 다쳤고 물약이 있으면 칩이 두근거리고, 누르면 마신다
+        Image _potionChip, _potionIcon;
+        Text _potionCount;
+        int _potionShown = -1;
         readonly List<Popup> _popups = new List<Popup>();
         Popup _open;
         GameObject _debugPanel;
@@ -87,7 +100,66 @@ namespace DragonRecipe.UI
 
             BuildGauges(hud, out var gaugeButton);
             BuildButtons(hud, gaugeButton);
+            KeepHudWithFarm(hud);
             BuildDebug(hud);
+        }
+
+        /// <summary>우리를 열어도 둥지 HUD가 이어지게: 감출 목록에서 버튼 줄을 빼고, 버튼끼리 서로 닫게 한다</summary>
+        void KeepHudWithFarm(RectTransform hud)
+        {
+            if (!_farm) return;
+            if (_farm.hideWhileOpen != null)
+            {
+                var keep = new List<CanvasGroup>();
+                foreach (var g in _farm.hideWhileOpen)
+                {
+                    if (!g) continue;
+                    if (g.name == "FarmButton" || g.name == "CodexButton")
+                    {
+                        g.alpha = 1f;
+                        g.blocksRaycasts = g.interactable = true;
+                        continue;
+                    }
+                    keep.Add(g); // 비행 버튼 등은 그대로 감춘다
+                }
+                _farm.hideWhileOpen = keep.ToArray();
+            }
+
+            // 우리 버튼: 열려 있으면 닫기, 닫혀 있으면 다른 창을 닫고 열기
+            var farmButton = _farm.openButton;
+            if (farmButton)
+            {
+                _farmButton = farmButton.GetComponent<Image>();
+                farmButton.onClick.RemoveAllListeners();
+                farmButton.onClick.AddListener(() =>
+                {
+                    if (_farm.IsOpen) _farm.Close();
+                    else
+                    {
+                        CloseAll();
+                        _farm.Open();
+                    }
+                });
+            }
+
+            // 도감·업그레이드를 열면 우리는 닫는다
+            foreach (var name in new[] { "CodexButton", "UpgradeButton" })
+            {
+                var t = transform.Find(name) ?? hud.Find(name);
+                var b = t ? t.GetComponent<Button>() : null;
+                if (b) b.onClick.AddListener(CloseFarm);
+            }
+        }
+
+        void CloseFarm()
+        {
+            if (_farm && _farm.IsOpen) _farm.Close();
+        }
+
+        void CloseAll()
+        {
+            _open = null;
+            foreach (var x in _popups) Show(x, false);
         }
 
         void BuildGauges(RectTransform hud, out Image gaugeButton)
@@ -103,6 +175,55 @@ namespace DragonRecipe.UI
             var icons = _nest.icons;
             _hungerFill = MakeGauge(box, icons ? icons.meat : null, -32f, HungerOk, out _hungerImage);
             _growthFill = MakeGauge(box, icons ? icons.sprout : null, -80f, Growth, out _);
+            _hungerGhost = MakeGhost(_hungerFill, out _hungerGhostImage);
+            _growthGhost = MakeGhost(_growthFill, out _);
+
+            BuildPotion(hud, icons ? (icons.potion ? icons.potion : icons.bandage) : null);
+        }
+
+        /// <summary>게이지 오른쪽의 물약 칩: 아이콘 + 개수</summary>
+        void BuildPotion(RectTransform hud, Sprite icon)
+        {
+            _potionChip = NewRect("Potions", hud).gameObject.AddComponent<Image>();
+            Place(_potionChip.rectTransform, new Vector2(0, 1), new Vector2(Margin + 430f + 16f + 80f, -Margin - 56f),
+                new Vector2(160f, 112f), new Vector2(0.5f, 0.5f));
+            _potionChip.sprite = _round;
+            _potionChip.type = Image.Type.Sliced;
+            _potionChip.color = Chip;
+            var b = _potionChip.gameObject.AddComponent<Button>();
+            b.targetGraphic = _potionChip;
+            b.onClick.AddListener(() => DragonCare.UsePotion());
+
+            _potionIcon = NewRect("Icon", _potionChip.rectTransform).gameObject.AddComponent<Image>();
+            Place(_potionIcon.rectTransform, new Vector2(0, 0.5f), new Vector2(46f, 0f), new Vector2(64f, 64f), new Vector2(0.5f, 0.5f));
+            _potionIcon.sprite = icon;
+            _potionIcon.preserveAspect = true;
+            _potionIcon.raycastTarget = false;
+            _potionIcon.enabled = icon;
+
+            _potionCount = MakeLabel(_potionChip.rectTransform, "", 40);
+            Place(_potionCount.rectTransform, new Vector2(0, 0.5f), new Vector2(82f, 0f), new Vector2(76f, 60f), new Vector2(0, 0.5f));
+            _potionCount.alignment = TextAnchor.MiddleLeft;
+        }
+
+        void UpdatePotion(DragonState s)
+        {
+            if (!_potionChip) return;
+            int n = s.farm != null ? s.farm.potions : 0;
+            if (n != _potionShown)
+            {
+                _potionShown = n;
+                _potionCount.text = $"x{n}";
+                // 없으면 흐리게
+                var dim = n > 0 ? Color.white : new Color(1f, 1f, 1f, 0.35f);
+                _potionIcon.color = dim;
+                _potionCount.color = dim;
+            }
+            bool usable = n > 0 && s.injured;
+            var chip = _potionChip.rectTransform;
+            chip.localScale = usable ? Vector3.one * (1f + Mathf.Sin(Time.unscaledTime * 5f) * 0.06f) : Vector3.one;
+            _potionChip.color = usable ? Color.Lerp(Chip, ChipOn, 0.35f + 0.25f * Mathf.Sin(Time.unscaledTime * 5f)) : Chip;
+            _potionChip.raycastTarget = usable;
         }
 
         RectTransform MakeGauge(RectTransform parent, Sprite icon, float y, Color color, out Image fillImage)
@@ -133,6 +254,22 @@ namespace DragonRecipe.UI
             return fill;
         }
 
+        /// <summary>채움 막대 뒤에 깔리는 미리보기 막대</summary>
+        RectTransform MakeGhost(RectTransform fill, out Image img)
+        {
+            img = NewRect("Ghost", fill.parent).gameObject.AddComponent<Image>();
+            var rt = img.rectTransform;
+            rt.SetSiblingIndex(fill.GetSiblingIndex()); // 채움 막대 바로 뒤
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = new Vector2(0f, 1f);
+            rt.offsetMin = rt.offsetMax = Vector2.zero;
+            img.sprite = _round;
+            img.type = Image.Type.Sliced;
+            img.color = Ghost;
+            img.raycastTarget = false;
+            return rt;
+        }
+
         void BuildButtons(RectTransform hud, Image gaugeButton)
         {
             var canvas = transform;
@@ -144,19 +281,18 @@ namespace DragonRecipe.UI
             Adopt(canvas.Find("ReportIcons"), status, new Vector2(0, 0), new Vector2(Margin, Margin + ButtonSize + 30f), new Vector2(0, 0));
             Bind(status, gaugeButton);
 
-            // 창고: 버튼 줄 바로 위에 열림
-            var storage = NewPopup("StoragePopup", hud);
-            Adopt(canvas.Find("StoragePanel"), storage, new Vector2(0, 0), new Vector2(Margin, Margin + ButtonSize + 30f), new Vector2(0, 0));
-            Bind(storage, MakeRound(hud, "StorageButton", 0, icons ? icons.basket : null));
+            // 창고(바구니)는 농장 화면에 합쳐졌다: 따로 있던 창고 창은 끈다
+            var oldStorage = canvas.Find("StoragePanel");
+            if (oldStorage) oldStorage.gameObject.SetActive(false);
 
-            // 우리·도감: 원래 버튼을 줄에 맞춰 옮긴다 (누르면 각자 패널이 열림)
-            MoveRound(canvas.Find("FarmButton"), 1);
+            // 농장(우리 + 바구니)·도감: 원래 버튼을 줄에 맞춰 옮긴다 (누르면 각자 패널이 열림)
+            MoveRound(canvas.Find("FarmButton"), 0);
 
             // 종족: 호감도·제단·전쟁 카드. 참전 요청이 오면 버튼에 빨간 점
             var tribe = NewPopup("TribePopup", hud);
             var tribePanel = FindAnyObjectByType<TribePanel>();
             if (tribePanel) tribePanel.transform.SetParent(tribe.group.transform, false);
-            var tribeButton = MakeRound(hud, "TribeButton", 2, TribeLook.Face(Tribe.Human));
+            var tribeButton = MakeRound(hud, "TribeButton", 1, TribeLook.Face(Tribe.Human));
             Bind(tribe, tribeButton);
             _tribeDot = NewRect("Dot", tribeButton.rectTransform).gameObject.AddComponent<Image>();
             Place(_tribeDot.rectTransform, new Vector2(1, 1), new Vector2(-10f, -10f), new Vector2(26f, 26f), new Vector2(0.5f, 0.5f));
@@ -165,14 +301,14 @@ namespace DragonRecipe.UI
             _tribeDot.raycastTarget = false;
             _tribeDot.enabled = false;
 
-            MoveRound(canvas.Find("CodexButton"), 3);
+            MoveRound(canvas.Find("CodexButton"), 2);
 
-            // 업그레이드: UpgradePanel이 만든 버튼을 같은 줄 다섯 번째로. HUD 안에 넣어 우리를 열면 같이 숨는다
+            // 업그레이드: UpgradePanel이 만든 버튼을 같은 줄 네 번째로. HUD 안에 넣어 우리를 열면 같이 숨는다
             var upgrade = canvas.Find("UpgradeButton");
             if (upgrade)
             {
                 upgrade.SetParent(hud, false);
-                MoveRound(upgrade, 4);
+                MoveRound(upgrade, 3);
             }
         }
 
@@ -251,10 +387,11 @@ namespace DragonRecipe.UI
         {
             if (!_hud || !DragonCare.IsLoaded) return;
 
-            // 우리(농장)를 연 동안에는 둥지 HUD를 감춘다
+            // 우리(농장)를 열어도 HUD는 그대로. 우리 버튼만 켜진 색으로, 열린 팝업은 닫는다
             bool farm = _farm && _farm.IsOpen;
-            _hud.alpha = farm ? 0f : 1f;
-            _hud.blocksRaycasts = _hud.interactable = !farm;
+            if (farm && !_farmWasOpen) CloseAll();
+            _farmWasOpen = farm;
+            if (_farmButton) _farmButton.color = farm ? ChipOn : Chip;
 
             var s = DragonCare.State;
             var c = DragonCare.Care;
@@ -264,6 +401,8 @@ namespace DragonRecipe.UI
                 _hungerImage.color = CareLogic.IsStarving(s) ? HungerEmpty : CareLogic.IsHungry(s, c) ? HungerLow : HungerOk;
             }
             if (_growthFill) _growthFill.anchorMax = new Vector2(Mathf.Clamp01(CareLogic.StageProgress(s, c)), 1f);
+            UpdatePreview(s, c);
+            UpdatePotion(s);
 
             if (_tribeDot)
             {
@@ -274,9 +413,24 @@ namespace DragonRecipe.UI
             }
         }
 
+        /// <summary>우리에서 고른 먹이를 먹이면 찰 포만도·성장 (예전 농장 패널 게이지가 하던 것)</summary>
+        void UpdatePreview(DragonState s, CareSettings c)
+        {
+            if (!_hungerGhost) return;
+            float satiety = _farm ? _farm.PreviewSatiety : 0f;
+            float max = Mathf.Max(1f, c.maxHunger);
+            float room = Mathf.Max(0f, c.maxHunger - s.hunger);
+            float absorbed = Mathf.Min(room, satiety);
+            float xp = CareLogic.IsStarving(s) ? Mathf.Max(0f, absorbed - c.starvationRecovery) : absorbed;
+            _hungerGhost.anchorMax = new Vector2(absorbed > 0f ? Mathf.Clamp01((s.hunger + absorbed) / max) : 0f, 1f);
+            _hungerGhostImage.color = satiety > room + 0.5f ? Waste : Ghost;
+            _growthGhost.anchorMax = new Vector2(xp > 0f ? FarmPanel.ProgressAt(s.growthXp + xp, s.stage, c) : 0f, 1f);
+        }
+
         void Toggle(Popup p)
         {
             var next = _open == p ? null : p;
+            if (next != null) CloseFarm();
             _open = next;
             foreach (var x in _popups) Show(x, x == next);
         }

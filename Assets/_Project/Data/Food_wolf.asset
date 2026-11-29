@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0aab56ee24598744da4a962e0513aa3c, type: 3}
+  m_Name: Food_wolf
+  m_EditorClassIdentifier: DragonRecipe.Runtime::DragonRecipe.Food.FoodData
+  schema: 3
+  id: wolf
+  displayName: "\uB291\uB300"
+  satiety: 15
+  trait: 5
+  icon: {fileID: 21300000, guid: 2c514f5f5d4f4692b8d097794fbb49f7, type: 3}
+  color: {r: 0.5, g: 0.52, b: 0.58, a: 1}
+  bodySize: {x: 0.5, y: 0.6, z: 1.2}
+  wanderSpeed: 2
+  flees: 1
+  fleeSpeed: 11
+  fleeRadius: 25
+  herdMin: 3
+  herdMax: 4
+  scatterSpeed: 5
+  strength: 11
+  struggles: 1
+  spawnWeight: 1.2

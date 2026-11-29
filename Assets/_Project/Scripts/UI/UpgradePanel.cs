@@ -309,15 +309,20 @@ namespace DragonRecipe.UI
 
             // 가진 먹이 (값으로 낼 수 있는 것)
             string rk = "";
-            foreach (FoodTrait t in System.Enum.GetValues(typeof(FoodTrait))) rk += UpgradeLogic.CountTrait(s.storage, t) + ",";
+            foreach (var t in FoodElements.Display) rk += UpgradeLogic.CountTrait(s.storage, t) + ",";
             rk += UpgradeLogic.CountRare(s.storage);
             if (rk != _resourceKey && _resources && _icons)
             {
                 _resourceKey = rk;
                 _resources.Clear();
                 var row = _resources.AddRow().Icon(_icons.basket, 1.1f).Gap(10f);
-                foreach (FoodTrait t in System.Enum.GetValues(typeof(FoodTrait)))
-                    row.Icon(_icons.Trait(t)).Text($"{UpgradeLogic.CountTrait(s.storage, t)}").Gap(14f);
+                foreach (var t in FoodElements.Display)
+                {
+                    int have = UpgradeLogic.CountTrait(s.storage, t);
+                    // 빛·어둠은 귀해서 가진 게 있을 때만
+                    if (have == 0 && (t == FoodTrait.Light || t == FoodTrait.Dark)) continue;
+                    row.Icon(_icons.Trait(t)).Text($"{have}").Gap(14f);
+                }
                 row.Icon(_icons.star).Text($"{UpgradeLogic.CountRare(s.storage)}");
             }
 
@@ -363,7 +368,10 @@ namespace DragonRecipe.UI
                     if (v.status == UpgradeStatus.Dormant)
                         row.Text($"{TribeLook.Name(n.tribe)} · {StandingName(standing)}", Bad).Icon(_icons.no, 0.8f);
                     else
-                        row.Text($"{TribeLook.Name(n.tribe)} · {StandingName(n.standing)}", standing >= n.standing ? Good : Bad);
+                    {
+                        float rep = TribeLogic.Reputation(s.tribes, n.tribe);
+                        row.Text($"{TribeLook.Name(n.tribe)} {rep:0}/{n.minReputation:0}", owned || rep >= n.minReputation ? Good : Bad);
+                    }
                 }
                 if (v.status == UpgradeStatus.Locked)
                 {

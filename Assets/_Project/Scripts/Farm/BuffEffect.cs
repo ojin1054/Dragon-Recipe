@@ -25,7 +25,9 @@ namespace DragonRecipe.Farm
         /// <summary>최대 체력 (maxHealth)</summary>
         MaxHealth,
         /// <summary>땅에 닿거나 미끄러질 때 받는 피해 (배율이 1보다 작을수록 덜 다침)</summary>
-        DamageTaken
+        DamageTaken,
+        /// <summary>날갯짓 한 번에 드는 스태미나 (배율이 1보다 작을수록 덜 든다)</summary>
+        StaminaCost
     }
 
     /// <summary>버프 하나가 주는 효과. multiplier 1.2 = 20% 증가</summary>
@@ -85,6 +87,7 @@ namespace DragonRecipe.Farm
                     p.impactDamagePerSpeed *= m;
                     p.skidDamagePerSecond *= m;
                     break;
+                case BuffStat.StaminaCost: p.flapStaminaCost *= m; break;
             }
         }
     }

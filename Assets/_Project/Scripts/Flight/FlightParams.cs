@@ -80,7 +80,14 @@ namespace DragonRecipe.Flight
         public float pitchResponse = 60f;
         [Tooltip("최대 기울기일 때의 선회 속도 (deg/s)")]
         public float turnRate = 70f;
+        [Tooltip("최대 선회 속도가 나오는 기울기 (deg). 옆으로 한 바퀴를 허용하면 이 너머로도 계속 기울일 수 있다")]
         public float maxBank = 45f;
+        [Tooltip("옆으로 한 바퀴(배럴 롤) 허용: 켜면 스틱을 계속 밀어 좌우로 360도 돌 수 있다 (끄면 maxBank에서 멈춤)")]
+        public bool allowRolls = true;
+        [Tooltip("스틱을 계속 밀 때 옆으로 도는 최고 속도 (deg/s). bankResponse에서 시작해 여기까지 빨라진다")]
+        public float rollResponse = 300f;
+        [Tooltip("옆으로 도는 속도가 빨라지는 정도 (deg/s²)")]
+        public float rollAcceleration = 500f;
         [Tooltip("스틱을 끝까지 밀었을 때 몸이 기울어지는 속도 (deg/s). 손을 떼면 그 기울기를 유지")]
         public float bankResponse = 90f;
 

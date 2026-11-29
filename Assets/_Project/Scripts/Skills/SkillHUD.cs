@@ -273,7 +273,9 @@ namespace DragonRecipe.Skills
                 DragonForm.Hunter => icons.claw,
                 DragonForm.Tide => icons.fish,
                 DragonForm.Ember => icons.flame,
-                DragonForm.Grove => icons.leaf,
+                DragonForm.Grove => icons.wind,
+                DragonForm.Radiant => icons.Trait(FoodTrait.Light),
+                DragonForm.Umbra => icons.Trait(FoodTrait.Dark),
                 _ => icons.sparkle
             };
         }

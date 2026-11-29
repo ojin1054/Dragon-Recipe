@@ -71,8 +71,6 @@ namespace DragonRecipe.Tribes
             public Tribe raiderTribe;
         }
 
-        static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
-        static readonly int ColorId = Shader.PropertyToID("_Color");
         static readonly Color TipIdle = new Color(0.55f, 0.55f, 0.6f);
         static readonly Color TipAim = new Color(1f, 0.12f, 0.08f);
         static Material _mat, _trailMat;
@@ -81,7 +79,6 @@ namespace DragonRecipe.Tribes
         readonly List<TribeMember> _members = new List<TribeMember>();
         readonly List<Projectile> _projectiles = new List<Projectile>();
         Transform _membersRoot;
-        MaterialPropertyBlock _block;
         bool _built;
 
         public IReadOnlyList<TribeMember> Members => _members;
@@ -425,7 +422,7 @@ namespace DragonRecipe.Tribes
                 }
             }
 
-            if (speed > 0f) pos += move * speed * dt;
+            if (speed > 0f) pos += move * (speed * DragonFear.SpeedScale * dt);
             if (area) pos = area.ClampToArea(pos);
             var rot = face.sqrMagnitude > 0.001f
                 ? Quaternion.Slerp(tr.rotation, Quaternion.LookRotation(face), 6f * dt)
@@ -860,11 +857,7 @@ namespace DragonRecipe.Tribes
 
         void Tint(Renderer r, Color c)
         {
-            if (!r) return;
-            _block ??= new MaterialPropertyBlock();
-            _block.SetColor(BaseColorId, c);
-            _block.SetColor(ColorId, c);
-            r.SetPropertyBlock(_block);
+            DragonRecipe.Core.TintCache.Apply(r, c); // 색별 공유 머티리얼 (PropertyBlock은 SRP Batcher를 끊는다)
         }
 
         static Material Mat

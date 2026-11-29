@@ -27,6 +27,19 @@ namespace DragonRecipe.Flight
         /// <summary>이륙 전 도움닫기 (둥지 → 절벽 끝). 비행 중에는 null</summary>
         public RunUpModel RunUp { get; private set; }
 
+        /// <summary>지금 연못 물속에 있음 (수면 아래)</summary>
+        public bool IsUnderwater { get; private set; }
+        /// <summary>연못 수면 높이</summary>
+        public float WaterSurfaceY => 0f;
+        /// <summary>물속에서 남은 숨 (초). 다하면 체력이 깎인다</summary>
+        public float Breath { get; private set; } = WaterRules.BreathSeconds;
+        /// <summary>남은 숨 비율 (1 = 가득)</summary>
+        public float Breath01 => Breath / WaterRules.BreathSeconds;
+        /// <summary>비행 맵의 연못들 (출발할 때 씬에서 찾음)</summary>
+        public System.Collections.Generic.IReadOnlyList<DragonRecipe.Food.PondArea> Ponds => _waterMap?.ponds;
+        /// <summary>물에 들어가거나 나옴 (수면 위치, 들어감 여부, 세기 0~1)</summary>
+        public event Action<Vector3, bool, float> Splashed;
+
         public event Action<FlapOutcome> Flapped;
         public event Action<LaunchPlan> Launched;
         /// <summary>비행 중 지면에 살짝 닿아 미끄러지기 시작함 (아직 끝난 게 아님). (닿은 점, 지면 법선, 충격 세기 0~1)</summary>
@@ -66,6 +79,9 @@ namespace DragonRecipe.Flight
         Vector3 _runStart;
         float _groundTime;
         float _airTime;
+        DragonRecipe.Food.HabitatMap _waterMap;
+        float _drown;      // 숨이 막혀 쌓인 피해 (모아서 한 번에 입힌다)
+        float _drownTick;
         const float GroundSkin = 0.05f;
         /// <summary>이만큼 더 떠올라야 "지면에서 떨어짐"으로 본다 (닿았다 떨어졌다 깜빡임 방지)</summary>
         const float LiftOffMargin = 0.15f;
@@ -84,6 +100,7 @@ namespace DragonRecipe.Flight
             if (Stats == null) Stats = stage ? stage.stats.Clone() : new DragonStats();
             // [임시] 이미 만들어 둔 씬에도 흙 이펙트가 붙도록
             if (!GetComponent<GroundImpactFx>()) gameObject.AddComponent<GroundImpactFx>().controller = this;
+            if (!GetComponent<WaterSplashFx>()) gameObject.AddComponent<WaterSplashFx>().controller = this;
         }
 
         /// <param name="flightOverride">굶주림 등이 반영된 수치. null이면 단계 기본값</param>
@@ -103,6 +120,7 @@ namespace DragonRecipe.Flight
         public void Park(Vector3 position, float yaw, float runUpDistance = 0f)
         {
             IsFlying = false;
+            IsUnderwater = false;
             _runStart = position;
             RunUp = new RunUpModel(runUpDistance);
             Model.Reset(position, yaw, 0f);
@@ -122,6 +140,11 @@ namespace DragonRecipe.Flight
             RunUp = null;
             _groundTime = 0f;
             _airTime = ReimpactDelay;
+            IsUnderwater = false;
+            Breath = WaterRules.BreathSeconds;
+            _drown = 0f;
+            _drownTick = 0f;
+            _waterMap ??= DragonRecipe.Food.HabitatMap.Scan(); // 연못 위치
             IsFlying = true;
             _eatUntil = -1f;
             input?.ConsumeFlap();
@@ -161,7 +184,15 @@ namespace DragonRecipe.Flight
             float dist = delta.magnitude;
             bool touching = false;
             Vector3 touchPoint = default, touchNormal = Vector3.up, touchVelocity = Model.Velocity;
-            if (dist > 0.0001f && SweepPath(from, delta / dist, dist, out var hit))
+            // 연못: 잠수할 만큼 깊은 곳에서는 바닥(지면)에 부딪히지 않고 물속으로 들어간다
+            var ponds = _waterMap != null ? _waterMap.ponds : null;
+            float depth = WaterRules.DepthAt(ponds, to);
+            RaycastHit hit = default;
+            bool hitSomething = dist > 0.0001f && SweepPath(from, delta / dist, dist, out hit);
+            if (hitSomething && FlightRules.IsGround(hit.normal) && hit.point.y <= WaterSurfaceY + 0.3f
+                && WaterRules.CanDive(WaterRules.DepthAt(ponds, hit.point)))
+                hitSomething = false;
+            if (hitSomething)
             {
                 Vector3 velocity = Model.Velocity;
                 if (!FlightRules.IsGround(hit.normal))
@@ -182,12 +213,62 @@ namespace DragonRecipe.Flight
                 touchVelocity = velocity;
             }
 
+            // 물속: 그릇 모양 바닥 위에 머문다 (가장자리로 갈수록 얕아져 자연스럽게 물 밖으로 나온다)
+            bool wasWet = IsUnderwater;
+            if (depth > 0f || wasWet)
+            {
+                float floor = WaterSurfaceY - depth + collisionRadius;
+                if (to.y < floor)
+                {
+                    to.y = floor;
+                    Model.Position = to;
+                    if (Model.VerticalSpeed < 0f) Model.VerticalSpeed = 0f;
+                }
+            }
+            bool wet = WaterRules.IsWet(depth, to.y, collisionRadius, WaterSurfaceY);
+            if (wet != wasWet)
+            {
+                IsUnderwater = wet;
+                float strength = Mathf.Clamp01(touchVelocity.magnitude / 30f);
+                Splashed?.Invoke(new Vector3(to.x, WaterSurfaceY, to.z), wet, strength);
+                if (wet) Model.EnterWater(WaterRules.EntrySpeedKeep);
+                else Model.ExitWater(WaterRules.ExitHop);
+            }
+            Model.Submerged = wet;
+            Model.SurfaceGap = WaterSurfaceY - to.y;
+
+            // 숨: 머리까지 잠겨 있으면 줄고, 다하면 체력이 깎인다 (피해는 0.5초마다 모아서 → 체력 바가 움찔)
+            Breath = WaterRules.StepBreath(Breath, WaterRules.HeadUnder(wet, Model.SurfaceGap), dt);
+            _drown += WaterRules.DrownDamage(Breath, Model.Params.maxHealth, dt);
+            _drownTick -= dt;
+            if (_drownTick <= 0f)
+            {
+                _drownTick = 0.5f;
+                if (_drown > 0f)
+                {
+                    float dmg = _drown;
+                    _drown = 0f;
+                    Model.Position = to;
+                    ApplyDamage(dmg);
+                    if (!IsFlying) return;
+                }
+            }
+
             _rb.MovePosition(to);
             _rb.MoveRotation(Model.Rotation);
             UpdateAltitude();
+            if (wet)
+            {
+                // 물속에서는 지면 판정을 하지 않는다 (미끄러짐·착지·충격 없음)
+                Altitude = Mathf.Max(0f, to.y - (WaterSurfaceY - depth));
+                _groundTime = 0f;
+                _airTime = ReimpactDelay;
+                return;
+            }
 
             // 지면에 붙어 있는 동안 유예 시간을 센다. 날갯짓 등으로 충분히 떠오르면 초기화
-            if (!touching && Altitude <= collisionRadius + GroundSkin)
+            // 깊은 물 위에서는 수면 근처를 땅으로 치지 않는다 (그대로 가라앉아 물속으로 들어가게)
+            if (!touching && Altitude <= collisionRadius + GroundSkin && !WaterRules.CanDive(depth))
             {
                 touching = true;
                 touchPoint = Model.Position + Vector3.down * Altitude;
@@ -232,6 +313,8 @@ namespace DragonRecipe.Flight
         void EndFlight(ImpactType type, Vector3 velocity)
         {
             IsFlying = false;
+            IsUnderwater = false;
+            Model.Submerged = false;
             _groundTime = 0f;
             if (type == ImpactType.Landed)
                 _rb.MoveRotation(Quaternion.Euler(0, Model.Yaw, 0));
