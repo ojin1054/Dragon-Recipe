@@ -53,6 +53,14 @@ namespace DragonRecipe.Hostile
         public float monsterLungeRange = 12f;
         [Tooltip("초당 회전 (도)")]
         public float monsterTurnRate = 110f;
+        [Tooltip("덤벼드는 동안의 초당 회전 (도). 한번 덤벼들면 방향을 거의 못 바꿔서, 드래곤이 급선회하면 헛물고 지나친다")]
+        public float monsterLungeTurnRate = 10f;
+        [Tooltip("한 번 덤벼드는 시간 (초). 이 안에 못 물면 헛문 것")]
+        public float monsterLungeTime = 1.2f;
+        [Tooltip("헛물고 지나친 뒤 크게 돌아 다시 쫓기까지 걸리는 시간 (초)")]
+        public float monsterMissRecover = 1.4f;
+        [Tooltip("헛문 뒤 도는 동안의 회전 배율 (크게 돈다)")]
+        [Range(0.05f, 1f)] public float monsterRecoverTurnScale = 0.4f;
         public float biteRange = 1.6f;
         public float biteDamage = 12f;
         [Tooltip("물고 나서 물러나 있는 시간")]

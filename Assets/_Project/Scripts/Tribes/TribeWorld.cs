@@ -705,6 +705,9 @@ namespace DragonRecipe.Tribes
                     case Tribe.Orc: OrcHut(house, R(0f, 360f)); break;
                     default: ElfTree(house, R(0.85f, 1.25f)); break;
                 }
+                // 집은 콜라이더가 없어 동물이 뚫고 지나가지 않게 바닥 원으로 막는다 (엘프 나무집은 줄기만)
+                DragonRecipe.Food.PreyObstacles.AddCircle(house.gameObject, house.position,
+                    tribe == Tribe.Human ? 2.4f : tribe == Tribe.Orc ? 2.1f : 0.6f);
             }
 
             if (tribe == Tribe.Human)
@@ -720,7 +723,8 @@ namespace DragonRecipe.Tribes
             else if (tribe == Tribe.Orc)
             {
                 // 토템
-                Part(PrimitiveType.Cylinder, "Totem", root, new Vector3(4f, 2.5f, 3f), new Vector3(0.9f, 2.5f, 0.9f), new Color(0.3f, 0.22f, 0.15f));
+                var totem = Part(PrimitiveType.Cylinder, "Totem", root, new Vector3(4f, 2.5f, 3f), new Vector3(0.9f, 2.5f, 0.9f), new Color(0.3f, 0.22f, 0.15f));
+                DragonRecipe.Food.PreyObstacles.AddCircle(totem, totem.transform.position, 0.5f);
                 Part(PrimitiveType.Sphere, "TotemSkull", root, new Vector3(4f, 5.4f, 3f), Vector3.one * 1.1f, new Color(0.9f, 0.88f, 0.8f));
             }
             else
@@ -734,6 +738,7 @@ namespace DragonRecipe.Tribes
                     t.SetParent(root, false);
                     t.localPosition = new Vector3(Mathf.Cos(ang) * dist, 0, Mathf.Sin(ang) * dist);
                     ElfTree(t, R(1.2f, 1.8f), house: false);
+                    DragonRecipe.Food.PreyObstacles.AddCircle(t.gameObject, t.position, 0.6f);
                 }
             }
         }

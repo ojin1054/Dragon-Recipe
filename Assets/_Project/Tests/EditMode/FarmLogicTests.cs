@@ -298,6 +298,70 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void ShippedTable_Potion_AcceptsAnyWindAnimal()
+        {
+            var t = UnityEditor.AssetDatabase.LoadAssetAtPath<CombineTable>("Assets/_Project/Data/Farm/CombineTable.asset");
+            Assert.IsNotNull(t);
+            var mushroom = FarmLogic.FromStorage("mushroom", FoodTrait.None, 5f, false);
+            foreach (var id in new[] { "rabbit", "deer" })
+            {
+                var r = t.Find(mushroom, FarmLogic.FromStorage(id, FoodTrait.Wind, 6f, false));
+                Assert.IsNotNull(r, id);
+                Assert.IsTrue(r.result.healsInjury, $"숲버섯 + {id}는 물약이어야 함");
+            }
+            Assert.IsNull(t.Find(mushroom, FarmLogic.FromStorage("sheep", FoodTrait.Earth, 10f, false)));
+        }
+
+        [Test]
+        public void Boost_CutsTimeByGrade_AndConsumesAnimal()
+        {
+            var t = Table();
+            var f = new FarmState();
+            var s = Settings();
+            s.combineSlots = 2;
+            s.boostMinutesCommon = 5f;
+            s.boostMinutesRare = 12f;
+            s.boostMinutesHybrid = 25f;
+            var a = Add(f, s, "boar", FoodTrait.Earth);
+            var b = Add(f, s, "sheep", FoodTrait.Earth);
+            var job = FarmLogic.StartCombine(f, s, t, a.uid, b.uid, T0, Succeed);
+            long ready = job.readyUtcTicks; // 20분짜리
+
+            // 일반 동물(우리) → 5분, 우리에서 빠진다
+            var common = Add(f, s, "rabbit", FoodTrait.Earth);
+            Assert.IsTrue(FarmLogic.BoostCombine(f, s, job, common, T0));
+            Assert.AreEqual(ready - TimeSpan.FromMinutes(5).Ticks, job.readyUtcTicks);
+            Assert.IsNull(FarmLogic.Find(f, common.uid));
+
+            // 희귀 동물(바구니) → 12분
+            var rare = FarmLogic.FromStorage("deer", FoodTrait.Earth, 10f, true);
+            Assert.IsTrue(FarmLogic.BoostCombine(f, s, job, rare, T0));
+            Assert.AreEqual(ready - TimeSpan.FromMinutes(17).Ticks, job.readyUtcTicks);
+
+            // 조합 동물 → 25분이지만 지금보다 앞당기지는 않는다
+            var hybrid = FarmLogic.NewHybrid(_ironBoar);
+            Assert.IsTrue(FarmLogic.BoostCombine(f, s, job, hybrid, T0));
+            Assert.AreEqual(T0.Ticks, job.readyUtcTicks);
+            Assert.IsTrue(job.IsReady(T0));
+
+            // 끝난 조합에는 넣을 수 없다
+            var more = Add(f, s, "rabbit", FoodTrait.Earth);
+            Assert.IsFalse(FarmLogic.BoostCombine(f, s, job, more, T0));
+            Assert.IsNotNull(FarmLogic.Find(f, more.uid), "넣지 못했으면 우리에 남는다");
+        }
+
+        [Test]
+        public void RemoveAnimal_TakesItOutOfPen()
+        {
+            var f = new FarmState();
+            var s = Settings();
+            var a = Add(f, s, "boar", FoodTrait.Earth);
+            Assert.AreSame(a, FarmLogic.RemoveAnimal(f, a.uid));
+            Assert.AreEqual(0, f.animals.Count);
+            Assert.IsNull(FarmLogic.RemoveAnimal(f, a.uid));
+        }
+
+        [Test]
         public void Combine_TakesRealTime_ThenYieldsHybrid()
         {
             var t = Table();

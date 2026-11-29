@@ -163,9 +163,9 @@ MonoBehaviour:
       trait: 0
       animalId: mushroom
     b:
-      kind: 1
-      trait: 0
-      animalId: rabbit
+      kind: 0
+      trait: 3
+      animalId: 
     result: {fileID: 11400000, guid: b647c2fd8fa24e899d5890db5aaad333, type: 2}
     successChance: 1
     durationMinutes: 3

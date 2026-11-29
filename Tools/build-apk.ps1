@@ -1,0 +1,123 @@
+﻿# APK를 빌드하고 구글 드라이브에 올린다.
+#
+# 사용:
+#   .\Tools\build-apk.ps1 -Background   # 뒤에서 조용히: 프로젝트 복사본으로 빌드 -> 업로드 -> 끝나면 알림
+#                                       # (에디터를 열어 둔 채로 계속 작업해도 된다)
+#   .\Tools\build-apk.ps1               # 이 창에서 바로 (에디터가 이 프로젝트를 열고 있으면 못 씀)
+#   .\Tools\build-apk.ps1 -NoUpload     # 빌드만
+#
+# 복사본 빌드(-Mirror / -Background):
+#   Assets, Packages, ProjectSettings를 %LOCALAPPDATA%\DragonRecipeBuild 로 복사해서 거기서 빌드한다.
+#   저장 안 한 씬은 빠지니 먼저 저장할 것. 처음 한 번은 임포트 때문에 오래 걸리고, 다음부터는 빠르다.
+
+param(
+    [switch]$NoUpload,
+    # 숨은 창에서 -Mirror -Notify로 다시 실행하고 바로 끝난다
+    [switch]$Background,
+    # 프로젝트 복사본에서 빌드한다 (에디터가 열려 있어도 됨)
+    [switch]$Mirror,
+    # 끝나면 작업 표시줄 알림
+    [switch]$Notify
+)
+
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot -Parent
+$outDir = Join-Path $root 'Builds\Android'
+New-Item -ItemType Directory -Force $outDir | Out-Null
+
+if ($Background) {
+    $args2 = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden',
+        '-File', "`"$PSCommandPath`"", '-Mirror', '-Notify')
+    if ($NoUpload) { $args2 += '-NoUpload' }
+    Start-Process powershell.exe -WindowStyle Hidden -ArgumentList $args2
+    Write-Host "뒤에서 빌드를 시작했어요. 끝나면 알림이 떠요. 진행 기록: $(Join-Path $outDir 'background.log')"
+    exit 0
+}
+
+function Show-Note([string]$title, [string]$text, [bool]$ok) {
+    if (-not $Notify) { return }
+    try {
+        Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+        $n = New-Object System.Windows.Forms.NotifyIcon
+        $n.Icon = [System.Drawing.SystemIcons]::Information
+        $n.Visible = $true
+        $kind = if ($ok) { 'Info' } else { 'Error' }
+        $n.ShowBalloonTip(10000, $title, $text, $kind)
+        Start-Sleep -Seconds 10
+        $n.Dispose()
+    } catch { }
+}
+
+if ($Notify) { try { Start-Transcript -Path (Join-Path $outDir 'background.log') -Force | Out-Null } catch { } }
+
+$code = 0
+try {
+    # 프로젝트 버전에 맞는 Unity
+    $ver = (Select-String -Path (Join-Path $root 'ProjectSettings\ProjectVersion.txt') -Pattern '^m_EditorVersion:\s*(\S+)').Matches[0].Groups[1].Value
+    $unity = "C:\Program Files\Unity\Hub\Editor\$ver\Editor\Unity.exe"
+    if (-not (Test-Path $unity)) { throw "Unity $ver 를 찾지 못했어요: $unity" }
+
+    # 파일 이름에 붙일 커밋 (복사본에는 .git이 없어서 여기서 넘긴다)
+    try { $env:DRAGON_COMMIT = (& git -C $root rev-parse --short HEAD 2>$null) } catch { }
+
+    $project = $root
+    if ($Mirror) {
+        $project = Join-Path $env:LOCALAPPDATA 'DragonRecipeBuild'
+        Write-Host "복사본 맞추는 중: $project"
+        foreach ($dir in 'Assets', 'Packages', 'ProjectSettings') {
+            & robocopy (Join-Path $root $dir) (Join-Path $project $dir) /MIR /NFL /NDL /NJH /NJS /NP /R:1 /W:1 | Out-Null
+            if ($LASTEXITCODE -ge 8) { throw "복사 실패: $dir (robocopy $LASTEXITCODE)" }
+        }
+    }
+
+    # 그 프로젝트를 Unity가 열고 있으면 (에디터, 또는 아직 도는 이전 빌드) 못 한다
+    $lock = Join-Path $project 'Temp\UnityLockfile'
+    if (Test-Path $lock) {
+        try { $s = [IO.File]::Open($lock, 'Open', 'ReadWrite', 'None'); $s.Close() }
+        catch {
+            if ($Mirror) { throw "이전 빌드가 아직 돌고 있어요. 끝난 뒤 다시 실행하세요." }
+            throw "Unity 에디터가 이 프로젝트를 열고 있어요. -Background로 실행하거나 에디터를 닫고 다시 실행하세요."
+        }
+    }
+
+    $buildDir = Join-Path $project 'Builds\Android'
+    New-Item -ItemType Directory -Force $buildDir | Out-Null
+    $log = Join-Path $outDir 'build.log'
+    $start = Get-Date
+
+    Write-Host "빌드 중 (Unity $ver)... 로그: $log"
+    $p = Start-Process -FilePath $unity -Wait -PassThru -NoNewWindow -ArgumentList @(
+        '-batchmode', '-quit',
+        '-projectPath', "`"$project`"",
+        '-buildTarget', 'Android',
+        '-executeMethod', 'DragonRecipe.EditorTools.AndroidBuilder.BuildApkBatch',
+        '-logFile', "`"$log`""
+    )
+    if ($p.ExitCode -ne 0) {
+        Get-Content $log -Tail 40 -ErrorAction SilentlyContinue
+        throw "빌드 실패 (종료 코드 $($p.ExitCode)). 로그: $log"
+    }
+
+    $apk = Get-ChildItem $buildDir -Filter *.apk | Where-Object { $_.LastWriteTime -ge $start } |
+        Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if (-not $apk) { throw "빌드는 끝났는데 새 APK가 없어요. 로그: $log" }
+    if ($Mirror) {
+        Copy-Item $apk.FullName $outDir -Force
+        $apk = Get-Item (Join-Path $outDir $apk.Name)
+    }
+    Write-Host "빌드 완료: $($apk.Name)" -ForegroundColor Green
+
+    if (-not $NoUpload) {
+        & (Join-Path $PSScriptRoot 'upload-apk.ps1') -Apk $apk.FullName
+        if ($LASTEXITCODE -ne 0) { throw "업로드 실패. 위 기록을 확인하세요." }
+    }
+    Show-Note 'Dragon Recipe' $(if ($NoUpload) { "빌드 완료: $($apk.Name)" } else { "빌드·업로드 완료: $($apk.Name)" }) $true
+}
+catch {
+    Write-Host $_.Exception.Message -ForegroundColor Red
+    Show-Note 'Dragon Recipe 빌드 실패' $_.Exception.Message $false
+    $code = 1
+}
+
+if ($Notify) { try { Stop-Transcript | Out-Null } catch { } }
+exit $code

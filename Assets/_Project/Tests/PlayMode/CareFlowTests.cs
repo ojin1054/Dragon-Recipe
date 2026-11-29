@@ -187,6 +187,64 @@ namespace DragonRecipe.Tests
         }
 
         [UnityTest]
+        public IEnumerator Nest_Farm_PenToBasket_AndBoostCombine()
+        {
+            var now = DateTime.UtcNow;
+            var s = new DragonState { hunger = 40f, lastTickUtc = now.Ticks };
+            s.storage.Add(new StoredFood { id = "sheep", satiety = 12f, trait = FoodTrait.Earth });
+            s.farm.animals.Add(new DragonRecipe.Farm.FarmAnimal { uid = "pen1", id = "boar", trait = FoodTrait.Earth, satiety = 10f });
+            long ready = now.AddMinutes(20).Ticks;
+            s.farm.jobs.Add(new DragonRecipe.Farm.CombineJob
+            {
+                recipeId = "meat_meat",
+                inputA = new DragonRecipe.Farm.FarmAnimal { uid = "a", id = "boar", trait = FoodTrait.Earth },
+                inputB = new DragonRecipe.Farm.FarmAnimal { uid = "b", id = "sheep", trait = FoodTrait.Earth },
+                startUtcTicks = now.Ticks,
+                readyUtcTicks = ready,
+                success = true
+            });
+            SaveSystem.Save(s);
+
+            yield return SceneManager.LoadSceneAsync("Nest");
+            yield return null;
+            yield return null;
+            var farm = UnityEngine.Object.FindFirstObjectByType<DragonRecipe.UI.FarmPanel>();
+            farm.Open();
+            yield return null;
+            yield return null;
+
+            // 우리 동물을 고르면 옮기기 버튼이 바구니로 보낸다
+            farm.box.Find("CareTab/Pen").GetComponentsInChildren<UnityEngine.UI.Button>()[0].onClick.Invoke();
+            yield return null;
+            var move = farm.box.Find("CareTab/ToPen").GetComponent<UnityEngine.UI.Button>();
+            Assert.IsTrue(move.interactable, "우리 동물을 골랐는데 바구니로 버튼이 꺼져 있음");
+            move.onClick.Invoke();
+            yield return null;
+            Assert.AreEqual(0, DragonCare.Farm.animals.Count);
+            Assert.AreEqual(2, DragonCare.State.storage.Count);
+
+            // 조합 탭: 진행 중인 조합을 고르고 바구니 양을 넣으면 일반 동물만큼 줄어든다
+            farm.box.Find("TabCombine").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+            yield return null;
+            farm.box.Find("ComboTab/Jobs/Job_0").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+            yield return null;
+            var boost = farm.box.Find("ComboTab/Boost").GetComponent<UnityEngine.UI.Button>();
+            Assert.IsTrue(boost.gameObject.activeSelf, "조합을 골랐는데 시간 줄이기 버튼이 없음");
+            Assert.IsFalse(farm.box.Find("ComboTab/Start").gameObject.activeSelf);
+            Assert.IsFalse(boost.interactable);
+            var materials = farm.box.Find("ComboTab/BasketLane").GetComponentsInChildren<UnityEngine.UI.Button>();
+            materials[materials.Length - 1].onClick.Invoke(); // 바구니 양 (우리 동물 다음)
+            yield return null;
+            Assert.IsTrue(boost.interactable, "넣을 동물을 골랐는데 버튼이 꺼져 있음");
+            boost.onClick.Invoke();
+            yield return null;
+            float cut = DragonCare.FarmSettings.boostMinutesCommon;
+            Assert.AreEqual(ready - TimeSpan.FromMinutes(cut).Ticks, DragonCare.Farm.jobs[0].readyUtcTicks);
+            Assert.AreEqual(1, DragonCare.State.storage.Count);
+            farm.Close();
+        }
+
+        [UnityTest]
         public IEnumerator Nest_StorageButtons_FeedDragon()
         {
             var s = new DragonState { hunger = 40f, lastTickUtc = DateTime.UtcNow.Ticks };
@@ -216,7 +274,7 @@ namespace DragonRecipe.Tests
             farm.box.Find("TabCombine").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
             yield return null;
             Assert.IsFalse(farm.box.Find("CareTab").gameObject.activeSelf, "조합 탭인데 돌보기 탭이 보임");
-            var materials = farm.box.Find("ComboTab/Materials");
+            var materials = farm.box.Find("ComboTab/BasketLane");
             var start = farm.box.Find("ComboTab/Start").GetComponent<UnityEngine.UI.Button>();
             Assert.IsFalse(start.interactable);
             materials.GetComponentsInChildren<UnityEngine.UI.Button>()[0].onClick.Invoke();
@@ -229,7 +287,6 @@ namespace DragonRecipe.Tests
             farm.box.Find("ComboTab/SlotB").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
             yield return null;
             Assert.IsFalse(start.interactable);
-            Assert.Greater(farm.box.Find("ComboTab/Known/Content").childCount, 0, "아는 조합 목록이 비어 있음");
 
             // 돌보기 탭으로 돌아와 바구니 먹이를 고르고 먹이기
             farm.box.Find("TabCare").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();

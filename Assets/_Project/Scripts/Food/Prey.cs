@@ -53,8 +53,18 @@ namespace DragonRecipe.Food
         float _heldUntil = -1f;
         /// <summary>물속을 헤엄치는 먹이: 그 자리 물 깊이 (없으면 수면에 떠 있음)</summary>
         System.Func<Vector3, float> _waterDepth;
-        float _swimFraction; // 물 깊이의 어느 만큼에서 헤엄칠지 (0 = 수면, 1 = 바닥)
+        float _swimFraction; // 물 깊이의 어느 만큼에서 헤엄칠지 (0 = 수면 바로 아래, 지느러미가 물 위로)
         float _swimY;
+        bool _jumping;
+        float _jumpT;
+        Vector3 _jumpDir;
+        float _nextJump;
+        float _nextRipple;
+
+        /// <summary>물속을 헤엄치는 물고기</summary>
+        public bool IsFish => _waterDepth != null;
+        /// <summary>물 위로 튀어 오른 중</summary>
+        public bool IsJumping => _jumping;
 
         public void Init(FoodData data, PreySpawner spawner, Transform threat, Renderer[] parts = null, GameObject sparkle = null)
         {
@@ -95,7 +105,11 @@ namespace DragonRecipe.Food
             _submerge = hard ? SubmergeFraction : 0f;
             _bobPhase = Random.Range(0f, Mathf.PI * 2f);
             _waterDepth = waterDepth;
-            _swimFraction = Random.Range(0.25f, 0.7f);
+            // 대부분 수면 바로 아래에서 헤엄쳐 하늘에서도 등지느러미와 물결이 보인다
+            _swimFraction = 0f;
+            _jumping = false;
+            _nextJump = Time.time + Random.Range(FishRules.JumpDelayMin, FishRules.JumpDelayMax);
+            _nextRipple = Time.time + Random.value * FishRules.RippleInterval;
             var pos = transform.position;
             _swimY = _waterDepth != null ? SwimTargetY(pos) : RestY;
             pos.y = _swimY;
@@ -105,11 +119,16 @@ namespace DragonRecipe.Food
         /// <summary>물속에서 헤엄칠 높이: 수면 아래, 바닥 위 (몸이 바닥에 박히지 않게)</summary>
         float SwimTargetY(Vector3 at)
         {
-            float depth = Mathf.Max(0f, _waterDepth(at));
             float half = HalfHeight;
+            if (_swimFraction <= 0f)
+                return CruiseY + Mathf.Sin(Time.time * 1.3f + _bobPhase) * FishRules.CruiseBob;
+            float depth = Mathf.Max(0f, _waterDepth(at));
             float below = Mathf.Clamp(depth * _swimFraction, half + 0.3f, Mathf.Max(half + 0.3f, depth - half - 0.3f));
             return _groundY - below + Mathf.Sin(Time.time * 1.3f + _bobPhase) * 0.25f;
         }
+
+        /// <summary>수면 바로 아래 헤엄치는 높이 (출렁임 빼고)</summary>
+        float CruiseY => _groundY - FishRules.CruiseBelow(HalfHeight);
 
         /// <summary>무리가 옮겨 감: 모이는 자리를 바꾼다</summary>
         public void MoveHome(Vector3 home) => Home = home;
@@ -132,6 +151,7 @@ namespace DragonRecipe.Food
             _nextTurn = 0f;
             _scatterUntil = -1f;
             _heldUntil = -1f;
+            _jumping = false;
             IsAvailable = true;
             gameObject.SetActive(true);
         }
@@ -201,6 +221,7 @@ namespace DragonRecipe.Food
             if (!IsAvailable || Data == null) return;
             if (_sparkle && _sparkle.activeSelf) _sparkle.transform.Rotate(0f, 180f * Time.deltaTime, 0f, Space.World);
             if (IsHeld) return;
+            if (IsFish && FishSurfaceLife()) return;
 
             Vector3 move;
             float speed;
@@ -219,6 +240,7 @@ namespace DragonRecipe.Food
             {
                 move = -flatToThreat.normalized;
                 speed = Data.fleeSpeed;
+                if (IsFish) _swimFraction = 0f; // 수면을 가르며 달아난다
             }
             else
             {
@@ -227,7 +249,8 @@ namespace DragonRecipe.Food
                     float a = Random.Range(0f, Mathf.PI * 2f);
                     _wanderDir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
                     _nextTurn = Time.time + Random.Range(2f, 5f);
-                    if (_waterDepth != null && Random.value < 0.5f) _swimFraction = Random.Range(0.2f, 0.8f); // 깊이를 바꿔 오르내림
+                    // 가끔 깊이 들어갔다가 다시 수면 가까이로 올라온다
+                    if (IsFish) _swimFraction = Random.value < FishRules.DeepChance ? Random.Range(0.3f, 0.7f) : 0f;
                 }
                 // 가축은 무리에서 멀어지면 무리 쪽으로 돌아온다
                 if (HasHome)
@@ -249,6 +272,7 @@ namespace DragonRecipe.Food
 
             Vector3 next = transform.position + move * (speed * DragonRecipe.Core.DragonFear.SpeedScale * Time.deltaTime);
             if (_spawner) next = _spawner.ClampToArea(next);
+            next = AvoidObstacles(transform.position, next, ref move);
             // 물고기는 물 밖으로 못 나간다: 가장자리에서 멈추고 안쪽으로 방향을 튼다
             if (_habitatHard && _inHabitat != null && !_inHabitat(next) && _inHabitat(transform.position))
             {
@@ -267,6 +291,111 @@ namespace DragonRecipe.Food
             transform.position = next;
             if (move.sqrMagnitude > 0.001f)
                 transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(move), 8f * Time.deltaTime);
+        }
+
+        /// <summary>
+        /// 나무 · 바위 · 벽 · 집을 뚫고 지나가지 않게: 막히면 벽을 따라 미끄러지고,
+        /// 그쪽도 막혔으면 이번엔 멈추고 튕겨 나오는 쪽으로 방향을 바꾼다 (물고기는 물속이라 빼고)
+        /// </summary>
+        Vector3 AvoidObstacles(Vector3 from, Vector3 next, ref Vector3 move)
+        {
+            if (IsFish || _habitatHard) return next;
+            Vector3 step = next - from;
+            step.y = 0f;
+            float len = step.magnitude;
+            if (len < 1e-5f) return next;
+            Vector3 dir = step / len;
+            float r = BodyRadius;
+            float dist = len + ObstacleSkin;
+            var origin = new Vector3(from.x, _groundY + Mathf.Max(HalfHeight, r + 0.15f), from.z);
+            if (!PreyObstacles.Blocked(origin, dir, r, dist, out var normal)) return next;
+
+            Vector3 slide = PreyObstacles.Slide(dir, normal);
+            if (slide != Vector3.zero && !PreyObstacles.Blocked(origin, slide, r, dist, out _))
+            {
+                move = slide;
+                if (!IsScattering) _wanderDir = slide;
+                return new Vector3(from.x + slide.x * len, next.y, from.z + slide.z * len);
+            }
+            // 구석: 그 자리에 서서 벽에서 멀어지는 쪽으로 돈다
+            var away = Vector3.Reflect(dir, normal);
+            away.y = 0f;
+            _wanderDir = away.sqrMagnitude > 0.01f ? away.normalized : -dir;
+            _nextTurn = Time.time + Random.Range(1.5f, 3f);
+            if (IsScattering) _scatterFrom = from - _wanderDir; // 흩어지던 중이면 빠져나오는 쪽으로
+            move = _wanderDir;
+            return new Vector3(from.x, next.y, from.z);
+        }
+
+        /// <summary>장애물에 부딪히는 몸 반지름 (수평)</summary>
+        float BodyRadius => Mathf.Clamp(Mathf.Min(Data.bodySize.x, Data.bodySize.z) * 0.5f * _scale, 0.15f, 1f);
+
+        /// <summary>장애물 앞에서 이만큼 띄워 멈춘다</summary>
+        const float ObstacleSkin = 0.15f;
+
+        /// <summary>
+        /// 물고기의 수면 연출: 물결을 남기고, 가끔 물 위로 튀어 오른다.
+        /// 뛰는 중이면 이번 프레임 움직임을 여기서 끝냈으므로 true.
+        /// </summary>
+        bool FishSurfaceLife()
+        {
+            float now = Time.time;
+            if (_jumping) return StepJump();
+
+            bool nearSurface = _swimFraction <= 0f && Mathf.Abs(_swimY - CruiseY) < 0.3f;
+            if (nearSurface && now >= _nextRipple)
+            {
+                bool fleeing = IsScattering || (_threat && (transform.position - _threat.position).sqrMagnitude < AwarenessRadius * AwarenessRadius);
+                _nextRipple = now + (fleeing ? FishRules.FleeRippleInterval : FishRules.RippleInterval) * Random.Range(0.8f, 1.2f);
+                var at = transform.position;
+                FishRipple.Spawn(new Vector3(at.x, _groundY + 0.05f, at.z), (fleeing ? 1.4f : 1f) * _scale);
+            }
+            if (nearSurface && !IsScattering && now >= _nextJump)
+            {
+                _jumping = true;
+                _jumpT = 0f;
+                var f = transform.forward;
+                f.y = 0f;
+                _jumpDir = f.sqrMagnitude > 0.01f ? f.normalized : Vector3.forward;
+                Splash(0.6f);
+                return StepJump();
+            }
+            return false;
+        }
+
+        bool StepJump()
+        {
+            _jumpT += Time.deltaTime;
+            float u = _jumpT / FishRules.JumpDuration;
+            var pos = transform.position;
+            var next = pos + _jumpDir * (FishRules.JumpSpeed * Time.deltaTime);
+            if (_inHabitat != null && !_inHabitat(next)) next = pos; // 연못 밖으로는 안 떨어진다
+            if (_spawner) next = _spawner.ClampToArea(next);
+            next.y = CruiseY + FishRules.JumpLift(u);
+            transform.position = next;
+            transform.rotation = Quaternion.LookRotation(_jumpDir) * Quaternion.Euler(-FishRules.JumpPitch(u), 0f, 0f);
+            if (u < 1f) return true;
+
+            _jumping = false;
+            _swimY = next.y;
+            _nextJump = Time.time + Random.Range(FishRules.JumpDelayMin, FishRules.JumpDelayMax);
+            transform.rotation = Quaternion.LookRotation(_jumpDir);
+            Splash(1f);
+            return true;
+        }
+
+        /// <summary>물 위로 나오거나 떨어질 때 물보라</summary>
+        void Splash(float strength)
+        {
+            var at = new Vector3(transform.position.x, _groundY + 0.05f, transform.position.z);
+            FishRipple.Spawn(at, 1.6f * _scale, 0.8f);
+            int drops = Mathf.RoundToInt(4 + 4 * strength);
+            for (int i = 0; i < drops; i++)
+            {
+                var side = Random.insideUnitCircle * 0.8f;
+                DragonRecipe.Skills.SkillFx.Puff(at, new Vector3(side.x, Random.Range(2.5f, 4.5f) * strength + 1f, side.y),
+                    0.18f, 0.04f, 0.5f, DragonRecipe.Skills.SkillFx.Vary(FishRipple.WaterColor, 0.08f));
+            }
         }
     }
 }

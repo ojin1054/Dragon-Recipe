@@ -543,8 +543,9 @@ namespace DragonRecipe.EditorTools
                     wander: 2f, flees: true, flee: 4f, weight: 2f), strength: 5f),
                 Hunt(Food("ember_lizard", "불꽃도마뱀", 8, FoodTrait.Fire, new Color(1f, 0.3f, 0.05f), new Vector3(0.4f, 0.25f, 0.9f),
                     wander: 3f, flees: true, flee: 9f, weight: 1f), strength: 3f),
+                // 식물(황금멜론 · 숲버섯)은 맵에 나오지 않고 둥지 텃밭에서 거둔다 (weight 0)
                 Hunt(Food("golden_melon", "황금멜론", 6, FoodTrait.None, new Color(1f, 0.85f, 0.2f), new Vector3(0.7f, 0.7f, 0.7f),
-                    wander: 0f, flees: false, flee: 0f, weight: 1.5f), strength: 6f),
+                    wander: 0f, flees: false, flee: 0f, weight: 0f), strength: 6f),
                 Hunt(Food("rabbit", "산토끼", 6, FoodTrait.Wind, new Color(0.92f, 0.88f, 0.8f), new Vector3(0.35f, 0.35f, 0.6f),
                     wander: 2.5f, flees: true, flee: 10f, weight: 2.5f), strength: 3f, herdMin: 2, herdMax: 4),
                 Hunt(Food("deer", "사슴", 16, FoodTrait.Wind, new Color(0.66f, 0.44f, 0.26f), new Vector3(0.6f, 1f, 1.4f),
@@ -554,7 +555,7 @@ namespace DragonRecipe.EditorTools
                 Hunt(Food("fire_goat", "화염염소", 14, FoodTrait.Fire, new Color(0.8f, 0.3f, 0.14f), new Vector3(0.6f, 0.8f, 1.1f),
                     wander: 1.4f, flees: true, flee: 7f, weight: 1f), strength: 12f, herdMin: 1, herdMax: 2, struggles: true),
                 Hunt(Food("mushroom", "숲버섯", 5, FoodTrait.None, new Color(0.82f, 0.2f, 0.24f), new Vector3(0.5f, 0.6f, 0.5f),
-                    wander: 0f, flees: false, flee: 0f, weight: 1.5f), strength: 2f, herdMin: 2, herdMax: 4),
+                    wander: 0f, flees: false, flee: 0f, weight: 0f), strength: 2f, herdMin: 2, herdMax: 4),
                 // 몬스터 (모양은 PreyShapes)
                 Hunt(Food("slime", "슬라임", 5, FoodTrait.Earth, new Color(0.45f, 0.85f, 0.4f), new Vector3(0.8f, 0.6f, 0.8f),
                     wander: 1f, flees: true, flee: 3.5f, weight: 2f), strength: 3f, herdMin: 2, herdMax: 4),

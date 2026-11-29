@@ -72,6 +72,14 @@ namespace DragonRecipe.Farm
         public static FarmAnimal AddAnimal(FarmState f, FarmSettings s, FoodData food, float satiety, bool rare)
             => food == null ? null : AddAnimal(f, s, food.id, food.trait, satiety, rare);
 
+        /// <summary>우리에서 동물을 뺀다. 없으면 null</summary>
+        public static FarmAnimal RemoveAnimal(FarmState f, string uid)
+        {
+            var a = Find(f, uid);
+            if (a != null) f.animals.Remove(a);
+            return a;
+        }
+
         /// <summary>다음에 살 수 있는 우리 확장. 다 샀으면 null</summary>
         public static PenUpgrade NextPenUpgrade(FarmState f, FarmSettings s)
             => f.penUpgradeLevel < s.penUpgrades.Count ? s.penUpgrades[f.penUpgradeLevel] : null;
@@ -131,6 +139,20 @@ namespace DragonRecipe.Farm
                 if (addB) f.animals.Remove(b);
             }
             return job;
+        }
+
+        /// <summary>
+        /// 진행 중인 조합에 동물을 넣어 남은 시간을 줄인다 (등급에 따라 다름). 동물은 사라진다.
+        /// 우리에 있는 동물이면 우리에서 뺀다. 끝난 조합이거나 줄일 시간이 없으면 false
+        /// </summary>
+        public static bool BoostCombine(FarmState f, FarmSettings s, CombineJob job, FarmAnimal a, DateTime nowUtc)
+        {
+            if (job == null || a == null || !f.jobs.Contains(job) || job.IsReady(nowUtc)) return false;
+            float minutes = s.BoostMinutes(a);
+            if (minutes <= 0f) return false;
+            job.readyUtcTicks = Math.Max(nowUtc.Ticks, job.readyUtcTicks - TimeSpan.FromMinutes(minutes).Ticks);
+            f.animals.Remove(a);
+            return true;
         }
 
         /// <summary>현재 보정을 반영한 성공 확률. 조합이 없으면 0</summary>

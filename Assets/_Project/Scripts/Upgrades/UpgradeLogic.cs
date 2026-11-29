@@ -51,6 +51,10 @@ namespace DragonRecipe.Upgrades
         /// <summary>천리안: 침입자 표시</summary>
         public bool seeRaiders;
         public bool healOnReturn;
+        /// <summary>텃밭 식물이 자라는 시간 배율</summary>
+        public float gardenGrowth = 1f;
+        /// <summary>텃밭 희귀 확률에 더하는 값</summary>
+        public float gardenRare;
         /// <summary>종족별 정기 제물 주기 (시간, 0 = 없음). Tribe 순서</summary>
         public readonly float[] offeringHours = new float[3];
 
@@ -184,6 +188,7 @@ namespace DragonRecipe.Upgrades
             {
                 if (e.kind == UpgradeEffectKind.PenLevel) s.farm.penUpgradeLevel += Mathf.RoundToInt(e.value);
                 else if (e.kind == UpgradeEffectKind.CombineSlots) s.farm.bonusCombineSlots += Mathf.RoundToInt(e.value);
+                else if (e.kind == UpgradeEffectKind.GardenPlots) s.farm.bonusGardenPlots += Mathf.RoundToInt(e.value);
             }
             return true;
         }
@@ -215,6 +220,8 @@ namespace DragonRecipe.Upgrades
                         case UpgradeEffectKind.Fear: b.fearSpeed *= e.value; break;
                         case UpgradeEffectKind.SpeedRings: b.ringBoost += e.value; break;
                         case UpgradeEffectKind.HealOnReturn: b.healOnReturn = true; break;
+                        case UpgradeEffectKind.GardenGrowth: b.gardenGrowth *= e.value; break;
+                        case UpgradeEffectKind.GardenRare: b.gardenRare += e.value; break;
                         case UpgradeEffectKind.Clairvoyance: b.watchSlots += Mathf.RoundToInt(e.value); break;
                         case UpgradeEffectKind.SeeRare: b.seeRare = true; break;
                         case UpgradeEffectKind.SeeRaiders: b.seeRaiders = true; break;

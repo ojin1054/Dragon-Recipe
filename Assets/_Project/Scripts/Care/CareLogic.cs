@@ -67,6 +67,7 @@ namespace DragonRecipe.Care
                 s.stage = stage;
                 o.stageChanged = true;
                 o.newStage = stage;
+                s.injured = false; // 자라면서 다친 곳도 낫는다
                 if (stage == GrowthStage.Adult)
                 {
                     // 성체가 되는 순간, 지금까지 먹은 먹이로 모습이 정해진다

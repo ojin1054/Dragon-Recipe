@@ -89,6 +89,7 @@ namespace DragonRecipe.Care
             s.farm.jobs ??= new List<CombineJob>();
             s.farm.buffs ??= new List<ActiveBuff>();
             s.farm.recipes ??= new List<RecipeRecord>();
+            s.farm.garden ??= new List<GardenPlot>();
             s.upgrades ??= new UpgradeState();
             s.upgrades.owned ??= new List<string>();
             s.tribes ??= TribeLogic.CreateNew(Config.tribes ?? new TribeSettings());
@@ -194,7 +195,8 @@ namespace DragonRecipe.Care
                 }
             }
 
-            if (result.Injured) State.injured = !Upgrades.healOnReturn; // 약초 둥지: 돌아오면 낫는다
+            // 약초 둥지: 돌아오면 낫는다. 이번 비행에서 먹고 자랐어도 낫는다
+            if (result.Injured) State.injured = !Upgrades.healOnReturn && !report.grew;
             State.totalFlights++;
             // 버프는 비행 횟수로 유지된다: 한 번 날고 오면 1씩 줄어든다
             if (State.farm.buffs.Count > 0)
@@ -262,6 +264,85 @@ namespace DragonRecipe.Care
             if (moved == null) return false;
             moved.hybrid = f.hybrid;
             State.storage.RemoveAt(index);
+            Save();
+            FarmChanged?.Invoke();
+            return true;
+        }
+
+        /// <summary>우리의 동물을 바구니로 돌려보낸다. 바구니가 가득 차면 false</summary>
+        public static bool MoveFarmToStorage(string uid)
+        {
+            if (!FarmReady) return false;
+            var a = FarmLogic.Find(State.farm, uid);
+            if (a == null || !CareLogic.Store(State, Care, a.id, a.satiety, a.trait, a.rare, a.hybrid)) return false;
+            FarmLogic.RemoveAnimal(State.farm, uid);
+            Save();
+            FarmChanged?.Invoke();
+            return true;
+        }
+
+        /// <summary>
+        /// 진행 중인 조합(jobIndex)에 우리 동물(uid)이나 바구니 먹이(창고 index)를 넣어 시간을 줄인다.
+        /// uid가 null이면 index를 쓴다
+        /// </summary>
+        public static bool BoostCombine(int jobIndex, string uid, int storageIndex)
+        {
+            if (!FarmReady || jobIndex < 0 || jobIndex >= State.farm.jobs.Count) return false;
+            var a = uid != null ? FarmLogic.Find(State.farm, uid) : StorageAnimal(storageIndex);
+            if (!FarmLogic.BoostCombine(State.farm, Config.farm, State.farm.jobs[jobIndex], a, Clock())) return false;
+            if (uid == null) State.storage.RemoveAt(storageIndex);
+            Save();
+            FarmChanged?.Invoke();
+            return true;
+        }
+
+        // ───────────── 텃밭 ─────────────
+
+        /// <summary>업그레이드를 반영한 텃밭 자라는 시간 배율</summary>
+        public static float GardenGrowScale => IsLoaded ? Upgrades.gardenGrowth : 1f;
+
+        /// <summary>텃밭 칸을 칸 수만큼 채운다 (새 칸은 지금부터 자란다). 둥지에서 자주 불러도 된다</summary>
+        public static void TendGarden()
+        {
+            if (!FarmReady) return;
+            if (!GardenLogic.Ensure(State.farm, Config.farm, Clock(), GardenGrowScale)) return;
+            Save();
+            FarmChanged?.Invoke();
+        }
+
+        /// <summary>바구니에 자리가 있는가 (텃밭에서 거둘 수 있나)</summary>
+        public static bool StorageHasRoom => IsLoaded && State.storage.Count < Care.storageCapacity;
+
+        /// <summary>
+        /// 다 자란 텃밭 칸을 거둬 바구니에 넣는다. 도감에는 잡은 것처럼 남는다.
+        /// 덜 자랐거나 바구니가 가득 찼으면 false
+        /// </summary>
+        public static bool HarvestGarden(int index)
+        {
+            if (!FarmReady || !StorageHasRoom) return false;
+            var s = Config.farm;
+            float rareChance = s.gardenRareChance + Upgrades.gardenRare;
+            if (!GardenLogic.Harvest(State.farm, s, index, Clock(), GardenGrowScale, rareChance, null, out var id, out bool rare))
+                return false;
+            var food = FindFood(id);
+            float satiety = (food ? food.satiety : 5f) * (rare ? s.gardenRareSatiety : 1f);
+            CareLogic.Store(State, Care, id, satiety, food ? food.trait : FoodTrait.None, rare);
+            CareLogic.RecordCatch(State, id, rare);
+            Save();
+            FarmChanged?.Invoke();
+            return true;
+        }
+
+        /// <summary>
+        /// 자라는 중인 텃밭 칸(index)에 우리 동물(uid)이나 바구니 먹이(창고 index)를 넣어 시간을 줄인다.
+        /// uid가 null이면 창고 index를 쓴다
+        /// </summary>
+        public static bool BoostGarden(int plotIndex, string uid, int storageIndex)
+        {
+            if (!FarmReady) return false;
+            var a = uid != null ? FarmLogic.Find(State.farm, uid) : StorageAnimal(storageIndex);
+            if (!GardenLogic.Boost(State.farm, Config.farm, plotIndex, a, Clock())) return false;
+            if (uid == null) State.storage.RemoveAt(storageIndex);
             Save();
             FarmChanged?.Invoke();
             return true;
@@ -573,6 +654,7 @@ namespace DragonRecipe.Care
             State.lastTickUtc -= TimeSpan.FromHours(hours).Ticks;
             Tick();
             FarmLogic.DebugAdvance(State.farm, TimeSpan.FromHours(hours));
+            GardenLogic.DebugAdvance(State.farm, TimeSpan.FromHours(hours));
             Save();
         }
 

@@ -23,10 +23,37 @@ namespace DragonRecipe.Farm
         [Header("조합")]
         [Tooltip("동시에 돌릴 수 있는 조합 수")]
         [Min(1)] public int combineSlots = 1;
+        [Tooltip("진행 중인 조합에 일반 동물을 넣으면 줄어드는 시간 (분)")]
+        [Min(0f)] public float boostMinutesCommon = 5f;
+        [Tooltip("희귀 동물을 넣으면 줄어드는 시간 (분)")]
+        [Min(0f)] public float boostMinutesRare = 12f;
+        [Tooltip("조합 동물을 넣으면 줄어드는 시간 (분)")]
+        [Min(0f)] public float boostMinutesHybrid = 25f;
 
         [Header("버프")]
         [Tooltip("한 번에 붙어 있을 수 있는 버프 수. 넘치면 남은 횟수가 가장 적은 버프가 빠진다")]
         [Min(1)] public int maxActiveBuffs = 3;
+
+        [Header("텃밭")]
+        [Tooltip("처음 쓸 수 있는 텃밭 칸 수 (업그레이드로 늘어난다)")]
+        [Min(0)] public int gardenPlots = 2;
+        [Tooltip("텃밭에서 자라는 식물. 칸마다 이 순서대로 돌아가며 정해진다. 자라는 중인 칸에 동물을 넣으면 조합처럼 시간이 줄어든다")]
+        public List<GardenPlant> gardenPlants = new List<GardenPlant>
+        {
+            new GardenPlant { foodId = "mushroom", growMinutes = 20f },
+            new GardenPlant { foodId = "golden_melon", growMinutes = 40f }
+        };
+        [Tooltip("거둘 때 희귀(황금빛)로 열릴 확률")]
+        [Range(0f, 1f)] public float gardenRareChance = 0.08f;
+        [Tooltip("희귀로 거둔 식물의 포만도 배율")]
+        [Min(1f)] public float gardenRareSatiety = 2f;
+
+        /// <summary>동물 등급(일반 · 희귀 · 조합)에 따라 조합 시간을 줄이는 양</summary>
+        public float BoostMinutes(FarmAnimal a)
+        {
+            if (a == null) return 0f;
+            return a.hybrid ? boostMinutesHybrid : a.rare ? boostMinutesRare : boostMinutesCommon;
+        }
 
         public int PenCapacity(int upgradeLevel)
         {
@@ -112,6 +139,10 @@ namespace DragonRecipe.Farm
         public List<RecipeRecord> recipes = new List<RecipeRecord>();
         /// <summary>만들어 둔 치료약 수 (개수 제한 없음, 우리 칸을 차지하지 않음)</summary>
         public int potions;
+        /// <summary>둥지 텃밭 칸 (GardenLogic)</summary>
+        public List<GardenPlot> garden = new List<GardenPlot>();
+        /// <summary>업그레이드로 늘어난 텃밭 칸 수</summary>
+        public int bonusGardenPlots;
 
         public RecipeRecord Record(string recipeId)
         {

@@ -62,7 +62,7 @@ namespace DragonRecipe.EditorTools
             Hy("golden_koi",   "황금 잉어",   8, 4, new[] { (Water, .5f), (Wind, .5f) }, (BuffStat.Glide, 1.15f), (BuffStat.MaxStamina, 1.15f)),
             Hy("thunder_eel",  "천둥 장어",   8, 5, new[] { (Water, .3f), (Fire, .7f) },  (BuffStat.Speed, 1.15f), (BuffStat.StaminaRegen, 1.3f)),
 
-            // 치료약: 초반에 흔한 숲버섯 + 산토끼로 만든다. 우리 대신 약 보관함에 쌓이고 다친 드래곤을 고친다
+            // 치료약: 초반에 흔한 숲버섯 + 바람 동물로 만든다. 우리 대신 약 보관함에 쌓이고 다친 드래곤을 고친다
             new H { id = "herb_potion", name = "약초 물약", satiety = 0, flights = 1, traits = new[] { (Wind, 1f) },
                 buffs = new (BuffStat, float)[0], heals = true },
         };
@@ -86,8 +86,9 @@ namespace DragonRecipe.EditorTools
             new R { id = "salmon_golden_melon", a = A("salmon"),    b = A("golden_melon"), result = "golden_koi",  chance = .50f, minutes = 60 },
             new R { id = "steam_eel_sun_lizard", a = A("steam_eel"), b = A("sun_lizard"),  result = "thunder_eel", chance = .45f, minutes = 90 },
 
-            // 초반에 자주 다치니 쉽게: 반드시 성공하고 금방 끝난다. 대신 숲버섯·산토끼를 잡아 와야 한다
-            new R { id = "mushroom_rabbit", a = A("mushroom"), b = A("rabbit"), result = "herb_potion", chance = 1f, minutes = 3 },
+            // 초반에 자주 다치니 쉽게: 반드시 성공하고 금방 끝난다. 숲버섯 + 바람 동물(산토끼 · 사슴 등).
+            // id는 저장 기록과 맞추려고 예전 이름(산토끼 전용 시절) 그대로 둔다
+            new R { id = "mushroom_rabbit", a = A("mushroom"), b = T(Wind), result = "herb_potion", chance = 1f, minutes = 3 },
         };
 
         /// <summary>조합표 에셋이 있으면 그대로 쓰고, 없으면 기본값으로 만든다</summary>

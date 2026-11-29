@@ -134,6 +134,14 @@ namespace DragonRecipe.Food
             }
         }
 
+        /// <summary>이 연못 물 안의 자리 하나 (가장자리에서 조금 떨어진 곳)</summary>
+        public static Vector3 SampleInPond(PondArea pond)
+        {
+            float angle = Random.Range(0f, Mathf.PI * 2f);
+            float r = Mathf.Sqrt(Random.value) * 0.85f;
+            return pond.center + new Vector3(Mathf.Cos(angle) * pond.radiusX * r, 0f, Mathf.Sin(angle) * pond.radiusZ * r);
+        }
+
         /// <summary>서식지 안의 후보 자리 하나 (높이는 안 정함). 지형지물이 없어 못 고르면 false → 구역 아무 데나 고른다</summary>
         public bool TrySample(Habitat h, out Vector3 p)
         {
@@ -147,7 +155,12 @@ namespace DragonRecipe.Food
                 {
                     if (ponds.Count == 0) return false;
                     var pond = ponds[Random.Range(0, ponds.Count)];
-                    float r = h == Habitat.Water ? Mathf.Sqrt(Random.value) * 0.85f : Random.Range(1.08f, ShoreScale - 0.05f);
+                    if (h == Habitat.Water)
+                    {
+                        p = SampleInPond(pond);
+                        return true;
+                    }
+                    float r = Random.Range(1.08f, ShoreScale - 0.05f);
                     p = pond.center + new Vector3(dir.x * pond.radiusX * r, 0f, dir.z * pond.radiusZ * r);
                     return true;
                 }

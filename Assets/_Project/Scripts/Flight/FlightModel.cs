@@ -66,7 +66,7 @@ namespace DragonRecipe.Flight
             Stamina = p.maxStamina;
         }
 
-        public Vector3 Forward => Quaternion.Euler(-Pitch, Yaw, 0f) * Vector3.forward;
+        public Vector3 Forward => ForwardOf(Pitch, Yaw);
         public Vector3 Velocity => Forward * Speed + Vector3.up * VerticalSpeed;
         public Quaternion Rotation => Quaternion.Euler(-Pitch, Yaw, -Bank);
         public bool IsStalling => Speed < Params.stallSpeed;
@@ -81,6 +81,86 @@ namespace DragonRecipe.Flight
         }
         /// <summary>기수가 수직을 넘어가 등이 땅을 향함 (공중제비 윗부분)</summary>
         public bool IsInverted => Pitch > 90f || Pitch < -90f;
+        /// <summary>기수 방향 (Quaternion 없이 계산: Euler(-pitch, yaw, *) * forward 와 같다)</summary>
+        public static Vector3 ForwardOf(float pitch, float yaw)
+        {
+            float p = pitch * Mathf.Deg2Rad, y = yaw * Mathf.Deg2Rad;
+            float cp = Mathf.Cos(p);
+            return new Vector3(cp * Mathf.Sin(y), Mathf.Sin(p), cp * Mathf.Cos(y));
+        }
+
+        /// <summary>
+        /// 몸의 앞·위·오른쪽 축 (<see cref="Rotation"/>과 같은 자세). bank + = 오른쪽 날개가 아래.
+        /// </summary>
+        public static void BodyAxes(float pitch, float yaw, float bank, out Vector3 forward, out Vector3 up, out Vector3 right)
+        {
+            float p = pitch * Mathf.Deg2Rad, y = yaw * Mathf.Deg2Rad, b = bank * Mathf.Deg2Rad;
+            float cp = Mathf.Cos(p), sp = Mathf.Sin(p), cy = Mathf.Cos(y), sy = Mathf.Sin(y), cb = Mathf.Cos(b), sb = Mathf.Sin(b);
+            forward = new Vector3(cp * sy, sp, cp * cy);
+            var right0 = new Vector3(cy, 0f, -sy);           // 기울기 0일 때 오른쪽
+            var up0 = new Vector3(-sp * sy, cp, -sp * cy);   // 기울기 0일 때 위
+            right = cb * right0 - sb * up0;
+            up = sb * right0 + cb * up0;
+        }
+
+        /// <summary>
+        /// 기수를 몸 기준으로 든다: 앞 방향이 몸의 "위"(등 쪽)로 돈다.
+        /// 왼쪽으로 90도 기울인 채 당기면 하늘이 아니라 왼쪽으로 돈다. 기울기가 0이면 예전처럼 기수만 오르내린다.
+        /// 결과는 다시 (기수, 방향, 기울기)로 나누되, 지난 값과 가장 이어지는 쪽을 고른다 (공중제비 중 뒤집힌 표현 유지).
+        /// </summary>
+        public static void PitchInBody(ref float pitch, ref float yaw, ref float bank, float degrees, bool allowLoops)
+        {
+            if (degrees == 0f) return;
+            if (Mathf.Abs(Mathf.DeltaAngle(0f, bank)) < 0.01f)
+            {
+                pitch += degrees;
+                return;
+            }
+            BodyAxes(pitch, yaw, bank, out var f, out var u, out var r);
+            float a = degrees * Mathf.Deg2Rad;
+            float ca = Mathf.Cos(a), sa = Mathf.Sin(a);
+            var f2 = f * ca + u * sa;
+
+            float p1 = Mathf.Asin(Mathf.Clamp(f2.y, -1f, 1f)) * Mathf.Rad2Deg;
+            float flat = Mathf.Sqrt(f2.x * f2.x + f2.z * f2.z);
+            float y1 = flat > 1e-4f ? Mathf.Atan2(f2.x, f2.z) * Mathf.Rad2Deg : yaw;
+            // 거의 수직(75도 넘게)이면 기수 방향으로는 방향을 정하기 어렵다 (조금만 옆으로 비껴도 방향 값이 반 바퀴 돈다).
+            // 그동안은 방향을 그대로 두고 기수가 90도를 넘어가게 한다 (예전 공중제비처럼). 카메라가 휙 돌지 않는다
+            bool nearVertical = flat < 0.26f;
+
+            // 같은 자세의 두 표현: (p, y, b) 와 뒤집힌 (180 - p, y + 180, b + 180)
+            int n = allowLoops ? 2 : 1;
+            System.Span<float> cp = stackalloc float[2]; // 매 걸음 불리므로 힙에 만들지 않는다
+            System.Span<float> cy = stackalloc float[2];
+            System.Span<float> cb = stackalloc float[2];
+            System.Span<float> cost = stackalloc float[2];
+            for (int k = 0; k < n; k++)
+            {
+                if (nearVertical)
+                {
+                    cy[k] = yaw + (k == 0 ? 0f : 180f);
+                    float yr = cy[k] * Mathf.Deg2Rad;
+                    cp[k] = Mathf.Atan2(f2.y, f2.x * Mathf.Sin(yr) + f2.z * Mathf.Cos(yr)) * Mathf.Rad2Deg;
+                }
+                else
+                {
+                    cp[k] = k == 0 ? p1 : Mathf.DeltaAngle(0f, 180f - p1);
+                    cy[k] = yaw + Mathf.DeltaAngle(yaw, k == 0 ? y1 : y1 + 180f); // 방향은 이어지게 (한 바퀴 넘게 쌓인 값 유지)
+                }
+                BodyAxes(cp[k], cy[k], 0f, out _, out var up0, out var right0);
+                cb[k] = Mathf.Atan2(-Vector3.Dot(r, up0), Vector3.Dot(r, right0)) * Mathf.Rad2Deg;
+                cost[k] = Mathf.Abs(Mathf.DeltaAngle(pitch, cp[k])) + Mathf.Abs(Mathf.DeltaAngle(yaw, cy[k]))
+                          + Mathf.Abs(Mathf.DeltaAngle(bank, cb[k]));
+            }
+            int best = n > 1 && cost[1] < cost[0] ? 1 : 0;
+            // 수직 가까이에서는 기울기가 훨씬 작은 쪽을 고른다: 뒤집힌 채 당겨 내려가면(스플릿 S) 여기서 방향이 뒤로 바뀌며 똑바로 선다
+            int other = 1 - best;
+            if (n > 1 && nearVertical && Mathf.Abs(cb[other]) < Mathf.Abs(cb[best]) - 20f) best = other;
+            pitch = cp[best];
+            yaw = cy[best];
+            bank = cb[best];
+        }
+
         /// <summary>옆으로 굴러 등이 하늘보다 땅 쪽을 향함 (배럴 롤 가운데)</summary>
         public bool IsRolledOver => Mathf.Abs(Bank) > 90f;
 
@@ -133,10 +213,11 @@ namespace DragonRecipe.Flight
         /// 똑바로 나는 중 아래로 숙이는 것만 maxPitchDown에서 막는다 (뒤집혀 내려오는 공중제비 후반은 통과).
         /// 허용하지 않으면 예전처럼 위아래 한계에서 자른다.
         /// </summary>
-        static float ClampPitch(float before, float after, FlightParams p)
+        static float ClampPitch(float before, float after, FlightParams p, bool rolledOver = false)
         {
             if (!p.allowLoops) return Mathf.Clamp(after, -p.maxPitchDown, p.maxPitchUp);
-            if (after < before && before >= -p.maxPitchDown && before <= 90f && after < -p.maxPitchDown)
+            // 옆으로 뒤집힌 채 당겨 내려가는 중(스플릿 S)은 막지 않는다
+            if (!rolledOver && after < before && before >= -p.maxPitchDown && before <= 90f && after < -p.maxPitchDown)
                 after = -p.maxPitchDown;
             return Mathf.DeltaAngle(0f, after);
         }
@@ -324,8 +405,9 @@ namespace DragonRecipe.Flight
             }
 
             // 기수: 스틱은 기수를 "돌리는" 입력. 손을 떼면 그 각도를 그대로 유지한다 (자동 수평 복귀 없음)
+            // 몸 기준: 기울인 채 당기면 등 쪽으로 돈다 (왼쪽 90도 기울이고 당기면 왼쪽으로 꺾임)
             float before = Pitch;
-            Pitch += stick.y * p.pitchResponse * dt;
+            PitchInBody(ref Pitch, ref Yaw, ref Bank, stick.y * p.pitchResponse * dt, p.allowLoops);
             if (IsStalling)
             {
                 // 실속하면 기수가 떨어져 속도를 회복하려 한다 (유일한 자동 개입).
@@ -335,7 +417,7 @@ namespace DragonRecipe.Flight
                 if (Pitch > 90f) Pitch = Mathf.MoveTowards(Pitch, 180f - StallNoseDownPitch, rate);
                 else if (Pitch > StallNoseDownPitch) Pitch = Mathf.MoveTowards(Pitch, StallNoseDownPitch, rate);
             }
-            Pitch = ClampPitch(before, Pitch, p);
+            Pitch = ClampPitch(before, Pitch, p, IsRolledOver);
 
             // 선회: 스틱 좌우는 몸을 "기울이는" 입력. 손을 떼면 기울기를 유지하고,
             // 기울어진 만큼 계속 선회한다 (수평으로 돌리려면 반대로 밀어야 함)
@@ -395,8 +477,8 @@ namespace DragonRecipe.Flight
         {
             var p = Params;
             float before = Pitch;
-            Pitch += stick.y * p.pitchResponse * dt;
-            Pitch = ClampPitch(before, Pitch, p);
+            PitchInBody(ref Pitch, ref Yaw, ref Bank, stick.y * p.pitchResponse * dt, p.allowLoops);
+            Pitch = ClampPitch(before, Pitch, p, IsRolledOver);
 
             float turnLoad = TurnLoadMultiplier;
             StepBank(dt, stick.x, turnLoad);

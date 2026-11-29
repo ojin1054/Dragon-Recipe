@@ -29,6 +29,10 @@ namespace DragonRecipe.Food
         public float scatterTime = 4f;
         [Range(0f, 1f)] public float rareChance = 0.06f;
 
+        [Header("물고기")]
+        [Tooltip("구역 안의 연못마다 늘 이만큼은 물고기가 있게 한다 (모자라면 야생 먹이 수와 따로 더 만든다)")]
+        public int fishPerPond = 3;
+
         [Header("드래곤 성장")]
         [Tooltip("동물이 드래곤을 알아채는 거리 배율 (성장 단계에서 받아 옴)")]
         public float awarenessScale = 1f;
@@ -79,6 +83,66 @@ namespace DragonRecipe.Food
                     PlaceRandom(prey); // 무리의 두 번째부터는 먼저 놓인 구성원 근처에 놓인다
                 }
             }
+            EnsureFishPerPond();
+        }
+
+        /// <summary>연못마다 물고기가 fishPerPond 마리는 되게 모자란 만큼 더 만든다</summary>
+        void EnsureFishPerPond()
+        {
+            var fish = FishFood();
+            if (!fish) return;
+            int ponds = PondsInArea().Count;
+            if (ponds == 0) return;
+            int have = 0;
+            foreach (var p in _prey)
+                if (!p.HasHome && HabitatRules.Resolve(p.Data) == Habitat.Water) have++;
+            int add = FishRules.MissingFish(have, ponds, fishPerPond);
+            for (int i = 0; i < add; i++) PlaceRandom(Create(fish)); // 물고기가 가장 적은 연못부터 채운다
+        }
+
+        /// <summary>연못에 사는 먹이 (야생으로 나오는 것 먼저)</summary>
+        FoodData FishFood()
+        {
+            FoodData any = null;
+            foreach (var f in foods)
+            {
+                if (!f || HabitatRules.Resolve(f) != Habitat.Water) continue;
+                if (f.spawnWeight > 0f) return f;
+                if (!any) any = f;
+            }
+            return any;
+        }
+
+        /// <summary>먹이 구역 안에 있는 연못 번호</summary>
+        List<int> PondsInArea()
+        {
+            var list = new List<int>();
+            var ponds = Habitats.ponds;
+            Vector2 half = areaSize * 0.5f;
+            for (int i = 0; i < ponds.Count; i++)
+            {
+                var c = ponds[i].center;
+                if (Mathf.Abs(c.x - areaCenter.x) <= half.x && Mathf.Abs(c.z - areaCenter.z) <= half.y) list.Add(i);
+            }
+            return list;
+        }
+
+        /// <summary>지금 물고기가 가장 적은 연못 안의 자리 (잡혀서 다시 나올 때도 빈 연못부터 채운다)</summary>
+        bool TrySampleFewestPond(Prey self, out Vector3 p)
+        {
+            p = default;
+            var inArea = PondsInArea();
+            if (inArea.Count == 0) return false;
+            var ponds = Habitats.ponds;
+            var counts = new int[inArea.Count];
+            foreach (var other in _prey)
+            {
+                if (other == self || !other.IsAvailable || !other.IsFish) continue;
+                for (int i = 0; i < inArea.Count; i++)
+                    if (ponds[inArea[i]].Contains(other.transform.position)) { counts[i]++; break; }
+            }
+            p = HabitatMap.SampleInPond(ponds[inArea[FishRules.FewestIndex(counts)]]);
+            return true;
         }
 
         public void OnCaught(Prey prey)
@@ -185,7 +249,7 @@ namespace DragonRecipe.Food
                     p = ClampToArea(mate.transform.position + new Vector3(off.x, 0, off.y));
                     p.y = 200f;
                 }
-                else if (map.TrySample(habitat, out p))
+                else if ((habitat == Habitat.Water && attempt < 40 && TrySampleFewestPond(prey, out p)) || map.TrySample(habitat, out p))
                 {
                     // 구역 밖의 연못·나무·바위는 건너뛴다
                     if (Mathf.Abs(p.x - areaCenter.x) > half.x || Mathf.Abs(p.z - areaCenter.z) > half.y) continue;
@@ -240,6 +304,22 @@ namespace DragonRecipe.Food
             DragonRecipe.Core.TintCache.Apply(sr, new Color(1f, 0.95f, 0.5f));
             sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             sparkle.SetActive(false);
+
+            // 물고기: 등지느러미와 꼬리지느러미. 수면 바로 아래 헤엄칠 때 등지느러미가 물 위로 나온다
+            if (HabitatRules.Resolve(food) == Habitat.Water)
+            {
+                var b = food.bodySize;
+                var fin = AddPart(root.transform, PrimitiveType.Cube, new Vector3(0f, b.y * 0.5f, -b.z * 0.05f),
+                    new Vector3(FishRules.FinThickness, FishRules.FinSize, FishRules.FinSize));
+                fin.name = "DorsalFin";
+                fin.transform.localRotation = Quaternion.Euler(45f, 0f, 0f);
+                parts.Add(fin);
+                var tail = AddPart(root.transform, PrimitiveType.Cube, new Vector3(0f, 0f, -b.z * 0.5f - 0.08f),
+                    new Vector3(FishRules.FinThickness, b.y * 0.9f, b.y * 0.9f));
+                tail.name = "TailFin";
+                tail.transform.localRotation = Quaternion.Euler(45f, 0f, 0f);
+                parts.Add(tail);
+            }
 
             var prey = root.AddComponent<Prey>();
             prey.Init(food, this, threat, parts.ToArray(), sparkle);

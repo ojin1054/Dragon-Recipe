@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using DragonRecipe.Care;
 using DragonRecipe.Core;
 using UnityEngine;
@@ -7,15 +9,35 @@ using UnityEngine.UI;
 namespace DragonRecipe.UI
 {
     /// <summary>
-    /// 모바일 뒤로가기(Android Back = Input System의 Keyboard/escape)를 누르면 "게임을 종료할까요?" 팝업을 띄운다.
-    /// 열려 있는 동안 게임은 멈추고, 다시 뒤로가기를 누르거나 "취소"를 누르면 닫힌다. "종료"는 저장 후 앱을 끈다.
+    /// "게임을 종료할까요?" 팝업과 모바일 뒤로가기(Android Back = Input System의 Keyboard/escape) 처리.
+    /// 뒤로가기는 한 단계씩 물러난다: 열린 창을 닫고 → 메뉴를 열고 → 메뉴에서 한 번 더 누르면 이 팝업.
+    ///   각 화면이 <see cref="AddBackHandler"/>로 "한 단계 물러나기"를 등록한다 (나중에 등록한 것부터 묻는다).
+    ///   물러날 단계가 없을 때만 이 팝업이 뜬다. 팝업이 떠 있을 때 누르면 닫혀서 원래 화면(메뉴)으로 돌아간다.
+    /// 메뉴의 "게임 종료" 버튼은 <see cref="Show"/>로 이 팝업을 연다.
+    /// 열려 있는 동안 게임은 멈춘다. "종료"는 저장 후 앱을 끈다.
     /// 씬과 상관없이 하나만 살아 있다 (스스로 생성, DontDestroyOnLoad).
-    /// 에디터·개발 빌드에서는 F4로 시험할 수 있다 (PC의 Esc는 비행 일시정지로 쓰므로 비워 둠).
+    /// 에디터·개발 빌드에서는 F4로 뒤로가기를 시험할 수 있다 (PC의 Esc는 비행 일시정지로 쓰므로 비워 둠).
     /// </summary>
     public class ExitConfirmPopup : MonoBehaviour
     {
         static ExitConfirmPopup _instance;
         public static bool IsOpen => _instance && _instance._root && _instance._root.activeSelf;
+        static readonly List<Func<bool>> _backHandlers = new List<Func<bool>>();
+
+        /// <summary>뒤로가기를 받으면 한 단계 물러나고 true를 돌려준다 (물러날 게 없으면 false → 다음 단계 / 종료 팝업)</summary>
+        public static void AddBackHandler(Func<bool> handler)
+        {
+            if (handler != null && !_backHandlers.Contains(handler)) _backHandlers.Add(handler);
+        }
+
+        public static void RemoveBackHandler(Func<bool> handler) => _backHandlers.Remove(handler);
+
+        /// <summary>메뉴의 "게임 종료" 버튼: 종료 확인 팝업을 연다</summary>
+        public static void Show()
+        {
+            Install();
+            if (_instance && !IsOpen) _instance.Open();
+        }
 
         InputAction _back;
         GameObject _root;
@@ -26,7 +48,6 @@ namespace DragonRecipe.UI
         static void Install()
         {
             if (_instance) return;
-            if (!(Application.isMobilePlatform || Application.isEditor || Debug.isDebugBuild)) return;
             var go = new GameObject("ExitConfirmPopup");
             DontDestroyOnLoad(go);
             _instance = go.AddComponent<ExitConfirmPopup>();
@@ -58,10 +79,27 @@ namespace DragonRecipe.UI
             if (_instance == this) _instance = null;
         }
 
+        /// <summary>뒤로가기: 팝업이 떠 있으면 닫고, 아니면 물러날 단계를 찾고, 없으면 팝업</summary>
         void OnBack()
         {
-            if (IsOpen) Close();
-            else Open();
+            if (IsOpen)
+            {
+                Close();
+                return;
+            }
+            for (int i = _backHandlers.Count - 1; i >= 0; i--)
+            {
+                if (i >= _backHandlers.Count) continue;
+                try
+                {
+                    if (_backHandlers[i]()) return;
+                }
+                catch (Exception e)
+                {
+                    Debug.LogException(e);
+                }
+            }
+            Open();
         }
 
         void Open()

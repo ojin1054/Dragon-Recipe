@@ -70,6 +70,72 @@ namespace DragonRecipe.Hostile
             => (dragon - monster).sqrMagnitude <= p.monsterAggroRadius * p.monsterAggroRadius
                && (monster - home).sqrMagnitude <= p.monsterLeashRadius * p.monsterLeashRadius;
 
+        /// <summary>그리핀 추격 상태: 덤벼드는 중 / 헛물고 지나쳐 크게 도는 중</summary>
+        public struct GriffinChase
+        {
+            public float lungeUntil;
+            public float recoverUntil;
+            /// <summary>지금 덤벼드는 중이었나 (끝났는데 못 물었으면 헛문 것)</summary>
+            public bool lunging;
+        }
+
+        public enum GriffinMove { Chase, Lunge, Recover }
+
+        /// <summary>덤벼들다 드래곤을 지나쳤는가: 드래곤이 몸 뒤쪽에 있다</summary>
+        public static bool LungeMissed(Vector3 forward, Vector3 toTarget) => Vector3.Dot(forward, toTarget) < 0f;
+
+        /// <summary>
+        /// 쫓는 그리핀이 이번 프레임에 어디로 · 얼마나 빨리 · 얼마나 돌 수 있는지.
+        /// - 멀면 쫓는다 (잘 돈다).
+        /// - 가까우면 드래곤이 갈 곳을 노려 덤벼든다. 덤벼드는 동안은 거의 못 돌아서, 드래곤이 급선회하면 지나친다.
+        /// - 지나쳤거나 덤벼들기가 끝났는데 못 물었으면 잠시 그대로 날며 크게 돈다 (그동안 드래곤은 거리를 번다).
+        /// </summary>
+        public static GriffinMove PlanChase(ref GriffinChase c, Vector3 pos, Vector3 forward, Vector3 target, Vector3 targetVel,
+            float now, HostileParams p, out Vector3 desired, out float speed, out float turnRate)
+        {
+            Vector3 to = target - pos;
+            float dist = to.magnitude;
+            if (now < c.recoverUntil)
+                return Recover(forward, to, p, out desired, out speed, out turnRate);
+            if (c.lunging)
+            {
+                bool missed = LungeMissed(forward, to) || now >= c.lungeUntil;
+                if (missed)
+                {
+                    c.lunging = false;
+                    c.recoverUntil = now + p.monsterMissRecover;
+                    return Recover(forward, to, p, out desired, out speed, out turnRate);
+                }
+                desired = to;
+                speed = p.monsterLungeSpeed;
+                turnRate = p.monsterLungeTurnRate;
+                return GriffinMove.Lunge;
+            }
+            if (dist <= p.monsterLungeRange)
+            {
+                // 덤벼들기 시작: 드래곤이 날아갈 곳을 노리고 한 번에 몸을 튼다
+                c.lunging = true;
+                c.lungeUntil = now + p.monsterLungeTime;
+                desired = LeadDirection(pos, target, targetVel, p.monsterLungeSpeed, out var lead) ? lead : to;
+                speed = p.monsterLungeSpeed;
+                turnRate = p.monsterTurnRate;
+                return GriffinMove.Lunge;
+            }
+            desired = to;
+            speed = p.monsterChaseSpeed;
+            turnRate = p.monsterTurnRate;
+            return GriffinMove.Chase;
+        }
+
+        static GriffinMove Recover(Vector3 forward, Vector3 to, HostileParams p, out Vector3 desired, out float speed, out float turnRate)
+        {
+            // 하던 방향으로 날면서 천천히 드래곤 쪽으로 돈다
+            desired = forward.normalized + (to.sqrMagnitude > 1e-6f ? to.normalized * 0.35f : Vector3.zero);
+            speed = p.monsterChaseSpeed;
+            turnRate = p.monsterTurnRate * p.monsterRecoverTurnScale;
+            return GriffinMove.Recover;
+        }
+
         /// <summary>쫓을 때 속도: 가까이 붙으면 덤벼든다</summary>
         public static float ChaseSpeed(float distance, HostileParams p)
             => distance <= p.monsterLungeRange ? p.monsterLungeSpeed : p.monsterChaseSpeed;

@@ -62,7 +62,13 @@ namespace DragonRecipe.Upgrades
         /// <summary>천리안: 희귀 동물도 표시한다</summary>
         SeeRare,
         /// <summary>천리안: 쳐들어온 침입자도 표시한다</summary>
-        SeeRaiders
+        SeeRaiders,
+        /// <summary>텃밭 칸 + value (살 때 한 번 적용)</summary>
+        GardenPlots,
+        /// <summary>텃밭 식물이 자라는 시간 배율</summary>
+        GardenGrowth,
+        /// <summary>텃밭에서 희귀 식물이 열릴 확률 + value</summary>
+        GardenRare
     }
 
     [Serializable]
@@ -235,6 +241,12 @@ namespace DragonRecipe.Upgrades
                 .Cost(Earth, 4).Cost(Wind, 3).Fx(UpgradeEffectKind.PenLevel, 1f),
             N("n_heal", "약초 둥지", "추락해도 둥지에 돌아오면 낫는다", UpgradeBranch.Nest, "leaf", 400, 3, "n_hunger")
                 .Cost(Wind, 4).Rare(1).Fx(UpgradeEffectKind.HealOnReturn, 1f),
+            N("n_garden1", "텃밭 한 뙈기", "텃밭이 한 칸 늘어난다", UpgradeBranch.Nest, "sprout", 540, 1, "n_storage1")
+                .Cost(Earth, 2).Cost(Water, 1).Fx(UpgradeEffectKind.GardenPlots, 1f),
+            N("n_garden2", "기름진 흙", "텃밭 식물이 30% 빨리 자란다", UpgradeBranch.Nest, "leaf", 540, 2, "n_garden1")
+                .Cost(Earth, 3).Cost(Water, 2).Fx(UpgradeEffectKind.GardenGrowth, 0.7f),
+            N("n_garden3", "풍성한 텃밭", "텃밭이 한 칸 늘고 황금빛 열매가 더 자주 열린다", UpgradeBranch.Nest, "sprout", 540, 3, "n_garden2")
+                .Cost(Earth, 4).Cost(Water, 3).Rare(1).Fx(UpgradeEffectKind.GardenPlots, 1f).Fx(UpgradeEffectKind.GardenRare, 0.1f),
 
             // ───────── 먹이 ─────────
             N("h_carry1", "굳센 발톱", "드는 힘 +10%", UpgradeBranch.Hunt, "claw", 0, 0)

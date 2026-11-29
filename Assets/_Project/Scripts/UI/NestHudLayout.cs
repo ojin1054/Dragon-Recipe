@@ -102,6 +102,31 @@ namespace DragonRecipe.UI
             BuildButtons(hud, gaugeButton);
             KeepHudWithFarm(hud);
             BuildDebug(hud);
+            ExitConfirmPopup.AddBackHandler(HandleBack);
+        }
+
+        void OnDestroy() => ExitConfirmPopup.RemoveBackHandler(HandleBack);
+
+        /// <summary>모바일 뒤로가기 한 단계: 열린 우리 · 창을 닫는다. 다 닫혀 있으면 false (→ 종료 팝업)</summary>
+        bool HandleBack()
+        {
+            if (!this) return false;
+            if (_debugPanel && _debugPanel.activeSelf)
+            {
+                _debugPanel.SetActive(false);
+                return true;
+            }
+            if (_farm && _farm.IsOpen)
+            {
+                _farm.Close();
+                return true;
+            }
+            if (_open != null)
+            {
+                CloseAll();
+                return true;
+            }
+            return false;
         }
 
         /// <summary>우리를 열어도 둥지 HUD가 이어지게: 감출 목록에서 버튼 줄을 빼고, 버튼끼리 서로 닫게 한다</summary>

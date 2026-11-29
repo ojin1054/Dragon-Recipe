@@ -45,6 +45,9 @@ namespace DragonRecipe.Hostile
             public float retreatUntil;
             public float circlePhase;
             public bool chasing;
+            public HostileRules.GriffinChase chase;
+            /// <summary>헛물고 지나쳐 크게 도는 중 (몸이 휘청인다)</summary>
+            public bool recovering;
         }
 
         class Arrow
@@ -320,16 +323,23 @@ namespace DragonRecipe.Hostile
 
             Vector3 desired;
             float speed;
+            float turnRate = p.monsterTurnRate;
+            m.recovering = false;
+            if (!m.chasing && !retreating && Time.time >= m.chase.recoverUntil) m.chase = default;
             if (m.chasing)
             {
                 Vector3 to = target - pos;
-                desired = to;
-                speed = HostileRules.ChaseSpeed(to.magnitude, p);
-                if (to.magnitude <= p.biteRange + hitRadius)
+                Vector3 vel = dragon ? dragon.Model.Velocity : Vector3.zero;
+                // 멀면 쫓고, 가까우면 덤벼든다. 덤벼드는 중엔 거의 못 돌아서 급선회하면 헛물고 지나친다
+                var move = HostileRules.PlanChase(ref m.chase, pos, m.forward, target, vel, Time.time, p,
+                    out desired, out speed, out turnRate);
+                m.recovering = move == HostileRules.GriffinMove.Recover;
+                if (!m.recovering && to.magnitude <= p.biteRange + hitRadius)
                 {
                     dragon.ApplyDamage(p.biteDamage);
                     if (dragon.IsFlying) dragon.Model.Jolt(Random.value < 0.5f ? -20f : 20f, -6f, 0f);
                     m.retreatUntil = Time.time + p.monsterRetreatTime;
+                    m.chase = default;
                 }
             }
             else if (retreating)
@@ -347,13 +357,15 @@ namespace DragonRecipe.Hostile
                 speed = Vector3.Distance(pos, m.home) > p.monsterCircleRadius * 2f ? p.monsterChaseSpeed : p.monsterIdleSpeed;
             }
 
-            m.forward = HostileRules.Steer(m.forward, desired, p.monsterTurnRate * dt);
+            m.forward = HostileRules.Steer(m.forward, desired, turnRate * dt);
             pos += m.forward * (speed * DragonFear.SpeedScale * dt);
             // 땅 속으로 파고들지 않게
             if (Physics.Raycast(pos + Vector3.up * 50f, Vector3.down, out var ground, 100f, ~0, QueryTriggerInteraction.Ignore))
                 pos.y = Mathf.Max(pos.y, ground.point.y + 1.5f);
             m.root.position = pos;
             m.root.rotation = Quaternion.LookRotation(m.forward);
+            // 헛물고 지나치면 몸이 휘청이며 크게 돈다
+            if (m.recovering) m.root.rotation *= Quaternion.Euler(0f, 0f, Mathf.Sin(Time.time * 9f + m.circlePhase) * 28f);
 
             // 날갯짓: 쫓을 때 더 빠르게
             float flap = Mathf.Sin(Time.time * (m.chasing ? 18f : 9f) + m.circlePhase) * 40f;

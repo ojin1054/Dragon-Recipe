@@ -28,3 +28,6 @@ crashlytics-buildid.txt
 
 # Android 빌드 임시 파일
 /.utmp/
+
+# APK 업로드용 로컬 드라이브 폴더 경로
+/Tools/drive-folder.txt

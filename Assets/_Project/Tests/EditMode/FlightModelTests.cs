@@ -253,6 +253,81 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void BodyAxes_MatchRotation()
+        {
+            foreach (var (p, y, b) in new[] { (0f, 0f, 0f), (30f, 45f, 0f), (-20f, 200f, 60f), (10f, -30f, -90f), (120f, 10f, 30f) })
+            {
+                FlightModel.BodyAxes(p, y, b, out var f, out var u, out var r);
+                var q = Quaternion.Euler(-p, y, -b);
+                Assert.Less(Vector3.Distance(q * Vector3.forward, f), 1e-4f, $"forward {p},{y},{b}");
+                Assert.Less(Vector3.Distance(q * Vector3.up, u), 1e-4f, $"up {p},{y},{b}");
+                Assert.Less(Vector3.Distance(q * Vector3.right, r), 1e-4f, $"right {p},{y},{b}");
+            }
+        }
+
+        [Test]
+        public void PullUp_WhileBankedLeft90_TurnsLeft_NotSkyward()
+        {
+            float pitch = 0f, yaw = 0f, bank = -90f;
+            for (int i = 0; i < 30; i++) FlightModel.PitchInBody(ref pitch, ref yaw, ref bank, 1f, true);
+            Assert.AreEqual(-30f, yaw, 0.1f, "왼쪽으로 90도 기울이고 당기면 왼쪽으로 돌아야 함");
+            Assert.AreEqual(0f, pitch, 0.1f, "하늘 쪽으로 들리면 안 됨");
+            Assert.AreEqual(-90f, bank, 0.1f);
+        }
+
+        [Test]
+        public void PullUp_WhileBankedRight45_GoesUpAndRight()
+        {
+            float pitch = 0f, yaw = 0f, bank = 45f;
+            for (int i = 0; i < 20; i++) FlightModel.PitchInBody(ref pitch, ref yaw, ref bank, 1f, true);
+            Assert.Greater(pitch, 10f);
+            Assert.Greater(yaw, 10f);
+        }
+
+        [Test]
+        public void PullUp_Level_IsPlainPitch_AndLoopsKeepInvertedForm()
+        {
+            float pitch = 0f, yaw = 10f, bank = 0f;
+            FlightModel.PitchInBody(ref pitch, ref yaw, ref bank, 25f, true);
+            Assert.AreEqual(25f, pitch, 1e-4f);
+            Assert.AreEqual(10f, yaw, 1e-4f);
+
+            // 살짝 기운 채 공중제비: 수직을 넘어가도 방향이 반 바퀴 돌지 않고 기수가 90을 넘는다 (카메라가 휙 돌지 않게)
+            pitch = 80f; yaw = 10f; bank = 5f;
+            for (int i = 0; i < 40; i++)
+            {
+                FlightModel.PitchInBody(ref pitch, ref yaw, ref bank, 1f, true);
+                Assert.AreEqual(10f, yaw, 15f, $"{i}걸음: 방향이 휙 돎 ({pitch:0}, {yaw:0}, {bank:0})");
+            }
+            Assert.Greater(pitch, 110f);
+            Assert.Less(Mathf.Abs(bank), 15f);
+        }
+
+        [Test]
+        public void SplitS_RolledUpsideDown_PullThrough_EndsUprightHeadingBack()
+        {
+            // 옆으로 뒤집힌 채 당기면 아래로 반 바퀴 돌아 반대 방향으로 똑바로 나온다 (급강하 한계에 막히지 않음)
+            var m = NewHatchling(altitude: 500f, speed: 30f);
+            m.Bank = 180f;
+            float lowest = 0f;
+            for (float t = 0; t < 3.2f; t += Dt)
+            {
+                m.Step(Dt, new Vector2(0, 1));
+                lowest = Mathf.Min(lowest, m.Pitch);
+            }
+            Assert.Less(Mathf.Abs(Mathf.DeltaAngle(0f, m.Bank)), 30f, $"똑바로 서야 함 (기울기 {m.Bank:0})");
+            Assert.AreEqual(180f, Mathf.Abs(Mathf.DeltaAngle(0f, m.Yaw)), 30f, $"반대 방향 (방향 {m.Yaw:0})");
+        }
+
+        [Test]
+        public void PullUp_UpsideDownFromRoll_DivesTowardGround()
+        {
+            float pitch = 0f, yaw = 0f, bank = 180f;
+            for (int i = 0; i < 20; i++) FlightModel.PitchInBody(ref pitch, ref yaw, ref bank, 1f, true);
+            Assert.AreEqual(-20f, pitch, 0.5f, "뒤집힌 채 당기면 등 쪽 = 땅 쪽");
+        }
+
+        [Test]
         public void Turning_ChangesYaw()
         {
             var m = NewHatchling();
