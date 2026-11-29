@@ -271,7 +271,7 @@ namespace DragonRecipe.Food
             }
 
             Vector3 next = transform.position + move * (speed * DragonRecipe.Core.DragonFear.SpeedScale * Time.deltaTime);
-            if (_spawner) next = _spawner.ClampToArea(next);
+            if (_spawner) next = _spawner.ClampFor(this, next);
             next = AvoidObstacles(transform.position, next, ref move);
             // 물고기는 물 밖으로 못 나간다: 가장자리에서 멈추고 안쪽으로 방향을 튼다
             if (_habitatHard && _inHabitat != null && !_inHabitat(next) && _inHabitat(transform.position))
@@ -370,7 +370,7 @@ namespace DragonRecipe.Food
             var pos = transform.position;
             var next = pos + _jumpDir * (FishRules.JumpSpeed * Time.deltaTime);
             if (_inHabitat != null && !_inHabitat(next)) next = pos; // 연못 밖으로는 안 떨어진다
-            if (_spawner) next = _spawner.ClampToArea(next);
+            if (_spawner) next = _spawner.ClampFor(this, next);
             next.y = CruiseY + FishRules.JumpLift(u);
             transform.position = next;
             transform.rotation = Quaternion.LookRotation(_jumpDir) * Quaternion.Euler(-FishRules.JumpPitch(u), 0f, 0f);

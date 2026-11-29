@@ -61,8 +61,12 @@ namespace DragonRecipe.Food
         public const float MeadowRockGap = 4f;
 
         /// <summary>씬에서 이름으로 지형지물을 모은다 (씬 빌더가 붙인 이름: Pond*, Tree_*, Rock_*, Spire_*)</summary>
+        /// <summary>찾기 전에 부른다: 먼 둥지 구역(NestWorld)의 나무·바위·연못을 먼저 세워 두게</summary>
+        public static System.Action BeforeScan;
+
         public static HabitatMap Scan()
         {
+            BeforeScan?.Invoke();
             var map = new HabitatMap();
             foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
             {

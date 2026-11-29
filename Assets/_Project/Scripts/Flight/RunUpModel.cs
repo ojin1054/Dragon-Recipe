@@ -76,15 +76,18 @@ namespace DragonRecipe.Flight
         public void Step(float dt, FlightParams p)
         {
             if (!Started) return;
-            // 탭을 멈추면 서서히, 웅크리면 미끄러지며 더 빨리 느려진다
-            float decel = IsCrouching ? p.crouchDecel : p.runFriction;
-            RunSpeed = Mathf.Max(0f, RunSpeed - decel * dt);
+            // 탭을 멈추면 서서히 느려진다. 웅크리는 동안은 웅크리기 직전 달리기 속도를 그대로 지닌다
+            if (!IsCrouching) RunSpeed = Mathf.Max(0f, RunSpeed - p.runFriction * dt);
             Distance += RunSpeed * dt;
             if (IsCrouching) CrouchTime += dt;
         }
 
         public LaunchPlan Release(FlightParams p)
             => Evaluate(RunSpeed, Remaining, IsCrouching ? CrouchTime : 0f, p);
+
+        /// <summary>모두 완벽: 최고 속도 가까이 달려서(perfectRunFraction 이상) 완벽하게 뛰었다</summary>
+        public static bool IsAllPerfect(LaunchPlan plan, FlightParams p)
+            => plan.grade == LaunchGrade.Perfect && plan.power >= Mathf.Clamp01(p.perfectRunFraction);
 
         /// <param name="runSpeed">뗀 순간의 달리기 속도</param>
         /// <param name="remaining">뗀 순간 절벽 끝까지 남은 거리 (음수 = 넘어감)</param>

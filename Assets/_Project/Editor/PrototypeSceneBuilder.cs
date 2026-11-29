@@ -970,6 +970,7 @@ namespace DragonRecipe.EditorTools
             visual.rightWing = wingR;
             visual.tail = tail;
 
+            HatchlingPreview.ApplyTo(model);
             return ctrl;
         }
 

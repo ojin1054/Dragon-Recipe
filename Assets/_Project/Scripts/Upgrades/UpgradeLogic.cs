@@ -59,6 +59,10 @@ namespace DragonRecipe.Upgrades
         public float combineTime = 1f;
         /// <summary>발톱 크기 배율 (낚아채는 범위 · 발톱 모습)</summary>
         public float clawSize = 1f;
+        /// <summary>비행 맵 야생 동물 수 배율</summary>
+        public float preyCount = 1f;
+        /// <summary>야생 동물이 희귀로 나올 확률 배율</summary>
+        public float preyRare = 1f;
         /// <summary>종족별 정기 제물 주기 (시간, 0 = 없음). Tribe 순서</summary>
         public readonly float[] offeringHours = new float[3];
 
@@ -131,16 +135,124 @@ namespace DragonRecipe.Upgrades
             return n;
         }
 
+        // ───────── 배울수록 비싸진다 ─────────
+
+        /// <summary>
+        /// 수집 업그레이드: 먹이를 더 쉽게 모으게 해 주는 것 (드는 힘, 발톱, 인기척, 천리안, 들판, 창고, 우리, 텃밭, 조합, 제물).
+        /// 효과가 모두 수집 쪽이어야 한다. 값이 오르지 않고, 배워도 다음 값을 올리지 않는다.
+        /// </summary>
+        public static bool IsCollection(UpgradeNode n)
+        {
+            if (n == null || n.effects.Count == 0) return false;
+            foreach (var e in n.effects)
+                if (!IsCollectionEffect(e)) return false;
+            return true;
+        }
+
+        static bool IsCollectionEffect(UpgradeEffect e)
+        {
+            switch (e.kind)
+            {
+                case UpgradeEffectKind.FlightStat: return e.stat == BuffStat.CarryStrength;
+                case UpgradeEffectKind.StorageSlots:
+                case UpgradeEffectKind.PenLevel:
+                case UpgradeEffectKind.CombineSlots:
+                case UpgradeEffectKind.CombineTime:
+                case UpgradeEffectKind.GardenPlots:
+                case UpgradeEffectKind.GardenGrowth:
+                case UpgradeEffectKind.GardenRare:
+                case UpgradeEffectKind.PreyAwareness:
+                case UpgradeEffectKind.ClawSize:
+                case UpgradeEffectKind.Clairvoyance:
+                case UpgradeEffectKind.SeeRare:
+                case UpgradeEffectKind.TimedOffering:
+                case UpgradeEffectKind.OfferingInterval:
+                case UpgradeEffectKind.PreyCount:
+                case UpgradeEffectKind.PreyRare:
+                    return true;
+                default: return false;
+            }
+        }
+
+        /// <summary>지금까지 배운 강해지는 업그레이드(수집 업그레이드가 아닌 것) 수</summary>
+        public static int PricedOwnedCount(UpgradeState u, IReadOnlyList<UpgradeNode> all = null)
+        {
+            if (u == null) return 0;
+            int count = 0;
+            foreach (var n in all ?? UpgradeCatalog.All)
+                if (u.Has(n.id) && !IsCollection(n)) count++;
+            return count;
+        }
+
+        /// <summary>이 업그레이드의 성질 값 배율 (수집 업그레이드는 늘 1)</summary>
+        public static float CostScale(UpgradeNode n, UpgradeState u, IReadOnlyList<UpgradeNode> all = null)
+            => IsCollection(n) ? 1f : 1f + UpgradeCatalog.CostRisePerUpgrade * PricedOwnedCount(u, all);
+
+        /// <summary>배율을 얹은 성질 값 (반올림, 원래 값보다 작아지지 않음)</summary>
+        public static int ScaledCount(int count, float scale) => Mathf.Max(count, Mathf.RoundToInt(count * scale));
+
+        // ───────── 여러 번 배우기 ─────────
+
+        /// <summary>배운 레벨 (0 = 안 배움)</summary>
+        public static int LevelOf(UpgradeNode n, UpgradeState u) => n == null || u == null ? 0 : u.Level(n.id);
+
+        /// <summary>끝 레벨까지 배웠다</summary>
+        public static bool IsMaxed(UpgradeNode n, UpgradeState u) => LevelOf(n, u) >= Mathf.Max(1, n.maxLevel);
+
+        /// <summary>이미 배웠고 레벨을 더 올릴 수 있다 (잠든 종족 업그레이드는 못 올림)</summary>
+        public static bool CanLevelUp(UpgradeNode n, DragonState s, TribeSettings ts)
+            => n != null && s.upgrades.Has(n.id) && !IsMaxed(n, s.upgrades) && !IsDormant(n, s, ts);
+
+        /// <summary>지금 (값만 치르면) 배우거나 레벨을 올릴 수 있다</summary>
+        public static bool IsOpen(UpgradeNode n, DragonState s, TribeSettings ts)
+            => n != null && (StatusOf(n, s, ts) == UpgradeStatus.Available || CanLevelUp(n, s, ts));
+
+        /// <summary>레벨 level(0부터)을 배울 때의 성질 값 배율. 한 번만 배우는 노드는 늘 1</summary>
+        public static float LevelCostScale(UpgradeNode n, int level)
+            => n == null || n.maxLevel <= 1 ? 1f : UpgradeCatalog.LevelCostBase + UpgradeCatalog.LevelCostStep * Mathf.Max(0, level);
+
+        /// <summary>레벨 배율을 얹은 성질 값 (최소 1)</summary>
+        public static int LevelCount(UpgradeNode n, int count, int level)
+            => n == null || n.maxLevel <= 1 ? count : Mathf.Max(1, Mathf.RoundToInt(count * LevelCostScale(n, level)));
+
+        /// <summary>희귀 값: 첫 레벨에만 낸다</summary>
+        public static int RareCostAt(UpgradeNode n, int level) => level <= 0 ? n.rareCost : 0;
+
+        /// <summary>
+        /// 예전 저장(한 번만 배우던 때)을 옮긴다: 배운 노드를 끝 레벨로 올려 예전 효과를 그대로 지닌다. 옮겼으면 true
+        /// </summary>
+        public static bool MigrateLevels(UpgradeState u, IReadOnlyList<UpgradeNode> all = null)
+        {
+            if (u == null || u.levelsMigrated) return false;
+            u.owned ??= new List<string>();
+            foreach (var n in all ?? UpgradeCatalog.All)
+            {
+                if (n.maxLevel <= 1 || !u.Has(n.id)) continue;
+                for (int l = u.Level(n.id); l < n.maxLevel; l++) u.owned.Add(n.id);
+            }
+            u.levelsMigrated = true;
+            return true;
+        }
+
+        /// <summary>지금 내야 하는 이 성질 값의 수 (다음 레벨 값)</summary>
+        public static int CostNow(UpgradeNode n, UpgradeCost c, DragonState s)
+            => ScaledCount(LevelCount(n, c.count, LevelOf(n, s?.upgrades)), CostScale(n, s?.upgrades));
+
+        /// <summary>지금 내야 하는 희귀 값 (다음 레벨 값)</summary>
+        public static int RareNow(UpgradeNode n, DragonState s) => RareCostAt(n, LevelOf(n, s?.upgrades));
+
         /// <summary>
         /// 값으로 낼 창고 칸 번호들. 못 내면 null.
         /// 성질 값은 흔한 먹이부터(포만도 낮은 것 먼저), 희귀 값은 남은 희귀 먹이에서 낸다.
+        /// costScale = 성질 값 배율 (CostScale). 희귀 값에는 얹지 않는다. level = 배우려는 레벨 (0부터)
         /// </summary>
-        public static List<int> PickPayment(UpgradeNode n, List<StoredFood> storage)
+        public static List<int> PickPayment(UpgradeNode n, List<StoredFood> storage, float costScale = 1f, int level = 0)
         {
             var picked = new List<int>();
             foreach (var cost in n.costs)
             {
-                for (int k = 0; k < cost.count; k++)
+                int need = ScaledCount(LevelCount(n, cost.count, level), costScale);
+                for (int k = 0; k < need; k++)
                 {
                     int best = -1;
                     for (int i = 0; i < storage.Count; i++)
@@ -153,7 +265,8 @@ namespace DragonRecipe.Upgrades
                     picked.Add(best);
                 }
             }
-            for (int k = 0; k < n.rareCost; k++)
+            int rare = RareCostAt(n, level);
+            for (int k = 0; k < rare; k++)
             {
                 int best = -1;
                 for (int i = 0; i < storage.Count; i++)
@@ -174,16 +287,19 @@ namespace DragonRecipe.Upgrades
             return a.satiety < b.satiety;
         }
 
-        public static bool CanAfford(UpgradeNode n, List<StoredFood> storage) => PickPayment(n, storage) != null;
+        public static bool CanAfford(UpgradeNode n, List<StoredFood> storage, float costScale = 1f, int level = 0) => PickPayment(n, storage, costScale, level) != null;
+
+        /// <summary>지금 값(배울수록 오른 값, 다음 레벨 값)을 낼 수 있는가</summary>
+        public static bool CanAfford(UpgradeNode n, DragonState s) => CanAfford(n, s.storage, CostScale(n, s.upgrades), LevelOf(n, s.upgrades));
 
         public static bool CanBuy(UpgradeNode n, DragonState s, TribeSettings ts)
-            => StatusOf(n, s, ts) == UpgradeStatus.Available && CanAfford(n, s.storage);
+            => IsOpen(n, s, ts) && CanAfford(n, s);
 
-        /// <summary>값을 치르고 배운다. 우리 확장·조합 슬롯은 이때 농장에 바로 반영</summary>
+        /// <summary>값을 치르고 배운다(또는 레벨을 올린다). 우리 확장·조합 슬롯은 이때 농장에 바로 반영</summary>
         public static bool Buy(UpgradeNode n, DragonState s, TribeSettings ts)
         {
-            if (n == null || StatusOf(n, s, ts) != UpgradeStatus.Available) return false;
-            var pay = PickPayment(n, s.storage);
+            if (!IsOpen(n, s, ts)) return false;
+            var pay = PickPayment(n, s.storage, CostScale(n, s.upgrades), LevelOf(n, s.upgrades));
             if (pay == null) return false;
             pay.Sort();
             for (int i = pay.Count - 1; i >= 0; i--) s.storage.RemoveAt(pay[i]);
@@ -206,6 +322,8 @@ namespace DragonRecipe.Upgrades
             foreach (var n in all ?? UpgradeCatalog.All)
             {
                 if (!s.upgrades.Has(n.id) || IsDormant(n, s, ts)) continue;
+                int levels = Mathf.Clamp(s.upgrades.Level(n.id), 1, Mathf.Max(1, n.maxLevel));
+                for (int lv = 0; lv < levels; lv++)
                 foreach (var e in n.effects)
                 {
                     switch (e.kind)
@@ -228,6 +346,8 @@ namespace DragonRecipe.Upgrades
                         case UpgradeEffectKind.GardenRare: b.gardenRare += e.value; break;
                         case UpgradeEffectKind.CombineTime: b.combineTime *= e.value; break;
                         case UpgradeEffectKind.ClawSize: b.clawSize *= e.value; break;
+                        case UpgradeEffectKind.PreyCount: b.preyCount *= e.value; break;
+                        case UpgradeEffectKind.PreyRare: b.preyRare *= e.value; break;
                         case UpgradeEffectKind.Clairvoyance: b.watchSlots += Mathf.RoundToInt(e.value); break;
                         case UpgradeEffectKind.SeeRare: b.seeRare = true; break;
                         case UpgradeEffectKind.SeeRaiders: b.seeRaiders = true; break;

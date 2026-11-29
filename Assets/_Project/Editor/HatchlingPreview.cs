@@ -14,9 +14,10 @@ namespace DragonRecipe.EditorTools
             Selection.activeGameObject.GetComponent<Care.DragonLook>();
 
         [MenuItem(Menu)]
-        public static void Apply()
+        public static void Apply() => ApplyTo(Selection.activeGameObject.transform.Find("Model"));
+
+        internal static void ApplyTo(Transform model)
         {
-            var model = Selection.activeGameObject.transform.Find("Model");
             var source = AssetDatabase.LoadAssetAtPath<GameObject>(Asset);
             if (!source || !model) throw new System.InvalidOperationException("Apricot or Model is missing.");
             var surfaces = source.GetComponentsInChildren<MeshFilter>();

@@ -439,6 +439,62 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void RunUp_CrouchingKeepsTheRunSpeed()
+        {
+            var p = new FlightParams { jumpZoneLength = 5f };
+            var run = new RunUpModel(20f);
+            while (!run.InJumpZone(p)) { run.Tap(p); run.Step(Dt, p); }
+            float before = run.RunSpeed;
+            Assert.Greater(before, 0f);
+            Assert.IsTrue(run.TryCrouch(p));
+            for (int i = 0; i < 20; i++) run.Step(Dt, p);
+            Assert.AreEqual(before, run.RunSpeed, 1e-4f, "웅크리는 동안 달리기 속도가 그대로");
+            Assert.AreEqual(run.PowerFraction(p), run.Release(p).power, 1e-4f);
+        }
+
+        [Test]
+        public void AllPerfect_NeedsTopRunSpeedAndPerfectJump()
+        {
+            var p = new FlightParams();
+            Assert.IsTrue(RunUpModel.IsAllPerfect(RunUpModel.Evaluate(p.runMaxSpeed, 0.5f, p.crouchFullTime, p), p));
+            Assert.IsFalse(RunUpModel.IsAllPerfect(RunUpModel.Evaluate(p.runMaxSpeed * 0.7f, 0.5f, p.crouchFullTime, p), p), "덜 달림");
+            Assert.IsFalse(RunUpModel.IsAllPerfect(RunUpModel.Evaluate(p.runMaxSpeed, 0.5f, p.crouchFullTime * 0.5f, p), p), "덜 웅크림");
+            Assert.IsFalse(RunUpModel.IsAllPerfect(RunUpModel.Evaluate(p.runMaxSpeed, -0.5f, p.crouchFullTime, p), p), "넘어감");
+        }
+
+        [Test]
+        public void AllPerfectLaunch_DivesFaster()
+        {
+            var p = new FlightParams();
+            var perfect = new FlightModel(p);
+            var good = new FlightModel(p);
+            var all = RunUpModel.Evaluate(p.runMaxSpeed, 0.5f, p.crouchFullTime, p);
+            var almost = RunUpModel.Evaluate(p.runMaxSpeed * 0.7f, 0.5f, p.crouchFullTime, p);
+            perfect.Launch(Vector3.up * 500f, 0f, all);
+            good.Launch(Vector3.up * 500f, 0f, almost);
+            Assert.IsTrue(perfect.PerfectLaunch);
+            Assert.IsFalse(good.PerfectLaunch);
+
+            // 같은 속도 · 같은 자세에서 똑같이 내리꽂는다
+            foreach (var m in new[] { perfect, good })
+            {
+                m.Speed = 20f;
+                m.Pitch = -p.maxPitchDown;
+                m.VerticalSpeed = 0f;
+            }
+            for (int i = 0; i < 60; i++)
+            {
+                perfect.Step(Dt, Vector2.zero);
+                good.Step(Dt, Vector2.zero);
+            }
+            Assert.Greater(perfect.Speed, good.Speed + 1f, "모두 완벽하면 내리꽂을 때 더 빨라진다");
+
+            // 다음 비행에서는 풀린다
+            perfect.Reset(Vector3.zero, 0f, 10f);
+            Assert.IsFalse(perfect.PerfectLaunch);
+        }
+
+        [Test]
         public void RunUp_PassingTheEdge_IsStumble()
         {
             var p = new FlightParams();

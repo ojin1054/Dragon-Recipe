@@ -28,6 +28,51 @@ namespace DragonRecipe.Food
         public float scatterRadius = 25f;
         public float scatterTime = 4f;
         [Range(0f, 1f)] public float rareChance = 0.06f;
+        /// <summary>야생 동물 수 배율 (들판 업그레이드). 시작 전에 정해야 반영된다</summary>
+        [System.NonSerialized] public float countScale = 1f;
+        /// <summary>희귀 확률 배율 (황금빛 들판 업그레이드)</summary>
+        [System.NonSerialized] public float rareScale = 1f;
+
+        // ───────── 야생 구역 (고른 둥지 둘레) ─────────
+        // 종족 마을·가축은 늘 areaCenter / areaSize(고향 구역)에 있고, 야생 동물은 고른 둥지 둘레의 구역에 산다
+
+        bool _hasWild;
+        Vector3 _wildCenter;
+        Vector2 _wildSize;
+        Vector3 _keepOutCenter;
+        Dictionary<string, float> _weights;
+
+        /// <summary>고른 둥지 구역의 희귀 확률 배율 (먼 둥지일수록 크다)</summary>
+        [System.NonSerialized] public float siteRareScale = 1f;
+
+        /// <summary>야생 동물이 사는 구역 가운데 (따로 정하지 않으면 고향 구역)</summary>
+        public Vector3 WildCenter => _hasWild ? _wildCenter : areaCenter;
+        public Vector2 WildSize => _hasWild ? _wildSize : areaSize;
+        /// <summary>이 둘레(keepOutRadius)에는 야생 동물·적을 두지 않는다 = 출발 둥지</summary>
+        public Vector3 KeepOutCenter => _hasWild ? _keepOutCenter : Vector3.zero;
+
+        /// <summary>
+        /// 야생 동물이 사는 구역을 고른 둥지 둘레로 옮긴다 (먹이를 만들기 전에). weights = 먹이 id별 나오는 비율 (null = 먹이 에셋의 기본 비율)
+        /// </summary>
+        public void SetWildArea(Vector3 center, Vector2 size, Vector3 keepOut, Dictionary<string, float> weights)
+        {
+            _hasWild = true;
+            _wildCenter = new Vector3(center.x, 0f, center.z);
+            _wildSize = size;
+            _keepOutCenter = new Vector3(keepOut.x, 0f, keepOut.z);
+            _weights = weights;
+        }
+
+        /// <summary>이 먹이가 야생으로 나오는 비율 (고른 둥지의 동물 목록이 있으면 그것, 없으면 먹이 에셋)</summary>
+        public float SpawnWeight(FoodData f)
+        {
+            if (!f) return 0f;
+            if (_weights != null) return _weights.TryGetValue(f.id, out var w) ? Mathf.Max(0f, w) : 0f;
+            return Mathf.Max(0f, f.spawnWeight);
+        }
+
+        /// <summary>실제로 만드는 야생 동물 수</summary>
+        public int WildCount => Mathf.Max(0, Mathf.RoundToInt(count * Mathf.Max(0f, countScale)));
 
         [Header("물고기")]
         [Tooltip("구역 안의 연못마다 늘 이만큼은 물고기가 있게 한다 (모자라면 야생 먹이 수와 따로 더 만든다)")]
@@ -70,11 +115,12 @@ namespace DragonRecipe.Food
         void Start()
         {
             if (foods == null || foods.Length == 0) return;
-            while (_prey.Count < count)
+            int wild = WildCount;
+            while (_prey.Count < wild)
             {
                 var food = PickFood();
                 int size = Mathf.Max(1, Random.Range(food.herdMin, Mathf.Max(food.herdMin, food.herdMax) + 1));
-                size = Mathf.Min(size, count - _prey.Count);
+                size = Mathf.Min(size, wild - _prey.Count);
                 int herd = size > 1 ? _nextHerd++ : -1;
                 for (int i = 0; i < size; i++)
                 {
@@ -107,7 +153,7 @@ namespace DragonRecipe.Food
             foreach (var f in foods)
             {
                 if (!f || HabitatRules.Resolve(f) != Habitat.Water) continue;
-                if (f.spawnWeight > 0f) return f;
+                if (SpawnWeight(f) > 0f) return f;
                 if (!any) any = f;
             }
             return any;
@@ -118,11 +164,12 @@ namespace DragonRecipe.Food
         {
             var list = new List<int>();
             var ponds = Habitats.ponds;
-            Vector2 half = areaSize * 0.5f;
+            Vector2 half = WildSize * 0.5f;
+            Vector3 center = WildCenter;
             for (int i = 0; i < ponds.Count; i++)
             {
                 var c = ponds[i].center;
-                if (Mathf.Abs(c.x - areaCenter.x) <= half.x && Mathf.Abs(c.z - areaCenter.z) <= half.y) list.Add(i);
+                if (Mathf.Abs(c.x - center.x) <= half.x && Mathf.Abs(c.z - center.z) <= half.y) list.Add(i);
             }
             return list;
         }
@@ -179,6 +226,19 @@ namespace DragonRecipe.Food
             PlaceRandom(prey);
         }
 
+        /// <summary>야생 동물은 야생 구역 안, 가축은 고향 구역 안</summary>
+        public Vector3 ClampFor(Prey prey, Vector3 p) => prey && prey.HasHome ? ClampToArea(p) : ClampWild(p);
+
+        public Vector3 ClampWild(Vector3 p)
+        {
+            Vector2 half = WildSize * 0.5f;
+            Vector3 c = WildCenter;
+            p.x = Mathf.Clamp(p.x, c.x - half.x, c.x + half.x);
+            p.z = Mathf.Clamp(p.z, c.z - half.y, c.z + half.y);
+            return p;
+        }
+
+        /// <summary>고향 구역 (종족 마을·가축)</summary>
         public Vector3 ClampToArea(Vector3 p)
         {
             Vector2 half = areaSize * 0.5f;
@@ -190,14 +250,15 @@ namespace DragonRecipe.Food
         FoodData PickFood()
         {
             float total = 0f;
-            foreach (var f in foods) total += Mathf.Max(0f, f.spawnWeight);
+            foreach (var f in foods) total += SpawnWeight(f);
             float r = Random.value * total;
             FoodData last = null;
             foreach (var f in foods)
             {
-                if (f.spawnWeight <= 0f) continue; // 가축 등 야생으로 나오지 않는 먹이
+                float w = SpawnWeight(f);
+                if (w <= 0f) continue; // 가축 등 야생으로 나오지 않는 먹이 (또는 이 둥지 둘레에 살지 않는 동물)
                 last = f;
-                r -= f.spawnWeight;
+                r -= w;
                 if (r <= 0f) return f;
             }
             return last ? last : foods[foods.Length - 1];
@@ -234,8 +295,10 @@ namespace DragonRecipe.Food
                 PlaceAtHome(prey);
                 return;
             }
-            bool rare = Random.value < rareChance;
-            Vector2 half = areaSize * 0.5f;
+            bool rare = Random.value < rareChance * rareScale * siteRareScale;
+            Vector2 half = WildSize * 0.5f;
+            Vector3 center = WildCenter;
+            Vector3 keep = KeepOutCenter;
             var mate = FindHerdmate(prey);
             // 동물마다 맞는 곳에만 놓는다 (연어 = 연못, 멧돼지 = 숲, 불꽃도마뱀 = 바위 ...)
             var habitat = HabitatRules.Resolve(prey.Data);
@@ -246,23 +309,23 @@ namespace DragonRecipe.Food
                 if (mate && attempt < 20)
                 {
                     var off = Random.insideUnitCircle * herdSpread;
-                    p = ClampToArea(mate.transform.position + new Vector3(off.x, 0, off.y));
+                    p = ClampWild(mate.transform.position + new Vector3(off.x, 0, off.y));
                     p.y = 200f;
                 }
                 else if ((habitat == Habitat.Water && attempt < 40 && TrySampleFewestPond(prey, out p)) || map.TrySample(habitat, out p))
                 {
                     // 구역 밖의 연못·나무·바위는 건너뛴다
-                    if (Mathf.Abs(p.x - areaCenter.x) > half.x || Mathf.Abs(p.z - areaCenter.z) > half.y) continue;
+                    if (Mathf.Abs(p.x - center.x) > half.x || Mathf.Abs(p.z - center.z) > half.y) continue;
                     p.y = 200f;
                 }
                 else
                 {
                     p = new Vector3(
-                        areaCenter.x + Random.Range(-half.x, half.x),
+                        center.x + Random.Range(-half.x, half.x),
                         200f,
-                        areaCenter.z + Random.Range(-half.y, half.y));
+                        center.z + Random.Range(-half.y, half.y));
                 }
-                if (new Vector2(p.x, p.z).magnitude < keepOutRadius) continue;
+                if (new Vector2(p.x - keep.x, p.z - keep.z).magnitude < keepOutRadius) continue;
                 if (!Physics.Raycast(p, Vector3.down, out var hit, 400f, ~0, QueryTriggerInteraction.Ignore)) continue;
                 if (hit.normal.y < 0.95f || hit.point.y > 1f) continue; // 나무/바위/절벽 위는 제외
                 if (!map.Fits(habitat, hit.point)) continue;

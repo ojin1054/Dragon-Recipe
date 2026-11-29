@@ -167,8 +167,8 @@ namespace DragonRecipe.UI
                 });
             }
 
-            // 도감·업그레이드를 열면 우리는 닫는다
-            foreach (var name in new[] { "CodexButton", "UpgradeButton" })
+            // 도감·업그레이드·둥지 고르기를 열면 우리는 닫는다
+            foreach (var name in new[] { "CodexButton", "UpgradeButton", NestSitePicker.ButtonName })
             {
                 var t = transform.Find(name) ?? hud.Find(name);
                 var b = t ? t.GetComponent<Button>() : null;
@@ -334,6 +334,14 @@ namespace DragonRecipe.UI
             {
                 upgrade.SetParent(hud, false);
                 MoveRound(upgrade, 3);
+            }
+
+            // 둥지 고르기: NestSitePicker가 만든 버튼을 다섯 번째로
+            var nestSite = canvas.Find(NestSitePicker.ButtonName);
+            if (nestSite)
+            {
+                nestSite.SetParent(hud, false);
+                MoveRound(nestSite, 4);
             }
         }
 

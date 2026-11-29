@@ -46,6 +46,8 @@ namespace DragonRecipe.UI
             public Image cross;
             public Image badge;
             public Image select;
+            /// <summary>여러 번 배우는 노드의 레벨 표시 (1/3)</summary>
+            public Text level;
             public UpgradeStatus status;
             public bool affordable;
             public float punch;
@@ -183,7 +185,7 @@ namespace DragonRecipe.UI
             foreach (var v in _nodes)
             {
                 v.punch = Mathf.MoveTowards(v.punch, 0f, dt * 3f);
-                float pulse = v.status == UpgradeStatus.Available && v.affordable ? Mathf.Sin(now * 4f) * 0.04f + 0.04f : 0f;
+                float pulse = v.affordable ? Mathf.Sin(now * 4f) * 0.04f + 0.04f : 0f;
                 v.root.localScale = Vector3.one * (1f + pulse + v.punch * 0.45f);
                 if (v.punch > 0f) v.ring.color = Color.Lerp(Gold, Color.white, v.punch);
             }
@@ -198,7 +200,7 @@ namespace DragonRecipe.UI
             foreach (var v in _nodes)
             {
                 v.status = UpgradeLogic.StatusOf(v.node, s, ts);
-                v.affordable = v.status == UpgradeStatus.Available && UpgradeLogic.CanAfford(v.node, s.storage);
+                v.affordable = UpgradeLogic.IsOpen(v.node, s, ts) && UpgradeLogic.CanAfford(v.node, s); // 처음 배우기 · 레벨 올리기
                 Paint(v, s, ts);
             }
             foreach (var l in _links)
@@ -218,7 +220,7 @@ namespace DragonRecipe.UI
             switch (v.status)
             {
                 case UpgradeStatus.Owned:
-                    ring = Gold;
+                    ring = v.affordable ? Color.Lerp(Gold, Ready, 0.5f) : Gold; // 레벨을 더 올릴 수 있으면 초록빛이 돈다
                     back = new Color(0.24f, 0.19f, 0.08f, 0.98f);
                     break;
                 case UpgradeStatus.Dormant:
@@ -247,6 +249,12 @@ namespace DragonRecipe.UI
             v.icon.color = new Color(1f, 1f, 1f, icon);
             v.cross.gameObject.SetActive(v.status == UpgradeStatus.Excluded);
             v.select.gameObject.SetActive(v == _selected);
+            if (v.level)
+            {
+                int lv = UpgradeLogic.LevelOf(v.node, s.upgrades);
+                v.level.text = $"{lv}/{v.node.maxLevel}";
+                v.level.color = lv >= v.node.maxLevel ? Gold : Soft;
+            }
             if (v.badge)
             {
                 // 종족 얼굴 배지: 테두리 색 = 지금 그 종족의 태도
@@ -329,32 +337,36 @@ namespace DragonRecipe.UI
             var v = _selected;
             if (v == null) return;
             var n = v.node;
-            string key = $"{n.id}|{v.status}|{v.affordable}|{rk}|{s.stage}";
+            string key = $"{n.id}|{v.status}|{v.affordable}|{rk}|{s.stage}|{s.upgrades.owned.Count}";
             if (n.tribeGate) key += "|" + TribeLogic.StandingOf(s.tribes, n.tribe, ts);
             if (key == _detailKey) return;
             _detailKey = key;
 
             _detailIcon.sprite = IconOf(n);
-            _detailName.text = n.name;
+            int lv = UpgradeLogic.LevelOf(n, s.upgrades);
+            bool maxed = UpgradeLogic.IsMaxed(n, s.upgrades);
+            _detailName.text = n.maxLevel > 1 ? $"{n.name}  {lv}/{n.maxLevel}" : n.name;
             _detailDesc.text = n.desc;
 
             _detailCost.Clear();
             bool owned = v.status == UpgradeStatus.Owned || v.status == UpgradeStatus.Dormant;
             if (_icons)
             {
-                if (!owned && v.status != UpgradeStatus.Excluded)
+                if (!maxed && v.status != UpgradeStatus.Excluded && v.status != UpgradeStatus.Dormant)
                 {
                     // 값: 성질 아이콘 + 가진 수/낼 수
                     var row = _detailCost.AddRow();
                     foreach (var c in n.costs)
                     {
                         int have = UpgradeLogic.CountTrait(s.storage, c.trait);
-                        row.Icon(_icons.Trait(c.trait)).Text($"{have}/{c.count}", have >= c.count ? Good : Bad).Gap(18f);
+                        int need = UpgradeLogic.CostNow(n, c, s); // 배울수록 오른 값
+                        row.Icon(_icons.Trait(c.trait)).Text($"{have}/{need}", have >= need ? Good : Bad).Gap(18f);
                     }
-                    if (n.rareCost > 0)
+                    int rare = UpgradeLogic.RareNow(n, s); // 희귀 값은 첫 레벨에만
+                    if (rare > 0)
                     {
                         int have = UpgradeLogic.CountRare(s.storage);
-                        row.Icon(_icons.star).Text($"{have}/{n.rareCost}", have >= n.rareCost ? Good : Bad);
+                        row.Icon(_icons.star).Text($"{have}/{rare}", have >= rare ? Good : Bad);
                     }
                 }
 
@@ -387,9 +399,9 @@ namespace DragonRecipe.UI
                 if (v.status == UpgradeStatus.Excluded) _detailCost.AddRow().Icon(_icons.no).Text("갈림길", Bad);
             }
 
-            bool can = v.status == UpgradeStatus.Available && v.affordable;
+            bool can = v.affordable;
             _buy.interactable = can;
-            _buy.gameObject.SetActive(!owned && v.status != UpgradeStatus.Excluded);
+            _buy.gameObject.SetActive(!maxed && v.status != UpgradeStatus.Excluded && v.status != UpgradeStatus.Dormant);
             _buyImage.color = can ? new Color(0.25f, 0.62f, 0.35f, 1f) : new Color(0.2f, 0.22f, 0.28f, 0.9f);
             _buyLabel.color = can ? Color.white : new Color(1f, 1f, 1f, 0.4f);
         }
@@ -561,6 +573,13 @@ namespace DragonRecipe.UI
                 var plate = MakeImage(v.root, "Tier", new Vector2(0.5f, 0f), new Vector2(0, 2), new Vector2(74, 36), new Color(0.06f, 0.07f, 0.1f, 0.95f));
                 plate.raycastTarget = false;
                 MakeText(plate.transform, "Label", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(74, 36), 26, TextAnchor.MiddleCenter, Gold).text = $"{n.tier}단";
+            }
+            else if (n.maxLevel > 1)
+            {
+                // 레벨 표시 (0/3 → 3/3)
+                var plate = MakeImage(v.root, "Level", new Vector2(0.5f, 0f), new Vector2(0, 2), new Vector2(64, 32), new Color(0.06f, 0.07f, 0.1f, 0.95f));
+                plate.raycastTarget = false;
+                v.level = MakeText(plate.transform, "Label", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(64, 32), 24, TextAnchor.MiddleCenter, Soft);
             }
             return v;
         }

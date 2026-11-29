@@ -29,6 +29,15 @@ namespace DragonRecipe.Tests
 
         static UpgradeNode Node(string id) => UpgradeCatalog.Find(id);
 
+        /// <summary>끝 레벨까지 배운 것으로 둔다</summary>
+        static void Own(DragonState s, params string[] ids)
+        {
+            foreach (var id in ids)
+                for (int l = s.upgrades.Level(id); l < UpgradeCatalog.Find(id).maxLevel; l++) s.upgrades.owned.Add(id);
+        }
+
+        static float Pow(float v, int n) => UnityEngine.Mathf.Pow(v, n);
+
         [Test]
         public void Clairvoyance_AddsWatchSlots_AndToggleKeepsNewestWithinSlots()
         {
@@ -105,17 +114,19 @@ namespace DragonRecipe.Tests
         public void Buy_TakesCheapCommonFoodFirst_AndFailsWhenShort()
         {
             var s = NewState();
-            Stock(s, FoodTrait.Water, 1, rare: true, satiety: 30f);
-            Stock(s, FoodTrait.Water, 1, satiety: 20f);
-            Assert.IsFalse(UpgradeLogic.CanAfford(Node("f_glide"), new List<StoredFood> { s.storage[0] }));
-            Stock(s, FoodTrait.Water, 1, satiety: 5f);
+            var n = Node("n_storage1"); // 바람 2, 한 번만 배움
+            Assert.AreEqual(1, n.maxLevel);
+            Stock(s, FoodTrait.Wind, 1, rare: true, satiety: 30f);
+            Stock(s, FoodTrait.Wind, 1, satiety: 20f);
+            Assert.IsFalse(UpgradeLogic.CanAfford(n, new List<StoredFood> { s.storage[0] }));
+            Stock(s, FoodTrait.Wind, 1, satiety: 5f);
             Stock(s, FoodTrait.Earth, 1);
-            Assert.IsTrue(UpgradeLogic.Buy(Node("f_glide"), s, _ts));
-            // 희귀 물고기와 고기는 남는다
+            Assert.IsTrue(UpgradeLogic.Buy(n, s, _ts));
+            // 희귀 먹이와 고기는 남는다
             Assert.AreEqual(2, s.storage.Count);
-            Assert.IsTrue(s.storage.Exists(f => f.rare && f.trait == FoodTrait.Water));
+            Assert.IsTrue(s.storage.Exists(f => f.rare && f.trait == FoodTrait.Wind));
             Assert.IsTrue(s.storage.Exists(f => f.trait == FoodTrait.Earth));
-            Assert.IsFalse(UpgradeLogic.Buy(Node("f_glide"), s, _ts), "두 번은 못 배움");
+            Assert.IsFalse(UpgradeLogic.Buy(n, s, _ts), "두 번은 못 배움");
         }
 
         [Test]
@@ -123,13 +134,21 @@ namespace DragonRecipe.Tests
         {
             var s = NewState();
             foreach (var id in new[] { "f_glide", "f_speed", "f_agility" }) s.upgrades.owned.Add(id);
-            var n = Node("f_health"); // 고기 4 + 희귀 1
-            Stock(s, FoodTrait.Earth, 4);
-            Assert.IsFalse(UpgradeLogic.CanAfford(n, s.storage));
+            var n = Node("f_health"); // 고기 4 + 희귀 1. 첫 레벨은 고기 4 x 0.4 = 2 (앞서 셋을 배워 x1.24 → 반올림 2)
+            int earth = UpgradeLogic.CostNow(n, n.costs[0], s);
+            Assert.AreEqual(2, earth);
+            Assert.AreEqual(1, UpgradeLogic.RareNow(n, s));
+            Stock(s, FoodTrait.Earth, earth);
+            Assert.IsFalse(UpgradeLogic.CanAfford(n, s));
             Stock(s, FoodTrait.Wind, 1, rare: true);
-            Assert.IsTrue(UpgradeLogic.CanAfford(n, s.storage));
+            Assert.IsTrue(UpgradeLogic.CanAfford(n, s));
             Assert.IsTrue(UpgradeLogic.Buy(n, s, _ts));
             Assert.AreEqual(0, s.storage.Count);
+            // 다음 레벨은 희귀 값 없이 고기만
+            Assert.AreEqual(0, UpgradeLogic.RareNow(n, s));
+            Stock(s, FoodTrait.Earth, UpgradeLogic.CostNow(n, n.costs[0], s));
+            Assert.IsTrue(UpgradeLogic.Buy(n, s, _ts));
+            Assert.AreEqual(2, s.upgrades.Level("f_health"));
         }
 
         [Test]
@@ -149,15 +168,15 @@ namespace DragonRecipe.Tests
             Assert.AreEqual(1f, none.fearSpeed, 1e-4f);
             Assert.AreEqual(0f, none.ringBoost, 1e-4f, "바람 고리를 안 배웠으면 고리가 없다");
 
-            foreach (var id in new[] { "h_fear1", "h_fear2", "f_rings1", "f_rings2", "f_thrift1", "f_agility", "f_agility2" }) s.upgrades.owned.Add(id);
+            Own(s, "h_fear1", "h_fear2", "f_rings1", "f_rings2", "f_thrift1", "f_agility", "f_agility2");
             var b = UpgradeLogic.BonusOf(s, _ts);
-            Assert.AreEqual(0.81f, b.fearSpeed, 1e-3f, "드래곤 피어는 곱해진다");
+            Assert.AreEqual(Pow(0.96f, 6), b.fearSpeed, 1e-3f, "드래곤 피어는 곱해진다");
             Assert.AreEqual(18f, b.ringBoost, 1e-3f, "거센 고리는 바람 고리에 더해진다");
 
             var basic = new FlightParams();
             var p = FarmBuffs.Apply(basic, new[] { b.AsBuff() });
             Assert.Less(p.flapStaminaCost, basic.flapStaminaCost, "날갯짓이 스태미나를 덜 쓴다");
-            Assert.AreEqual(basic.turnRate * 1.15f * 1.15f, p.turnRate, 1e-2f, "선회 업그레이드 두 개가 곱해진다");
+            Assert.AreEqual(basic.turnRate * Pow(1.05f, 6), p.turnRate, 1e-2f, "선회 업그레이드 두 개(각 3레벨)가 곱해진다");
         }
 
         [Test]
@@ -168,10 +187,11 @@ namespace DragonRecipe.Tests
             Assert.AreEqual(UpgradeStatus.Locked, UpgradeLogic.StatusOf(Node("f_roll1"), NewState(), _ts), "선회를 먼저 배워야 함");
 
             var s = NewState();
-            foreach (var id in new[] { "f_glide", "f_speed", "f_agility", "f_roll1", "f_roll2" }) s.upgrades.owned.Add(id);
+            s.upgrades.owned.AddRange(new[] { "f_glide", "f_speed", "f_agility" });
+            Own(s, "f_roll1", "f_roll2");
             var p = FarmBuffs.Apply(basic, new[] { UpgradeLogic.BonusOf(s, _ts).AsBuff() });
-            Assert.AreEqual(basic.rollResponse * 1.3f * 1.3f, p.rollResponse, 1e-2f);
-            Assert.AreEqual(basic.rollAcceleration * 1.3f * 1.3f, p.rollAcceleration, 1e-2f);
+            Assert.AreEqual(basic.rollResponse * Pow(1.1f, 6), p.rollResponse, 1e-2f);
+            Assert.AreEqual(basic.rollAcceleration * Pow(1.1f, 6), p.rollAcceleration, 1e-2f);
         }
 
         [Test]
@@ -180,9 +200,10 @@ namespace DragonRecipe.Tests
             var basic = new FlightParams();
             var s = NewState();
             Assert.AreEqual(UpgradeStatus.Locked, UpgradeLogic.StatusOf(Node("f_run1"), s, _ts));
-            foreach (var id in new[] { "f_glide", "f_run1", "f_run2", "f_crouch1", "f_crouch2" }) s.upgrades.owned.Add(id);
+            s.upgrades.owned.Add("f_glide");
+            Own(s, "f_run1", "f_run2", "f_crouch1", "f_crouch2");
             var p = FarmBuffs.Apply(basic, new[] { UpgradeLogic.BonusOf(s, _ts).AsBuff() });
-            float m = 1.15f * 1.15f;
+            float m = Pow(1.05f, 6);
             Assert.AreEqual(basic.runTapAccel * m, p.runTapAccel, 1e-3f, "탭 한 번에 더 빨라진다");
             Assert.AreEqual(basic.launchMaxSpeed * m, p.launchMaxSpeed, 1e-3f, "더 빠르게 출발");
             Assert.AreEqual(basic.crouchFullTime / m, p.crouchFullTime, 1e-3f, "더 빨리 끝까지 웅크린다");
@@ -250,6 +271,37 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void TribeTrunks_BranchOffTheCommonTree()
+        {
+            // 공통 가지의 첫 칸에서 종족 줄기와 공통 가지가 나뉜다
+            var forks = new Dictionary<string, string> { { "te_a1", "f_glide" }, { "th_a1", "n_storage1" }, { "to_a1", "h_carry1" } };
+            foreach (var kv in forks)
+            {
+                var a1 = Node(kv.Key);
+                var fork = Node(kv.Value);
+                Assert.AreEqual(kv.Value, a1.requires[0], kv.Key);
+                Assert.IsFalse(fork.tribeGate, kv.Value);
+                Assert.AreEqual(0, fork.requires.Length, $"{kv.Value}: 공통 가지의 첫 칸");
+
+                // 공통 칸을 안 배웠으면 호감도가 있어도 잠겨 있고, 배우면 열린다
+                var s = NewState();
+                s.tribes.Get(a1.tribe).reputation = a1.minReputation;
+                Assert.AreEqual(UpgradeStatus.Locked, UpgradeLogic.StatusOf(a1, s, _ts), kv.Key);
+                s.upgrades.owned.Add(fork.id);
+                Assert.AreEqual(UpgradeStatus.Available, UpgradeLogic.StatusOf(a1, s, _ts), kv.Key);
+
+                // 같은 칸에서 공통 가지도 계속 이어진다
+                int common = 0;
+                foreach (var n in UpgradeCatalog.All)
+                    if (!n.tribeGate && n.requires.Length > 0 && n.requires[0] == fork.id) common++;
+                Assert.Greater(common, 0, $"{kv.Value}: 공통 가지가 이어짐");
+            }
+            // 종족 노드는 더 이상 트리의 뿌리가 아니다
+            foreach (var n in UpgradeCatalog.All)
+                if (n.tribeGate) Assert.Greater(n.requires.Length, 0, n.id);
+        }
+
+        [Test]
         public void TribeSkills_StartLocked_ForEveryTribe_AndOpenAtSameReputation()
         {
             var s = NewState();
@@ -264,12 +316,13 @@ namespace DragonRecipe.Tests
                 if (n.branch == UpgradeBranch.Tribe)
                     Assert.AreNotEqual(UpgradeStatus.Available, UpgradeLogic.StatusOf(n, s, _ts), n.id);
 
-            // 세 종족 모두 같은 호감도에서 첫 스킬이 열린다
+            // 세 종족 모두 같은 호감도에서 첫 스킬이 열린다 (갈라져 나오는 공통 칸을 배운 뒤)
             float need = Node("th_a1").minReputation;
             foreach (var prefix in new[] { "th", "to", "te" })
             {
                 var n = Node($"{prefix}_a1");
                 Assert.AreEqual(need, n.minReputation, 1e-3f, n.id);
+                s.upgrades.owned.Add(n.requires[0]);
                 s.tribes.Get(n.tribe).reputation = need;
                 Assert.AreEqual(UpgradeStatus.Available, UpgradeLogic.StatusOf(n, s, _ts), n.id);
             }
@@ -392,7 +445,7 @@ namespace DragonRecipe.Tests
             var s = NewState();
             foreach (var id in new[] { "s_cooldown", "s_charge", "s_burst", "s_breath_range", "s_breath_cost" }) s.upgrades.owned.Add(id);
             Assert.AreEqual(UpgradeStatus.Available, UpgradeLogic.StatusOf(Node("s_control"), s, _ts));
-            Stock(s, FoodTrait.Fire, 3);
+            Stock(s, FoodTrait.Fire, 4); // 불 3이 앞서 다섯을 배워 올라 4
             Stock(s, FoodTrait.Fire, 1, rare: true);
             Assert.IsTrue(UpgradeLogic.Buy(Node("s_power"), s, _ts));
             Assert.AreEqual(UpgradeStatus.Excluded, UpgradeLogic.StatusOf(Node("s_control"), s, _ts));
@@ -404,17 +457,17 @@ namespace DragonRecipe.Tests
         public void Bonus_AppliesToSkills_WithoutTouchingTheOriginal()
         {
             var s = NewState();
-            foreach (var id in new[] { "s_cooldown", "s_charge", "s_burst", "s_breath_range", "s_power" }) s.upgrades.owned.Add(id);
+            Own(s, "s_cooldown", "s_charge", "s_burst", "s_breath_range", "s_power");
             var b = UpgradeLogic.BonusOf(s, _ts);
             var book = new SkillBook();
             var orb = b.Apply(book.fireOrb);
             Assert.AreNotSame(book.fireOrb, orb);
             Assert.AreEqual(book.fireOrb.maxCharges + 1, orb.maxCharges);
-            Assert.AreEqual(book.fireOrb.cooldown * 0.75f, orb.cooldown, 1e-4f);
-            Assert.AreEqual(book.fireOrb.burstRadius * 1.3f, orb.burstRadius, 1e-4f);
-            Assert.AreEqual(book.fireOrb.damage * 1.4f, orb.damage, 1e-4f);
+            Assert.AreEqual(book.fireOrb.cooldown * Pow(0.91f, 3), orb.cooldown, 1e-3f);
+            Assert.AreEqual(book.fireOrb.burstRadius * Pow(1.1f, 3), orb.burstRadius, 1e-3f);
+            Assert.AreEqual(book.fireOrb.damage * Pow(1.12f, 3), orb.damage, 1e-3f);
             var breath = b.Apply(book.fireBreath);
-            Assert.AreEqual(book.fireBreath.range * 1.25f, breath.range, 1e-3f);
+            Assert.AreEqual(book.fireBreath.range * Pow(1.08f, 3), breath.range, 1e-3f);
             Assert.AreEqual(2, new SkillBook().fireOrb.maxCharges, "원본은 그대로");
             Assert.AreSame(book.fireOrb, new UpgradeBonus().Apply(book.fireOrb), "바뀌는 게 없으면 원본");
         }
@@ -427,7 +480,10 @@ namespace DragonRecipe.Tests
             s.upgrades.owned.Add("f_stamina1");
             var b = UpgradeLogic.BonusOf(s, _ts);
             var p = FarmBuffs.Apply(new FlightParams { maxStamina = 100f }, new[] { b.AsBuff() });
-            Assert.AreEqual(115f, p.maxStamina, 1e-3f);
+            Assert.AreEqual(105f, p.maxStamina, 1e-3f, "한 레벨");
+            Own(s, "f_stamina1");
+            p = FarmBuffs.Apply(new FlightParams { maxStamina = 100f }, new[] { UpgradeLogic.BonusOf(s, _ts).AsBuff() });
+            Assert.AreEqual(100f * Pow(1.05f, 3), p.maxStamina, 1e-3f, "끝 레벨");
         }
 
         [Test]
@@ -453,6 +509,156 @@ namespace DragonRecipe.Tests
             s.upgrades.owned.Add("f_glide");
             var next = CareLogic.HatchNewEgg(s, new CareSettings(), System.DateTime.UtcNow);
             Assert.IsTrue(next.upgrades.Has("f_glide"));
+        }
+
+        // ───────── 배울수록 비싸진다 ─────────
+
+        [Test]
+        public void CollectionUpgrades_AreTheGatheringOnes()
+        {
+            foreach (var id in new[] { "h_carry1", "h_claw1", "h_quiet1", "h_eye1", "h_eye_rare", "h_herd1", "h_herd2", "h_rare",
+                         "n_storage1", "n_pen1", "n_garden2", "n_combine", "n_combine_fast1", "th_t1", "te_b1", "th_a2" })
+                Assert.IsTrue(UpgradeLogic.IsCollection(Node(id)), id);
+            foreach (var id in new[] { "f_glide", "f_speed", "f_health", "s_cooldown", "s_power", "h_lift", "h_fear1", "h_belly",
+                         "h_eye_raid", "n_hunger", "n_heal", "th_a1", "to_t2", "te_t2" })
+                Assert.IsFalse(UpgradeLogic.IsCollection(Node(id)), id);
+        }
+
+        [Test]
+        public void PricedUpgrades_GetDearer_CollectionOnesDoNot()
+        {
+            var s = NewState();
+            var speed = Node("f_speed"); // 불 2
+            var storage = Node("n_storage2"); // 바람 2 · 물 2
+            Assert.AreEqual(1f, UpgradeLogic.CostScale(speed, s.upgrades), 1e-5f);
+
+            // 수집 업그레이드를 아무리 배워도 값이 오르지 않는다
+            foreach (var id in new[] { "n_storage1", "n_pen1", "h_carry1", "h_herd1", "h_claw1" }) s.upgrades.owned.Add(id);
+            Assert.AreEqual(0, UpgradeLogic.PricedOwnedCount(s.upgrades));
+            Assert.AreEqual(1f, UpgradeLogic.CostScale(speed, s.upgrades), 1e-5f);
+
+            // 강해지는 업그레이드는 하나 배울 때마다 오른다
+            foreach (var id in new[] { "f_glide", "f_stamina1", "f_regen", "f_crouch1", "f_run1", "f_roll1", "f_agility" }) s.upgrades.owned.Add(id);
+            Assert.AreEqual(7, UpgradeLogic.PricedOwnedCount(s.upgrades));
+            float scale = 1f + UpgradeCatalog.CostRisePerUpgrade * 7;
+            Assert.AreEqual(scale, UpgradeLogic.CostScale(speed, s.upgrades), 1e-5f);
+            int first = UpgradeLogic.LevelCount(speed, 2, 0); // 첫 레벨 값
+            Assert.AreEqual(UpgradeLogic.ScaledCount(first, scale), UpgradeLogic.CostNow(speed, speed.costs[0], s));
+            Assert.Greater(UpgradeLogic.CostNow(speed, speed.costs[0], s), first);
+
+            // 수집 업그레이드 값은 그대로
+            Assert.AreEqual(1f, UpgradeLogic.CostScale(storage, s.upgrades), 1e-5f);
+            Assert.AreEqual(2, UpgradeLogic.CostNow(storage, storage.costs[0], s));
+        }
+
+        [Test]
+        public void ScaledCount_RoundsAndNeverDropsBelowBase()
+        {
+            Assert.AreEqual(2, UpgradeLogic.ScaledCount(2, 1f));
+            Assert.AreEqual(2, UpgradeLogic.ScaledCount(2, 1.16f), "작게 오르면 반올림으로 그대로");
+            Assert.AreEqual(3, UpgradeLogic.ScaledCount(2, 1.32f));
+            Assert.AreEqual(3, UpgradeLogic.ScaledCount(3, 0.5f), "줄지는 않는다");
+        }
+
+        [Test]
+        public void Buy_PaysTheRaisedPrice()
+        {
+            var s = NewState();
+            foreach (var id in new[] { "f_glide", "f_stamina1", "f_regen", "f_crouch1", "f_run1", "f_roll1", "f_agility" }) s.upgrades.owned.Add(id);
+            var speed = Node("f_speed");
+            int need = UpgradeLogic.CostNow(speed, speed.costs[0], s);
+            Stock(s, FoodTrait.Fire, need - 1);
+            Assert.IsFalse(UpgradeLogic.CanBuy(speed, s, _ts), "원래 값만큼으론 못 산다");
+            Assert.IsFalse(UpgradeLogic.Buy(speed, s, _ts));
+            Stock(s, FoodTrait.Fire, 2);
+            Assert.IsTrue(UpgradeLogic.Buy(speed, s, _ts));
+            Assert.AreEqual(1, s.storage.Count, "오른 값만큼 냈다");
+        }
+
+        [Test]
+        public void FieldUpgrades_RaisePreyCountAndRareChance()
+        {
+            var s = NewState();
+            var b = UpgradeLogic.BonusOf(s, _ts);
+            Assert.AreEqual(1f, b.preyCount, 1e-5f);
+            Assert.AreEqual(1f, b.preyRare, 1e-5f);
+            Assert.AreEqual(UpgradeStatus.Locked, UpgradeLogic.StatusOf(Node("h_herd1"), s, _ts), "억센 발톱 다음");
+
+            Own(s, "h_carry1", "h_herd1", "h_herd2", "h_rare");
+            b = UpgradeLogic.BonusOf(s, _ts);
+            Assert.AreEqual(Pow(1.08f, 6), b.preyCount, 1e-4f);
+            Assert.AreEqual(Pow(1.15f, 3), b.preyRare, 1e-4f);
+        }
+
+        // ───────── 여러 번 배우기 ─────────
+
+        [Test]
+        public void CommonUpgrades_LevelUpThreeTimes_TribeOnesOnce()
+        {
+            foreach (var n in UpgradeCatalog.All)
+            {
+                if (n.branch == UpgradeBranch.Tribe) Assert.AreEqual(1, n.maxLevel, n.id);
+                else if (n.maxLevel > 1) Assert.AreEqual(3, n.maxLevel, n.id);
+            }
+            foreach (var id in new[] { "f_glide", "f_speed", "s_cooldown", "n_hunger", "h_carry1", "h_claw1" })
+                Assert.AreEqual(3, Node(id).maxLevel, id);
+            foreach (var id in new[] { "n_storage1", "n_pen1", "n_combine", "s_charge", "f_rings1", "h_eye1", "n_heal" })
+                Assert.AreEqual(1, Node(id).maxLevel, id);
+        }
+
+        [Test]
+        public void LevelUp_StacksTheEffect_UntilMaxed()
+        {
+            var s = NewState();
+            var glide = Node("f_glide"); // 물 2: 레벨별 0.4 · 0.6 · 0.8배
+            for (int lv = 0; lv < 3; lv++)
+            {
+                Assert.IsTrue(UpgradeLogic.IsOpen(glide, s, _ts), "레벨 " + lv);
+                Stock(s, FoodTrait.Water, UpgradeLogic.CostNow(glide, glide.costs[0], s));
+                Assert.IsTrue(UpgradeLogic.Buy(glide, s, _ts), "레벨 " + lv);
+                Assert.AreEqual(0, s.storage.Count);
+                Assert.AreEqual(lv + 1, UpgradeLogic.LevelOf(glide, s.upgrades));
+                // 첫 레벨만 배워도 다음 노드가 열린다
+                Assert.AreEqual(UpgradeStatus.Available, UpgradeLogic.StatusOf(Node("f_speed"), s, _ts));
+            }
+            Assert.IsTrue(UpgradeLogic.IsMaxed(glide, s.upgrades));
+            Stock(s, FoodTrait.Water, 10);
+            Assert.IsFalse(UpgradeLogic.CanBuy(glide, s, _ts), "끝 레벨");
+            Assert.IsFalse(UpgradeLogic.Buy(glide, s, _ts));
+            Assert.AreEqual(1, UpgradeLogic.PricedOwnedCount(s.upgrades), "값 오름은 노드 수로 센다");
+
+            var p = FarmBuffs.Apply(new FlightParams(), new[] { UpgradeLogic.BonusOf(s, _ts).AsBuff() });
+            var basic = new FlightParams();
+            Assert.AreEqual(basic.liftCoefficient * Pow(1.04f, 3), p.liftCoefficient, 1e-4f);
+        }
+
+        [Test]
+        public void LevelCosts_StartLow_AndClimb()
+        {
+            var n = Node("f_health"); // 고기 4
+            Assert.AreEqual(2, UpgradeLogic.LevelCount(n, 4, 0));
+            Assert.AreEqual(2, UpgradeLogic.LevelCount(n, 4, 1));
+            Assert.AreEqual(3, UpgradeLogic.LevelCount(n, 4, 2));
+            Assert.AreEqual(1, UpgradeLogic.LevelCount(n, 1, 0), "최소 1");
+            Assert.AreEqual(1, UpgradeLogic.RareCostAt(n, 0));
+            Assert.AreEqual(0, UpgradeLogic.RareCostAt(n, 1));
+            var once = Node("n_storage2");
+            Assert.AreEqual(2, UpgradeLogic.LevelCount(once, 2, 0), "한 번만 배우는 노드는 그대로");
+        }
+
+        [Test]
+        public void OldSave_OwnedNodesBecomeMaxLevel()
+        {
+            var u = new UpgradeState();
+            u.owned.AddRange(new[] { "f_glide", "n_storage1", "h_claw1" });
+            Assert.IsTrue(UpgradeLogic.MigrateLevels(u));
+            Assert.AreEqual(3, u.Level("f_glide"));
+            Assert.AreEqual(1, u.Level("n_storage1"));
+            Assert.AreEqual(3, u.Level("h_claw1"));
+            Assert.IsFalse(UpgradeLogic.MigrateLevels(u), "한 번만 옮긴다");
+            u.owned.Remove("f_glide");
+            UpgradeLogic.MigrateLevels(u);
+            Assert.AreEqual(2, u.Level("f_glide"), "옮긴 뒤로는 레벨을 건드리지 않는다");
         }
     }
 }

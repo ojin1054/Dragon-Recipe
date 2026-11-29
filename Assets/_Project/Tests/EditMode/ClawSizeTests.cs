@@ -20,14 +20,17 @@ namespace DragonRecipe.Tests
 
             var claw1 = UpgradeCatalog.Find("h_claw1");
             Assert.IsNotNull(claw1);
-            Assert.AreEqual(UpgradeStatus.Locked, UpgradeLogic.StatusOf(claw1, s, ts), "굳센 발톱 다음에 배운다");
+            Assert.AreEqual(UpgradeStatus.Locked, UpgradeLogic.StatusOf(claw1, s, ts), "억센 발톱 다음에 배운다");
             s.upgrades.owned.Add("h_carry1");
             Assert.AreEqual(UpgradeStatus.Available, UpgradeLogic.StatusOf(claw1, s, ts), "해츨링도 배울 수 있다");
 
             s.upgrades.owned.Add("h_claw1");
-            Assert.AreEqual(1.2f, UpgradeLogic.BonusOf(s, ts).clawSize, 1e-4f);
-            s.upgrades.owned.Add("h_claw2");
-            Assert.AreEqual(1.44f, UpgradeLogic.BonusOf(s, ts).clawSize, 1e-4f);
+            Assert.AreEqual(1.07f, UpgradeLogic.BonusOf(s, ts).clawSize, 1e-4f, "한 레벨");
+            s.upgrades.owned.Add("h_claw1");
+            s.upgrades.owned.Add("h_claw1");
+            Assert.AreEqual(Mathf.Pow(1.07f, 3), UpgradeLogic.BonusOf(s, ts).clawSize, 1e-4f, "끝 레벨");
+            for (int i = 0; i < 3; i++) s.upgrades.owned.Add("h_claw2");
+            Assert.AreEqual(Mathf.Pow(1.07f, 6), UpgradeLogic.BonusOf(s, ts).clawSize, 1e-4f);
         }
 
         [Test]

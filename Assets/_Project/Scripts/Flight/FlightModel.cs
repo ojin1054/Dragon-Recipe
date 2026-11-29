@@ -41,10 +41,14 @@ namespace DragonRecipe.Flight
         public float BoostSpeed { get; private set; }
         public float BoostTimeLeft { get; private set; }
         public bool IsBoosting => BoostTimeLeft > 0f;
+        /// <summary>이번 비행을 모두 완벽하게 출발했다 (최고 속도 달리기 + 완벽한 도약): 내리꽂을 때 더 빨라진다</summary>
+        public bool PerfectLaunch { get; private set; }
         /// <summary>물속에 있음: 양력·중력 대신 헤엄 규칙으로 움직인다 (<see cref="WaterRules"/>)</summary>
         public bool Submerged;
         /// <summary>물속일 때 수면에서 몸 중심까지 깊이 (m). 수면 가까이 오면 더 떠오르지 않고 둥둥 뜬다</summary>
         public float SurfaceGap = float.PositiveInfinity;
+        /// <summary>공중에서 몸을 함께 실어 나르는 바람 (m/s, 월드). 먼 둥지를 둘러싼 폭풍 장벽 등. 물속에서는 받지 않는다</summary>
+        public Vector3 Wind;
 
         /// <summary>매단 무게 / 드는 힘 (0 = 빈 발톱)</summary>
         public float LoadFactor => Mathf.Max(0f, Payload) / Mathf.Max(0.01f, Params.carryStrength);
@@ -253,6 +257,7 @@ namespace DragonRecipe.Flight
             BoostSpeed = 0f;
             BoostTimeLeft = 0f;
             Submerged = false;
+            PerfectLaunch = false;
             _lastFlapTime = float.NegativeInfinity;
             _rollRate = 0f;
         }
@@ -305,6 +310,7 @@ namespace DragonRecipe.Flight
                 return;
             }
 
+            PerfectLaunch = RunUpModel.IsAllPerfect(plan, p);
             float h = Mathf.Clamp01(plan.height);
             float bonus = plan.grade == LaunchGrade.Perfect ? p.launchPerfectBonus : 1f;
             Pitch = Mathf.Clamp(Mathf.Lerp(0f, p.launchMaxPitch, h) * bonus, -p.maxPitchDown, p.maxPitchUp);
@@ -446,9 +452,12 @@ namespace DragonRecipe.Flight
             // 하강: 숙인 만큼(dive 0~1) 중력을 더 크게 받고, 날개를 접어 공기 저항이 줄고, 최고 속도도 더 열린다
             float sinPitch = Mathf.Sin(Pitch * Mathf.Deg2Rad);
             float dive = DiveFactor;
-            float pull = sinPitch < 0f ? p.gravity * Mathf.Max(1f, p.diveAcceleration) : p.gravity;
+            // 모두 완벽하게 출발한 비행: 내리꽂을 때 더 세게 가속하고 최고 속도도 더 열린다
+            float diveAccel = Mathf.Max(1f, p.diveAcceleration) * (PerfectLaunch ? Mathf.Max(1f, p.perfectDiveAcceleration) : 1f);
+            float diveBonus = Mathf.Max(0f, p.diveMaxSpeedBonus) + (PerfectLaunch ? Mathf.Max(0f, p.perfectDiveSpeedBonus) : 0f);
+            float pull = sinPitch < 0f ? p.gravity * diveAccel : p.gravity;
             float drag = p.drag * Mathf.Lerp(1f, Mathf.Clamp01(p.diveDragScale), dive);
-            float topSpeed = p.maxSpeed + Mathf.Max(0f, p.diveMaxSpeedBonus) * dive;
+            float topSpeed = p.maxSpeed + diveBonus * dive;
             Speed += (-pull * sinPitch - drag * Speed * Speed) * dt;
             // 추가 속도가 붙어 있는 동안은 최고 속도를 넘을 수 있다 (끝나면 공기 저항으로 서서히 줄어듦)
             if (BoostTimeLeft > 0f)
@@ -472,7 +481,7 @@ namespace DragonRecipe.Flight
             VerticalSpeed -= VerticalSpeed * p.verticalDamping * dt;
             VerticalSpeed = Mathf.Clamp(VerticalSpeed, -p.maxSinkSpeed, p.maxRiseSpeed);
 
-            Position += Velocity * dt;
+            Position += (Velocity + Wind) * dt;
 
             // 스태미나 회복
             if (Time - _lastFlapTime >= p.staminaRegenDelay)

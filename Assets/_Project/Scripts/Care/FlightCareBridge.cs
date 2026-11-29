@@ -49,7 +49,13 @@ namespace DragonRecipe.Care
             if (!data) return;
             dragon.SetStage(data, DragonCare.CurrentFlightParams(), CareStats.Current());
             // 자랄수록 동물이 드래곤을 늦게 알아챈다
-            if (session && session.spawner) session.spawner.awarenessScale = data.preyAwarenessScale * DragonCare.Upgrades.preyAwareness;
+            if (session && session.spawner)
+            {
+                session.spawner.awarenessScale = data.preyAwarenessScale * DragonCare.Upgrades.preyAwareness;
+                // 들판 업그레이드: 동물이 더 많이 (비행 씬이 열릴 때 = 먹이를 만들기 전에 정해진다), 희귀 동물이 더 자주
+                session.spawner.countScale = DragonCare.Upgrades.preyCount;
+                session.spawner.rareScale = DragonCare.Upgrades.preyRare;
+            }
             // 드래곤 피어: 동물·유닛이 겁에 질려 느려진다
             DragonFear.SpeedScale = Mathf.Clamp(DragonCare.Upgrades.fearSpeed, 0.2f, 1f);
             // 큰 발톱: 낚아채는 범위와 발톱 모습이 함께 커진다

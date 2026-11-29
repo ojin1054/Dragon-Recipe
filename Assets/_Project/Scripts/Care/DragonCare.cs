@@ -92,6 +92,10 @@ namespace DragonRecipe.Care
             s.farm.garden ??= new List<GardenPlot>();
             s.upgrades ??= new UpgradeState();
             s.upgrades.owned ??= new List<string>();
+            UpgradeLogic.MigrateLevels(s.upgrades); // 예전에 한 번 배운 것 = 끝 레벨
+            s.nests ??= new DragonRecipe.Nests.NestState();
+            s.nests.discovered ??= new List<string>();
+            if (string.IsNullOrEmpty(s.nests.current)) s.nests.current = DragonRecipe.Nests.NestCatalog.HomeId;
             s.tribes ??= TribeLogic.CreateNew(Config.tribes ?? new TribeSettings());
             TribeLogic.Ensure(s.tribes, Config.tribes ?? new TribeSettings());
             if (s.generation <= 0) s.generation = 1;
@@ -505,6 +509,34 @@ namespace DragonRecipe.Care
             => IsLoaded && n != null ? UpgradeLogic.StatusOf(n, State, TribeSettings) : UpgradeStatus.Locked;
 
         /// <summary>창고 먹이로 값을 치르고 업그레이드를 배운다</summary>
+        // ───────────── 둥지 ─────────────
+
+        /// <summary>찾은 둥지가 늘었거나 날아오를 둥지를 바꿈</summary>
+        public static event Action NestsChanged;
+
+        public static DragonRecipe.Nests.NestState Nests => State?.nests;
+
+        /// <summary>날아오를 둥지 (고른 둥지, 없으면 고향)</summary>
+        public static DragonRecipe.Nests.NestSite CurrentNest => DragonRecipe.Nests.NestLogic.Current(State?.nests);
+
+        /// <summary>비행 중 둥지를 찾음. 처음 찾은 것이면 저장하고 true</summary>
+        public static bool DiscoverNest(string id)
+        {
+            if (!IsLoaded || !DragonRecipe.Nests.NestLogic.Discover(State.nests, id)) return false;
+            Save();
+            NestsChanged?.Invoke();
+            return true;
+        }
+
+        /// <summary>둥지 화면에서 날아오를 둥지를 고름 (찾은 둥지만)</summary>
+        public static bool SelectNest(string id)
+        {
+            if (!IsLoaded || !DragonRecipe.Nests.NestLogic.Select(State.nests, id)) return false;
+            Save();
+            NestsChanged?.Invoke();
+            return true;
+        }
+
         public static bool BuyUpgrade(string id)
         {
             if (!IsLoaded) return false;

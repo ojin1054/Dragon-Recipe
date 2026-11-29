@@ -67,24 +67,39 @@ namespace DragonRecipe.Upgrades
             // 남는 각도는 뿌리 사이에 고르게 나눈다
             float gap = roots.Count > 0 ? Mathf.Max(0f, Mathf.PI * 2f - sum) / roots.Count : 0f;
 
-            // 엘프 줄기가 위(12시)를 보도록 돌려서, 시계 방향으로 놓는다
-            float cursor = 0f, elfAt = 0f;
-            var centers = new List<float>();
-            foreach (var r in roots)
+            // 시계 방향으로 놓는다
+            float cursor = 0f;
+            for (int i = 0; i < roots.Count; i++)
             {
-                float c = cursor + (r.width + gap) * 0.5f;
-                centers.Add(c);
-                if (r.node.tribeGate && r.node.tribe == Tribe.Elf) elfAt = c;
+                var r = roots[i];
+                Place(r, Mathf.PI * 0.5f - (cursor + (r.width + gap) * 0.5f), scale, layout);
                 cursor += r.width + gap;
             }
-            for (int i = 0; i < roots.Count; i++)
-                Place(roots[i], Mathf.PI * 0.5f - (centers[i] - elfAt), scale, layout);
+
+            // 엘프 줄기 첫 칸이 위(12시)를 보도록 전체를 돌린다 (줄기는 공통 가지에서 갈라져 나오므로 놓은 뒤에 맞춘다)
+            string elf = null;
+            foreach (var n in nodes)
+                if (n.tribeGate && n.tribe == Tribe.Elf && (n.requires.Length == 0 || !items.TryGetValue(n.requires[0], out var p) || !p.node.tribeGate))
+                {
+                    elf = n.id;
+                    break;
+                }
+            if (elf != null && layout.positions.TryGetValue(elf, out var at) && at.sqrMagnitude > 1e-4f)
+            {
+                float turn = Mathf.PI * 0.5f - Mathf.Atan2(at.y, at.x);
+                float cos = Mathf.Cos(turn), sin = Mathf.Sin(turn);
+                foreach (var id in new List<string>(layout.positions.Keys))
+                {
+                    var q = layout.positions[id];
+                    layout.positions[id] = new Vector2(q.x * cos - q.y * sin, q.x * sin + q.y * cos);
+                }
+            }
 
             layout.radius = Radius(layout.depth, scale);
             return layout;
         }
 
-        /// <summary>둘레에 놓는 순서: 비행 · 엘프 · 둥지 · 사람 · 스킬 · 오크 · 먹이 (공통 가지 사이에 종족 줄기가 하나씩)</summary>
+        /// <summary>둘레에 놓는 순서: 비행 · 둥지 · 스킬 · 먹이 (종족 줄기는 공통 가지에서 갈라지므로 보통 뿌리가 아니다)</summary>
         static int RootOrder(UpgradeNode n)
         {
             if (n.tribeGate) return n.tribe == Tribe.Elf ? 1 : n.tribe == Tribe.Human ? 3 : 5;

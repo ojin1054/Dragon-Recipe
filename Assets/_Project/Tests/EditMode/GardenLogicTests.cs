@@ -108,10 +108,10 @@ namespace DragonRecipe.Tests
         {
             var ts = new Tribes.TribeSettings();
             var st = new DragonState { stage = GrowthStage.Adult, tribes = Tribes.TribeLogic.CreateNew(ts) };
-            st.upgrades.owned.Add("n_garden2");
+            for (int i = 0; i < 3; i++) st.upgrades.owned.Add("n_garden2"); // 3레벨
             st.upgrades.owned.Add("n_garden3");
             var b = UpgradeLogic.BonusOf(st, ts);
-            Assert.AreEqual(0.7f, b.gardenGrowth, 1e-4f);
+            Assert.AreEqual(0.89f * 0.89f * 0.89f, b.gardenGrowth, 1e-4f);
             Assert.AreEqual(0.1f, b.gardenRare, 1e-4f);
         }
 
@@ -120,11 +120,13 @@ namespace DragonRecipe.Tests
         {
             var ts = new Tribes.TribeSettings();
             var st = new DragonState { stage = GrowthStage.Adult, tribes = Tribes.TribeLogic.CreateNew(ts) };
-            foreach (var id in new[] { "n_combine_fast1", "n_combine_fast2" }) st.upgrades.owned.Add(id);
+            foreach (var id in new[] { "n_combine_fast1", "n_combine_fast2" })
+                for (int i = 0; i < 3; i++) st.upgrades.owned.Add(id); // 각 3레벨
             var b = UpgradeLogic.BonusOf(st, ts);
-            Assert.AreEqual(0.6f, b.combineTime, 1e-4f, "0.8 x 0.75");
+            float t = 0.93f * 0.93f * 0.93f * 0.91f * 0.91f * 0.91f;
+            Assert.AreEqual(t, b.combineTime, 1e-4f, "0.93^3 x 0.91^3");
             var recipe = new CombineRecipe { durationMinutes = 30f };
-            Assert.AreEqual(18f, FarmLogic.CombineMinutes(recipe, b.combineTime), 1e-3f);
+            Assert.AreEqual(30f * t, FarmLogic.CombineMinutes(recipe, b.combineTime), 1e-2f);
 
             // 세 번째 · 네 번째 조합터: 살 때 조합 칸이 하나씩 는다 (두 번째 조합터 다음으로 이어짐)
             Assert.AreEqual("n_combine", UpgradeCatalog.Find("n_combine2").requires[0]);

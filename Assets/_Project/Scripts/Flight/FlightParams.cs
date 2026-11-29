@@ -55,7 +55,7 @@ namespace DragonRecipe.Flight
         public float perfectJumpDistance = 2.5f;
         [Tooltip("이 시간 동안 웅크려야 끝까지 웅크린 것 (초)")]
         public float crouchFullTime = 0.45f;
-        [Tooltip("웅크린 채 미끄러지며 줄어드는 달리기 속도 (m/s²)")]
+        [Tooltip("쓰지 않음: 웅크리는 동안은 웅크리기 직전 달리기 속도를 그대로 지닌다")]
         public float crouchDecel = 5f;
         [Tooltip("높이 점수가 이 이상이면 '좋은 도약'")]
         public float goodJumpThreshold = 0.6f;
@@ -69,6 +69,14 @@ namespace DragonRecipe.Flight
         public float launchPerfectBonus = 1.25f;
         [Tooltip("발을 헛디뎌 떨어질 때 기수 각도 (deg, 음수 = 아래)")]
         public float stumblePitch = -15f;
+
+        [Header("이륙: 모두 완벽 (최고 속도로 달리고 끝까지 웅크려 절벽 끝에서 뜀)")]
+        [Tooltip("달리기 속도가 최고 달리기 속도의 이 비율 이상이고 도약이 완벽하면 '모두 완벽'")]
+        [Range(0f, 1f)] public float perfectRunFraction = 0.95f;
+        [Tooltip("모두 완벽하면 그 비행 동안 내리꽂을 때 가속 배율 (diveAcceleration에 곱함)")]
+        public float perfectDiveAcceleration = 1.4f;
+        [Tooltip("모두 완벽하면 그 비행 동안 최대로 숙였을 때 최고 속도에 더 붙는 값 (m/s)")]
+        public float perfectDiveSpeedBonus = 10f;
 
         [Header("조종")]
         [Tooltip("공중제비 허용: 켜면 기수를 계속 당겨 세로로 한 바퀴 돌 수 있다 (maxPitchUp은 카메라가 따라 돌기 시작하는 각도로만 쓰임)")]

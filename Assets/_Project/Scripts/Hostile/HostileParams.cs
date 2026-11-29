@@ -68,5 +68,14 @@ namespace DragonRecipe.Hostile
         public float biteDamage = 12f;
         [Tooltip("물고 나서 물러나 있는 시간")]
         public float monsterRetreatTime = 2f;
+
+        [Header("그리핀 - 드래곤이 물속에 숨으면")]
+        [Tooltip("쫓던 그리핀이 드래곤이 들어간 자리 위를 이만큼 서성이다 자기 자리로 돌아간다 (초). 그 전에 드래곤이 떠오르면 다시 쫓는다")]
+        public float monsterSearchTime = 5f;
+        [Tooltip("서성이는 원의 반지름")]
+        public float monsterSearchRadius = 7f;
+        [Tooltip("서성이는 높이 (수면 위)")]
+        public float monsterSearchHeight = 7f;
+        public float monsterSearchSpeed = 9f;
     }
 }

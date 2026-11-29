@@ -48,6 +48,10 @@ namespace DragonRecipe.Hostile
             public HostileRules.GriffinChase chase;
             /// <summary>헛물고 지나쳐 크게 도는 중 (몸이 휘청인다)</summary>
             public bool recovering;
+            /// <summary>드래곤이 물속에 숨어 놓쳤다: 들어간 자리(searchAt) 위를 searchUntil까지 서성인다</summary>
+            public bool searching;
+            public float searchUntil;
+            public Vector3 searchAt;
         }
 
         class Arrow
@@ -140,6 +144,7 @@ namespace DragonRecipe.Hostile
                 m.forward = Vector3.forward;
                 m.retreatUntil = -1f;
                 m.chasing = false;
+                m.searching = false;
             }
         }
 
@@ -319,7 +324,21 @@ namespace DragonRecipe.Hostile
             var p = settings;
             Vector3 pos = m.root.position;
             bool retreating = Time.time < m.retreatUntil;
-            m.chasing = active && !retreating && HostileRules.ShouldChase(pos, m.home, target, p);
+
+            // 드래곤이 물속에 숨으면 보이지 않는다: 쫓던 그리핀은 들어간 자리 위를 서성이다 돌아간다
+            bool hidden = active && dragon.IsUnderwater;
+            if (hidden && !m.searching && (m.chasing || retreating))
+            {
+                m.searching = true;
+                m.searchUntil = Time.time + p.monsterSearchTime;
+                m.searchAt = new Vector3(target.x, dragon.WaterSurfaceY + p.monsterSearchHeight, target.z);
+                m.retreatUntil = -1f;
+                retreating = false;
+                m.chase = default;
+            }
+            if (m.searching && (!hidden || Time.time >= m.searchUntil)) m.searching = false; // 떠오르면 다시 쫓고, 시간이 다 되면 돌아간다
+
+            m.chasing = active && !hidden && !retreating && HostileRules.ShouldChase(pos, m.home, target, p);
 
             Vector3 desired;
             float speed;
@@ -348,6 +367,14 @@ namespace DragonRecipe.Hostile
                 desired = (pos - target).normalized + Vector3.up;
                 speed = p.monsterChaseSpeed;
             }
+            else if (m.searching)
+            {
+                // 드래곤이 들어간 물 위를 천천히 맴돌며 내려다본다
+                m.circlePhase += dt * p.monsterSearchSpeed / Mathf.Max(1f, p.monsterSearchRadius);
+                Vector3 ring = m.searchAt + new Vector3(Mathf.Cos(m.circlePhase), 0f, Mathf.Sin(m.circlePhase)) * p.monsterSearchRadius;
+                desired = ring - pos;
+                speed = Vector3.Distance(pos, m.searchAt) > p.monsterSearchRadius * 2f ? p.monsterChaseSpeed : p.monsterSearchSpeed;
+            }
             else
             {
                 // 자기 자리 상공을 맴돈다
@@ -366,6 +393,8 @@ namespace DragonRecipe.Hostile
             m.root.rotation = Quaternion.LookRotation(m.forward);
             // 헛물고 지나치면 몸이 휘청이며 크게 돈다
             if (m.recovering) m.root.rotation *= Quaternion.Euler(0f, 0f, Mathf.Sin(Time.time * 9f + m.circlePhase) * 28f);
+            // 서성이는 동안 고개를 숙이고 두리번거린다
+            else if (m.searching) m.root.rotation *= Quaternion.Euler(18f, Mathf.Sin(Time.time * 2.3f + m.circlePhase) * 30f, 0f);
 
             // 날갯짓: 쫓을 때 더 빠르게
             float flap = Mathf.Sin(Time.time * (m.chasing ? 18f : 9f) + m.circlePhase) * 40f;
@@ -382,6 +411,7 @@ namespace DragonRecipe.Hostile
             if (_built) return;
             _built = true;
             var p = settings;
+            ApplyNestDanger(p);
             for (int g = 0; g < p.hunterGroups; g++)
             {
                 if (!FindGround(out var center)) continue;
@@ -402,14 +432,32 @@ namespace DragonRecipe.Hostile
             ResetAll();
         }
 
+        /// <summary>
+        /// 고른 둥지의 위험도: 그리핀 수(고향·가까운 둥지는 없음), 사냥꾼 무리, 피해·그리핀 속도 배율.
+        /// 비행 씬에 둥지 세계(NestWorld)가 없으면 그대로 둔다
+        /// </summary>
+        static void ApplyNestDanger(HostileParams p)
+        {
+            var site = DragonRecipe.Nests.NestWorld.Site;
+            if (site == null) return;
+            p.monsterCount = Mathf.Max(0, site.griffins);
+            p.hunterGroups = Mathf.Max(p.hunterGroups, site.hunterGroups);
+            p.arrowDamage *= site.damageScale;
+            p.biteDamage *= site.damageScale;
+            p.monsterChaseSpeed *= site.griffinSpeedScale;
+            p.monsterLungeSpeed *= site.griffinSpeedScale;
+        }
+
+        /// <summary>적을 둘 땅: 야생 동물 구역(고른 둥지 둘레) 안, 출발 둥지에서 떨어진 곳</summary>
         bool FindGround(out Vector3 point)
         {
-            Vector3 center = area ? area.areaCenter : new Vector3(0, 0, 200);
-            Vector2 half = (area ? area.areaSize : new Vector2(300, 340)) * 0.5f;
+            Vector3 center = area ? area.WildCenter : new Vector3(0, 0, 200);
+            Vector2 half = (area ? area.WildSize : new Vector2(300, 340)) * 0.5f;
+            Vector3 keep = area ? area.KeepOutCenter : Vector3.zero;
             for (int attempt = 0; attempt < 40; attempt++)
             {
                 var p = new Vector3(center.x + Random.Range(-half.x, half.x), 200f, center.z + Random.Range(-half.y, half.y));
-                if (new Vector2(p.x, p.z).magnitude < settings.keepOutRadius) continue;
+                if (new Vector2(p.x - keep.x, p.z - keep.z).magnitude < settings.keepOutRadius) continue;
                 if (!Physics.Raycast(p, Vector3.down, out var hit, 400f, ~0, QueryTriggerInteraction.Ignore)) continue;
                 if (hit.normal.y < 0.95f || hit.point.y > 1f) continue; // 나무/바위/절벽 위는 제외
                 point = hit.point;
@@ -535,8 +583,9 @@ namespace DragonRecipe.Hostile
             var m = _monsters[i];
             if (!m.root || !m.root.gameObject.activeInHierarchy) return m.root;
             alerted = m.chasing;
-            suspicious = !alerted && Time.time >= m.retreatUntil
-                         && HostileRules.Suspects(m.root.position, m.home, dragon, settings);
+            // 물속에 숨은 드래곤을 찾아 서성이는 동안에도 ?
+            suspicious = !alerted && (m.searching || Time.time >= m.retreatUntil
+                         && HostileRules.Suspects(m.root.position, m.home, dragon, settings));
             return m.root;
         }
 

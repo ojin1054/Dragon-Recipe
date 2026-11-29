@@ -37,6 +37,7 @@ namespace DragonRecipe.Flight
         float _swimPhase;
         float _plunge;    // 뛰어든 뒤 남은 시간
         float _kick;      // 물속 날갯짓 = 꼬리를 세게 한 번 차기 (1 → 0)
+        float _runPhase;  // 달리며 퍼덕이는 박자
 
         void Awake()
         {
@@ -75,8 +76,10 @@ namespace DragonRecipe.Flight
         void OnLaunched(LaunchPlan plan)
         {
             _flapT = 0f;
-            // 높이 뛸수록 크게 내려친다
-            _flapStrength = plan.grade == LaunchGrade.Perfect ? 1.5f
+            // 높이 뛸수록 크게 내려친다. 모두 완벽이면 가장 크게
+            var p = controller ? controller.Model?.Params : null;
+            _flapStrength = p != null && RunUpModel.IsAllPerfect(plan, p) ? 1.8f
+                : plan.grade == LaunchGrade.Perfect ? 1.5f
                 : plan.grade == LaunchGrade.Stumble ? 0.4f
                 : Mathf.Lerp(0.8f, 1.3f, plan.height);
         }
@@ -123,11 +126,16 @@ namespace DragonRecipe.Flight
             }
             else if (run != null && p != null && run.Started)
             {
-                // 달리기: 빠를수록 크게 들썩이고 날개를 반쯤 펴서 퍼덕인다
+                // 달리기: 빠를수록 크게 들썩이고, 날개를 펴서 위아래로 퍼덕인다 (빨라질수록 크고 빠르게)
                 float f = run.PowerFraction(p);
-                float stride = Time.time * Mathf.Lerp(6f, 16f, f);
-                bob = Mathf.Abs(Mathf.Sin(stride)) * 0.18f * f;
-                target = Mathf.Lerp(foldedAngle, glideAngle + 20f, f) + Mathf.Sin(stride * 2f) * 8f * f;
+                _runPhase += Time.deltaTime * Mathf.Lerp(7f, 15f, f);
+                bob = Mathf.Abs(Mathf.Sin(_runPhase * 0.5f)) * 0.18f * f;
+                float s = Mathf.Sin(_runPhase);
+                float amp = (s >= 0f ? flapUpAngle - glideAngle : glideAngle - flapDownAngle) * Mathf.Lerp(0.35f, 0.85f, f);
+                float beat = glideAngle + 10f + s * amp;
+                // 막 달리기 시작할 때는 접은 날개를 펴면서 퍼덕이기 시작한다
+                target = Mathf.Lerp(foldedAngle, beat, Mathf.Clamp01(f * 3f));
+                _current = Mathf.Lerp(_current, target, 30f * Time.deltaTime); // 날갯짓이 뭉개지지 않게 빠르게 따라간다
             }
             else if (!flying)
             {

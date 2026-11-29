@@ -101,6 +101,9 @@ namespace DragonRecipe.Care
         /// <summary>배운 업그레이드. 새 알은 이전 드래곤이 이어 자라는 것이라 그대로 이어진다</summary>
         public DragonRecipe.Upgrades.UpgradeState upgrades = new DragonRecipe.Upgrades.UpgradeState();
 
+        /// <summary>찾은 둥지와 날아오를 둥지. 새 알을 부화시켜도 이어진다</summary>
+        public DragonRecipe.Nests.NestState nests = new DragonRecipe.Nests.NestState();
+
         public static DragonState CreateNew(CareSettings s, DateTime nowUtc) => new DragonState
         {
             hunger = s.startingHunger,
