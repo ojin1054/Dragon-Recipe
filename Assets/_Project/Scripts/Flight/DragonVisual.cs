@@ -41,6 +41,9 @@ namespace DragonRecipe.Flight
         float _kick;      // 물속 날갯짓 = 꼬리를 세게 한 번 차기 (1 → 0)
         float _runPhase;  // 달리며 퍼덕이는 박자
         DragonSoftBody _soft; // 꼬리·날개가 휘는 뼈 (앉으면 날개를 접는다)
+        float _prevWing;      // 지난 프레임 날개 각도 (날갯짓 빠르기 → 날개가 휘는 정도)
+        float _tailSway;        // 꼬리 물결 박자
+        DragonPosture _posture; // 날 때 고개가 가는 쪽을 보고 꼬리·몸통이 선회를 따라 휜다
         float _land = 1f;     // 착지 충격으로 몸이 눌렸다 펴지는 진행 (0 → 1)
         float _landDepth;
         float _runPower;
@@ -65,6 +68,14 @@ namespace DragonRecipe.Flight
                 _soft = body.GetComponent<DragonSoftBody>();
                 if (!_soft) _soft = body.gameObject.AddComponent<DragonSoftBody>();
                 if (!GetComponent<DragonLegs>()) gameObject.AddComponent<DragonLegs>();
+                _posture = GetComponent<DragonPosture>();
+                if (!_posture) _posture = gameObject.AddComponent<DragonPosture>();
+                if (!_posture.controller) _posture.controller = controller;
+                var spine = GetComponent<DragonSpine>();
+                if (!spine) spine = gameObject.AddComponent<DragonSpine>();
+                if (!spine.controller) spine.controller = controller;
+                if (!spine.posture) spine.posture = _posture;
+                if (!spine.visual) spine.visual = this;
             }
         }
 
@@ -226,7 +237,12 @@ namespace DragonRecipe.Flight
                 body.localRotation = eating ? Quaternion.Euler(12f + Mathf.Sin(_chew) * 10f, 0f, 0f)
                     : Quaternion.Slerp(body.localRotation, swimPose, 10f * Time.deltaTime);
             }
-            if (_soft) _soft.wingFold = sitting ? 1f : 0f;
+            if (_soft)
+            {
+                _soft.wingFold = sitting ? 1f : 0f;
+                _soft.flapVelocity = Time.deltaTime > 0f ? (_current - _prevWing) / Time.deltaTime : 0f;
+            }
+            _prevWing = _current;
             if (leftWing) leftWing.localRotation = Quaternion.Euler(0, 0, _current);
             if (rightWing) rightWing.localRotation = Quaternion.Euler(0, 0, -_current);
             if (tail)
@@ -234,7 +250,33 @@ namespace DragonRecipe.Flight
                 // 물속에서는 꼬리를 크게 흔들어 나아간다
                 float pitchWag = Mathf.Lerp(Mathf.Sin(Time.time * 4f) * 6f, Mathf.Sin(_swimPhase * 2f) * 4f, _swim);
                 float yawWag = Mathf.Lerp(Mathf.Sin(Time.time * 2.3f) * 10f, Mathf.Sin(_swimPhase - 1.3f) * swimTailWag * (1f + 0.6f * _kick), _swim);
-                tail.localRotation = Quaternion.Euler(pitchWag, yawWag, 0);
+                // 선회·급상승을 따라 꼬리가 선회 중심 쪽으로 휜다
+                var bend = _posture ? _posture.TailBend : Vector2.zero;
+                if (_soft && _soft.BonesOf("TailPivot") != null)
+                {
+                    // 뿌리는 몸에 붙은 채 그대로, 흔들기·휘기는 뼈 마디마다 나눠 꺾는다 (끝 쪽은 한 박자 늦게 따라온다)
+                    tail.localRotation = Quaternion.identity;
+                    _soft.tailCurl = bend * 1.4f;
+                    var m = controller ? controller.Model : null;
+                    float speed = flying && m != null ? m.Velocity.magnitude : 0f;
+                    float fast = Mathf.Clamp01(speed / 25f);
+                    // 고양이 꼬리처럼 살랑살랑: 가만히 있을 때 느리고 크게, 빠르게 날면 바람에 눌려 작고 잦게
+                    _tailSway += Time.deltaTime * Mathf.Lerp(Mathf.Lerp(1.5f, 2.8f, fast), Mathf.Lerp(4f, 7f, Mathf.Clamp01(speed / (WaterRules.SwimSpeed * 1.5f))) + _kick * 8f, _swim);
+                    _soft.tailSwayPhase = _tailSway;
+                    _soft.tailSway = Vector2.Lerp(new Vector2(Mathf.Lerp(7f, 3f, fast), Mathf.Lerp(28f, 8f, fast)),
+                        new Vector2(6f, swimTailWag * 1.3f * (1f + 0.6f * _kick)), _swim);
+                    // 바람과 중력: 날 때는 진행 반대쪽으로 흐르고(빠를수록 강하게), 느리면 아래로 처진다
+                    var trail = Vector3.zero;
+                    if (flying && m != null)
+                    {
+                        float flow = Mathf.Clamp01(speed / 12f);
+                        var back = speed > 0.1f ? -m.Velocity / speed : -transform.forward;
+                        var dir = (back * flow + Vector3.down * (1f - flow) * 0.8f).normalized;
+                        trail = dir * Mathf.Lerp(0.3f, controller.IsUnderwater ? 0.5f : 0.8f, Mathf.Clamp01(speed / 20f));
+                    }
+                    _soft.tailTrail = trail;
+                }
+                else tail.localRotation = Quaternion.Euler(pitchWag + bend.x, yawWag + bend.y, 0); // 휘는 뼈가 없으면 통째로
             }
         }
     }

@@ -23,7 +23,20 @@ namespace DragonRecipe.Flight
         [Range(0f, 1f)] public float wingFold;
         [Tooltip("접고 펴는 빠르기 (1/s)")]
         public float foldSpeed = 2.2f;
-        public int tailBones = 5;
+        [Tooltip("꼬리 뼈 수. 많을수록 부드럽게 휜다 (메시도 그만큼 잘게 나눈다)")]
+        public int tailBones = 12;
+        /// <summary>꼬리 물결이 뿌리에서 끝까지 가는 동안 밀리는 박자 (rad): 클수록 S자</summary>
+        public const float TailWaveLength = 1.3f; // 뱀처럼 꼬리 길이에 물결 반 개 남짓: 길고 느긋한 곡선
+        [Tooltip("꼬리를 활처럼 휘는 각도 (x = 위아래, y = 좌우, 끝 마디 기준 deg). 마디마다 조금씩 나눠 꺾는다. DragonVisual이 정한다")]
+        public Vector2 tailCurl;
+        [Tooltip("꼬리 물결: 뿌리에서 끝으로 흘러가는 흔들림의 박자 (rad). DragonVisual이 정한다")]
+        public float tailSwayPhase;
+        [Tooltip("꼬리 물결 폭 (x = 위아래, y = 좌우, 끝 마디 기준 deg)")]
+        public Vector2 tailSway;
+        [Tooltip("꼬리가 흘러갈 방향 (월드, 길이 = 0~1 세기): 바람(진행 반대쪽)과 중력. DragonVisual이 정한다")]
+        public Vector3 tailTrail;
+        [Tooltip("날개 뿌리가 도는 빠르기 (도/초, + = 올라감). DragonVisual이 정한다 → 날개를 휘게 함")]
+        public float flapVelocity;
         [Tooltip("접은 자세. 비워 두면 Resources/WingFoldPose")]
         public WingFoldPose foldPose;
 
@@ -56,6 +69,7 @@ namespace DragonRecipe.Flight
             public Transform[] bones;     // 점 i로 들어가는 마디의 뼈 (0번은 없음)
             public Vector2[] segFrom, segTo; // 날개 가중치용: 마디를 위에서 본 선분 (바깥 거리, z)
             public float length, soft, fold;
+            public Quaternion[] segRot; // 이번 프레임 마디마다의 회전 (접기 + 날갯짓 휘기, 부위 공간)
             public SpringTree sim;
             public Vector3[] rest;
             public readonly List<Source> sources = new List<Source>();
@@ -69,7 +83,7 @@ namespace DragonRecipe.Flight
         readonly List<Chain> _chains = new List<Chain>();
         readonly List<MeshRenderer> _scratch = new List<MeshRenderer>();
         MaterialPropertyBlock _block;
-        float _fold, _nextCheck;
+        float _fold, _nextCheck, _bend, _flex;
         Vector3 _lastPos;
         bool _hasLast;
 
@@ -160,13 +174,24 @@ namespace DragonRecipe.Flight
             _hasLast = true;
             // 빠르게 날수록 바람에 꼬리·날개 끝이 곧게 펴진다
             float stiff = 1f + Mathf.Clamp(speed / 25f, 0f, 2f);
+            // 날개는 바람에 너무 뻣뻣해지면 휘는 게 안 보이므로 조금만
+            float wingStiff = 1f + Mathf.Clamp(speed / 50f, 0f, 0.5f);
+
+            // 날갯짓 휘기: 뿌리가 도는 빠르기만큼 끝이 늦게 따라오며 휜다
+            {
+                var pose = foldPose ? foldPose : WingFoldPose.Load();
+                float v = editing ? 0f : flapVelocity;
+                float k = 1f - Mathf.Exp(-pose.flapBendFollow * Mathf.Max(dt, 0f));
+                _bend = Mathf.Lerp(_bend, BirdWing.FlapBend(v, pose.flapBendSpeed, pose.flapBend), k);
+                _flex = Mathf.Lerp(_flex, BirdWing.UpstrokeFlex(v, pose.flapBendSpeed, pose.upstrokeFlex), k);
+            }
 
             foreach (var c in _chains)
             {
                 if (!c.Active || !c.part) continue;
                 ComputeRest(c);
                 if (teleported) c.sim.Snap(c.rest);
-                else c.sim.Step(c.rest, dt, stiff);
+                else c.sim.Step(c.rest, dt, c.IsWing ? wingStiff : stiff);
                 ApplyBones(c);
                 Mirror(c);
             }
@@ -188,13 +213,34 @@ namespace DragonRecipe.Flight
                     c.foldFull[i] = pose.Rotation(i, c.side, c.restLocal[i] - c.restLocal[c.parent[i]]);
             }
             c.fold = f;
+            if (c.segRot == null || c.segRot.Length != c.parent.Length) c.segRot = new Quaternion[c.parent.Length];
+            // 날개를 올릴 때는 손목을 살짝 접는다 (앉은 자세 쪽으로 조금)
+            float wf = c.IsWing ? Mathf.Max(f, _flex) : 0f;
             c.rest[0] = c.part.TransformPoint(c.restLocal[0]);
             for (int i = 1; i < c.parent.Length; i++)
             {
                 int p = c.parent[i];
-                var seg = c.restLocal[i] - c.restLocal[p];
-                if (f > 0f) seg = Quaternion.Slerp(Quaternion.identity, c.foldFull[i], f) * seg;
-                c.rest[i] = c.rest[p] + c.part.TransformVector(seg);
+                var q = wf > 0f ? Quaternion.Slerp(Quaternion.identity, c.foldFull[i], wf) : Quaternion.identity;
+                // 날갯짓 휘기: 날개 앞뒤 축(z)으로 끝 쪽 마디일수록 더 돌린다. 날개 뿌리가 도는 반대쪽(늦게 따라옴)
+                if (c.IsWing && Mathf.Abs(_bend) > 0.01f && f < 0.99f)
+                    q = Quaternion.AngleAxis(c.side * _bend * BirdWing.FlapBendWeight(i) * (1f - f), Vector3.forward) * q;
+                // 꼬리 휘기: 뿌리에서 끝으로 갈수록 조금씩 더 꺾어 매끄러운 활 모양 (뿌리 한 곳에서 꺾이지 않게)
+                float tt = 0f;
+                if (!c.IsWing)
+                {
+                    // 첫 마디(뿌리)는 몸에 붙은 채 곧게, 그 뒤로 갈수록 더 꺾는다
+                    tt = (i - 1) / (float)Mathf.Max(1, c.parent.Length - 2);
+                    // 고양이 꼬리처럼: 뿌리에서 끝으로 흘러가는 물결 (끝으로 갈수록 크게)
+                    float yaw = tailCurl.y * tt + tailSway.y * tt * Mathf.Sin(tailSwayPhase - TailWaveLength * tt);
+                    float pitch = tailCurl.x * tt + tailSway.x * tt * Mathf.Sin(tailSwayPhase * 0.7f - TailWaveLength * tt + 1f);
+                    if (Mathf.Abs(yaw) + Mathf.Abs(pitch) > 1e-3f) q = Quaternion.Euler(pitch, yaw, 0f) * q;
+                }
+                c.segRot[i] = q;
+                var seg = c.part.TransformVector(q * (c.restLocal[i] - c.restLocal[p]));
+                // 바람과 중력: 끝 쪽 마디일수록 흘러갈 방향으로 눕는다 (기수를 내리면 꼬리가 진행 반대쪽으로 곧게 흐른다)
+                float w = tailTrail.magnitude;
+                if (!c.IsWing && w > 1e-3f) seg = Vector3.Slerp(seg, tailTrail / w * seg.magnitude, Mathf.Clamp01(w) * Mathf.SmoothStep(0f, 1f, tt));
+                c.rest[i] = c.rest[p] + seg;
             }
         }
 
@@ -208,7 +254,7 @@ namespace DragonRecipe.Flight
                 int p = c.parent[i];
                 var bone = c.bones[i];
                 var seg = c.restLocal[i] - c.restLocal[p];
-                var q = c.fold > 0f ? Quaternion.Slerp(Quaternion.identity, c.foldFull[i], c.fold) : Quaternion.identity;
+                var q = c.segRot[i];
                 var cur = c.part.TransformVector(q * seg);
                 var want = c.sim.points[i] - c.sim.points[p];
                 var target = partRot * q;
@@ -370,6 +416,12 @@ namespace DragonRecipe.Flight
                 c.sim.pinned = new bool[n];
                 for (int i = 0; i < n; i++) c.sim.pinned[i] = BirdWing.IsPinned(i);
             }
+            else if (n > 2)
+            {
+                // 꼬리 뿌리 마디는 몸에 고정한다 (뿌리는 제자리, 그 뒤 뼈만 흔들린다)
+                c.sim.pinned = new bool[n];
+                c.sim.pinned[0] = c.sim.pinned[1] = true;
+            }
             if (c.IsWing)
             {
                 c.sim.rootStiffness = 30f;
@@ -378,9 +430,11 @@ namespace DragonRecipe.Flight
             }
             else
             {
-                c.sim.rootStiffness = 16f;
-                c.sim.tipStiffness = 5f;
-                c.sim.damping = 5f;
+                // 뱀처럼: 끝까지 한 곡선으로 휘고(휘는 강성), 출렁임은 묵직하게 가라앉는다
+                c.sim.rootStiffness = 14f;
+                c.sim.tipStiffness = 4f;
+                c.sim.damping = 7f;
+                c.sim.bendStiffness = 45f;
             }
             if (Application.isPlaying) AdoptWounds(c);
         }
@@ -404,26 +458,35 @@ namespace DragonRecipe.Flight
             c.parent = SpringTree.Line(bones + 1);
             c.restLocal = new Vector3[bones + 1];
             c.foldFull = new Quaternion[bones + 1];
+            // 뼈 자리 = 그 길이의 단면 가운데. 폴리곤이 적은 꼬리는 짧은 구간마다 재면 들쭉날쭉하므로
+            // 넉넉한 구간의 감싸는 상자 가운데로 잰 뒤 이웃과 고르게 펴서 한 곡선으로 잇는다 (뱀처럼 매끄러운 뼈대)
+            var perps = new Vector3[bones + 1];
             var perp = Vector3.zero;
+            float window = c.length / bones * 1.25f;
+            for (int j = 1; j <= bones; j++)
+            {
+                float s = c.length * j / bones;
+                Vector3 lo = Vector3.one * float.MaxValue, hi = Vector3.one * float.MinValue;
+                int count = 0;
+                foreach (var v in all)
+                {
+                    float vs = Vector3.Dot(v, c.axis);
+                    if (Mathf.Abs(vs - s) > window) continue;
+                    var q = v - c.axis * vs;
+                    lo = Vector3.Min(lo, q);
+                    hi = Vector3.Max(hi, q);
+                    count++;
+                }
+                if (count > 0) perp = (lo + hi) * 0.5f;
+                perps[j] = perp;
+            }
+            // 3차 곡선 하나로 맞춘다: 휘는 방향이 많아야 한 번 바뀌어 잔 물결이 생기지 않는다. 뿌리(0)는 꼬리 뿌리 자리에 고정
+            var fit = SoftSkin.SmoothCurve(perps);
+            for (int j = 1; j <= bones; j++) perps[j] = fit[j];
             for (int j = 0; j <= bones; j++)
             {
                 c.foldFull[j] = Quaternion.identity;
-                float s = c.length * j / bones;
-                if (j > 0)
-                {
-                    var sum = Vector3.zero;
-                    int count = 0;
-                    float half = c.length / bones * 0.5f;
-                    foreach (var v in all)
-                    {
-                        float vs = Vector3.Dot(v, c.axis);
-                        if (Mathf.Abs(vs - s) > half) continue;
-                        sum += v - c.axis * vs;
-                        count++;
-                    }
-                    if (count > 0) perp = sum / count;
-                }
-                c.restLocal[j] = c.axis * s + perp;
+                c.restLocal[j] = c.axis * (c.length * j / bones) + perps[j];
             }
         }
 

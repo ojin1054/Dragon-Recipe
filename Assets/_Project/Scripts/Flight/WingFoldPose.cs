@@ -40,6 +40,16 @@ namespace DragonRecipe.Flight
         public Segment elbowSpar = new Segment(BirdWing.ElbowMid);
         public Segment elbowSparTip = new Segment(BirdWing.ElbowEnd);
 
+        [Header("날갯짓 휘기")]
+        [Tooltip("날갯짓할 때 날개 끝이 늦게 따라오며 휘는 가장 큰 각도 (도)")]
+        [Range(0f, 60f)] public float flapBend = 30f;
+        [Tooltip("이 빠르기(도/초)로 퍼덕이면 다 휜다. 작을수록 살살 퍼덕여도 많이 휜다")]
+        [Range(100f, 3000f)] public float flapBendSpeed = 700f;
+        [Tooltip("날개를 올릴 때 손목을 접는 정도 (0 = 안 접음, 1 = 앉은 자세만큼)")]
+        [Range(0f, 1f)] public float upstrokeFlex = 0.3f;
+        [Tooltip("휘었다가 펴지는 빠르기 (1/s). 클수록 날갯짓을 바로 따라감")]
+        [Range(1f, 40f)] public float flapBendFollow = 14f;
+
         [Header("미리보기")]
         [Tooltip("켜면 아래 값만큼 접어 보여 준다 (자세를 고칠 때). 편집 모드에서는 늘, 플레이 중에는 앉아 있을 때만. 날면 원래대로 편다")]
         public bool preview;

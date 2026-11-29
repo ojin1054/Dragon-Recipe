@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   upperArm:
     direction: {x: -0.35, y: -0.25, z: -0.9}
-    down: {x: 0.3, y: -1, z: 0}
+    down: {x: -0.02, y: -1, z: 0}
   forearm:
     direction: {x: -0.1, y: 0.05, z: 1}
     down: {x: 0, y: -1, z: 0}
@@ -22,25 +22,29 @@ MonoBehaviour:
     direction: {x: 0.08, y: 0.02, z: -1}
     down: {x: 0, y: -1, z: 0}
   primaryTip:
-    direction: {x: 0.16, y: 0.04, z: -1}
+    direction: {x: 0.19, y: 0.04, z: -0.54}
     down: {x: 0, y: -1, z: 0}
   outerSpar:
-    direction: {x: 0.06, y: -0.08, z: -1}
+    direction: {x: 0.31, y: -0.08, z: -1}
     down: {x: 0, y: -1, z: 0}
   outerSparTip:
-    direction: {x: 0.1, y: -0.05, z: -1}
-    down: {x: 0, y: -1, z: 0}
+    direction: {x: 0.86, y: -0.05, z: -1}
+    down: {x: 0.07, y: -1, z: 0}
   innerSpar:
-    direction: {x: 0.04, y: -0.15, z: -1}
+    direction: {x: 0.27, y: -0.15, z: -1}
     down: {x: 0, y: -1, z: 0}
   innerSparTip:
-    direction: {x: 0.06, y: -0.1, z: -1}
+    direction: {x: 0.66, y: -0.1, z: -1}
     down: {x: 0, y: -1, z: 0}
   elbowSpar:
-    direction: {x: 0.02, y: -0.2, z: -1}
+    direction: {x: 0.29, y: -0.2, z: -1}
     down: {x: 0, y: -1, z: 0}
   elbowSparTip:
-    direction: {x: 0.04, y: -0.12, z: -1}
+    direction: {x: 0.59, y: -0.12, z: -1}
     down: {x: 0, y: -1, z: 0}
-  preview: 0
-  previewFold: 1
+  flapBend: 30
+  flapBendSpeed: 700
+  upstrokeFlex: 0.3
+  flapBendFollow: 14
+  preview: 1
+  previewFold: 0.993

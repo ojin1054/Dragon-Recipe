@@ -69,7 +69,7 @@ namespace DragonRecipe.Flight
     /// 다리(ClawL/ClawR/HindClawL/HindClawR)를 엉덩이 쪽을 축으로 돌린다. 위치는 더하고 빼기만 해서
     /// 성장 단계 모델이 다리 위치를 옮겨도(DragonStageSkin) 서로 꼬이지 않는다
     /// </summary>
-    [DefaultExecutionOrder(50)]
+    [DefaultExecutionOrder(-20)] // 몸통 뼈(DragonSpine, -10)보다 먼저: 다리 자세 위에 몸통 휨을 얹는다
     public class DragonLegs : MonoBehaviour
     {
         static readonly string[] Names = { "ClawL", "ClawR", "HindClawL", "HindClawR" };

@@ -27,6 +27,13 @@ namespace DragonRecipe.Flight
         public float tipStiffness = 6f;
         /// <summary>흔들림이 줄어드는 빠르기 (1/s)</summary>
         public float damping = 6f;
+        /// <summary>
+        /// 휘는 강성 (1/s, 한 줄 사슬만): 쉬는 자리에서 벗어난 만큼을 이웃 점과 고르게 맞춘다.
+        /// 뱀처럼 몸 전체가 한 곡선으로 휘고, 이웃 마디끼리 반대로 꺾이는 잔 지그재그가 생기지 않는다. 0 = 없음
+        /// </summary>
+        public float bendStiffness;
+        readonly bool _line;
+        Vector3[] _offset;
         /// <summary>한 번에 계산하는 가장 긴 시간 (이보다 길면 나눠서)</summary>
         public const float MaxStep = 1f / 60f;
 
@@ -51,6 +58,8 @@ namespace DragonRecipe.Flight
                 depth[i] = depth[p] + _lengths[i];
                 max = Mathf.Max(max, depth[i]);
             }
+            _line = true;
+            for (int i = 0; i < rest.Length; i++) if (parent[i] != i - 1) _line = false;
             // 첫 마디는 뿌리 끌림, 가장 먼 끝은 끝 끌림
             for (int i = 0; i < rest.Length; i++)
             {
@@ -103,6 +112,31 @@ namespace DragonRecipe.Flight
                     points[i] = p;
                 }
                 KeepLengths();
+                if (bendStiffness > 0f && _line && points.Length > 2)
+                {
+                    Smooth(rest, 1f - Mathf.Exp(-bendStiffness * h));
+                    KeepLengths();
+                }
+            }
+        }
+
+        /// <summary>
+        /// 쉬는 자리에서 벗어난 양(흔들림)을 이웃과 고르게 편다. 쉬는 모양(물결·휨)은 그대로 두고 흔들림만 매끄럽게.
+        /// 옮긴 만큼은 속도로 치지 않는다
+        /// </summary>
+        void Smooth(Vector3[] rest, float amount)
+        {
+            int n = points.Length;
+            if (_offset == null || _offset.Length != n) _offset = new Vector3[n];
+            for (int i = 0; i < n; i++) _offset[i] = points[i] - rest[i];
+            for (int i = 1; i < n; i++)
+            {
+                if (Pinned(i)) continue;
+                // 끝 점은 바로 앞 점만큼 (채찍 끝이 따로 놀지 않게)
+                var want = i < n - 1 ? (_offset[i - 1] + _offset[i + 1]) * 0.5f : _offset[i - 1];
+                var move = (want - _offset[i]) * amount;
+                points[i] += move;
+                _prev[i] += move;
             }
         }
 
@@ -135,6 +169,62 @@ namespace DragonRecipe.Flight
     /// <summary>꼬리·날개 메시를 뼈에 붙이는 규칙 (순수 계산)</summary>
     public static class SoftSkin
     {
+        /// <summary>
+        /// 고르게 늘어선 점들(0번 = 뿌리)을 3차 곡선 하나로 맞춘다 (최소제곱). 뿌리는 거의 그대로 둔다.
+        /// 들쭉날쭉한 단면 가운데를 매끄러운 한 곡선으로 바꿔 뼈대가 뱀처럼 이어지게 한다
+        /// </summary>
+        public static Vector3[] SmoothCurve(Vector3[] pts, float rootWeight = 50f)
+        {
+            int n = pts.Length;
+            var result = (Vector3[])pts.Clone();
+            if (n < 5) return result;
+            var a = new double[4, 5];
+            var rhs = new double[3][];
+            for (int axis = 0; axis < 3; axis++) rhs[axis] = new double[4];
+            for (int i = 0; i < n; i++)
+            {
+                double t = i / (double)(n - 1), w = i == 0 ? rootWeight : 1.0;
+                var b = new[] { 1.0, t, t * t, t * t * t };
+                for (int r = 0; r < 4; r++)
+                {
+                    for (int c = 0; c < 4; c++) a[r, c] += w * b[r] * b[c];
+                    for (int axis = 0; axis < 3; axis++) rhs[axis][r] += w * b[r] * pts[i][axis];
+                }
+            }
+            for (int axis = 0; axis < 3; axis++)
+            {
+                var m = new double[4, 5];
+                for (int r = 0; r < 4; r++)
+                {
+                    for (int c = 0; c < 4; c++) m[r, c] = a[r, c];
+                    m[r, 4] = rhs[axis][r];
+                }
+                // 가우스 소거 (4×4)
+                for (int col = 0; col < 4; col++)
+                {
+                    int piv = col;
+                    for (int r = col + 1; r < 4; r++) if (System.Math.Abs(m[r, col]) > System.Math.Abs(m[piv, col])) piv = r;
+                    if (System.Math.Abs(m[piv, col]) < 1e-12) return result;
+                    for (int c = 0; c < 5; c++) { var tmp = m[col, c]; m[col, c] = m[piv, c]; m[piv, c] = tmp; }
+                    for (int r = 0; r < 4; r++)
+                    {
+                        if (r == col) continue;
+                        double f = m[r, col] / m[col, col];
+                        for (int c = col; c < 5; c++) m[r, c] -= f * m[col, c];
+                    }
+                }
+                for (int i = 0; i < n; i++)
+                {
+                    double t = i / (double)(n - 1);
+                    double v = m[0, 4] / m[0, 0] + m[1, 4] / m[1, 1] * t + m[2, 4] / m[2, 2] * t * t + m[3, 4] / m[3, 3] * t * t * t;
+                    var p = result[i];
+                    p[axis] = (float)v;
+                    result[i] = p;
+                }
+            }
+            return result;
+        }
+
         /// <summary>
         /// 뿌리에서 s만큼 떨어진 점의 뼈 가중치. 뼈 j는 s = j·L/bones 자리에 있고, 이웃한 두 뼈 사이를 부드럽게 섞는다.
         /// </summary>
@@ -343,6 +433,45 @@ namespace DragonRecipe.Flight
                 case ElbowMid: direction = new Vector3(0.02f, -0.2f, -1f); break;                                      // 팔꿈치 깃대: 옆구리를 덮음
                 default: direction = new Vector3(0.04f, -0.12f, -1f); break;
             }
+        }
+
+        /// <summary>
+        /// 날갯짓할 때 마디마다 휘는 정도 (뿌리 0 → 끝으로 갈수록 크게). 날개가 일자로 퍼덕이지 않고
+        /// 끝이 한 박자 늦게 따라오며 활처럼 휜다.
+        /// </summary>
+        public static float FlapBendWeight(int i)
+        {
+            switch (i)
+            {
+                case Elbow: return 0.2f;
+                case Wrist: return 0.5f;
+                case LeadMid: return 0.9f;
+                case Tip: return 1.35f;
+                case OuterMid: return 0.85f;
+                case OuterEnd: return 1.25f;
+                case InnerMid: return 0.7f;
+                case InnerEnd: return 1f;
+                case ElbowMid: return 0.4f;
+                case ElbowEnd: return 0.6f;
+                default: return 0f; // 몸에 고정된 뿌리
+            }
+        }
+
+        /// <summary>
+        /// 날갯짓 빠르기(도/초, + = 날개가 올라감)에서 휘는 각도(도). 올라갈 때는 끝이 아래로, 내려칠 때는 위로 처진다
+        /// (끝이 늦게 따라옴). <paramref name="fullSpeed"/>에서 <paramref name="maxDegrees"/>만큼 다 휜다.
+        /// </summary>
+        public static float FlapBend(float velocity, float fullSpeed, float maxDegrees)
+        {
+            if (fullSpeed <= 0f) return 0f;
+            return -Mathf.Clamp(velocity / fullSpeed, -1f, 1f) * maxDegrees;
+        }
+
+        /// <summary>날개를 올릴 때 손목을 살짝 접는 정도 (0~<paramref name="maxFlex"/>). 새처럼 올릴 때 바람을 덜 받게</summary>
+        public static float UpstrokeFlex(float velocity, float fullSpeed, float maxFlex)
+        {
+            if (fullSpeed <= 0f || velocity <= 0f) return 0f;
+            return Mathf.Clamp01(velocity / fullSpeed) * maxFlex;
         }
 
         /// <summary>왼날개 기준 벡터를 오른날개로 (좌우 거울)</summary>

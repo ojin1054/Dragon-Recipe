@@ -165,6 +165,23 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void Flap_BendsTheTipsAgainstTheStroke()
+        {
+            Assert.Less(BirdWing.FlapBend(700f, 700f, 30f), 0f, "올릴 때 끝은 아래로 처짐");
+            Assert.Greater(BirdWing.FlapBend(-700f, 700f, 30f), 0f, "내려칠 때 끝은 위로 처짐");
+            Assert.AreEqual(30f, BirdWing.FlapBend(-5000f, 700f, 30f), 1e-4f, "가장 크게 휘어도 정한 각도까지");
+            Assert.AreEqual(0f, BirdWing.FlapBend(0f, 700f, 30f), 1e-6f, "가만히 있으면 곧게");
+            // 뿌리 → 끝으로 갈수록 더 휜다
+            Assert.AreEqual(0f, BirdWing.FlapBendWeight(BirdWing.RootBack));
+            Assert.Less(BirdWing.FlapBendWeight(BirdWing.Elbow), BirdWing.FlapBendWeight(BirdWing.Wrist));
+            Assert.Less(BirdWing.FlapBendWeight(BirdWing.Wrist), BirdWing.FlapBendWeight(BirdWing.LeadMid));
+            Assert.Less(BirdWing.FlapBendWeight(BirdWing.LeadMid), BirdWing.FlapBendWeight(BirdWing.Tip));
+            // 올릴 때만 손목을 접는다
+            Assert.Greater(BirdWing.UpstrokeFlex(700f, 700f, 0.3f), 0.29f);
+            Assert.AreEqual(0f, BirdWing.UpstrokeFlex(-700f, 700f, 0.3f));
+        }
+
+        [Test]
         public void Tree_RejectsParentsAfterChildren()
         {
             Assert.Throws<System.ArgumentException>(() => new SpringTree(new Vector3[3], new[] { -1, 2, 0 }));
