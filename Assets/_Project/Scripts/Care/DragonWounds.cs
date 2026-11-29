@@ -4,7 +4,7 @@ using UnityEngine;
 namespace DragonRecipe.Care
 {
     /// <summary>
-    /// 다친 드래곤의 몸: 긁힌 상처(붉은 줄), 붕대, 반창고를 몸 곳곳에 붙인다.
+    /// 다친 드래곤에 상처와 드레싱을 표시한다. 살구날개 모델은 눈 거즈와 몸에 맞춘 붕대를 쓴다.
     /// 문구·아이콘 없이 "다쳤다"를 보여 주는 장치. 치료하면 사라진다.
     /// DragonLook이 있는 드래곤(둥지 / 비행)에 스스로 붙는다.
     /// </summary>
@@ -22,6 +22,7 @@ namespace DragonRecipe.Care
 
         readonly List<GameObject> _parts = new List<GameObject>();
         Material _mat;
+        GameObject _coveredEye;
         bool _built;
         bool _shown;
 
@@ -44,6 +45,7 @@ namespace DragonRecipe.Care
             if (injured && !_built) Build();
             foreach (var p in _parts)
                 if (p) p.SetActive(injured);
+            if (_coveredEye) _coveredEye.SetActive(!injured);
         }
 
         // ───────── 만들기 ─────────
@@ -51,6 +53,7 @@ namespace DragonRecipe.Care
         void Build()
         {
             _built = true;
+            if (model.Find("Body/Body_skin") && BuildApricotDressings()) return;
             var any = model.GetComponentInChildren<Renderer>(true);
             _mat = any && any.sharedMaterial ? new Material(any.sharedMaterial) { name = "DragonWound" } : null;
 
@@ -87,6 +90,33 @@ namespace DragonRecipe.Care
                 Piece(wing, PrimitiveType.Cube, "ArmBandage", new Vector3(0.75f * side, 0f, 0.1f), Vector3.zero,
                     new Vector3(0.26f, 0.17f, 0.27f), Bandage);
             }
+        }
+
+        bool BuildApricotDressings()
+        {
+            var asset = Resources.Load<GameObject>("ApricotDressings");
+            // 둥지에서는 쓰다듬기용 피벗이 머리와 눈을 함께 움직인다.
+            var headParent = model.Find("HeadPivot") ?? model;
+            var head = headParent.Find("Head");
+            var eye = headParent.Find("EyeR");
+            var body = model.Find("Body");
+            var tail = model.Find("TailPivot/Tail");
+            var arm = model.Find("WingR/Arm");
+            if (!asset || !head || !eye || !body || !tail || !arm) return false;
+
+            AttachDressing(asset.transform, head);
+            AttachDressing(asset.transform, body);
+            AttachDressing(asset.transform, tail);
+            AttachDressing(asset.transform, arm);
+            if (eye.gameObject.activeSelf) _coveredEye = eye.gameObject;
+            return true;
+        }
+
+        void AttachDressing(Transform source, Transform target)
+        {
+            var dressing = Instantiate(source.Find(target.name).gameObject, target, false);
+            dressing.name = "Wound_Dressing";
+            _parts.Add(dressing);
         }
 
         /// <summary>세 줄 긁힌 상처. normal = 몸 바깥쪽, tilt = 줄의 기울기(deg)</summary>

@@ -30,6 +30,13 @@ namespace DragonRecipe.Flight
         /// </summary>
         public bool InvertPitch
         {
+            get => InvertPitchSetting;
+            set => InvertPitchSetting = value;
+        }
+
+        /// <summary>상/하 반전 저장값 (비행 씬 밖, 둥지 화면 설정에서도 바꾼다)</summary>
+        public static bool InvertPitchSetting
+        {
             get => PlayerPrefs.GetInt(InvertPitchKey, 0) == 1;
             set
             {

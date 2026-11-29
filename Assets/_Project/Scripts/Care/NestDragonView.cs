@@ -34,6 +34,9 @@ namespace DragonRecipe.Care
         /// <summary>새 알: 작은 크기에서 다시 시작 (부드럽게 줄어들지 않고 바로)</summary>
         void OnHatched() => _scale = -1f;
 
+        /// <summary>천천히 자라지 않고 바로 지금 단계 크기로 (개발자 모드로 드래곤을 바꿨을 때)</summary>
+        public void SnapScale() => _scale = -1f;
+
         void Update()
         {
             if (!DragonCare.IsLoaded) return;

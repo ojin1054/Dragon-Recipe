@@ -87,7 +87,10 @@ namespace DragonRecipe.CameraRig
             if (Underwater && _rigPos.y < target.WaterSurfaceY)
                 _rigPos = WaterRules.KeepInWater(target.Ponds, target.transform.position, _rigPos, surfaceY: target.WaterSurfaceY);
             _rigRot = Quaternion.Slerp(_rigRot, rot, kr);
-            transform.SetPositionAndRotation(_rigPos + _rigRot * ShakeOffset, _rigRot * Quaternion.Euler(0f, 0f, ShakeRoll));
+            // 설정에서 화면 흔들림을 끄면 흔들림을 더하지 않는다
+            bool shake = DragonRecipe.Core.GameOptions.CameraShake;
+            transform.SetPositionAndRotation(_rigPos + (shake ? _rigRot * ShakeOffset : Vector3.zero),
+                shake ? _rigRot * Quaternion.Euler(0f, 0f, ShakeRoll) : _rigRot);
             float boost = target.IsFlying && target.Model.IsBoosting ? boostFov : 0f;
             _fov = Mathf.Lerp(_fov <= 0f ? _cam.fieldOfView : _fov, Mathf.Lerp(baseFov, maxFov, t) + boost, k);
             _cam.fieldOfView = _fov + ExtraFov;

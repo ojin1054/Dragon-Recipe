@@ -17,6 +17,8 @@ namespace DragonRecipe.Flight
         [HideInInspector] public int schema;
 
         public GrowthStage stage = GrowthStage.Hatchling;
+        [Tooltip("이 단계에서 사용할 외형. 비워두면 씬의 기본 외형을 사용한다.")]
+        public GameObject skinModel;
         public string displayName = "해츨링";
         [Tooltip("드래곤 모델 배율")]
         public float bodyScale = 1f;

@@ -167,7 +167,7 @@ namespace DragonRecipe.UI
             if (_openBadge && now >= _nextBadge)
             {
                 _nextBadge = now + 0.5f;
-                bool any = UpgradeLogic.BuyableCount(DragonCare.State, DragonCare.TribeSettings) > 0;
+                bool any = UpgradeLogic.BuyableCount(DragonCare.State, DragonCare.TribeSettings, DevCheats.FreeUpgrades) > 0;
                 if (_openBadge.gameObject.activeSelf != any) _openBadge.gameObject.SetActive(any);
             }
             if (_openBadge && _openBadge.gameObject.activeSelf)
@@ -200,7 +200,7 @@ namespace DragonRecipe.UI
             foreach (var v in _nodes)
             {
                 v.status = UpgradeLogic.StatusOf(v.node, s, ts);
-                v.affordable = UpgradeLogic.IsOpen(v.node, s, ts) && UpgradeLogic.CanAfford(v.node, s); // 처음 배우기 · 레벨 올리기
+                v.affordable = UpgradeLogic.IsOpen(v.node, s, ts) && (DevCheats.FreeUpgrades || UpgradeLogic.CanAfford(v.node, s)); // 처음 배우기 · 레벨 올리기
                 Paint(v, s, ts);
             }
             foreach (var l in _links)

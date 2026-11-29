@@ -217,6 +217,7 @@ namespace DragonRecipe.Tests
             s.stage = GrowthStage.Juvenile;
             s.growthXp = 440f;
             s.hunger = 0.5f; // 굶주림 아님
+            GrowthGates.OpenAll(s);
             s.AddTrait(FoodTrait.Fire, 300f);
             var o = CareLogic.Feed(s, c, 20f, FoodTrait.Fire);
             Assert.IsTrue(o.stageChanged);

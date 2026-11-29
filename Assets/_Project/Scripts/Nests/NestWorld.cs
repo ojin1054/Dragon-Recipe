@@ -10,7 +10,8 @@ namespace DragonRecipe.Nests
     /// <summary>
     /// [임시 풍경] 비행 맵의 먼 둥지들. 고향 절벽 앞쪽 멀리 바위산 둥지를 세우고, 둘레를 환경(숲·호수·화산·고원)에 맞게 꾸민다.
     /// - 둥지 화면에서 고른 둥지의 바위산에서 출발하고, 야생 동물·적은 그 둥지 둘레에 나온다 (종족 마을과 가축은 고향 그대로).
-    /// - 아직 못 찾은 둥지 위에는 빛기둥이 서 있고, 가까이 날아가면 찾은 것으로 저장되며 기둥이 금빛으로 바뀐다.
+    /// - 둥지마다 멀리서도 보이는 랜드마크(고목·돌 아치·화산·떠 있는 수정, NestLandmark)가 서 있고, 가까이 날아가면 찾은 것으로 저장되며 둥지 화로에 불이 붙는다.
+    /// - 평지 전체에 나무·바위·덤불이 깔리고(NestScatter), 둥지 사이 길목에는 야생 동물 무리가 산다 (NestRoutes).
     /// 프리미티브로 만든 자리표시용. 비행 씬(FlightSession)이 열릴 때 스스로 붙고, 전쟁 맵에는 붙지 않는다.
     /// 나무·바위·연못은 'World' 아래에 이름 규칙(Tree_ · Rock_ · Spire_ · Pond)대로 세워서 서식지 찾기·물속 풍경·정적 배칭이 그대로 쓴다.
     /// </summary>
@@ -26,22 +27,11 @@ namespace DragonRecipe.Nests
         const float StandHeight = 1.2f;
         /// <summary>땅을 넓힌 한 변 길이 (m). 먼 둥지까지 땅이 이어지게</summary>
         const float GroundSize = 10000f;
-        /// <summary>폭풍 구름 벽 위로 솟아 멀리서도 보이게</summary>
-        const float BeaconHeight = 320f;
-
-        static readonly Color BeaconIdle = new Color(0.75f, 0.9f, 1f);
-        static readonly Color BeaconFound = new Color(1f, 0.78f, 0.3f);
-
-        class Beacon
-        {
-            public NestSite site;
-            public Renderer pillar;
-            public Transform ring;
-            public float flash; // 찾은 순간 1 → 0
-        }
-
         FlightSession _session;
-        readonly List<Beacon> _beacons = new List<Beacon>();
+        readonly List<NestLandmark> _landmarks = new List<NestLandmark>();
+        public IReadOnlyList<NestLandmark> Landmarks => _landmarks;
+        public NestRoutes Routes { get; private set; }
+        public NestScatter Scatter { get; private set; }
         readonly Dictionary<Color, Material> _tinted = new Dictionary<Color, Material>();
         Material _base;
         Material _water;
@@ -101,13 +91,19 @@ namespace DragonRecipe.Nests
             {
                 if (site.IsHome) continue;
                 BuildRegion(site, world);
-                MakeBeacon(site);
+                _landmarks.Add(NestLandmark.Build(site, transform, _base));
             }
+            Routes = gameObject.AddComponent<NestRoutes>();
+            Routes.Setup(session);
             Physics.SyncTransforms(); // 같은 프레임의 먹이 배치 레이가 새 바위산·나무에 걸리게
 
             if (!Site.IsHome) StartFrom(Site);
             else if (session.spawner) session.spawner.siteRareScale = 1f;
-            RefreshBeacons();
+            RefreshLandmarks();
+            // 평지 전체의 나무·바위·덤불 (출발 자리가 정해진 뒤에: 드래곤 둘레부터 채운다)
+            Scatter = gameObject.AddComponent<NestScatter>();
+            Scatter.Setup(session, _base);
+            Physics.SyncTransforms();
             gameObject.AddComponent<NestStorm>().Setup(session, _base);
         }
 
@@ -339,59 +335,23 @@ namespace DragonRecipe.Nests
             }
         }
 
-        // ───────── 빛기둥 · 찾기 ─────────
+        // ───────── 랜드마크 · 찾기 ─────────
 
-        void MakeBeacon(NestSite site)
-        {
-            var root = new GameObject("Beacon_" + site.id).transform;
-            root.SetParent(transform, false);
-            root.position = site.nestFloor;
-            // 정적 배칭에서 빠지고(World 밖), 색을 바꿀 수 있게 기둥마다 머티리얼을 따로 둔다
-            var pillarMat = new Material(_base) { color = BeaconIdle };
-            var pillar = Prim(PrimitiveType.Cylinder, "Pillar", root, site.nestFloor + Vector3.up * (BeaconHeight * 0.5f + 3f),
-                new Vector3(1.6f, BeaconHeight * 0.5f, 1.6f), pillarMat, collider: false).GetComponent<Renderer>();
-            pillar.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            var ring = Prim(PrimitiveType.Cylinder, "Ring", root, site.nestFloor + Vector3.up * 2f, new Vector3(6f, 0.05f, 6f), pillarMat, collider: false).transform;
-            ring.gameObject.SetActive(false);
-            _beacons.Add(new Beacon { site = site, pillar = pillar, ring = ring });
-        }
-
-        void RefreshBeacons()
+        void RefreshLandmarks()
         {
             var nests = DragonCare.IsLoaded ? DragonCare.Nests : null;
-            foreach (var b in _beacons)
-            {
-                bool found = NestLogic.IsDiscovered(nests, b.site.id);
-                if (b.flash <= 0f) b.pillar.sharedMaterial.color = found ? BeaconFound : BeaconIdle;
-                // 찾은 둥지는 기둥을 가늘게 (멀리서도 어디인지는 보이게)
-                var s = b.pillar.transform.localScale;
-                float w = found ? 0.8f : 1.6f;
-                b.pillar.transform.localScale = new Vector3(w, s.y, w);
-            }
+            foreach (var lm in _landmarks) lm.SetDiscovered(NestLogic.IsDiscovered(nests, lm.Site.id));
         }
 
         void Update()
         {
             if (!_session || GamePause.IsPaused) return;
-
-            // 찾은 순간: 기둥이 하얗게 번쩍였다가 금빛으로, 둥지 둘레로 고리가 퍼진다
-            foreach (var b in _beacons)
-            {
-                if (b.flash <= 0f) continue;
-                b.flash = Mathf.Max(0f, b.flash - Time.deltaTime * 0.6f);
-                float t = 1f - b.flash;
-                b.pillar.sharedMaterial.color = Color.Lerp(Color.white, BeaconFound, t);
-                b.ring.gameObject.SetActive(b.flash > 0f);
-                float r = Mathf.Lerp(6f, 90f, t);
-                b.ring.localScale = new Vector3(r, 0.05f, r);
-                if (b.flash <= 0f) RefreshBeacons();
-            }
-
             if (_session.Current != FlightSession.State.Flying || !_session.dragon || !DragonCare.IsLoaded) return;
             var near = NestLogic.FindNear(DragonCare.Nests, _session.dragon.transform.position);
             if (near == null || !DragonCare.DiscoverNest(near.id)) return;
-            foreach (var b in _beacons)
-                if (b.site == near) b.flash = 1f;
+            // 찾은 순간: 둥지 둘레로 금빛 고리가 퍼지고 화로에 불이 붙는다
+            foreach (var lm in _landmarks)
+                if (lm.Site == near) lm.Celebrate();
         }
 
         // ───────── 도우미 ─────────

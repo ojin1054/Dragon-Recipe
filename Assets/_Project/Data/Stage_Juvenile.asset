@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: DragonRecipe.Runtime::DragonRecipe.Flight.DragonStageData
   schema: 2
   stage: 1
+  skinModel: {fileID: 4063760648679849621, guid: 4750dd6d35314713bcd18c89afb3e1a9, type: 3}
   displayName: "\uB4DC\uB808\uC774\uD06C"
   bodyScale: 1.5
   preyAwarenessScale: 0.7

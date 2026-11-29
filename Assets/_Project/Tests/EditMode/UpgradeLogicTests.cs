@@ -111,6 +111,29 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void LifeNest_HealChance_GrowsPerLevel()
+        {
+            var s = NewState();
+            Assert.AreEqual(0f, UpgradeLogic.BonusOf(s, _ts).healChance);
+            for (int lv = 1; lv <= 3; lv++)
+            {
+                s.upgrades.owned.Add("n_heal");
+                Assert.AreEqual(0.3f * lv, UpgradeLogic.BonusOf(s, _ts).healChance, 1e-4f, $"{lv}레벨");
+            }
+        }
+
+        [Test]
+        public void Buy_Free_NeedsNoFood_ButKeepsTheOrder()
+        {
+            var s = NewState();
+            Stock(s, FoodTrait.Fire, 1);
+            Assert.IsFalse(UpgradeLogic.Buy(Node("f_glide"), s, _ts), "값이 모자람");
+            Assert.IsTrue(UpgradeLogic.Buy(Node("f_glide"), s, _ts, free: true), "개발자 치트: 값 없이");
+            Assert.AreEqual(1, s.storage.Count, "창고는 그대로");
+            Assert.IsFalse(UpgradeLogic.Buy(Node("n_combine"), s, _ts, free: true), "선행 업그레이드가 없으면 무료여도 못 배움");
+        }
+
+        [Test]
         public void Buy_TakesCheapCommonFoodFirst_AndFailsWhenShort()
         {
             var s = NewState();
@@ -600,9 +623,9 @@ namespace DragonRecipe.Tests
                 if (n.branch == UpgradeBranch.Tribe) Assert.AreEqual(1, n.maxLevel, n.id);
                 else if (n.maxLevel > 1) Assert.AreEqual(3, n.maxLevel, n.id);
             }
-            foreach (var id in new[] { "f_glide", "f_speed", "s_cooldown", "n_hunger", "h_carry1", "h_claw1" })
+            foreach (var id in new[] { "f_glide", "f_speed", "s_cooldown", "n_hunger", "h_carry1", "h_claw1", "n_heal" })
                 Assert.AreEqual(3, Node(id).maxLevel, id);
-            foreach (var id in new[] { "n_storage1", "n_pen1", "n_combine", "s_charge", "f_rings1", "h_eye1", "n_heal" })
+            foreach (var id in new[] { "n_storage1", "n_pen1", "n_combine", "s_charge", "f_rings1", "h_eye1" })
                 Assert.AreEqual(1, Node(id).maxLevel, id);
         }
 

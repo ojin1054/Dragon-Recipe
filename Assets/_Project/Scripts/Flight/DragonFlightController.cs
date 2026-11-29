@@ -77,6 +77,90 @@ namespace DragonRecipe.Flight
         Rigidbody _rb;
         bool _flapRequested;
         Vector3 _runStart;
+        Vector3 _parkPosition;
+
+        /// <summary>둥지 자리 원판(NestRing)의 윗면 높이와 반지름: 원판은 콜라이더가 없어서 그 위에 설 때 따로 띄운다</summary>
+        public const float NestRingTop = 0.45f, NestRingRadius = 2f;
+        /// <summary>도약 직후 이 시간 동안은 "땅 가까이 있음"만으로 땅에 닿은 것으로 치지 않는다 (발판에서 막 뛰어오른 순간)</summary>
+        const float LaunchGrace = 0.4f;
+
+        static readonly System.Collections.Generic.List<Vector3> _verts = new System.Collections.Generic.List<Vector3>();
+        float _footDrop = -1f; // 모델에서 잰 발끝 깊이 (m). 음수 = 아직 못 잼
+        int _footKey;
+        float _nextFootCheck;
+        float _launchTime = -10f;
+        float _floorY;
+        bool _hasFloor;
+
+        /// <summary>
+        /// 땅에 내려앉을 때 몸 가운데가 땅에서 떠 있는 높이 = 실제 모델의 발끝까지의 깊이.
+        /// 모델을 못 쟀으면 몸 크기(bodyScale)에 맞춘 값. 나무·바위에 부딪히는 판정(collisionRadius)은 그대로다
+        /// </summary>
+        public float GroundClearance => _footDrop > 0f
+            ? Mathf.Max(collisionRadius, _footDrop)
+            : GroundClearanceFor(collisionRadius, transform.localScale.x);
+
+        public static float GroundClearanceFor(float radius, float bodyScale) => radius * Mathf.Max(1f, bodyScale);
+
+        /// <summary>
+        /// 모델(Model 아래의 보이는 메시)에서 가장 낮은 점까지의 깊이를 잰다. 날개와 꼬리는 뺀다 (아래로 늘어져도 발이 아니다).
+        /// Model 기준으로 재므로 몸의 출렁임·웅크림·기울기에 흔들리지 않는다. 모습이 바뀌었을 때만 다시 잰다
+        /// </summary>
+        public void MeasureFeet(bool force = false)
+        {
+            var model = transform.Find("Model");
+            if (!model) return;
+            var renderers = model.GetComponentsInChildren<MeshRenderer>(false);
+            int key = renderers.Length * 31 + Mathf.RoundToInt(transform.localScale.x * 1000f);
+            foreach (var r in renderers)
+                if (r.enabled) key = key * 17 + r.GetInstanceID();
+            if (!force && key == _footKey) return;
+            _footKey = key;
+            var legs = GetComponent<DragonLegs>();
+            if (legs) legs.ToRest(); // 다리를 굽히거나 접은 채로 재지 않게
+
+            float min = float.MaxValue;
+            foreach (var r in renderers)
+            {
+                if (!r.enabled || IsWingOrTail(r.transform, model)) continue;
+                var mf = r.GetComponent<MeshFilter>();
+                if (!mf || !mf.sharedMesh) continue;
+                if (mf.sharedMesh.isReadable)
+                {
+                    _verts.Clear();
+                    mf.sharedMesh.GetVertices(_verts);
+                    var toModel = model.worldToLocalMatrix * r.transform.localToWorldMatrix;
+                    foreach (var v in _verts) min = Mathf.Min(min, toModel.MultiplyPoint3x4(v).y);
+                    continue;
+                }
+                var b = mf.sharedMesh.bounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    var corner = b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                    min = Mathf.Min(min, model.InverseTransformPoint(r.transform.TransformPoint(corner)).y);
+                }
+            }
+            _footDrop = min < float.MaxValue ? Mathf.Max(0f, -min) * transform.lossyScale.y : -1f;
+        }
+
+        static bool IsWingOrTail(Transform t, Transform model)
+        {
+            for (; t && t != model; t = t.parent)
+            {
+                string n = t.name;
+                if (n.StartsWith("Wing", System.StringComparison.OrdinalIgnoreCase) || n.StartsWith("Tail", System.StringComparison.OrdinalIgnoreCase)
+                    || n.StartsWith("CarriedFood", System.StringComparison.Ordinal)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>둥지·도움닫기 길에서 서는 높이: 바닥(또는 둥지 원판 윗면)에 발끝이 닿게</summary>
+        float StandY(float distanceFromNest)
+        {
+            if (!_hasFloor) return _parkPosition.y + (GroundClearance - collisionRadius);
+            float ring = NestRingTop * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(NestRingRadius - 0.6f, NestRingRadius + 0.4f, distanceFromNest)));
+            return _floorY + ring + GroundClearance;
+        }
         float _groundTime;
         float _airTime;
         DragonRecipe.Food.HabitatMap _waterMap;
@@ -113,6 +197,8 @@ namespace DragonRecipe.Flight
             Model = new FlightModel(flightOverride ?? data.FlightWithStats(Stats));
             Model.Reset(transform.position, yaw, 0f); // 대기 중 위치/방향 유지
             transform.localScale = Vector3.one * data.bodyScale;
+            // 둥지에 서 있는 중이면 새 몸 크기에 맞춰 서는 높이를 다시 잡는다 (도움닫기를 시작하기 전에만)
+            if (!IsFlying && RunUp != null && !RunUp.Started) Stand(_parkPosition, yaw);
         }
 
         /// <summary>둥지에 세워 둔다 (비행 안 함)</summary>
@@ -121,9 +207,22 @@ namespace DragonRecipe.Flight
         {
             IsFlying = false;
             IsUnderwater = false;
-            _runStart = position;
             RunUp = new RunUpModel(runUpDistance);
+            Stand(position, yaw);
+        }
+
+        /// <summary>둥지 자리(position)에 몸 크기만큼 띄워 세운다</summary>
+        void Stand(Vector3 position, float yaw)
+        {
+            _parkPosition = position;
+            MeasureFeet();
+            // 발판 바닥을 찾는다 (둥지 자리는 바닥에서 조금 떠 있는 점이다)
+            _hasFloor = Physics.Raycast(position + Vector3.up * 0.5f, Vector3.down, out var floor, 6f, ~0, QueryTriggerInteraction.Ignore);
+            _floorY = floor.point.y;
+            position.y = StandY(0f);
+            _runStart = position;
             Model.Reset(position, yaw, 0f);
+            if (!_rb) _rb = GetComponent<Rigidbody>();
             _rb.position = position;
             _rb.rotation = Quaternion.Euler(0, yaw, 0);
             transform.SetPositionAndRotation(position, _rb.rotation);
@@ -138,6 +237,7 @@ namespace DragonRecipe.Flight
                 : RunUpModel.Evaluate(0f, 0f, 0f, Model.Params);
             Model.Launch(_rb.position, Model.Yaw, plan);
             RunUp = null;
+            _launchTime = Time.time;
             _groundTime = 0f;
             _airTime = ReimpactDelay;
             IsUnderwater = false;
@@ -164,6 +264,14 @@ namespace DragonRecipe.Flight
             if (!IsFlying)
             {
                 _flapRequested = false;
+                // 모습이 바뀌면(성장 단계의 모델이 붙은 뒤) 발끝 높이를 다시 재고, 서 있는 중이면 높이를 맞춘다
+                if (RunUp != null && Time.time >= _nextFootCheck)
+                {
+                    _nextFootCheck = Time.time + 0.25f;
+                    float before = GroundClearance;
+                    MeasureFeet();
+                    if (!RunUp.Started && Mathf.Abs(GroundClearance - before) > 0.005f) Stand(_parkPosition, Model.Yaw);
+                }
                 StepRunUp(Time.fixedDeltaTime);
                 return;
             }
@@ -205,7 +313,7 @@ namespace DragonRecipe.Flight
                 }
 
                 // 지면에 닿음: 지면 위에 올려놓고 미끄러진다 (세게 닿으면 체력이 크게 깎임)
-                to.y = Mathf.Max(to.y, hit.point.y + collisionRadius);
+                to.y = Mathf.Max(to.y, hit.point.y + GroundClearance);
                 Model.Position = to;
                 touching = true;
                 touchPoint = hit.point;
@@ -268,10 +376,19 @@ namespace DragonRecipe.Flight
 
             // 지면에 붙어 있는 동안 유예 시간을 센다. 날갯짓 등으로 충분히 떠오르면 초기화
             // 깊은 물 위에서는 수면 근처를 땅으로 치지 않는다 (그대로 가라앉아 물속으로 들어가게)
-            if (!touching && Altitude <= collisionRadius + GroundSkin && !WaterRules.CanDive(depth))
+            float clearance = GroundClearance;
+            if (!touching && Altitude <= clearance + GroundSkin && !WaterRules.CanDive(depth) && Time.time - _launchTime >= LaunchGrace)
             {
                 touching = true;
                 touchPoint = Model.Position + Vector3.down * Altitude;
+                // 몸이 큰 드래곤: 배와 다리가 땅에 묻히기 전에 발끝 높이에서 멈춘다
+                if (Altitude < clearance)
+                {
+                    to.y += clearance - Altitude;
+                    Model.Position = to;
+                    _rb.MovePosition(to);
+                    Altitude = clearance;
+                }
             }
             if (touching)
             {
@@ -300,7 +417,7 @@ namespace DragonRecipe.Flight
             else
             {
                 _airTime += dt;
-                if (Altitude > collisionRadius + GroundSkin + LiftOffMargin) _groundTime = 0f;
+                if (Altitude > clearance + GroundSkin + LiftOffMargin) _groundTime = 0f;
             }
 
             if (to.y < killY)
@@ -328,6 +445,7 @@ namespace DragonRecipe.Flight
             RunUp.Step(dt, Model.Params);
             Vector3 forward = Quaternion.Euler(0, Model.Yaw, 0) * Vector3.forward;
             Vector3 pos = _runStart + forward * RunUp.Distance;
+            pos.y = StandY(RunUp.Distance); // 둥지 원판에서 내려와 발판 바닥을 딛고 달린다
             Model.Position = pos;
             _rb.MovePosition(pos);
         }

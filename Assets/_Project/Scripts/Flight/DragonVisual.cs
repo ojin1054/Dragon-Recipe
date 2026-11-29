@@ -18,6 +18,8 @@ namespace DragonRecipe.Flight
         public float flapUpAngle = 55f;
         public float flapDownAngle = -40f;
         public float flapDuration = 0.35f;
+        [Tooltip("앉아 있을 때 날개 뿌리 각도 (부드러운 날개가 접혀 등에 붙을 때)")]
+        public float sitWingAngle = 0f;
 
         [Header("헤엄")]
         [Tooltip("물속에서 몸통을 좌우로 굽히는 폭 (deg)")]
@@ -38,11 +40,32 @@ namespace DragonRecipe.Flight
         float _plunge;    // 뛰어든 뒤 남은 시간
         float _kick;      // 물속 날갯짓 = 꼬리를 세게 한 번 차기 (1 → 0)
         float _runPhase;  // 달리며 퍼덕이는 박자
+        DragonSoftBody _soft; // 꼬리·날개가 휘는 뼈 (앉으면 날개를 접는다)
+        float _land = 1f;     // 착지 충격으로 몸이 눌렸다 펴지는 진행 (0 → 1)
+        float _landDepth;
+        float _runPower;
+        bool _running;
+
+        /// <summary>발 애니메이션(DragonLegs)이 쓰는 지금 자세</summary>
+        public float RunPhase => _runPhase * 0.5f; // 들썩임 한 번 = 한 걸음 (대각선 짝 하나가 땅을 딛는다)
+        public float RunPower => _runPower;
+        public bool IsRunning => _running;
+        public float CrouchAmount => _crouch;
+        public float SwimWeight => _swim;
+        public float SwimPhase => _swimPhase;
+        public float Kick => _kick;
+        public float BodyRestY => _bodyBase.y;
 
         void Awake()
         {
             if (!body) body = transform.Find("Model");
             if (body) _bodyBase = body.localPosition;
+            if (body)
+            {
+                _soft = body.GetComponent<DragonSoftBody>();
+                if (!_soft) _soft = body.gameObject.AddComponent<DragonSoftBody>();
+                if (!GetComponent<DragonLegs>()) gameObject.AddComponent<DragonLegs>();
+            }
         }
 
         void OnEnable()
@@ -51,6 +74,7 @@ namespace DragonRecipe.Flight
             controller.Flapped += OnFlapped;
             controller.Launched += OnLaunched;
             controller.Splashed += OnSplashed;
+            controller.TouchedGround += OnTouchedGround;
         }
 
         void OnDisable()
@@ -59,6 +83,14 @@ namespace DragonRecipe.Flight
             controller.Flapped -= OnFlapped;
             controller.Launched -= OnLaunched;
             controller.Splashed -= OnSplashed;
+            controller.TouchedGround -= OnTouchedGround;
+        }
+
+        /// <summary>땅에 닿는 순간 몸이 쿵 눌렸다가 펴진다 (다리는 벌려서 받아 낸다)</summary>
+        void OnTouchedGround(Vector3 at, Vector3 normal, float strength)
+        {
+            _land = 0f;
+            _landDepth = Mathf.Lerp(0.08f, 0.28f, Mathf.Clamp01(strength));
         }
 
         void OnSplashed(Vector3 at, bool entering, float strength)
@@ -116,6 +148,9 @@ namespace DragonRecipe.Flight
             var p = controller ? controller.Model?.Params : null;
             float bob = 0f;
             float crouchTarget = 0f;
+            _running = false;
+            _runPower = 0f;
+            bool sitting = false;
             if (run != null && p != null && run.IsCrouching)
             {
                 // 웅크릴수록 몸을 낮추고 날개를 치켜든다. 끝까지 웅크리면 부르르 떨림
@@ -128,6 +163,8 @@ namespace DragonRecipe.Flight
             {
                 // 달리기: 빠를수록 크게 들썩이고, 날개를 펴서 위아래로 퍼덕인다 (빨라질수록 크고 빠르게)
                 float f = run.PowerFraction(p);
+                _running = true;
+                _runPower = f;
                 _runPhase += Time.deltaTime * Mathf.Lerp(7f, 15f, f);
                 bob = Mathf.Abs(Mathf.Sin(_runPhase * 0.5f)) * 0.18f * f;
                 float s = Mathf.Sin(_runPhase);
@@ -139,7 +176,9 @@ namespace DragonRecipe.Flight
             }
             else if (!flying)
             {
-                target = foldedAngle;
+                // 앉아 있음: 휘는 날개가 있으면 어깨·팔꿈치에서 접어 등에 붙인다
+                sitting = true;
+                target = _soft && _soft.HasWings ? sitWingAngle : foldedAngle;
             }
             else if (_plunge > 0f)
             {
@@ -175,9 +214,11 @@ namespace DragonRecipe.Flight
 
             _current = Mathf.Lerp(_current, target, 12f * Time.deltaTime);
             _crouch = Mathf.Lerp(_crouch, crouchTarget, 15f * Time.deltaTime);
+            _land = Mathf.Min(1f, _land + Time.deltaTime / 0.32f);
+            float landDip = _land < 1f ? Mathf.Sin(_land * Mathf.PI) * _landDepth : 0f;
             if (body && controller)
             {
-                body.localPosition = _bodyBase + Vector3.up * (bob - 0.35f * _crouch);
+                body.localPosition = _bodyBase + Vector3.up * (bob - 0.35f * _crouch - landDip);
                 // 헤엄: 몸을 물결치듯 좌우·위아래로 굽힌다
                 // 물고기처럼: 몸통이 먼저 휘고 꼬리가 뒤따라 휘는 물결 (차고 나갈 때 더 크게)
                 float wag = swimBodyWag * (1f + _kick) * _swim;
@@ -185,6 +226,7 @@ namespace DragonRecipe.Flight
                 body.localRotation = eating ? Quaternion.Euler(12f + Mathf.Sin(_chew) * 10f, 0f, 0f)
                     : Quaternion.Slerp(body.localRotation, swimPose, 10f * Time.deltaTime);
             }
+            if (_soft) _soft.wingFold = sitting ? 1f : 0f;
             if (leftWing) leftWing.localRotation = Quaternion.Euler(0, 0, _current);
             if (rightWing) rightWing.localRotation = Quaternion.Euler(0, 0, -_current);
             if (tail)

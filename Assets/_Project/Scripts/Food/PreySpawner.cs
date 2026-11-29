@@ -112,6 +112,23 @@ namespace DragonRecipe.Food
             return prey;
         }
 
+        /// <summary>
+        /// 둥지 사이 길목의 야생 무리 한 마리를 자리(home) 둘레에 만든다. 야생 먹이 수(count)와 따로 센다.
+        /// 잡히면 잠시 뒤 같은 자리 둘레에 다시 나온다.
+        /// </summary>
+        public Prey SpawnRoaming(FoodData food, Vector3 home, float radius, int herdId)
+        {
+            if (!food) return null;
+            var prey = Create(food);
+            prey.HerdId = herdId;
+            prey.SetRoamHome(home, radius);
+            PlaceRandom(prey);
+            return prey;
+        }
+
+        /// <summary>길목 무리가 도망쳐도 벗어나지 않는 거리 (자리 반지름 배율)</summary>
+        public const float RoamLeash = 3f;
+
         void Start()
         {
             if (foods == null || foods.Length == 0) return;
@@ -227,7 +244,19 @@ namespace DragonRecipe.Food
         }
 
         /// <summary>야생 동물은 야생 구역 안, 가축은 고향 구역 안</summary>
-        public Vector3 ClampFor(Prey prey, Vector3 p) => prey && prey.HasHome ? ClampToArea(p) : ClampWild(p);
+        public Vector3 ClampFor(Prey prey, Vector3 p)
+        {
+            if (!prey || !prey.HasHome) return ClampWild(p);
+            return prey.Roams ? ClampCircle(p, prey.Home, prey.HomeRadius * RoamLeash) : ClampToArea(p);
+        }
+
+        static Vector3 ClampCircle(Vector3 p, Vector3 center, float radius)
+        {
+            var d = new Vector2(p.x - center.x, p.z - center.z);
+            if (d.sqrMagnitude <= radius * radius) return p;
+            d = d.normalized * radius;
+            return new Vector3(center.x + d.x, p.y, center.z + d.y);
+        }
 
         public Vector3 ClampWild(Vector3 p)
         {
@@ -278,11 +307,13 @@ namespace DragonRecipe.Food
             for (int attempt = 0; attempt < 20; attempt++)
             {
                 var off = Random.insideUnitCircle * prey.HomeRadius;
-                var p = ClampToArea(prey.Home + new Vector3(off.x, 0, off.y));
+                var p = prey.Home + new Vector3(off.x, 0, off.y);
+                if (!prey.Roams) p = ClampToArea(p);
                 p.y = 200f;
                 if (!Physics.Raycast(p, Vector3.down, out var hit, 400f, ~0, QueryTriggerInteraction.Ignore)) continue;
                 if (hit.normal.y < 0.95f || hit.point.y > 1f) continue;
-                prey.Place(hit.point);
+                // 길목 무리도 가끔 희귀 개체가 섞인다
+                prey.Place(hit.point, prey.Roams && Random.value < rareChance * rareScale * siteRareScale);
                 return;
             }
             prey.Place(new Vector3(prey.Home.x, 0f, prey.Home.z));

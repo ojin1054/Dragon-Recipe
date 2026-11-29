@@ -48,6 +48,8 @@ namespace DragonRecipe.UI
         RectTransform _hungerGhost, _growthGhost;
         Image _hungerGhostImage;
         Image _hungerImage;
+        // 성장 관문: 성장 게이지 끝의 동그라미. 다음 단계를 여는 둥지 색으로, 그 둥지에서 잡아 온 만큼 둥글게 찬다
+        Image _gateBack, _gateFill;
         Image _tribeDot;
         Image _farmButton;
         bool _farmWasOpen;
@@ -102,15 +104,24 @@ namespace DragonRecipe.UI
             BuildButtons(hud, gaugeButton);
             KeepHudWithFarm(hud);
             BuildDebug(hud);
+            BuildSettings(hud);
             ExitConfirmPopup.AddBackHandler(HandleBack);
         }
 
         void OnDestroy() => ExitConfirmPopup.RemoveBackHandler(HandleBack);
 
+        /// <summary>모바일 뒤로가기 한 번 (테스트용)</summary>
+        public bool PressBack() => HandleBack();
+
         /// <summary>모바일 뒤로가기 한 단계: 열린 우리 · 창을 닫는다. 다 닫혀 있으면 false (→ 종료 팝업)</summary>
         bool HandleBack()
         {
             if (!this) return false;
+            if (_settingsRoot && _settingsRoot.activeSelf)
+            {
+                if (!_settings.HandleBack()) CloseSettings();
+                return true;
+            }
             if (_debugPanel && _debugPanel.activeSelf)
             {
                 _debugPanel.SetActive(false);
@@ -133,6 +144,10 @@ namespace DragonRecipe.UI
         void KeepHudWithFarm(RectTransform hud)
         {
             if (!_farm) return;
+            // 농장 창의 투명 덮개(화면 전체)가 아래 버튼 줄(종족·도감·업그레이드·둥지)을 막지 않게 한다.
+            // 농장 상자는 그대로 눌리고, 버튼을 누르면 농장은 닫히고 그 창이 열린다
+            var dim = _farm.panel ? _farm.panel.GetComponent<Image>() : null;
+            if (dim) dim.raycastTarget = false;
             if (_farm.hideWhileOpen != null)
             {
                 var keep = new List<CanvasGroup>();
@@ -202,8 +217,49 @@ namespace DragonRecipe.UI
             _growthFill = MakeGauge(box, icons ? icons.sprout : null, -80f, Growth, out _);
             _hungerGhost = MakeGhost(_hungerFill, out _hungerGhostImage);
             _growthGhost = MakeGhost(_growthFill, out _);
+            BuildGate(box, -80f);
 
             BuildPotion(hud, icons ? (icons.potion ? icons.potion : icons.bandage) : null);
+        }
+
+        /// <summary>성장 게이지 오른쪽 끝의 관문 동그라미</summary>
+        void BuildGate(RectTransform box, float y)
+        {
+            _gateBack = NewRect("Gate", box).gameObject.AddComponent<Image>();
+            Place(_gateBack.rectTransform, new Vector2(0, 1), new Vector2(400f, y), new Vector2(38f, 38f), new Vector2(0.5f, 0.5f));
+            _gateBack.sprite = _round;
+            _gateBack.raycastTarget = false;
+            _gateFill = NewRect("Fill", _gateBack.rectTransform).gameObject.AddComponent<Image>();
+            var rt = _gateFill.rectTransform;
+            rt.anchorMin = new Vector2(0.14f, 0.14f);
+            rt.anchorMax = new Vector2(0.86f, 0.86f);
+            rt.offsetMin = rt.offsetMax = Vector2.zero;
+            _gateFill.sprite = _round;
+            _gateFill.type = Image.Type.Filled;
+            _gateFill.fillMethod = Image.FillMethod.Radial360;
+            _gateFill.fillOrigin = (int)Image.Origin360.Top;
+            _gateFill.fillClockwise = true;
+            _gateFill.raycastTarget = false;
+            _gateBack.gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// 다음 단계를 여는 둥지에서 아직 덜 잡아 왔으면 그 둥지 색 동그라미가 보인다.
+        /// 경험치가 문턱에서 멈춰 있으면 두근거린다
+        /// </summary>
+        void UpdateGate(DragonState s, CareSettings c)
+        {
+            if (!_gateBack) return;
+            bool gated = CareLogic.IsGrowthGated(s, c, out var gate);
+            _gateBack.gameObject.SetActive(gated);
+            if (!gated) return;
+            var color = NestSitePicker.BiomeColor(gate.biome);
+            _gateBack.color = new Color(color.r * 0.35f, color.g * 0.35f, color.b * 0.35f, 0.95f);
+            _gateFill.color = color;
+            _gateFill.fillAmount = Mathf.Max(0.04f, DragonRecipe.Nests.NestLogic.GateProgress(s.nests, s.stage + 1));
+            bool waiting = s.growthXp >= CareLogic.XpCap(s, c) - 0.01f;
+            float pulse = waiting ? 1f + Mathf.Sin(Time.unscaledTime * 5f) * 0.12f : 1f;
+            _gateBack.rectTransform.localScale = Vector3.one * pulse;
         }
 
         /// <summary>게이지 오른쪽의 물약 칩: 아이콘 + 개수</summary>
@@ -414,6 +470,70 @@ namespace DragonRecipe.UI
             });
         }
 
+        // ───────── 설정 ─────────
+
+        GameObject _settingsRoot;
+        SettingsMenu _settings;
+
+        /// <summary>오른쪽 위 톱니 버튼 → 설정 (조작·그래픽). 비행 중 일시정지 메뉴의 설정과 같은 화면</summary>
+        void BuildSettings(RectTransform hud)
+        {
+            var gear = NewRect("SettingsButton", hud).gameObject.AddComponent<Image>();
+            Place(gear.rectTransform, new Vector2(1, 1), new Vector2(-Margin, -Margin), new Vector2(ButtonSize * 0.85f, ButtonSize * 0.85f), new Vector2(1, 1));
+            gear.sprite = _round;
+            gear.color = Chip;
+            var icon = NewRect("Icon", gear.rectTransform).gameObject.AddComponent<Image>();
+            icon.rectTransform.sizeDelta = Vector2.one * ButtonSize * 0.55f;
+            icon.sprite = SettingsMenu.GearSprite();
+            icon.raycastTarget = false;
+            var open = gear.gameObject.AddComponent<Button>();
+            open.targetGraphic = gear;
+
+            // 화면을 덮는 어두운 판: 그 아래 설정 상자들
+            var dim = NewRect("SettingsPopup", transform).gameObject.AddComponent<Image>();
+            Stretch(dim.rectTransform);
+            dim.color = new Color(0f, 0f, 0f, 0.55f);
+            _settingsRoot = dim.gameObject;
+
+            // 본뜰 상자와 버튼 (감춰 둔 틀)
+            var holder = NewRect("Templates", dim.rectTransform);
+            holder.gameObject.SetActive(false);
+            var box = NewRect("Box", holder).gameObject.AddComponent<Image>();
+            Place(box.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(720f, 760f), new Vector2(0.5f, 0.5f));
+            box.sprite = _round;
+            box.type = Image.Type.Sliced;
+            box.color = new Color(0.08f, 0.1f, 0.14f, 0.97f);
+            var title = MakeLabel(box.rectTransform, "", 52);
+            title.name = "Title";
+            Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -70f), new Vector2(680f, 90f), new Vector2(0.5f, 0.5f));
+            var template = MakeTextButton(holder, "", Vector2.zero, new Vector2(480f, 96f), 36);
+            var timg = (Image)template.targetGraphic;
+            timg.sprite = _round;
+            timg.type = Image.Type.Sliced;
+            // 복제할 때 글자 칸 크기를 버튼에 맞춰 다시 정하므로 가운데 고정으로 둔다
+            Place(template.GetComponentInChildren<Text>(true).rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero,
+                new Vector2(460f, 86f), new Vector2(0.5f, 0.5f));
+
+            _settings = SettingsMenu.Build(dim.rectTransform, template, box.rectTransform);
+            _settings.Closed += CloseSettings;
+            open.onClick.AddListener(OpenSettings);
+            _settingsRoot.SetActive(false);
+        }
+
+        void OpenSettings()
+        {
+            CloseAll();
+            _settingsRoot.transform.SetAsLastSibling();
+            _settingsRoot.SetActive(true);
+            _settings.Open();
+        }
+
+        void CloseSettings()
+        {
+            _settings.Close();
+            _settingsRoot.SetActive(false);
+        }
+
         // ───────── 갱신 ─────────
 
         void Update()
@@ -434,6 +554,7 @@ namespace DragonRecipe.UI
                 _hungerImage.color = CareLogic.IsStarving(s) ? HungerEmpty : CareLogic.IsHungry(s, c) ? HungerLow : HungerOk;
             }
             if (_growthFill) _growthFill.anchorMax = new Vector2(Mathf.Clamp01(CareLogic.StageProgress(s, c)), 1f);
+            UpdateGate(s, c);
             UpdatePreview(s, c);
             UpdatePotion(s);
 
@@ -457,7 +578,7 @@ namespace DragonRecipe.UI
             float xp = CareLogic.IsStarving(s) ? Mathf.Max(0f, absorbed - c.starvationRecovery) : absorbed;
             _hungerGhost.anchorMax = new Vector2(absorbed > 0f ? Mathf.Clamp01((s.hunger + absorbed) / max) : 0f, 1f);
             _hungerGhostImage.color = satiety > room + 0.5f ? Waste : Ghost;
-            _growthGhost.anchorMax = new Vector2(xp > 0f ? FarmPanel.ProgressAt(s.growthXp + xp, s.stage, c) : 0f, 1f);
+            _growthGhost.anchorMax = new Vector2(xp > 0f ? FarmPanel.ProgressAt(Mathf.Min(s.growthXp + xp, CareLogic.XpCap(s, c)), s.stage, c) : 0f, 1f);
         }
 
         void Toggle(Popup p)

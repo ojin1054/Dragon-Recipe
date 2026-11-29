@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 810f27c7012e413892350d4ff581d974, type: 3}
+  m_Name: WingFoldPose
+  m_EditorClassIdentifier: 
+  upperArm:
+    direction: {x: -0.35, y: -0.25, z: -0.9}
+    down: {x: 0.3, y: -1, z: 0}
+  forearm:
+    direction: {x: -0.1, y: 0.05, z: 1}
+    down: {x: 0, y: -1, z: 0}
+  primary:
+    direction: {x: 0.08, y: 0.02, z: -1}
+    down: {x: 0, y: -1, z: 0}
+  primaryTip:
+    direction: {x: 0.16, y: 0.04, z: -1}
+    down: {x: 0, y: -1, z: 0}
+  outerSpar:
+    direction: {x: 0.06, y: -0.08, z: -1}
+    down: {x: 0, y: -1, z: 0}
+  outerSparTip:
+    direction: {x: 0.1, y: -0.05, z: -1}
+    down: {x: 0, y: -1, z: 0}
+  innerSpar:
+    direction: {x: 0.04, y: -0.15, z: -1}
+    down: {x: 0, y: -1, z: 0}
+  innerSparTip:
+    direction: {x: 0.06, y: -0.1, z: -1}
+    down: {x: 0, y: -1, z: 0}
+  elbowSpar:
+    direction: {x: 0.02, y: -0.2, z: -1}
+    down: {x: 0, y: -1, z: 0}
+  elbowSparTip:
+    direction: {x: 0.04, y: -0.12, z: -1}
+    down: {x: 0, y: -1, z: 0}
+  preview: 0
+  previewFold: 1

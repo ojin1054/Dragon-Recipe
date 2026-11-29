@@ -87,6 +87,13 @@ namespace DragonRecipe.UI
         IconFlow _info;
         Button _feedButton;
         Button _moveButton;
+        Button _releaseButton;
+        /// <summary>방출 버튼을 한 번 눌러 둔 대상 (다시 누르면 놓아준다). 고른 것이 바뀌거나 시간이 지나면 풀린다</summary>
+        string _releaseArmed;
+        float _releaseArmedUntil;
+        const float ReleaseArmTime = 3f;
+        static readonly Color ReleaseColor = new Color(0.85f, 0.85f, 0.85f, 0.75f);
+        static readonly Color ReleaseArmedColor = new Color(1f, 0.35f, 0.3f, 0.95f);
         Image _moveIcon;
         Text _storageCount;
         RectTransform _storage;
@@ -279,7 +286,7 @@ namespace DragonRecipe.UI
             foreach (var a in f.animals) k += a.uid[0];
             foreach (var b in f.buffs) k += $"{b.sourceId}{b.flightsLeft}";
             foreach (var x in s.storage) k += x.id[0];
-            foreach (var p in _carePick) k += $"|c{p.uid}{p.foodId}{p.rare}";
+            foreach (var p in _carePick) k += $"|c{p.uid}{p.foodId}{p.rare}{ReleaseArmedFor(p)}";
             foreach (var p in _slots) k += $"|s{p.uid}{p.foodId}{p.rare}";
             k += $"|j{f.jobs.IndexOf(_boostJob)}";
             foreach (var p in _boostPick) k += $"|b{p.uid}{p.foodId}{p.rare}";
@@ -364,6 +371,8 @@ namespace DragonRecipe.UI
             _feedButton = ActionButton("Feed", _careRoot, new Vector2(840, -444), new Vector2(130, 100), icons.meat, OnFeed);
             _moveButton = ActionButton("ToPen", _careRoot, new Vector2(980, -444), new Vector2(130, 100), icons.fence ? icons.fence : icons.arrowRight, OnMove);
             _moveIcon = _moveButton.transform.Find("Icon").GetComponent<Image>();
+            // 방출: 한 번 누르면 붉게 바뀌고, 다시 눌러야 놓아준다 (잘못 눌러 잃지 않게)
+            _releaseButton = ActionButton("Release", _careRoot, new Vector2(1120, -444), new Vector2(130, 100), icons.trash ? icons.trash : icons.no, OnRelease);
 
             // 바구니: 잡아 온 먹이. 골라서 바로 먹이거나 우리로 옮긴다
             var basket = Rect("StorageIcon", _careRoot, new Vector2(40, -575), new Vector2(110, 110));
@@ -583,7 +592,7 @@ namespace DragonRecipe.UI
             bool fromPen = one && !_carePick[0].Basket;
             _moveIcon.sprite = fromPen ? icons.basket : icons.fence ? icons.fence : icons.arrowRight;
             _moveButton.interactable = one && (fromPen
-                ? s.storage.Count < DragonCare.Care.storageCapacity
+                ? DragonCare.StorageHasRoom
                 : FarmLogic.HasPenRoom(f, settings));
             if (one)
             {
@@ -594,6 +603,12 @@ namespace DragonRecipe.UI
             }
             SetIconAlpha(_feedButton, _feedButton.interactable);
             SetIconAlpha(_moveButton, _moveButton.interactable);
+            _releaseButton.interactable = one;
+            SetIconAlpha(_releaseButton, one);
+            bool armed = one && ReleaseArmedFor(_carePick[0]);
+            if (!armed) _releaseArmed = null;
+            _releaseButton.targetGraphic.color = armed ? ReleaseArmedColor : ReleaseColor;
+            _releaseButton.transform.localScale = Vector3.one * (armed ? 1.08f : 1f);
         }
 
         /// <summary>동물 하나의 정보: 이름 · 포만 · 우리에 둘 때 버프 · 먹였을 때 버프</summary>
@@ -1183,6 +1198,32 @@ namespace DragonRecipe.UI
                 return;
             }
             if (DragonCare.FeedFarmAnimal(_carePick[0].uid)) _carePick.Clear();
+        }
+
+        static string ReleaseKey(Pick p) => p.Basket ? $"b:{p.foodId}:{p.rare}" : $"p:{p.uid}";
+
+        bool ReleaseArmedFor(Pick p) => _releaseArmed != null && _releaseArmed == ReleaseKey(p) && Time.unscaledTime < _releaseArmedUntil;
+
+        /// <summary>방출: 첫 번째 누름은 준비(붉게), 시간 안에 한 번 더 누르면 고른 동물·식물을 놓아준다</summary>
+        void OnRelease()
+        {
+            if (_carePick.Count != 1) return;
+            var p = _carePick[0];
+            if (!ReleaseArmedFor(p))
+            {
+                _releaseArmed = ReleaseKey(p);
+                _releaseArmedUntil = Time.unscaledTime + ReleaseArmTime;
+                _key = null;
+                return;
+            }
+            _releaseArmed = null;
+            if (p.Basket)
+            {
+                int index = StorageIndexOf(_carePick, 0);
+                if (index >= 0) DragonCare.ReleaseFromStorage(index);
+            }
+            else if (DragonCare.ReleaseFarmAnimal(p.uid)) _carePick.Clear();
+            _key = null; // 같은 먹이가 바구니에 더 있으면 계속 골라 둔다 (다시 두 번 눌러야 한다)
         }
 
         void OnMove()

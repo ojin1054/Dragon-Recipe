@@ -191,7 +191,8 @@ namespace DragonRecipe.Core
                 satiety = prey.Data.satiety * (rare ? hunt.rareSatietyMultiplier : 1f)
                           * (prey.IsCooked ? Prey.CookedSatietyMultiplier : 1f), // 불 스킬로 익힌 먹이
                 rare = rare,
-                combo = CurrentCombo
+                combo = CurrentCombo,
+                nestId = DragonRecipe.Nests.NestLogic.SiteAt(prey.transform.position)?.id
             });
             spawner.OnCaught(prey);
             UpdatePayload();

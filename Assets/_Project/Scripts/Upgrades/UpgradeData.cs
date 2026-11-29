@@ -47,7 +47,7 @@ namespace DragonRecipe.Upgrades
         HungerDecay,
         /// <summary>드래곤의 인기척: 동물이 드래곤을 알아채는 거리 배율</summary>
         PreyAwareness,
-        /// <summary>추락해도 둥지에 돌아오면 낫는다</summary>
+        /// <summary>다쳐도 둥지에 돌아오면 value 확률로 낫는다 (레벨마다 더함)</summary>
         HealOnReturn,
         /// <summary>그 종족이 value 시간마다 제물을 하나 바친다 (노드의 tribe)</summary>
         TimedOffering,
@@ -71,8 +71,10 @@ namespace DragonRecipe.Upgrades
         GardenRare,
         /// <summary>조합에 걸리는 시간 배율</summary>
         CombineTime,
-        /// <summary>발톱 크기 배율: 낚아채는 범위가 넓어지고, 드래곤의 발톱도 실제로 커진다</summary>
-        ClawSize,
+        /// <summary>날개 돌풍: 낚아챌 때 이만큼(m) 더 먼 동물까지 발 아래로 끌어온다 (여러 개면 더한다)</summary>
+        SnatchGust,
+        /// <summary>그림자 덮치기: 드래곤 그림자가 덮은 동물이 얼어붙을 확률 + value</summary>
+        ShadowFreeze,
         /// <summary>비행 맵에 나오는 야생 동물 수 배율</summary>
         PreyCount,
         /// <summary>야생 동물이 희귀로 나올 확률 배율</summary>
@@ -304,8 +306,8 @@ namespace DragonRecipe.Upgrades
                 .Levels(3).Cost(Earth, 2).Cost(Water, 2).Fx(UpgradeEffectKind.HungerDecay, 0.93f),
             N("n_pen3", "끝없는 목장", "우리가 한 단계 넓어진다", UpgradeBranch.Nest, "fence", 140, 3, "n_pen2")
                 .Cost(Earth, 4).Cost(Wind, 3).Fx(UpgradeEffectKind.PenLevel, 1f),
-            N("n_heal", "생명의 둥지", "추락해도 둥지에 돌아오면 낫는다", UpgradeBranch.Nest, "leaf", 400, 3, "n_hunger")
-                .Cost(Wind, 4).Rare(1).Fx(UpgradeEffectKind.HealOnReturn, 1f),
+            N("n_heal", "생명의 둥지", "다쳐도 둥지에 돌아오면 30% 확률로 낫는다", UpgradeBranch.Nest, "leaf", 400, 3, "n_hunger")
+                .Levels(3).Cost(Wind, 4).Rare(1).Fx(UpgradeEffectKind.HealOnReturn, 0.3f),
             N("n_garden1", "비밀 텃밭", "텃밭이 한 칸 늘어난다", UpgradeBranch.Nest, "sprout", 540, 1, "n_storage1")
                 .Cost(Earth, 2).Cost(Water, 1).Fx(UpgradeEffectKind.GardenPlots, 1f),
             N("n_garden2", "잿빛 거름", "텃밭 식물이 11% 빨리 자란다", UpgradeBranch.Nest, "leaf", 540, 2, "n_garden1")
@@ -326,11 +328,12 @@ namespace DragonRecipe.Upgrades
                 .Levels(3).Cost(Wind, 3).Cost(Water, 1).Fx(UpgradeEffectKind.PreyAwareness, 0.96f),
             N("h_lift", "천둥 날갯짓", "날갯짓 상승력 +4%", UpgradeBranch.Hunt, "wing", 0, 0, "h_carry2")
                 .Levels(3).Cost(Earth, 3).Cost(Fire, 1).Stat(BuffStat.FlapLift, 1.04f),
-            // 큰 발톱: 낚아채는 범위가 넓어지고 발톱이 눈에 띄게 커진다
-            N("h_claw1", "갈고리 발톱", "발톱이 커져 낚아채는 범위 +7%", UpgradeBranch.Hunt, "claw", 0, 0, "h_carry1")
-                .Levels(3).Cost(Earth, 2).Cost(Fire, 1).Fx(UpgradeEffectKind.ClawSize, 1.07f),
-            N("h_claw2", "거대한 갈퀴", "발톱이 더 커져 낚아채는 범위 +7%", UpgradeBranch.Hunt, "claw", 0, 0, "h_claw1")
-                .Levels(3).Cost(Earth, 3).Cost(Fire, 2).Rare(1).Fx(UpgradeEffectKind.ClawSize, 1.07f),
+            // 날개 돌풍: 살짝 비켜 간 동물도 돌풍으로 발 아래까지 끌어와 낚아챈다 (몸은 그대로, 흙먼지가 빨려 드는 연출)
+            N("h_claw1", "날개 돌풍", "낚아챌 때 돌풍이 1.2 m 더 먼 동물까지 끌어온다", UpgradeBranch.Hunt, "wind", 0, 0, "h_carry1")
+                .Levels(3).Cost(Earth, 2).Cost(Fire, 1).Fx(UpgradeEffectKind.SnatchGust, 1.2f),
+            // 그림자 덮치기: 그림자가 덮는 순간 확률로 얼어붙는다
+            N("h_claw2", "그림자 덮치기", "드래곤 그림자에 덮인 동물이 15% 확률로 얼어붙는다", UpgradeBranch.Hunt, "target", 0, 0, "h_claw1")
+                .Levels(3).Cost(Earth, 3).Cost(Fire, 2).Rare(1).Fx(UpgradeEffectKind.ShadowFreeze, 0.15f),
             N("h_carry3", "거인의 악력", "드는 힘 +5%", UpgradeBranch.Hunt, "claw", 0, 0, "h_carry2")
                 .Levels(3).Cost(Earth, 4).Rare(1).Stat(BuffStat.CarryStrength, 1.05f),
             // 드래곤 피어: 동물과 유닛(주민·병사·사냥꾼·그리핀)이 겁에 질려 느려진다

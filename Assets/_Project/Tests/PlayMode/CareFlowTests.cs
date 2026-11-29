@@ -35,6 +35,64 @@ namespace DragonRecipe.Tests
         }
 
         [UnityTest]
+        public IEnumerator JuvenileSkin_FollowsStageInNestAndFlight()
+        {
+            yield return SceneManager.LoadSceneAsync("Nest");
+            yield return null;
+            var state = DragonCare.State;
+            var look = UnityEngine.Object.FindFirstObjectByType<DragonLook>();
+            var original = look.model.Find("Body/Body_skin").GetComponent<MeshRenderer>();
+            var stage = DragonCare.Config.StageData(GrowthStage.Juvenile);
+            Assert.IsNotNull(stage.skinModel);
+            var skin = stage.skinModel.transform.Find("Body/Body_skin").GetComponent<MeshFilter>().sharedMesh;
+            Assert.IsTrue(original.enabled);
+
+            state.stage = GrowthStage.Juvenile;
+            yield return new WaitForSecondsRealtime(look.refreshInterval + 0.1f);
+            Assert.IsFalse(original.enabled);
+            Assert.AreEqual(1, VisibleMeshes(look, skin));
+            Assert.IsNotNull(look.model.Find("HeadPivot/Head"));
+            state.stage = GrowthStage.Adult;
+            yield return new WaitForSecondsRealtime(look.refreshInterval + 0.1f);
+            Assert.IsTrue(original.enabled);
+            Assert.AreEqual(0, VisibleMeshes(look, skin));
+
+            state.stage = GrowthStage.Juvenile;
+            yield return SceneManager.LoadSceneAsync("FlightPrototype");
+            yield return null;
+            look = UnityEngine.Object.FindFirstObjectByType<DragonLook>();
+            yield return new WaitForSecondsRealtime(look.refreshInterval + 0.1f);
+            Assert.AreEqual(1, VisibleMeshes(look, skin));
+            var flight = look.GetComponent<DragonVisual>();
+            var wing = stage.skinModel.transform.Find("WingL/Membrane/WingL_Membrane_wing");
+            Assert.AreEqual(1, VisibleMeshes(flight.leftWing, wing.GetComponent<MeshFilter>().sharedMesh));
+            var colors = new System.Collections.Generic.HashSet<Color>();
+            var block = new MaterialPropertyBlock();
+            var drakeBody = System.Array.Find(look.model.GetComponentsInChildren<MeshFilter>(),
+                f => f.sharedMesh == skin).GetComponent<Renderer>();
+            foreach (var element in FoodElements.Display)
+            {
+                state.traits.Clear();
+                state.AddTrait(element, 100);
+                look.Refresh(state, DragonCare.Config.care);
+                drakeBody.GetPropertyBlock(block);
+                Assert.IsTrue(colors.Add(block.GetColor("_BaseColor")), element.ToString());
+            }
+            state.stage = GrowthStage.Hatchling;
+            yield return new WaitForSecondsRealtime(look.refreshInterval + 0.1f);
+            Assert.AreEqual(0, VisibleMeshes(look, skin));
+            Assert.IsTrue(look.model.Find("Body/Body_skin").GetComponent<MeshRenderer>().enabled);
+        }
+
+        static int VisibleMeshes(Component root, Mesh mesh)
+        {
+            int count = 0;
+            foreach (var filter in root.GetComponentsInChildren<MeshFilter>())
+                if (filter.sharedMesh == mesh && filter.GetComponent<MeshRenderer>().enabled) count++;
+            return count;
+        }
+
+        [UnityTest]
         public IEnumerator NestScene_LoadsState_AndShowsUI()
         {
             yield return SceneManager.LoadSceneAsync("Nest");
@@ -90,7 +148,7 @@ namespace DragonRecipe.Tests
             yield return null;
             yield return null;
             Assert.IsTrue(wounds.IsShown, "다쳤는데 상처가 안 보임");
-            Assert.Greater(wounds.PartCount, 20, "상처가 너무 적음");
+            Assert.Greater(wounds.PartCount, 0, "부상 표시가 생성되지 않음");
             // 다치면 말풍선에 물약 아이콘도 붙는다 (먹이 다음)
             var both = bubble.Flow.GetComponentsInChildren<UnityEngine.UI.Image>();
             Assert.AreEqual(2, both.Length, "배고프고 다치면 아이콘 두 개");
@@ -118,6 +176,42 @@ namespace DragonRecipe.Tests
             DragonCare.State.injured = false;
             yield return null;
             Assert.IsFalse(wounds.IsShown, "나았는데 상처가 남아 있음");
+        }
+
+        [UnityTest]
+        public IEnumerator ApricotDressings_FollowInjuryAndRecovery_InBothScenes()
+        {
+            foreach (var scene in new[] { "Nest", "FlightPrototype" })
+            {
+                yield return SceneManager.LoadSceneAsync(scene);
+                yield return null;
+                var wounds = UnityEngine.Object.FindFirstObjectByType<DragonWounds>();
+                var model = wounds.model;
+                var face = model.Find("HeadPivot") ?? model;
+                var eye = face.Find("EyeR");
+                var otherEye = face.Find("EyeL");
+                for (int i = 0; i < 2; i++)
+                {
+                    DragonCare.State.injured = true;
+                    yield return null;
+                    yield return null;
+                    var patch = face.Find("Head/Wound_Dressing/Head_cloth");
+                    var tail = model.Find("TailPivot/Tail/Wound_Dressing/Tail_cloth");
+                    Assert.IsTrue(patch.gameObject.activeInHierarchy);
+                    Assert.IsTrue(tail.gameObject.activeInHierarchy);
+                    Assert.AreSame(tail.GetComponent<Renderer>().sharedMaterial, patch.GetComponent<Renderer>().sharedMaterial);
+                    Assert.IsFalse(eye.gameObject.activeSelf);
+                    Assert.IsTrue(otherEye.gameObject.activeSelf);
+                    Assert.AreEqual(4, wounds.PartCount);
+
+                    DragonCare.State.injured = false;
+                    yield return null;
+                    yield return null;
+                    Assert.IsTrue(eye.gameObject.activeSelf);
+                    Assert.IsFalse(patch.gameObject.activeInHierarchy);
+                    Assert.IsFalse(tail.gameObject.activeInHierarchy);
+                }
+            }
         }
 
         [UnityTest]
@@ -213,6 +307,24 @@ namespace DragonRecipe.Tests
             yield return null;
             yield return null;
 
+            // 방출: 아무것도 안 고르면 꺼져 있고, 한 번 눌러서는 놓아주지 않는다 (두 번 눌러야)
+            var release = farm.box.Find("CareTab/Release").GetComponent<UnityEngine.UI.Button>();
+            Assert.IsFalse(release.interactable, "고른 것이 없는데 방출 버튼이 켜져 있음");
+            farm.box.Find("CareTab/Storage").GetComponentsInChildren<UnityEngine.UI.Button>()[0].onClick.Invoke();
+            yield return null;
+            Assert.IsTrue(release.interactable);
+            var idle = release.targetGraphic.color;
+            release.onClick.Invoke();
+            yield return null;
+            Assert.AreEqual(1, DragonCare.State.storage.Count, "한 번 눌렀는데 놓아줌");
+            Assert.AreNotEqual(idle, release.targetGraphic.color, "방출 준비 표시(붉은 버튼)가 없음");
+            // 다른 것을 고르면 준비가 풀린다
+            farm.box.Find("CareTab/Pen").GetComponentsInChildren<UnityEngine.UI.Button>()[0].onClick.Invoke();
+            yield return null;
+            Assert.AreEqual(idle, release.targetGraphic.color, "고른 것을 바꿨는데 방출 준비가 남아 있음");
+            farm.box.Find("CareTab/Pen").GetComponentsInChildren<UnityEngine.UI.Button>()[0].onClick.Invoke(); // 고르기 취소
+            yield return null;
+
             // 우리 동물을 고르면 옮기기 버튼이 바구니로 보낸다
             farm.box.Find("CareTab/Pen").GetComponentsInChildren<UnityEngine.UI.Button>()[0].onClick.Invoke();
             yield return null;
@@ -222,6 +334,27 @@ namespace DragonRecipe.Tests
             yield return null;
             Assert.AreEqual(0, DragonCare.Farm.animals.Count);
             Assert.AreEqual(2, DragonCare.State.storage.Count);
+
+            // 바구니의 멧돼지를 두 번 눌러 놓아준다
+            var basketCells = farm.box.Find("CareTab/Storage").GetComponentsInChildren<UnityEngine.UI.Button>();
+            basketCells[basketCells.Length - 1].onClick.Invoke();
+            yield return null;
+            release.onClick.Invoke();
+            yield return null;
+            release.onClick.Invoke();
+            yield return null;
+            Assert.AreEqual(1, DragonCare.State.storage.Count, "두 번 눌렀는데 놓아주지 않음");
+            Assert.AreEqual("sheep", DragonCare.State.storage[0].id, "고르지 않은 것을 놓아줌");
+
+            // 우리 동물도 놓아줄 수 있다
+            DragonCare.MoveStorageToFarm(0);
+            yield return null;
+            DragonCare.State.storage.Add(new StoredFood { id = "sheep", satiety = 12f, trait = FoodTrait.Earth });
+            Assert.IsTrue(DragonCare.ReleaseFarmAnimal(DragonCare.Farm.animals[0].uid));
+            Assert.AreEqual(0, DragonCare.Farm.animals.Count);
+            Assert.IsFalse(DragonCare.ReleaseFarmAnimal("none"));
+            Assert.IsFalse(DragonCare.ReleaseFromStorage(5));
+            DragonCare.State.storage.Add(new StoredFood { id = "boar", satiety = 10f, trait = FoodTrait.Earth });
 
             // 조합 탭: 진행 중인 조합을 고르고 바구니 양을 넣으면 일반 동물만큼 줄어든다
             farm.box.Find("TabCombine").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();

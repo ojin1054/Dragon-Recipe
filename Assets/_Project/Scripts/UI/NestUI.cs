@@ -147,6 +147,7 @@ namespace DragonRecipe.UI
 
         void Update()
         {
+            if (!DragonCare.IsLoaded) DragonCare.EnsureLoaded(config); // 다른 곳에서 상태를 비웠으면 다시 읽는다
             if (!DragonCare.IsLoaded) return;
             DragonCare.Tick();
             var s = DragonCare.State;

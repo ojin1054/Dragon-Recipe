@@ -57,26 +57,67 @@ namespace DragonRecipe.Care
             // 굶주린 상태였다면 처음 일부는 회복에만 쓰임
             float xp = o.absorbed;
             if (wasStarving) xp = Mathf.Max(0f, xp - c.starvationRecovery);
+            // 성장 관문: 관문 둥지에서 사냥해 오기 전에는 그 단계 문턱에서 경험치가 멈춘다
+            xp = Mathf.Min(xp, Mathf.Max(0f, XpCap(s, c) - s.growthXp));
             o.xpGained = xp;
             s.growthXp += xp;
             if (FoodElements.IsElement(trait)) s.AddTrait(trait, o.absorbed); // 식물은 원소가 없다
 
-            var stage = StageForXp(s.growthXp, c);
-            if (stage > s.stage)
-            {
-                s.stage = stage;
-                o.stageChanged = true;
-                o.newStage = stage;
-                s.injured = false; // 자라면서 다친 곳도 낫는다
-                if (stage == GrowthStage.Adult)
-                {
-                    // 성체가 되는 순간, 지금까지 먹은 먹이로 모습이 정해진다
-                    s.form = FormFor(s, c);
-                    if (!s.codexForms.Contains(s.form)) s.codexForms.Add(s.form);
-                    o.newForm = s.form;
-                }
-            }
+            TryGrow(s, c, ref o);
             return o;
+        }
+
+        static float ThresholdOf(GrowthStage stage, CareSettings c) => stage switch
+        {
+            GrowthStage.Juvenile => c.xpToJuvenile,
+            GrowthStage.Adult => c.xpToAdult,
+            _ => 0f
+        };
+
+        /// <summary>
+        /// 경험치 상한: 아직 관문 사냥을 못 채운 첫 단계의 문턱 (없으면 끝없음).
+        /// 고향에서만 배불리 먹여 단계를 건너뛰지 못하게 한다
+        /// </summary>
+        public static float XpCap(DragonState s, CareSettings c)
+        {
+            for (var st = s.stage + 1; st <= GrowthStage.Adult; st++)
+                if (!DragonRecipe.Nests.NestLogic.CanGrowTo(s.nests, st)) return Mathf.Max(s.growthXp, ThresholdOf(st, c));
+            return float.PositiveInfinity;
+        }
+
+        /// <summary>경험치는 찼지만 관문 둥지 사냥이 모자라 다음 단계로 못 자라는 중</summary>
+        public static bool IsGrowthGated(DragonState s, CareSettings c, out DragonRecipe.Nests.NestSite gate)
+        {
+            gate = null;
+            if (s.stage >= GrowthStage.Adult) return false;
+            var next = s.stage + 1;
+            if (DragonRecipe.Nests.NestLogic.CanGrowTo(s.nests, next)) return false;
+            gate = DragonRecipe.Nests.NestLogic.GateFor(next);
+            return gate != null;
+        }
+
+        /// <summary>
+        /// 경험치와 관문 사냥이 둘 다 찼으면 자란다. 먹이지 않아도(관문 둥지에서 돌아온 순간) 부른다
+        /// </summary>
+        public static bool TryGrow(DragonState s, CareSettings c, ref FeedOutcome o)
+        {
+            var target = StageForXp(s.growthXp, c);
+            var next = s.stage;
+            while (next < target && DragonRecipe.Nests.NestLogic.CanGrowTo(s.nests, next + 1)) next++;
+            if (next <= s.stage) return false;
+
+            s.stage = next;
+            o.stageChanged = true;
+            o.newStage = next;
+            s.injured = false; // 자라면서 다친 곳도 낫는다
+            if (next == GrowthStage.Adult)
+            {
+                // 성체가 되는 순간, 지금까지 먹은 먹이로 모습이 정해진다
+                s.form = FormFor(s, c);
+                if (!s.codexForms.Contains(s.form)) s.codexForms.Add(s.form);
+                o.newForm = s.form;
+            }
+            return true;
         }
 
         public static bool HasRoom(DragonState s, CareSettings c) => s.hunger < c.maxHunger - 0.5f;
@@ -208,6 +249,7 @@ namespace DragonRecipe.Care
             s.tribes = old.tribes ?? new DragonRecipe.Tribes.TribeState(); // 세상은 드래곤을 기억한다
             s.upgrades = old.upgrades ?? new DragonRecipe.Upgrades.UpgradeState(); // 이전 드래곤이 이어 자란다
             s.nests = old.nests ?? new DragonRecipe.Nests.NestState(); // 찾은 둥지도 이어진다
+            s.nests.hunts?.Clear(); // 성장 관문 사냥은 새 드래곤이 다시 한다
             return s;
         }
 

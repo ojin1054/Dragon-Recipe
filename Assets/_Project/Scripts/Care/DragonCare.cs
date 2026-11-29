@@ -95,6 +95,7 @@ namespace DragonRecipe.Care
             UpgradeLogic.MigrateLevels(s.upgrades); // 예전에 한 번 배운 것 = 끝 레벨
             s.nests ??= new DragonRecipe.Nests.NestState();
             s.nests.discovered ??= new List<string>();
+            s.nests.hunts ??= new List<DragonRecipe.Nests.NestHunt>();
             if (string.IsNullOrEmpty(s.nests.current)) s.nests.current = DragonRecipe.Nests.NestCatalog.HomeId;
             s.tribes ??= TribeLogic.CreateNew(Config.tribes ?? new TribeSettings());
             TribeLogic.Ensure(s.tribes, Config.tribes ?? new TribeSettings());
@@ -163,6 +164,12 @@ namespace DragonRecipe.Care
             Tick();
 
             var report = new FlightCareReport { foodCount = result.caught.Count, injured = result.Injured };
+
+            // 성장 관문: 둥지 둘레에서 잡아 온 것을 먼저 센다 (떨어뜨린 것은 빼고)
+            foreach (var c in result.caught)
+                if (c.food != null && !c.dropped && !string.IsNullOrEmpty(c.nestId))
+                    DragonRecipe.Nests.NestLogic.RecordHunt(State.nests, c.nestId);
+
             foreach (var c in result.caught)
             {
                 if (c.food == null) continue;
@@ -189,7 +196,7 @@ namespace DragonRecipe.Care
                 {
                     report.dropped.Add(c.food);
                 }
-                else if (CareLogic.Store(State, Care, c.food.id, c.satiety, c.food.trait, c.rare))
+                else if (CareLogic.Store(State, StoreCare, c.food.id, c.satiety, c.food.trait, c.rare))
                 {
                     report.stored.Add(c.food);
                 }
@@ -199,8 +206,17 @@ namespace DragonRecipe.Care
                 }
             }
 
-            // 약초 둥지: 돌아오면 낫는다. 이번 비행에서 먹고 자랐어도 낫는다
-            if (result.Injured) State.injured = !Upgrades.healOnReturn && !report.grew;
+            // 경험치가 문턱에서 기다리고 있었다면, 관문 둥지에서 잡아 온 것만으로 자란다
+            var grow = new FeedOutcome { newStage = State.stage };
+            if (CareLogic.TryGrow(State, Config.care, ref grow))
+            {
+                report.grew = true;
+                report.newStage = grow.newStage;
+                if (grow.newForm != DragonForm.None) report.newForm = grow.newForm;
+            }
+
+            // 생명의 둥지: 돌아오면 확률로 낫는다. 이번 비행에서 먹고 자랐으면 꼭 낫는다
+            if (result.Injured) State.injured = !report.grew && UnityEngine.Random.value >= Upgrades.healChance;
             State.totalFlights++;
             // 버프는 비행 횟수로 유지된다: 한 번 날고 오면 1씩 줄어든다
             if (State.farm.buffs.Count > 0)
@@ -278,8 +294,27 @@ namespace DragonRecipe.Care
         {
             if (!FarmReady) return false;
             var a = FarmLogic.Find(State.farm, uid);
-            if (a == null || !CareLogic.Store(State, Care, a.id, a.satiety, a.trait, a.rare, a.hybrid)) return false;
+            if (a == null || !CareLogic.Store(State, StoreCare, a.id, a.satiety, a.trait, a.rare, a.hybrid)) return false;
             FarmLogic.RemoveAnimal(State.farm, uid);
+            Save();
+            FarmChanged?.Invoke();
+            return true;
+        }
+
+        /// <summary>우리의 동물을 놓아준다 (되돌릴 수 없다)</summary>
+        public static bool ReleaseFarmAnimal(string uid)
+        {
+            if (!FarmReady || FarmLogic.RemoveAnimal(State.farm, uid) == null) return false;
+            Save();
+            FarmChanged?.Invoke();
+            return true;
+        }
+
+        /// <summary>바구니의 동물·식물 하나를 놓아준다 (되돌릴 수 없다)</summary>
+        public static bool ReleaseFromStorage(int index)
+        {
+            if (!FarmReady || index < 0 || index >= State.storage.Count) return false;
+            State.storage.RemoveAt(index);
             Save();
             FarmChanged?.Invoke();
             return true;
@@ -318,7 +353,7 @@ namespace DragonRecipe.Care
         }
 
         /// <summary>바구니에 자리가 있는가 (텃밭에서 거둘 수 있나)</summary>
-        public static bool StorageHasRoom => IsLoaded && State.storage.Count < Care.storageCapacity;
+        public static bool StorageHasRoom => IsLoaded && (DevCheats.UnlimitedStorage || State.storage.Count < Care.storageCapacity);
 
         /// <summary>
         /// 다 자란 텃밭 칸을 거둬 바구니에 넣는다. 도감에는 잡은 것처럼 남는다.
@@ -333,7 +368,7 @@ namespace DragonRecipe.Care
                 return false;
             var food = FindFood(id);
             float satiety = (food ? food.satiety : 5f) * (rare ? s.gardenRareSatiety : 1f);
-            CareLogic.Store(State, Care, id, satiety, food ? food.trait : FoodTrait.None, rare);
+            CareLogic.Store(State, StoreCare, id, satiety, food ? food.trait : FoodTrait.None, rare);
             CareLogic.RecordCatch(State, id, rare);
             Save();
             FarmChanged?.Invoke();
@@ -429,7 +464,7 @@ namespace DragonRecipe.Care
             if (!FarmReady || !Config.combineTable || State.farm.jobs.Count == 0) return null;
             // 결과는 바구니로 (꽉 찼으면 우리로)
             var results = FarmLogic.CollectReady(State.farm, Config.farm, Config.combineTable, Clock(),
-                a => CareLogic.Store(State, Config.care, a.id, a.satiety, a.trait, a.rare, a.hybrid));
+                a => CareLogic.Store(State, DevCheats.UnlimitedStorage ? StoreCare : Config.care, a.id, a.satiety, a.trait, a.rare, a.hybrid));
             if (results.Count == 0) return results;
             Save();
             FarmChanged?.Invoke();
@@ -505,6 +540,24 @@ namespace DragonRecipe.Care
             }
         }
 
+        /// <summary>창고에 넣을 때 쓰는 수치. 개발자 치트(창고 무제한)가 켜져 있으면 칸 제한이 없다</summary>
+        static CareSettings StoreCare
+        {
+            get
+            {
+                var c = Care;
+                if (c == null || !DevCheats.UnlimitedStorage) return c;
+                if (_unlimitedSrc != c)
+                {
+                    _unlimited = c.Clone();
+                    _unlimited.storageCapacity = int.MaxValue;
+                    _unlimitedSrc = c;
+                }
+                return _unlimited;
+            }
+        }
+        static CareSettings _unlimited, _unlimitedSrc;
+
         public static UpgradeStatus UpgradeStatusOf(UpgradeNode n)
             => IsLoaded && n != null ? UpgradeLogic.StatusOf(n, State, TribeSettings) : UpgradeStatus.Locked;
 
@@ -541,7 +594,7 @@ namespace DragonRecipe.Care
         {
             if (!IsLoaded) return false;
             var n = UpgradeCatalog.Find(id);
-            if (!UpgradeLogic.Buy(n, State, TribeSettings)) return false;
+            if (!UpgradeLogic.Buy(n, State, TribeSettings, DevCheats.FreeUpgrades)) return false;
             UpgradeVersion++;
             Save();
             UpgradesChanged?.Invoke();
@@ -609,7 +662,7 @@ namespace DragonRecipe.Care
                     continue;
                 }
                 float satiety = food.satiety * (o.rare ? 2f : 1f) /* 희귀 = 포만도 2배 */;
-                if (!CareLogic.Store(State, Care, food.id, satiety, food.trait, o.rare)) break;
+                if (!CareLogic.Store(State, StoreCare, food.id, satiety, food.trait, o.rare)) break;
                 State.tribes.altar.RemoveAt(i);
                 moved++;
             }
@@ -768,8 +821,23 @@ namespace DragonRecipe.Care
             StageChanged?.Invoke(State.stage);
         }
 
-        // 도메인 리로드를 꺼도 Play마다 새로 읽게
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        // 도메인 리로드를 꺼도 Play마다 새로 읽게: Play를 끝낼 때 비운다.
+        // (Play를 시작할 때 비우면, 씬 리로드도 꺼 둔 에디터에서는 둥지 씬이 이미 불러 둔 드래곤까지
+        //  지워져서 둥지가 새끼 기본 모습·빈 게이지로 보이고, 비행에 들어가서야 다시 읽혔다)
+#if UNITY_EDITOR
+        [UnityEditor.InitializeOnLoadMethod]
+        static void HookPlayModeExit()
+        {
+            UnityEditor.EditorApplication.playModeStateChanged -= OnPlayModeChanged;
+            UnityEditor.EditorApplication.playModeStateChanged += OnPlayModeChanged;
+        }
+
+        static void OnPlayModeChanged(UnityEditor.PlayModeStateChange change)
+        {
+            if (change == UnityEditor.PlayModeStateChange.EnteredEditMode) ResetStatics();
+        }
+#endif
+
         static void ResetStatics()
         {
             State = null;

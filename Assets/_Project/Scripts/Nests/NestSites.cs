@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using DragonRecipe.Flight;
 using UnityEngine;
 
 namespace DragonRecipe.Nests
@@ -72,6 +73,13 @@ namespace DragonRecipe.Nests
 
         /// <summary>둥지에서 이 거리 안으로 날아오면 찾은 것 (수평 거리)</summary>
         public float discoverRadius = 70f;
+
+        // ───── 성장 관문: 이 둥지 둘레 동물을 잡아 와야 다음 단계로 자란다 ─────
+
+        /// <summary>이 둥지 둘레에서 사냥해야 넘을 수 있는 성장 단계 (null = 관문 아님)</summary>
+        public GrowthStage? growthGate;
+        /// <summary>관문을 넘는 데 필요한 사냥 수 (추락으로 떨어뜨린 것은 빼고)</summary>
+        public int growthHunts = NestCatalog.GrowthHunts;
 
         // ───── 폭풍 장벽: 구역을 둘러싼 바람 띠. 바깥으로 밀어내는 맞바람이 드래곤 성장 단계의 최고 속도를 가른다 ─────
 
@@ -156,6 +164,8 @@ namespace DragonRecipe.Nests
         public const float NestToArea = 190f;
         /// <summary>폭풍 띠 안쪽 반지름: 동물 구역(반 변 160)과 바위산(가운데에서 190)을 모두 감싼다</summary>
         public const float StormInner = 300f;
+        /// <summary>성장 관문 둥지에서 잡아 와야 하는 동물 수</summary>
+        public const int GrowthHunts = 3;
 
         static List<NestSite> _all;
         public static IReadOnlyList<NestSite> All => _all ??= Build();
@@ -188,12 +198,12 @@ namespace DragonRecipe.Nests
             Remote("mist_forest", "안개 숲", NestBiome.MistForest, 1, new Vector3(-700f, 0f, 1100f), 30f,
                 new[] { F("rabbit", 2.5f), F("deer", 2f), F("boar", 2f), F("wolf", 1f), F("goblin", 1.5f), F("slime", 1.5f) },
                 rare: 1.3f, griffins: 0, hunters: 1, damage: 1.1f, griffinSpeed: 1f,
-                storm: new Storm(width: 120f, wind: 16f, down: 1f, jolt: 2.5f, joltDamage: 0f)),
+                storm: new Storm(width: 120f, wind: 16f, down: 1f, jolt: 2.5f, joltDamage: 0f), gate: GrowthStage.Juvenile),
             // 중간 둥지부터 그리핀이 산다
             Remote("mirror_lake", "거울 호수", NestBiome.MirrorLake, 2, new Vector3(500f, 0f, 2100f), 34f,
                 new[] { F("salmon", 2.5f), F("lizardman", 3f), F("crab", 1.5f), F("deer", 1.5f), F("boar", 1f) },
                 rare: 1.6f, griffins: 2, hunters: 1, damage: 1.2f, griffinSpeed: 1f,
-                storm: new Storm(width: 180f, wind: 34f, down: 3f, jolt: 1.8f, joltDamage: 0f)),
+                storm: new Storm(width: 180f, wind: 34f, down: 3f, jolt: 1.8f, joltDamage: 0f), gate: GrowthStage.Adult),
             Remote("ember_peak", "불꽃 봉우리", NestBiome.EmberPeak, 3, new Vector3(-600f, 0f, 3100f), 40f,
                 new[] { F("ember_lizard", 2f), F("fire_goat", 3f), F("wolf", 2f), F("boar", 1.5f), F("goblin", 1f) },
                 rare: 2f, griffins: 4, hunters: 2, damage: 1.35f, griffinSpeed: 1.05f,
@@ -227,7 +237,7 @@ namespace DragonRecipe.Nests
         /// 둥지에서 달려 나가면 구역 쪽으로 뛰어내린다
         /// </summary>
         static NestSite Remote(string id, string name, NestBiome biome, int tier, Vector3 area, float height, NestFood[] foods,
-            float rare, int griffins, int hunters, float damage, float griffinSpeed, Storm storm)
+            float rare, int griffins, int hunters, float damage, float griffinSpeed, Storm storm, GrowthStage? gate = null)
         {
             float yaw = Mathf.Atan2(area.x, area.z) * Mathf.Rad2Deg;
             var site = new NestSite
@@ -236,7 +246,8 @@ namespace DragonRecipe.Nests
                 areaCenter = new Vector3(area.x, 0f, area.z), foods = foods, rareScale = rare,
                 griffins = griffins, hunterGroups = hunters, damageScale = damage, griffinSpeedScale = griffinSpeed,
                 stormWidth = storm.width, stormWind = storm.wind, stormDown = storm.down,
-                stormJoltInterval = storm.jolt, stormJoltDamage = storm.joltDamage
+                stormJoltInterval = storm.jolt, stormJoltDamage = storm.joltDamage,
+                growthGate = gate
             };
             var back = site.Forward * -NestToArea;
             site.nestFloor = new Vector3(area.x + back.x, height, area.z + back.z);
@@ -252,6 +263,16 @@ namespace DragonRecipe.Nests
         public List<string> discovered = new List<string>();
         /// <summary>날아오를 둥지 id. 비어 있거나 모르는 둥지면 고향</summary>
         public string current = NestCatalog.HomeId;
+        /// <summary>지금 드래곤이 둥지 둘레마다 잡아 온 수 (성장 관문). 새 알을 부화시키면 비운다</summary>
+        public List<NestHunt> hunts = new List<NestHunt>();
+    }
+
+    /// <summary>한 둥지 둘레에서 잡아 온 동물 수</summary>
+    [Serializable]
+    public class NestHunt
+    {
+        public string id;
+        public int count;
     }
 
     /// <summary>둥지 규칙 (순수 함수 → 테스트 가능)</summary>
@@ -324,6 +345,58 @@ namespace DragonRecipe.Nests
             }
             return best;
         }
+
+        // ───────── 성장 관문 ─────────
+
+        /// <summary>이 자리가 속한 둥지 구역 (폭풍 띠 안쪽). 어느 구역도 아니면 null</summary>
+        public static NestSite SiteAt(Vector3 p, IReadOnlyList<NestSite> all = null)
+        {
+            foreach (var site in all ?? NestCatalog.All)
+                if (site.FlatDistanceToArea(p) <= site.stormInner) return site;
+            return null;
+        }
+
+        public static int HuntCount(NestState s, string id)
+        {
+            if (s?.hunts == null) return 0;
+            foreach (var h in s.hunts)
+                if (h != null && h.id == id) return h.count;
+            return 0;
+        }
+
+        /// <summary>이 둥지 둘레에서 잡아 온 것을 센다</summary>
+        public static void RecordHunt(NestState s, string id, int n = 1)
+        {
+            if (s == null || n <= 0 || NestCatalog.Find(id) == null) return;
+            s.hunts ??= new List<NestHunt>();
+            foreach (var h in s.hunts)
+                if (h != null && h.id == id)
+                {
+                    h.count += n;
+                    return;
+                }
+            s.hunts.Add(new NestHunt { id = id, count = n });
+        }
+
+        /// <summary>이 단계로 자라려면 사냥해야 하는 둥지 (없으면 null)</summary>
+        public static NestSite GateFor(GrowthStage stage, IReadOnlyList<NestSite> all = null)
+        {
+            foreach (var site in all ?? NestCatalog.All)
+                if (site.growthGate == stage) return site;
+            return null;
+        }
+
+        /// <summary>관문 사냥 진행도 0~1 (관문이 없으면 1)</summary>
+        public static float GateProgress(NestState s, GrowthStage stage, IReadOnlyList<NestSite> all = null)
+        {
+            var gate = GateFor(stage, all);
+            if (gate == null || gate.growthHunts <= 0) return 1f;
+            return Mathf.Clamp01(HuntCount(s, gate.id) / (float)gate.growthHunts);
+        }
+
+        /// <summary>이 단계로 자랄 수 있는지 (관문 둥지에서 충분히 잡아 왔는지)</summary>
+        public static bool CanGrowTo(NestState s, GrowthStage stage, IReadOnlyList<NestSite> all = null)
+            => GateProgress(s, stage, all) >= 1f;
 
         public static int DiscoveredCount(NestState s)
         {

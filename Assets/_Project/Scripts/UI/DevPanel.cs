@@ -57,6 +57,7 @@ namespace DragonRecipe.UI
         RectTransform _panel;
         Button _restore;
         Image _devImage;
+        Image _freeUpgrades, _unlimitedStorage;
         readonly List<(Choice c, Image img)> _buttons = new List<(Choice, Image)>();
         InputAction _toggle;
 
@@ -113,10 +114,10 @@ namespace DragonRecipe.UI
             _panel = (RectTransform)go.transform;
             _panel.SetParent(transform, false);
             _panel.anchorMin = _panel.anchorMax = new Vector2(0.5f, 0.5f);
-            _panel.sizeDelta = new Vector2(1000f, 560f);
+            _panel.sizeDelta = new Vector2(1000f, 660f);
             go.GetComponent<Image>().color = new Color(0.06f, 0.07f, 0.1f, 0.94f);
 
-            MakeLabel(_panel, "개발자 모드: 드래곤 고르기", new Vector2(0f, 235f), new Vector2(900f, 60f), 36);
+            MakeLabel(_panel, "개발자 모드: 드래곤 고르기", new Vector2(0f, 285f), new Vector2(900f, 60f), 36);
 
             const float w = 170f, h = 100f, gap = 18f;
             for (int r = 0; r < Rows.Length; r++)
@@ -126,14 +127,20 @@ namespace DragonRecipe.UI
                 for (int i = 0; i < row.Length; i++)
                 {
                     var choice = row[i];
-                    var pos = new Vector2(-total * 0.5f + w * 0.5f + i * (w + gap), 130f - r * (h + 24f));
+                    var pos = new Vector2(-total * 0.5f + w * 0.5f + i * (w + gap), 180f - r * (h + 24f));
                     var b = MakeButton(_panel, "Pick", choice.label, new Vector2(0.5f, 0.5f), pos, new Vector2(w, h), 28, () => Pick(choice));
                     _buttons.Add((choice, b.GetComponent<Image>()));
                 }
             }
 
-            _restore = MakeButton(_panel, "Restore", "원래 드래곤", new Vector2(0.5f, 0.5f), new Vector2(-150f, -225f), new Vector2(260f, 70f), 28, Restore);
-            MakeButton(_panel, "Close", "닫기", new Vector2(0.5f, 0.5f), new Vector2(150f, -225f), new Vector2(260f, 70f), 28, Toggle);
+            // 치트 토글
+            _freeUpgrades = MakeButton(_panel, "FreeUpgrades", "스킬 무료", new Vector2(0.5f, 0.5f), new Vector2(-150f, -170f), new Vector2(260f, 64f), 28,
+                () => { DevCheats.FreeUpgrades = !DevCheats.FreeUpgrades; Refresh(); }).GetComponent<Image>();
+            _unlimitedStorage = MakeButton(_panel, "UnlimitedStorage", "창고 무제한", new Vector2(0.5f, 0.5f), new Vector2(150f, -170f), new Vector2(260f, 64f), 28,
+                () => { DevCheats.UnlimitedStorage = !DevCheats.UnlimitedStorage; Refresh(); }).GetComponent<Image>();
+
+            _restore = MakeButton(_panel, "Restore", "원래 드래곤", new Vector2(0.5f, 0.5f), new Vector2(-150f, -270f), new Vector2(260f, 70f), 28, Restore);
+            MakeButton(_panel, "Close", "닫기", new Vector2(0.5f, 0.5f), new Vector2(150f, -270f), new Vector2(260f, 70f), 28, Toggle);
 
             _panel.gameObject.SetActive(false);
             Refresh();
@@ -150,12 +157,29 @@ namespace DragonRecipe.UI
         void Pick(Choice c)
         {
             DragonCare.DevSetDragon(c.stage, c.trait, c.form);
-            Reload();
+            Apply();
         }
 
         void Restore()
         {
             DragonCare.DevRestore();
+            Apply();
+        }
+
+        /// <summary>
+        /// 둥지: 씬을 다시 열지 않고 그 자리에서 바뀐다 (모습·크기는 StageChanged로 바로 다시 그림).
+        /// 비행: 비행 수치·스킬까지 깔끔하게 반영되도록 씬을 다시 연다
+        /// </summary>
+        void Apply()
+        {
+            if (FindAnyObjectByType<NestUI>())
+            {
+                var view = FindAnyObjectByType<NestDragonView>();
+                if (view) view.SnapScale();
+                if (_panel) _panel.gameObject.SetActive(false);
+                Refresh();
+                return;
+            }
             Reload();
         }
 
@@ -188,6 +212,8 @@ namespace DragonRecipe.UI
                 _restore.interactable = DragonCare.DevModeActive;
                 _restore.GetComponent<Image>().color = DragonCare.DevModeActive ? BtnIdle : BtnOff;
             }
+            if (_freeUpgrades) _freeUpgrades.color = DevCheats.FreeUpgrades ? BtnOn : BtnIdle;
+            if (_unlimitedStorage) _unlimitedStorage.color = DevCheats.UnlimitedStorage ? BtnOn : BtnIdle;
             if (_devImage) _devImage.color = DragonCare.DevModeActive ? BtnOn : new Color(1f, 1f, 1f, 0.25f);
         }
 

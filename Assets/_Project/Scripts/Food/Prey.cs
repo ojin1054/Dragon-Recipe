@@ -26,6 +26,10 @@ namespace DragonRecipe.Food
         public Vector3 Home { get; private set; }
         public float HomeRadius { get; private set; }
         public bool HasHome => HomeRadius > 0f;
+        /// <summary>둥지 사이 길목에 사는 야생 무리 (주인 없음). 제 자리 둘레에 머물고, 드래곤이 멀면 쉰다</summary>
+        public bool Roams { get; private set; }
+        /// <summary>길목 동물이 쉬는 거리: 드래곤이 이보다 멀면 움직이지 않는다 (먼 동물 계산 줄이기)</summary>
+        public const float RoamSleepDistance = 450f;
         /// <summary>익힌 먹이 포만도 배율</summary>
         public const float CookedSatietyMultiplier = 1.5f;
 
@@ -88,6 +92,15 @@ namespace DragonRecipe.Food
             DragonRecipe.Core.TintCache.Apply(mark, markColor);
             mark.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; // 몸통 그림자에 묻힌다
             mark.gameObject.SetActive(true);
+        }
+
+        /// <summary>길목 야생 무리로 만든다: 주인 없이 자리(home) 둘레에 머문다</summary>
+        public void SetRoamHome(Vector3 home, float radius)
+        {
+            Owner = null;
+            Home = home;
+            HomeRadius = Mathf.Max(0.1f, radius);
+            Roams = true;
         }
 
         /// <summary>
@@ -222,6 +235,7 @@ namespace DragonRecipe.Food
             if (_sparkle && _sparkle.activeSelf) _sparkle.transform.Rotate(0f, 180f * Time.deltaTime, 0f, Space.World);
             if (IsHeld) return;
             if (IsFish && FishSurfaceLife()) return;
+            if (Roams && _threat && (_threat.position - transform.position).sqrMagnitude > RoamSleepDistance * RoamSleepDistance) return;
 
             Vector3 move;
             float speed;

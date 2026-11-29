@@ -7,6 +7,10 @@
 |---|---|---|
 | 목표 프레임 | 60 (모바일) | `Core/MobilePerformance.cs` |
 | 카메라 거리 | far = 안개 끝 + 50 m, near ≥ 0.5 | `Core/MobilePerformance.cs` |
+| 성능 설정 | 저사양: 해상도 80%·안티에일리어싱/그림자 끔·30프레임 / 보통: 에셋 값 그대로 / 고사양: 해상도 100%·MSAA 4x·그림자 1.6배 | `Core/GraphicsQuality.cs` (URP 에셋 복제본만 고침) |
+| 시야 거리 설정 | 가까이 0.7 · 보통 1 · 멀리 1.5 · 아주 멀리 2 배 (안개 거리와 far에 함께 곱함) | `Core/GameOptions.cs` |
+
+설정은 일시정지 메뉴와 둥지 화면 오른쪽 위 톱니 버튼에서 연다 (설정 → 조작 / 그래픽, `UI/SettingsMenu.cs`).
 | 렌더 배율 | 0.8 | `Mobile_RPAsset` |
 | MSAA | 2x | `Mobile_RPAsset` |
 | 그림자 | 거리 50 m, 캐스케이드 1, 1024, 소프트 끔 | `Mobile_RPAsset` |
@@ -41,6 +45,12 @@
 
 ### 5. 스킬 구체 판정 (`Skills/DragonSkills.cs`)
 - `Physics.RaycastAll`은 부를 때마다 배열을 새로 만든다 → `RaycastNonAlloc`과 다시 쓰는 버퍼(16칸).
+
+### 6. 꼬리·날개 휘기 (`Flight/DragonSoftBody.cs`, `Flight/SpringChain.cs`)
+- 꼬리(뼈 5개)와 양 날개(뼈 4개씩)의 몸 메시를 실행 중에 SkinnedMeshRenderer 복제본으로 바꾼다. 원래 메시는 `forceRenderingOff`로 그리지 않아 두 번 그리지 않는다.
+- 상자처럼 꼭짓점이 적은 메시는 길이 방향으로 잘게 나눈다 (마디 절반 길이까지). 늘어나는 꼭짓점은 부위당 수백 개 수준.
+- 메시가 바뀌었는지는 0.25초에 한 번만 확인한다 (단계가 바뀔 때만 다시 만든다).
+- 사슬 계산은 1/60초 단위로 나눠 돌린다 (한 프레임 최대 8번).
 
 ## 확인
 - 테스트: `Tests/EditMode/PerformanceTests.cs`.

@@ -35,6 +35,7 @@ namespace DragonRecipe.Tests
             s.injured = true;
             s.hunger = 0f;
             s.growthXp = c.xpToJuvenile - 5f;
+            GrowthGates.OpenAll(s);
             CareLogic.Feed(s, c, 2f, FoodTrait.Earth);
             Assert.IsTrue(s.injured, "자라지 않으면 그대로 다친 채");
             var o = CareLogic.Feed(s, c, 30f, FoodTrait.Earth);
@@ -116,6 +117,7 @@ namespace DragonRecipe.Tests
             var s = DragonState.CreateNew(c, T0);
             s.growthXp = 140f;
             s.hunger = 0.5f; // 굶주림 아님
+            GrowthGates.OpenAll(s);
             var o = CareLogic.Feed(s, c, 20f, FoodTrait.Earth);
             Assert.IsTrue(o.stageChanged);
             Assert.AreEqual(GrowthStage.Juvenile, s.stage);

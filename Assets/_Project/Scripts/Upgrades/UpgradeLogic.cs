@@ -50,15 +50,18 @@ namespace DragonRecipe.Upgrades
         public bool seeRare;
         /// <summary>천리안: 침입자 표시</summary>
         public bool seeRaiders;
-        public bool healOnReturn;
+        /// <summary>다친 채 돌아왔을 때 낫는 확률 (생명의 둥지, 레벨마다 더함)</summary>
+        public float healChance;
         /// <summary>텃밭 식물이 자라는 시간 배율</summary>
         public float gardenGrowth = 1f;
         /// <summary>텃밭 희귀 확률에 더하는 값</summary>
         public float gardenRare;
         /// <summary>조합 시간 배율</summary>
         public float combineTime = 1f;
-        /// <summary>발톱 크기 배율 (낚아채는 범위 · 발톱 모습)</summary>
-        public float clawSize = 1f;
+        /// <summary>날개 돌풍이 끌어오는 거리 (m, 0 = 없음)</summary>
+        public float gustReach;
+        /// <summary>그림자 덮치기: 그림자가 덮은 동물이 얼어붙을 확률 0~1</summary>
+        public float shadowFreeze;
         /// <summary>비행 맵 야생 동물 수 배율</summary>
         public float preyCount = 1f;
         /// <summary>야생 동물이 희귀로 나올 확률 배율</summary>
@@ -162,7 +165,8 @@ namespace DragonRecipe.Upgrades
                 case UpgradeEffectKind.GardenGrowth:
                 case UpgradeEffectKind.GardenRare:
                 case UpgradeEffectKind.PreyAwareness:
-                case UpgradeEffectKind.ClawSize:
+                case UpgradeEffectKind.SnatchGust:
+                case UpgradeEffectKind.ShadowFreeze:
                 case UpgradeEffectKind.Clairvoyance:
                 case UpgradeEffectKind.SeeRare:
                 case UpgradeEffectKind.TimedOffering:
@@ -295,14 +299,17 @@ namespace DragonRecipe.Upgrades
         public static bool CanBuy(UpgradeNode n, DragonState s, TribeSettings ts)
             => IsOpen(n, s, ts) && CanAfford(n, s);
 
-        /// <summary>값을 치르고 배운다(또는 레벨을 올린다). 우리 확장·조합 슬롯은 이때 농장에 바로 반영</summary>
-        public static bool Buy(UpgradeNode n, DragonState s, TribeSettings ts)
+        /// <summary>값을 치르고 배운다(또는 레벨을 올린다). 우리 확장·조합 슬롯은 이때 농장에 바로 반영. free = 값 없이 (개발자 치트)</summary>
+        public static bool Buy(UpgradeNode n, DragonState s, TribeSettings ts, bool free = false)
         {
             if (!IsOpen(n, s, ts)) return false;
-            var pay = PickPayment(n, s.storage, CostScale(n, s.upgrades), LevelOf(n, s.upgrades));
-            if (pay == null) return false;
-            pay.Sort();
-            for (int i = pay.Count - 1; i >= 0; i--) s.storage.RemoveAt(pay[i]);
+            if (!free)
+            {
+                var pay = PickPayment(n, s.storage, CostScale(n, s.upgrades), LevelOf(n, s.upgrades));
+                if (pay == null) return false;
+                pay.Sort();
+                for (int i = pay.Count - 1; i >= 0; i--) s.storage.RemoveAt(pay[i]);
+            }
             s.upgrades.owned.Add(n.id);
             foreach (var e in n.effects)
             {
@@ -341,11 +348,12 @@ namespace DragonRecipe.Upgrades
                         case UpgradeEffectKind.PreyAwareness: b.preyAwareness *= e.value; break;
                         case UpgradeEffectKind.Fear: b.fearSpeed *= e.value; break;
                         case UpgradeEffectKind.SpeedRings: b.ringBoost += e.value; break;
-                        case UpgradeEffectKind.HealOnReturn: b.healOnReturn = true; break;
+                        case UpgradeEffectKind.HealOnReturn: b.healChance += e.value; break;
                         case UpgradeEffectKind.GardenGrowth: b.gardenGrowth *= e.value; break;
                         case UpgradeEffectKind.GardenRare: b.gardenRare += e.value; break;
                         case UpgradeEffectKind.CombineTime: b.combineTime *= e.value; break;
-                        case UpgradeEffectKind.ClawSize: b.clawSize *= e.value; break;
+                        case UpgradeEffectKind.SnatchGust: b.gustReach += e.value; break;
+                        case UpgradeEffectKind.ShadowFreeze: b.shadowFreeze = Mathf.Clamp01(b.shadowFreeze + e.value); break;
                         case UpgradeEffectKind.PreyCount: b.preyCount *= e.value; break;
                         case UpgradeEffectKind.PreyRare: b.preyRare *= e.value; break;
                         case UpgradeEffectKind.Clairvoyance: b.watchSlots += Mathf.RoundToInt(e.value); break;
@@ -427,11 +435,11 @@ namespace DragonRecipe.Upgrades
         }
 
         /// <summary>지금 바로 배울 수 있는 업그레이드 수 (여는 버튼의 알림 점)</summary>
-        public static int BuyableCount(DragonState s, TribeSettings ts)
+        public static int BuyableCount(DragonState s, TribeSettings ts, bool free = false)
         {
             int n = 0;
             foreach (var node in UpgradeCatalog.All)
-                if (CanBuy(node, s, ts)) n++;
+                if (free ? IsOpen(node, s, ts) : CanBuy(node, s, ts)) n++;
             return n;
         }
     }

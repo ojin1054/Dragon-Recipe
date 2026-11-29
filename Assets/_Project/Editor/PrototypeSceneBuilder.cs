@@ -489,6 +489,7 @@ namespace DragonRecipe.EditorTools
             juv.stage = GrowthStage.Juvenile;
             juv.displayName = "드레이크";
             juv.bodyScale = 1.5f;
+            juv.skinModel = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Art/Hatchling/WindbladeDrake.hatchling");
             juv.flight = new FlightParams
             {
                 liftCoefficient = 0.8f, flapLift = 4.5f, flapThrust = 2f, maxStamina = 140f,
@@ -1138,9 +1139,7 @@ namespace DragonRecipe.EditorTools
             menu.invertButton = MakeButton(box.transform, "InvertPitch", new Vector2(0.5f, 0.5f), new Vector2(0, 50), new Vector2(480, 100), "상/하 반전: 꺼짐", btnColor, textColor, out menu.invertLabel);
             menu.restartButton = MakeButton(box.transform, "Restart", new Vector2(0.5f, 0.5f), new Vector2(0, -70), new Vector2(480, 100), "처음부터 다시 날기", btnColor, textColor, out _);
             menu.nestButton = MakeButton(box.transform, "GiveUp", new Vector2(0.5f, 0.5f), new Vector2(0, -190), new Vector2(480, 100), "비행 포기 (둥지로)", new Color(0.55f, 0.8f, 1f), textColor, out _);
-            var hint = MakeText(box.transform, "Hint", new Vector2(0.5f, 0), new Vector2(0, 45), new Vector2(680, 50), 26, TextAnchor.MiddleCenter);
-            hint.text = "Esc / P / 패드 Start 로 열고 닫기";
-            hint.color = new Color(1, 1, 1, 0.6f);
+            // 설정·게임 종료 버튼과 안쪽 화면(설정 → 조작/화면)은 PauseMenu가 실행 중에 만들고 늘어놓는다
 
             menu.panel = dim.gameObject;
             dim.gameObject.SetActive(false);
