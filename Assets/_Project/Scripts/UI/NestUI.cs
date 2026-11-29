@@ -157,7 +157,7 @@ namespace DragonRecipe.UI
                 _shownStage = s.stage;
             }
 
-            if (titleText) titleText.text = $"{s.dragonName} · {CareLogic.StageName(s.stage)}";
+            if (titleText) titleText.text = CareLogic.StageName(s.stage); // 해츨링 → 드레이크 → 드래곤
 
             float h = c.maxHunger > 0 ? s.hunger / c.maxHunger : 0f;
             if (hungerFill)
@@ -178,8 +178,8 @@ namespace DragonRecipe.UI
             {
                 growthLabel.text = s.stage switch
                 {
-                    GrowthStage.Hatchling => $"성장 {s.growthXp:0} / {c.xpToJuvenile:0}  → 청소년",
-                    GrowthStage.Juvenile => $"성장 {s.growthXp:0} / {c.xpToAdult:0}  → 성체",
+                    GrowthStage.Hatchling => $"성장 {s.growthXp:0} / {c.xpToJuvenile:0}  → 드레이크",
+                    GrowthStage.Juvenile => $"성장 {s.growthXp:0} / {c.xpToAdult:0}  → 드래곤",
                     _ => "다 자랐어요!"
                 };
             }

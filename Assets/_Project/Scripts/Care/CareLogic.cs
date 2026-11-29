@@ -277,9 +277,9 @@ namespace DragonRecipe.Care
 
         public static string StageName(GrowthStage stage) => stage switch
         {
-            GrowthStage.Hatchling => "어린 드래곤",
-            GrowthStage.Juvenile => "청소년 드래곤",
-            _ => "성체 드래곤"
+            GrowthStage.Hatchling => "해츨링",
+            GrowthStage.Juvenile => "드레이크",
+            _ => "드래곤"
         };
     }
 }

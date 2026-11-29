@@ -17,7 +17,7 @@ namespace DragonRecipe.Flight
         [HideInInspector] public int schema;
 
         public GrowthStage stage = GrowthStage.Hatchling;
-        public string displayName = "어린 드래곤";
+        public string displayName = "해츨링";
         [Tooltip("드래곤 모델 배율")]
         public float bodyScale = 1f;
         [Tooltip("동물이 드래곤을 알아채는 거리 배율. 자랄수록 위화감이 줄어 작아진다")]

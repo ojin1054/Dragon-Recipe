@@ -328,6 +328,57 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void Immelmann_LoopUpsideDown_ThenHalfRoll_IsUprightAgain()
+        {
+            // 기수를 올려 뒤집힌 채 날다가 옆으로 반 바퀴 돌면 똑바로 선 자세로 본다 (카메라가 거꾸로 따라가지 않게)
+            var m = NewHatchling(altitude: 500f, speed: 30f);
+            m.Pitch = 175f; // 공중제비 꼭대기를 지나 뒤집힌 채 거꾸로 날아감
+            Assert.IsTrue(m.IsInverted);
+            for (float t = 0; t < 3f && (m.IsInverted || Mathf.Abs(m.Bank) > 20f); t += Dt) m.Step(Dt, new Vector2(1, 0));
+            Assert.IsFalse(m.IsInverted, "뒤집힌 표현이 남아 있음");
+            Assert.Less(Mathf.Abs(m.Bank), 90f);
+
+            FlightModel.BodyAxes(m.Pitch, m.Yaw, m.Bank, out _, out var up, out _);
+            Assert.Greater(up.y, 0f, "등이 하늘을 향해야 함");
+        }
+
+        [Test]
+        public void DoublyFlipped_SwitchKeepsTheSameAttitude()
+        {
+            var m = NewHatchling(altitude: 500f, speed: 30f);
+            m.Pitch = 170f;
+            m.Bank = 95f;
+            FlightModel.BodyAxes(m.Pitch, m.Yaw, m.Bank, out var f0, out var u0, out _);
+            m.Step(Dt, Vector2.zero);
+            FlightModel.BodyAxes(m.Pitch, m.Yaw, m.Bank, out var f1, out var u1, out _);
+            Assert.IsFalse(m.IsInverted);
+            Assert.Less(Vector3.Distance(f0, f1), 0.05f, "같은 쪽을 향해야 함");
+            Assert.Less(Vector3.Distance(u0, u1), 0.05f, "같은 쪽이 위여야 함");
+        }
+
+        /// <summary>수평으로 날며 interval초마다 날갯짓한 뒤의 속도</summary>
+        static float LevelFlightSpeed(FlightParams p, float seconds, float interval)
+        {
+            var m = new FlightModel(p);
+            m.Launch(new Vector3(0, 300f, 0), 0f, new LaunchPlan { power = 1f, height = 0f, grade = LaunchGrade.Good });
+            m.Pitch = 0f;
+            Run(m, seconds, Vector2.zero, interval);
+            return m.Speed;
+        }
+
+        [Test]
+        public void Adult_JustFlyingLevel_BreaksTheSoundBarrier()
+        {
+            // 소닉붐 = 61 m/s (SpeedJuice 마지막 단계, 그리핀을 따돌리는 속도). 성체 드래곤은 숙이지 않고 날기만 해도 넘는다
+            var adult = UnityEditor.AssetDatabase.LoadAssetAtPath<DragonStageData>("Assets/_Project/Data/Stage_Adult.asset").flight;
+            Assert.Greater(LevelFlightSpeed(adult, 7f, 1f), 61f, "1초에 한 번 날갯짓하며 수평으로 7초 날면 소닉붐");
+            Assert.Greater(LevelFlightSpeed(adult, 4f, adult.idealFlapInterval), 61f, "박자 맞춰 날갯짓하면 4초 안에");
+
+            var juvenile = UnityEditor.AssetDatabase.LoadAssetAtPath<DragonStageData>("Assets/_Project/Data/Stage_Juvenile.asset").flight;
+            Assert.Less(LevelFlightSpeed(juvenile, 10f, juvenile.idealFlapInterval), 61f, "청소년은 수평으로는 못 닿는다");
+        }
+
+        [Test]
         public void Turning_ChangesYaw()
         {
             var m = NewHatchling();

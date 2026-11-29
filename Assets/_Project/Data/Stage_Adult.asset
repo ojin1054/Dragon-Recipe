@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: DragonRecipe.Runtime::DragonRecipe.Flight.DragonStageData
   schema: 2
   stage: 2
-  displayName: "\uC131\uCCB4 \uB4DC\uB798\uACE4"
+  displayName: "\uB4DC\uB798\uACE4"
   bodyScale: 2.2
   preyAwarenessScale: 0.45
   stats:
@@ -29,15 +29,17 @@ MonoBehaviour:
     verticalDamping: 1.2
     maxSinkSpeed: 14
     maxRiseSpeed: 7
-    drag: 0.007
+    drag: 0.0007
     minSpeed: 3
     stallSpeed: 8
-    maxSpeed: 50
+    maxSpeed: 75
+    diveDragScale: 0.35
+    diveMaxSpeedBonus: 23.4
     runTapAccel: 1.5
     runMaxSpeed: 11
     runFriction: 3
-    launchSpeed: 12
-    launchMaxSpeed: 24
+    launchSpeed: 18
+    launchMaxSpeed: 40
     jumpZoneLength: 10
     perfectJumpDistance: 2.5
     crouchFullTime: 0.45
@@ -56,7 +58,7 @@ MonoBehaviour:
     bankResponse: 90
     needsFlapping: 0
     flapLift: 5
-    flapThrust: 3
+    flapThrust: 6
     flapStaminaCost: 8
     maxStamina: 200
     staminaRegen: 14

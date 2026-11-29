@@ -59,7 +59,18 @@ MonoBehaviour:
     - cost: 500
       addCapacity: 4
     combineSlots: 1
+    boostMinutesCommon: 5
+    boostMinutesRare: 12
+    boostMinutesHybrid: 25
     maxActiveBuffs: 3
+    gardenPlots: 2
+    gardenPlants:
+    - foodId: mushroom
+      growMinutes: 20
+    - foodId: golden_melon
+      growMinutes: 40
+    gardenRareChance: 0.08
+    gardenRareSatiety: 2
   combineTable: {fileID: 11400000, guid: 56beec9f8baa1a349ab50d8c75f5cf5c, type: 2}
   tribes:
     minReputation: -100

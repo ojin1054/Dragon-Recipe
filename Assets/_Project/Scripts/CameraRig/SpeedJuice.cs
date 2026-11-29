@@ -18,14 +18,14 @@ namespace DragonRecipe.CameraRig
     {
         [Header("속도 구간 (m/s)")]
         [Tooltip("이 속도부터 연출이 시작된다")]
-        public float startSpeed = 26f;
+        public float startSpeed = 30f;
         [Tooltip("이 속도에서 연출이 가장 세다")]
-        public float fullSpeed = 50f;
-        [Tooltip("이 속도들을 넘는 순간 한 번씩 '펑' (낮은 순서). 마지막이 초음속")]
-        public float[] tierSpeeds = { 38f, 46f };
+        public float fullSpeed = 75f;
+        [Tooltip("이 속도들을 넘는 순간 한 번씩 '펑' (낮은 순서). 마지막이 소닉붐 (61 m/s = 220 km/h, 그리핀을 따돌리는 속도와 같다)")]
+        public float[] tierSpeeds = { 44f, 61f };
         [Tooltip("단계를 넘은 뒤 이만큼 느려져야 다시 '펑'할 수 있다 (m/s)")]
         public float tierHysteresis = 4f;
-        [Tooltip("드래곤의 제 최고 속도(수평 비행)가 단계 속도에 닿아야 그 단계에 들 수 있다. 급강하·가속만으로는 안 된다")]
+        [Tooltip("드래곤의 제 최고 속도(끝까지 내리꽂을 때)가 단계 속도에 닿아야 그 단계에 들 수 있다. 고리 가속·연속 사냥 가속만으로는 안 된다")]
         public bool needOwnTopSpeed = true;
 
         [Header("바람 줄기")]
@@ -87,10 +87,10 @@ namespace DragonRecipe.CameraRig
             var dragon = _follow ? _follow.target : null;
             bool flying = dragon && dragon.IsFlying && dragon.Model != null;
             float speed = flying ? dragon.Model.Velocity.magnitude : 0f;
-            float top = flying ? dragon.Model.Params.maxSpeed : 0f;
+            float top = flying ? OwnTopSpeed(dragon.Model.Params) : 0f;
             float dt = Time.deltaTime;
 
-            // 제 최고 속도로 낼 수 있는 만큼만 세진다 (새끼는 급강하해도 약한 연출까지만)
+            // 제 최고 속도로 낼 수 있는 만큼만 세진다 (해츨링은 내리꽂아도 약한 연출까지만)
             float felt = needOwnTopSpeed ? Mathf.Min(speed, top) : speed;
             float goal = Mathf.Clamp01(Mathf.InverseLerp(startSpeed, fullSpeed, felt));
             // 올라갈 때는 빠르게, 내려갈 때는 천천히 풀린다
@@ -103,6 +103,9 @@ namespace DragonRecipe.CameraRig
             UpdateShake(dt);
             UpdateContrails(dragon, flying);
         }
+
+        /// <summary>끝까지 내리꽂을 때의 최고 속도 (드레이크도 내리꽂으면 소닉붐에 닿는다)</summary>
+        public static float OwnTopSpeed(FlightParams p) => p.maxSpeed + Mathf.Max(0f, p.diveMaxSpeedBonus);
 
         /// <summary>이 드래곤이 들 수 있는 단계 수 (제 최고 속도 기준)</summary>
         public int ReachableTiers(float ownTopSpeed)

@@ -120,10 +120,10 @@ namespace DragonRecipe.Farm
 
         /// <summary>
         /// 우리에 없는 동물(바구니 먹이)이 섞여 있어도 조합을 시작한다. 우리 칸은 차지하지 않는다.
-        /// 시작하지 못하면 우리는 그대로 두고 null
+        /// 시작하지 못하면 우리는 그대로 두고 null. timeScale = 조합 시간 배율 (업그레이드)
         /// </summary>
         public static CombineJob StartCombine(FarmState f, FarmSettings s, CombineTable t, FarmAnimal a, FarmAnimal b,
-            DateTime nowUtc, Random rng = null)
+            DateTime nowUtc, Random rng = null, float timeScale = 1f)
         {
             if (a == null || b == null || a == b) return null;
             if (string.IsNullOrEmpty(a.uid)) a.uid = NewUid();
@@ -132,7 +132,7 @@ namespace DragonRecipe.Farm
             bool addB = !f.animals.Contains(b);
             if (addA) f.animals.Add(a);
             if (addB) f.animals.Add(b);
-            var job = StartCombine(f, s, t, a.uid, b.uid, nowUtc, rng);
+            var job = StartCombine(f, s, t, a.uid, b.uid, nowUtc, rng, timeScale);
             if (job == null)
             {
                 if (addA) f.animals.Remove(a);
@@ -155,6 +155,10 @@ namespace DragonRecipe.Farm
             return true;
         }
 
+        /// <summary>업그레이드(timeScale)를 반영한 조합 시간 (분)</summary>
+        public static float CombineMinutes(CombineRecipe recipe, float timeScale)
+            => recipe == null ? 0f : recipe.durationMinutes * UnityEngine.Mathf.Clamp(timeScale, 0.05f, 1f);
+
         /// <summary>현재 보정을 반영한 성공 확률. 조합이 없으면 0</summary>
         public static float SuccessChance(FarmState f, CombineTable t, FarmAnimal a, FarmAnimal b)
         {
@@ -165,10 +169,10 @@ namespace DragonRecipe.Farm
 
         /// <summary>
         /// 두 동물을 우리에서 꺼내 조합을 시작한다. 성공 여부와 실패 시 돌아올 재료는 지금 정해 저장한다.
-        /// 시작할 수 없으면 null
+        /// 시작할 수 없으면 null. timeScale = 조합 시간 배율 (업그레이드)
         /// </summary>
         public static CombineJob StartCombine(FarmState f, FarmSettings s, CombineTable t, string uidA, string uidB,
-            DateTime nowUtc, Random rng = null)
+            DateTime nowUtc, Random rng = null, float timeScale = 1f)
         {
             if (CanCombine(f, s, t, uidA, uidB, out var recipe) != CombineBlock.None) return null;
             rng ??= SharedRandom;
@@ -188,7 +192,7 @@ namespace DragonRecipe.Farm
                 inputA = a,
                 inputB = b,
                 startUtcTicks = nowUtc.Ticks,
-                readyUtcTicks = nowUtc.Ticks + TimeSpan.FromMinutes(recipe.durationMinutes).Ticks,
+                readyUtcTicks = nowUtc.Ticks + TimeSpan.FromMinutes(CombineMinutes(recipe, timeScale)).Ticks,
                 success = success,
                 returnedInput = returned
             };

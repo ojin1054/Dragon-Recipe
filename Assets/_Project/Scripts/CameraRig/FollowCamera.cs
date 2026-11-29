@@ -25,11 +25,17 @@ namespace DragonRecipe.CameraRig
         [Tooltip("추가 속도(연속 사냥 보상)가 붙어 있는 동안 더 넓어지는 시야각")]
         public float boostFov = 8f;
 
+        [Header("공중제비")]
+        [Tooltip("드래곤 등 뒤를 따라 도는 정도가 바뀌는 빠르기 (1초에 이만큼). 작을수록 뒤집혔다 바로 설 때 화면이 천천히 돈다")]
+        public float loopBlendSpeed = 2f;
+
         Camera _cam;
         Vector3 _rigPos;
         Quaternion _rigRot = Quaternion.identity;
         bool _hasRig;
         float _fov;
+        /// <summary>지금 드래곤 자세를 따라 도는 정도 (0~1). 목표(<see cref="LoopFollow"/>)를 천천히 따라간다</summary>
+        float _loop;
 
         /// <summary>흔들림 (카메라 기준 로컬 위치). <see cref="SpeedJuice"/>가 매 프레임 정한다</summary>
         public Vector3 ShakeOffset { get; set; }
@@ -50,6 +56,7 @@ namespace DragonRecipe.CameraRig
         public void Snap()
         {
             if (!target) return;
+            _loop = LoopFollow();
             ComputeGoal(out var pos, out var rot, 0f);
             _rigPos = pos;
             _rigRot = rot;
@@ -63,6 +70,8 @@ namespace DragonRecipe.CameraRig
             float speed = target.IsFlying ? target.Model.Velocity.magnitude : 0f;
             float t = Mathf.InverseLerp(fovSpeedMin, fovSpeedMax, speed);
 
+            // 따라 도는 정도는 한 번에 바뀌지 않는다 (뒤집힌 채 옆으로 굴러 똑바로 설 때 화면이 휙 돌지 않게)
+            _loop = Mathf.MoveTowards(_loop, LoopFollow(), loopBlendSpeed * Time.deltaTime);
             ComputeGoal(out var pos, out var rot, t);
             float k = 1f - Mathf.Exp(-positionSmoothing * Time.deltaTime);
             float kr = 1f - Mathf.Exp(-rotationSmoothing * Time.deltaTime);
@@ -94,12 +103,14 @@ namespace DragonRecipe.CameraRig
 
             // 공중제비: 기수가 높이 들릴수록 카메라도 같이 돌아 드래곤 등 뒤를 계속 따라간다 (뒤집히면 화면도 뒤집힘)
             Vector3 back = flatForward, up = Vector3.up;
-            float loop = LoopFollow();
-            if (loop > 0f)
+            float loop = _loop;
+            if (loop > 0f && target.Model != null)
             {
-                var body = Quaternion.Euler(-target.Model.Pitch, yaw, 0f);
-                back = Vector3.Slerp(flatForward, body * Vector3.forward, loop).normalized;
-                up = Vector3.Slerp(Vector3.up, body * Vector3.up, loop).normalized;
+                // 드래곤의 실제 자세(옆 기울기 포함)를 따른다. 같은 자세를 다른 값으로 적어도(공중제비 ↔ 반 바퀴 구르기) 화면이 같다
+                var m = target.Model;
+                FlightModel.BodyAxes(m.Pitch, m.Yaw, m.Bank, out var bodyForward, out var bodyUp, out _);
+                back = Vector3.Slerp(flatForward, bodyForward, loop).normalized;
+                up = Vector3.Slerp(Vector3.up, bodyUp, loop).normalized;
             }
 
             pos = tr.position - back * dist + up * (height * scale);

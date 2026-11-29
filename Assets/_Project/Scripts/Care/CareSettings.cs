@@ -18,9 +18,9 @@ namespace DragonRecipe.Care
         [Range(0f, 1f)] public float hungryThreshold = 0.3f;
 
         [Header("성장")]
-        [Tooltip("어린 → 청소년에 필요한 누적 경험치")]
+        [Tooltip("해츨링 → 드레이크에 필요한 누적 경험치")]
         public float xpToJuvenile = 150f;
-        [Tooltip("청소년 → 성체에 필요한 누적 경험치")]
+        [Tooltip("드레이크 → 드래곤에 필요한 누적 경험치")]
         public float xpToAdult = 450f;
 
         [Header("굶주림 패널티")]

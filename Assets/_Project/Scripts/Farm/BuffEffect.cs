@@ -27,7 +27,13 @@ namespace DragonRecipe.Farm
         /// <summary>땅에 닿거나 미끄러질 때 받는 피해 (배율이 1보다 작을수록 덜 다침)</summary>
         DamageTaken,
         /// <summary>날갯짓 한 번에 드는 스태미나 (배율이 1보다 작을수록 덜 든다)</summary>
-        StaminaCost
+        StaminaCost,
+        /// <summary>옆으로 구르는 속도 (rollResponse, rollAcceleration). 저장된 값이 바뀌지 않게 맨 뒤에 둔다</summary>
+        Roll,
+        /// <summary>출발 달리기: 탭 가속과 출발 속도 (runTapAccel, launchSpeed, launchMaxSpeed)</summary>
+        Run,
+        /// <summary>웅크리기: 빨리 끝까지 웅크리고 더 높은 각도로 뛴다 (crouchFullTime ÷, launchMaxPitch ×)</summary>
+        Crouch
     }
 
     /// <summary>버프 하나가 주는 효과. multiplier 1.2 = 20% 증가</summary>
@@ -88,6 +94,19 @@ namespace DragonRecipe.Farm
                     p.skidDamagePerSecond *= m;
                     break;
                 case BuffStat.StaminaCost: p.flapStaminaCost *= m; break;
+                case BuffStat.Roll:
+                    p.rollResponse *= m;
+                    p.rollAcceleration *= m;
+                    break;
+                case BuffStat.Run:
+                    p.runTapAccel *= m;
+                    p.launchSpeed *= m;
+                    p.launchMaxSpeed *= m;
+                    break;
+                case BuffStat.Crouch:
+                    if (m > 0f) p.crouchFullTime /= m;
+                    p.launchMaxPitch *= m;
+                    break;
             }
         }
     }

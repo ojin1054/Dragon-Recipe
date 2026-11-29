@@ -68,7 +68,9 @@ namespace DragonRecipe.Upgrades
         /// <summary>텃밭 식물이 자라는 시간 배율</summary>
         GardenGrowth,
         /// <summary>텃밭에서 희귀 식물이 열릴 확률 + value</summary>
-        GardenRare
+        GardenRare,
+        /// <summary>조합에 걸리는 시간 배율</summary>
+        CombineTime
     }
 
     [Serializable]
@@ -195,6 +197,20 @@ namespace DragonRecipe.Upgrades
                 .Cost(Earth, 4).Rare(1).Stat(BuffStat.MaxHealth, 1.2f),
             N("f_agility2", "매서운 선회", "선회 +15%", UpgradeBranch.Flight, "target", 0, 0, "f_agility")
                 .Cost(Water, 3).Cost(Fire, 1).Stat(BuffStat.Agility, 1.15f),
+            // 출발: 달리기(출발 속도)와 웅크리기(뛰어오르는 높이)
+            N("f_run1", "힘센 다리", "달리기 가속·출발 속도 +15%", UpgradeBranch.Flight, "wing", 0, 0, "f_glide")
+                .Cost(Fire, 2).Cost(Earth, 1).Stat(BuffStat.Run, 1.15f),
+            N("f_run2", "질주", "달리기 가속·출발 속도 +15%", UpgradeBranch.Flight, "wing", 0, 0, "f_run1")
+                .Cost(Fire, 3).Cost(Earth, 2).Rare(1).Stat(BuffStat.Run, 1.15f),
+            N("f_crouch1", "탄력 있는 다리", "웅크리기 15% 빠르게, 도약 각도 +15%", UpgradeBranch.Flight, "wind", 0, 0, "f_glide")
+                .Cost(Earth, 2).Cost(Wind, 1).Stat(BuffStat.Crouch, 1.15f),
+            N("f_crouch2", "용수철 다리", "웅크리기 15% 빠르게, 도약 각도 +15%", UpgradeBranch.Flight, "wind", 0, 0, "f_crouch1")
+                .Cost(Earth, 3).Cost(Wind, 2).Rare(1).Stat(BuffStat.Crouch, 1.15f),
+            // 옆으로 구르기(배럴 롤): 처음엔 느리게 돌고, 배우면 빨라진다
+            N("f_roll1", "구르는 날개", "옆으로 구르는 속도 +30%", UpgradeBranch.Flight, "wind", 0, 0, "f_agility")
+                .Cost(Wind, 2).Cost(Water, 1).Stat(BuffStat.Roll, 1.3f),
+            N("f_roll2", "회오리 날개", "옆으로 구르는 속도 +30%", UpgradeBranch.Flight, "wind", 0, 0, "f_roll1")
+                .Cost(Wind, 3).Cost(Water, 2).Rare(1).Stat(BuffStat.Roll, 1.3f),
             N("f_tough2", "무쇠 비늘", "땅에 닿을 때 피해 -20%", UpgradeBranch.Flight, "bandage", 0, 0, "f_tough")
                 .Cost(Earth, 3).Cost(Fire, 3).Stat(BuffStat.DamageTaken, 0.8f),
             N("f_thrift1", "가벼운 날갯짓", "날갯짓 스태미나 소모 -12%", UpgradeBranch.Flight, "stamina", 0, 0, "f_regen")
@@ -235,6 +251,14 @@ namespace DragonRecipe.Upgrades
                 .Cost(Earth, 3).Cost(Wind, 2).Fx(UpgradeEffectKind.PenLevel, 1f),
             N("n_combine", "두 번째 조합터", "조합을 하나 더 돌린다", UpgradeBranch.Nest, "potion", 260, 2, "n_pen1")
                 .Cost(Fire, 2).Cost(Water, 2).Fx(UpgradeEffectKind.CombineSlots, 1f),
+            N("n_combine2", "세 번째 조합터", "조합을 하나 더 돌린다", UpgradeBranch.Nest, "potion", 260, 3, "n_combine")
+                .Cost(Fire, 3).Cost(Water, 3).Fx(UpgradeEffectKind.CombineSlots, 1f),
+            N("n_combine3", "네 번째 조합터", "조합을 하나 더 돌린다", UpgradeBranch.Nest, "potion", 260, 4, "n_combine2")
+                .Cost(Fire, 4).Cost(Water, 4).Rare(1).Fx(UpgradeEffectKind.CombineSlots, 1f),
+            N("n_combine_fast1", "손 빠른 조합", "조합이 20% 빨리 끝난다", UpgradeBranch.Nest, "clock", 320, 3, "n_combine")
+                .Cost(Fire, 2).Cost(Wind, 2).Fx(UpgradeEffectKind.CombineTime, 0.8f),
+            N("n_combine_fast2", "능숙한 조합", "조합이 25% 더 빨리 끝난다", UpgradeBranch.Nest, "clock", 320, 4, "n_combine_fast1")
+                .Cost(Fire, 3).Cost(Wind, 3).Rare(1).Fx(UpgradeEffectKind.CombineTime, 0.75f),
             N("n_hunger", "든든한 배", "배가 20% 천천히 꺼진다", UpgradeBranch.Nest, "meat", 400, 2, "n_storage2")
                 .Cost(Earth, 2).Cost(Water, 2).Fx(UpgradeEffectKind.HungerDecay, 0.8f),
             N("n_pen3", "큰 목장", "우리가 한 단계 넓어진다", UpgradeBranch.Nest, "fence", 140, 3, "n_pen2")

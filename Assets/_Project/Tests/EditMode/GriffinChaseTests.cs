@@ -5,7 +5,10 @@ using UnityEngine;
 
 namespace DragonRecipe.Tests
 {
-    /// <summary>그리핀이 덤벼들 때: 곧게 날면 물리고, 급선회하면 헛물고 지나친다. 동물 장애물 원 판정.</summary>
+    /// <summary>
+    /// 그리핀이 덤벼들 때: 느리면(소닉붐 속도 아래) 급선회해도 끝까지 따라 돌아 물고,
+    /// 빠르면 거의 못 돌아서 헛물고 지나친다. 동물 장애물 원 판정.
+    /// </summary>
     public class GriffinChaseTests
     {
         const float Dt = 0.02f;
@@ -16,9 +19,9 @@ namespace DragonRecipe.Tests
         /// 그리핀이 드래곤(18 m/s) 뒤 12 m에서 덤벼든다. 드래곤은 처음부터 초당 turnRate도로 꺾는다
         /// (드래곤 최대 선회는 70°/s). 2초 안에 물었으면 true. 헛물었는지는 recovered로
         /// </summary>
-        static bool Run(float turnRate, out bool recovered, out float closest)
+        static bool Run(float turnRate, out bool recovered, out float closest, HostileParams p = null, float dragonSpeed = DragonSpeed)
         {
-            var p = new HostileParams();
+            p ??= new HostileParams();
             var chase = new HostileRules.GriffinChase();
             Vector3 dragon = new Vector3(0, 20, 12);
             Vector3 heading = Vector3.forward;
@@ -29,7 +32,7 @@ namespace DragonRecipe.Tests
             for (float t = 0f; t < 2f; t += Dt)
             {
                 heading = Quaternion.Euler(0f, turnRate * Dt, 0f) * heading;
-                Vector3 vel = heading * DragonSpeed;
+                Vector3 vel = heading * dragonSpeed;
                 var move = HostileRules.PlanChase(ref chase, griffin, forward, dragon, vel, t, p, out var desired, out var speed, out var turn);
                 if (move == HostileRules.GriffinMove.Recover) recovered = true;
                 float d = Vector3.Distance(griffin, dragon);
@@ -51,10 +54,42 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
-        public void SharpTurn_DuringTheLunge_MakesItMissAndOvershoot()
+        public void SlowDragon_SharpTurn_StillGetsBitten()
         {
-            Assert.IsFalse(Run(60f, out bool recovered, out float closest), $"급선회하면 못 물어야 한다 (가장 가까이 {closest:0.0} m)");
+            Assert.IsTrue(Run(60f, out _, out float closest), $"느리면 급선회해도 물려야 한다 (가장 가까이 {closest:0.0} m)");
+        }
+
+        [Test]
+        public void FastDragon_SharpTurn_MakesItMissAndOvershoot()
+        {
+            // 드래곤만큼 빠른 그리핀 (지금 그리핀은 느려서 빠른 드래곤을 아예 못 따라온다)
+            var p = new HostileParams { monsterChaseSpeed = 50f, monsterLungeSpeed = 80f };
+            Assert.IsFalse(Run(60f, out bool recovered, out _, p, p.monsterDodgeSpeed + 4f), "소닉붐 속도로 급선회하면 못 물어야 한다");
             Assert.IsTrue(recovered, "헛물고 지나쳐 크게 돌아야 한다");
+            Assert.IsTrue(Run(60f, out _, out _, p, p.monsterDodgeSpeed - 3f), "소닉붐 속도 아래면 급선회해도 따라 돌아 물어야 한다");
+        }
+
+        static DragonRecipe.Flight.FlightParams Stage(string name)
+            => UnityEditor.AssetDatabase.LoadAssetAtPath<DragonRecipe.Flight.DragonStageData>($"Assets/_Project/Data/Stage_{name}.asset").flight;
+
+        static float DiveTop(DragonRecipe.Flight.FlightParams f) => f.maxSpeed + f.diveMaxSpeedBonus;
+
+        [Test]
+        public void StageSpeeds_MatchTheDodgeSpeed()
+        {
+            float dodge = new HostileParams().monsterDodgeSpeed;
+            var hatch = Stage("Hatchling");
+            var drake = Stage("Juvenile");
+            var dragon = Stage("Adult");
+            // 해츨링: 속도 버프를 다 모아도(약 x1.45) 내리꽂아서 못 닿는다
+            Assert.Less(hatch.maxSpeed * 1.45f + hatch.diveMaxSpeedBonus, dodge, "해츨링이 그리핀을 따돌릴 수 있음");
+            // 드레이크: 수평으로는 못 닿고, 거의 끝까지 내리꽂아야 닿는다
+            Assert.Less(drake.maxSpeed, dodge);
+            Assert.GreaterOrEqual(DiveTop(drake), dodge, "드레이크가 내리꽂아도 소닉붐에 못 닿음");
+            Assert.Greater((dodge - drake.maxSpeed) / drake.diveMaxSpeedBonus, 0.7f, "드레이크에게 너무 쉬움");
+            // 드래곤: 수평으로 날기만 해도 닿는다 (숙이면 더 빨라진다)
+            Assert.Greater(dragon.maxSpeed, dodge, "드래곤은 그냥 날기만 해도 소닉붐에 닿아야 함");
+            Assert.Greater(DiveTop(dragon), dragon.maxSpeed);
         }
 
         [Test]

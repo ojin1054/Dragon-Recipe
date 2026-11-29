@@ -116,6 +116,27 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void CombineUpgrades_MoreSlots_AndFasterCombines()
+        {
+            var ts = new Tribes.TribeSettings();
+            var st = new DragonState { stage = GrowthStage.Adult, tribes = Tribes.TribeLogic.CreateNew(ts) };
+            foreach (var id in new[] { "n_combine_fast1", "n_combine_fast2" }) st.upgrades.owned.Add(id);
+            var b = UpgradeLogic.BonusOf(st, ts);
+            Assert.AreEqual(0.6f, b.combineTime, 1e-4f, "0.8 x 0.75");
+            var recipe = new CombineRecipe { durationMinutes = 30f };
+            Assert.AreEqual(18f, FarmLogic.CombineMinutes(recipe, b.combineTime), 1e-3f);
+
+            // 세 번째 · 네 번째 조합터: 살 때 조합 칸이 하나씩 는다 (두 번째 조합터 다음으로 이어짐)
+            Assert.AreEqual("n_combine", UpgradeCatalog.Find("n_combine2").requires[0]);
+            Assert.AreEqual("n_combine2", UpgradeCatalog.Find("n_combine3").requires[0]);
+            foreach (var id in new[] { "n_combine2", "n_combine3" })
+            {
+                var fx = UpgradeCatalog.Find(id).effects;
+                Assert.AreEqual(UpgradeEffectKind.CombineSlots, fx[0].kind, id);
+            }
+        }
+
+        [Test]
         public void RemovedPlant_IsResownWithThatPlotsPlant()
         {
             var s = TwoPlants();

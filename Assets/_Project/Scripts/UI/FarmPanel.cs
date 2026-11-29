@@ -683,7 +683,7 @@ namespace DragonRecipe.UI
                     }
                     var row = _comboInfo.AddRow()
                         .Icon(icons.check, 0.8f).Text($"{FarmLogic.SuccessChance(f, table, a, b) * 100f:0}%").Gap(24f)
-                        .Icon(icons.clock, 0.8f).Text(FormatMinutes(recipe.durationMinutes));
+                        .Icon(icons.clock, 0.8f).Text(FormatMinutes(FarmLogic.CombineMinutes(recipe, DragonCare.CombineTimeScale)));
                     _slotBusy = block == CombineBlock.NoSlot;
                     if (_slotBusy) row.Gap(18f).Icon(icons.no, 0.8f);
                     _startButton.interactable = block == CombineBlock.None;
@@ -805,11 +805,16 @@ namespace DragonRecipe.UI
         {
             ClearChildren(_jobs);
             _jobViews.Clear();
-            for (int i = 0; i < settings.combineSlots + f.bonusCombineSlots; i++)
+            int count = settings.combineSlots + f.bonusCombineSlots;
+            // 조합 칸이 늘면 (업그레이드) 한 줄에 다 들어가게 좁힌다. 좁으면 재료 아이콘을 작게, 게이지는 아래로
+            float width = Mathf.Min(590f, (1220f - 20f * (count - 1)) / Mathf.Max(1, count));
+            bool narrow = width < 560f;
+            float icon = narrow ? 62f : 90f;
+            for (int i = 0; i < count; i++)
             {
-                var slot = Rect($"Job_{i}", _jobs, Vector2.zero, new Vector2(590, 124));
+                var slot = Rect($"Job_{i}", _jobs, Vector2.zero, new Vector2(width, 124));
                 var le = slot.gameObject.AddComponent<LayoutElement>();
-                le.preferredWidth = 590;
+                le.preferredWidth = width;
                 le.preferredHeight = 124;
                 var bg = slot.gameObject.AddComponent<Image>();
                 bg.sprite = buttonSprite;
@@ -818,7 +823,7 @@ namespace DragonRecipe.UI
 
                 if (i >= f.jobs.Count)
                 {
-                    var empty = Rect("Empty", slot, new Vector2(20, -17), new Vector2(90, 90));
+                    var empty = Rect("Empty", slot, new Vector2(20, -17), new Vector2(icon, icon));
                     FarmIcons.Layer(empty, icons.sparkle, Vector2.zero, Vector2.one, new Color(1f, 1f, 1f, 0.2f));
                     continue;
                 }
@@ -843,10 +848,12 @@ namespace DragonRecipe.UI
                         _key = null;
                     });
                 }
-                FarmIcons.Draw(Rect("A", slot, new Vector2(14, -17), new Vector2(90, 90)), icons, job.inputA);
-                FarmIcons.Draw(Rect("B", slot, new Vector2(104, -17), new Vector2(90, 90)), icons, job.inputB);
+                FarmIcons.Draw(Rect("A", slot, new Vector2(14, narrow ? -8 : -17), new Vector2(icon, icon)), icons, job.inputA);
+                FarmIcons.Draw(Rect("B", slot, new Vector2(14 + icon, narrow ? -8 : -17), new Vector2(icon, icon)), icons, job.inputB);
 
-                var barBg = Rect("Bar", slot, new Vector2(214, -38), new Vector2(350, 30));
+                var barBg = narrow
+                    ? Rect("Bar", slot, new Vector2(14, -84), new Vector2(width - 28, 26))
+                    : Rect("Bar", slot, new Vector2(214, -38), new Vector2(350, 30));
                 barBg.gameObject.AddComponent<Image>().color = BarBack;
                 // 동물을 넣으면 찰 만큼 (옅은 초록)
                 var ghostRt = Rect("Ghost", barBg, Vector2.zero, Vector2.zero);
@@ -872,8 +879,10 @@ namespace DragonRecipe.UI
                 fill.fillMethod = Image.FillMethod.Horizontal;
                 fill.color = BarFill;
 
-                FarmIcons.Layer(Rect("Clock", slot, new Vector2(214, -76), new Vector2(38, 38)), icons.clock, Vector2.zero, Vector2.one, Color.white);
-                var time = MakeText(slot, "Time", new Vector2(260, -74), new Vector2(300, 42), 28, TextAnchor.MiddleLeft);
+                float tx = narrow ? 24 + icon * 2 : 214;
+                FarmIcons.Layer(Rect("Clock", slot, new Vector2(tx, narrow ? -20 : -76), new Vector2(34, 34)), icons.clock, Vector2.zero, Vector2.one, Color.white);
+                var time = MakeText(slot, "Time", new Vector2(tx + 38, narrow ? -16 : -74), new Vector2(Mathf.Max(60f, width - tx - 44), 42),
+                    narrow ? 24 : 28, TextAnchor.MiddleLeft);
                 fill.raycastTarget = false;
                 barBg.GetComponent<Image>().raycastTarget = false;
                 _jobViews.Add((fill, ghost, time, job));

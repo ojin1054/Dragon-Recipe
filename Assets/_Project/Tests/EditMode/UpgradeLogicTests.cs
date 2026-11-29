@@ -161,6 +161,35 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void RollUpgrades_SpeedUpBarrelRoll_FromSlowerStart()
+        {
+            var basic = new FlightParams();
+            Assert.Less(basic.rollResponse, 300f, "처음 구르는 속도는 예전보다 느리다");
+            Assert.AreEqual(UpgradeStatus.Locked, UpgradeLogic.StatusOf(Node("f_roll1"), NewState(), _ts), "선회를 먼저 배워야 함");
+
+            var s = NewState();
+            foreach (var id in new[] { "f_glide", "f_speed", "f_agility", "f_roll1", "f_roll2" }) s.upgrades.owned.Add(id);
+            var p = FarmBuffs.Apply(basic, new[] { UpgradeLogic.BonusOf(s, _ts).AsBuff() });
+            Assert.AreEqual(basic.rollResponse * 1.3f * 1.3f, p.rollResponse, 1e-2f);
+            Assert.AreEqual(basic.rollAcceleration * 1.3f * 1.3f, p.rollAcceleration, 1e-2f);
+        }
+
+        [Test]
+        public void RunAndCrouchUpgrades_FasterLaunch_HigherJump()
+        {
+            var basic = new FlightParams();
+            var s = NewState();
+            Assert.AreEqual(UpgradeStatus.Locked, UpgradeLogic.StatusOf(Node("f_run1"), s, _ts));
+            foreach (var id in new[] { "f_glide", "f_run1", "f_run2", "f_crouch1", "f_crouch2" }) s.upgrades.owned.Add(id);
+            var p = FarmBuffs.Apply(basic, new[] { UpgradeLogic.BonusOf(s, _ts).AsBuff() });
+            float m = 1.15f * 1.15f;
+            Assert.AreEqual(basic.runTapAccel * m, p.runTapAccel, 1e-3f, "탭 한 번에 더 빨라진다");
+            Assert.AreEqual(basic.launchMaxSpeed * m, p.launchMaxSpeed, 1e-3f, "더 빠르게 출발");
+            Assert.AreEqual(basic.crouchFullTime / m, p.crouchFullTime, 1e-3f, "더 빨리 끝까지 웅크린다");
+            Assert.AreEqual(basic.launchMaxPitch * m, p.launchMaxPitch, 1e-3f, "더 높은 각도로 뛴다");
+        }
+
+        [Test]
         public void TribeGate_NeedsStanding_AndGoesDormantWhenRelationsSour()
         {
             var s = NewState();

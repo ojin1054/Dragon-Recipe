@@ -85,9 +85,9 @@ namespace DragonRecipe.Flight
         [Tooltip("옆으로 한 바퀴(배럴 롤) 허용: 켜면 스틱을 계속 밀어 좌우로 360도 돌 수 있다 (끄면 maxBank에서 멈춤)")]
         public bool allowRolls = true;
         [Tooltip("스틱을 계속 밀 때 옆으로 도는 최고 속도 (deg/s). bankResponse에서 시작해 여기까지 빨라진다")]
-        public float rollResponse = 300f;
+        public float rollResponse = 180f;
         [Tooltip("옆으로 도는 속도가 빨라지는 정도 (deg/s²)")]
-        public float rollAcceleration = 500f;
+        public float rollAcceleration = 300f;
         [Tooltip("스틱을 끝까지 밀었을 때 몸이 기울어지는 속도 (deg/s). 손을 떼면 그 기울기를 유지")]
         public float bankResponse = 90f;
 

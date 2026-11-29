@@ -87,7 +87,8 @@ namespace DragonRecipe.Hostile
         /// <summary>
         /// 쫓는 그리핀이 이번 프레임에 어디로 · 얼마나 빨리 · 얼마나 돌 수 있는지.
         /// - 멀면 쫓는다 (잘 돈다).
-        /// - 가까우면 드래곤이 갈 곳을 노려 덤벼든다. 덤벼드는 동안은 거의 못 돌아서, 드래곤이 급선회하면 지나친다.
+        /// - 가까우면 드래곤이 갈 곳을 노려 덤벼든다. 드래곤이 빠르면(monsterDodgeSpeed 이상) 덤벼드는 동안 거의 못 돌아서 지나친다.
+        ///   느리면 덤벼드는 동안에도 끝까지 따라 돈다 (급선회로는 못 피한다).
         /// - 지나쳤거나 덤벼들기가 끝났는데 못 물었으면 잠시 그대로 날며 크게 돈다 (그동안 드래곤은 거리를 번다).
         /// </summary>
         public static GriffinMove PlanChase(ref GriffinChase c, Vector3 pos, Vector3 forward, Vector3 target, Vector3 targetVel,
@@ -97,9 +98,10 @@ namespace DragonRecipe.Hostile
             float dist = to.magnitude;
             if (now < c.recoverUntil)
                 return Recover(forward, to, p, out desired, out speed, out turnRate);
+            bool fast = targetVel.magnitude >= p.monsterDodgeSpeed;
             if (c.lunging)
             {
-                bool missed = LungeMissed(forward, to) || now >= c.lungeUntil;
+                bool missed = (fast && LungeMissed(forward, to)) || now >= c.lungeUntil;
                 if (missed)
                 {
                     c.lunging = false;
@@ -108,7 +110,7 @@ namespace DragonRecipe.Hostile
                 }
                 desired = to;
                 speed = p.monsterLungeSpeed;
-                turnRate = p.monsterLungeTurnRate;
+                turnRate = fast ? p.monsterLungeTurnRate : p.monsterTurnRate;
                 return GriffinMove.Lunge;
             }
             if (dist <= p.monsterLungeRange)

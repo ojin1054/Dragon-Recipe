@@ -66,6 +66,7 @@ namespace DragonRecipe.Care
         public const int CurrentVersion = 4;
 
         public int version = CurrentVersion;
+        /// <summary>[안 씀] 예전 저장 데이터와 맞추려고 남겨 둔다. 둥지 제목은 성장 단계 이름만 보여 준다</summary>
         public string dragonName = "새끼 드래곤";
         /// <summary>현재 포만도 (0 = 굶주림)</summary>
         public float hunger;

@@ -477,9 +477,9 @@ namespace DragonRecipe.EditorTools
             if (newHatch)
             {
             hatch.stage = GrowthStage.Hatchling;
-            hatch.displayName = "어린 드래곤";
+            hatch.displayName = "해츨링";
             hatch.bodyScale = 1f;
-            hatch.flight = new FlightParams { maxSpeed = 30f }; // 나머지는 기본값이 어린 드래곤 튜닝. 느려서 속도 단계(38·46)에 못 든다
+            hatch.flight = new FlightParams { maxSpeed = 25f, diveMaxSpeedBonus = 12f }; // 나머지는 기본값이 해츨링 튜닝. 내리꽂아도 133 km/h라 속도 단계(158·220 km/h)에 못 든다
             EditorUtility.SetDirty(hatch);
             }
 
@@ -487,13 +487,13 @@ namespace DragonRecipe.EditorTools
             if (newJuv)
             {
             juv.stage = GrowthStage.Juvenile;
-            juv.displayName = "청소년 드래곤";
+            juv.displayName = "드레이크";
             juv.bodyScale = 1.5f;
             juv.flight = new FlightParams
             {
                 liftCoefficient = 0.8f, flapLift = 4.5f, flapThrust = 2f, maxStamina = 140f,
                 staminaRegen = 9f, turnRate = 65f, safeLandingSink = 5.5f, safeLandingSpeed = 19f,
-                maxSpeed = 40f // 첫 속도 단계(38)까지
+                maxSpeed = 45f, diveMaxSpeedBonus = 20f // 내리꽂으면 234 km/h: 거의 끝까지 숙여야 소닉붐(220 km/h)
             };
             EditorUtility.SetDirty(juv);
             }
@@ -502,12 +502,15 @@ namespace DragonRecipe.EditorTools
             if (newAdult)
             {
             adult.stage = GrowthStage.Adult;
-            adult.displayName = "성체 드래곤";
+            adult.displayName = "드래곤";
             adult.bodyScale = 2.2f;
             adult.flight = new FlightParams
             {
-                needsFlapping = false, liftCoefficient = 1.15f, flapLift = 5f, flapThrust = 3f,
-                maxStamina = 200f, staminaRegen = 14f, maxSpeed = 50f, turnRate = 60f, // 초음속(46)에 드는 유일한 단계
+                // 그냥 날기만 해도 소닉붐(61 m/s): 공기 저항이 작고 날갯짓이 세다. 1초에 한 번쯤 날갯짓하면 7초 안에 넘는다
+                needsFlapping = false, liftCoefficient = 1.15f, flapLift = 5f, flapThrust = 6f, drag = 0.0007f,
+                maxStamina = 200f, staminaRegen = 14f, maxSpeed = 75f, turnRate = 60f, // 내리꽂으면 약 350 km/h
+                launchSpeed = 18f, launchMaxSpeed = 40f,
+                diveDragScale = 0.35f, diveMaxSpeedBonus = 23.4f,
                 safeLandingSink = 7f, safeLandingSpeed = 22f
             };
             EditorUtility.SetDirty(adult);

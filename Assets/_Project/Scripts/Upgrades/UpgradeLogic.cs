@@ -55,6 +55,8 @@ namespace DragonRecipe.Upgrades
         public float gardenGrowth = 1f;
         /// <summary>텃밭 희귀 확률에 더하는 값</summary>
         public float gardenRare;
+        /// <summary>조합 시간 배율</summary>
+        public float combineTime = 1f;
         /// <summary>종족별 정기 제물 주기 (시간, 0 = 없음). Tribe 순서</summary>
         public readonly float[] offeringHours = new float[3];
 
@@ -222,6 +224,7 @@ namespace DragonRecipe.Upgrades
                         case UpgradeEffectKind.HealOnReturn: b.healOnReturn = true; break;
                         case UpgradeEffectKind.GardenGrowth: b.gardenGrowth *= e.value; break;
                         case UpgradeEffectKind.GardenRare: b.gardenRare += e.value; break;
+                        case UpgradeEffectKind.CombineTime: b.combineTime *= e.value; break;
                         case UpgradeEffectKind.Clairvoyance: b.watchSlots += Mathf.RoundToInt(e.value); break;
                         case UpgradeEffectKind.SeeRare: b.seeRare = true; break;
                         case UpgradeEffectKind.SeeRaiders: b.seeRaiders = true; break;

@@ -8,7 +8,7 @@ namespace DragonRecipe.Care
     public class GameConfig : ScriptableObject
     {
         public CareSettings care = new CareSettings();
-        [Tooltip("GrowthStage 순서대로 (어린, 청소년, 성체)")]
+        [Tooltip("GrowthStage 순서대로 (해츨링, 드레이크, 드래곤)")]
         public DragonStageData[] stages;
         [Tooltip("모든 먹이 (먹이 창고 / 도감에서 id로 찾는다)")]
         public DragonRecipe.Food.FoodData[] foods;

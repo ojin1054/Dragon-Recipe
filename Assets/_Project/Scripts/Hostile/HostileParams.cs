@@ -53,7 +53,10 @@ namespace DragonRecipe.Hostile
         public float monsterLungeRange = 12f;
         [Tooltip("초당 회전 (도)")]
         public float monsterTurnRate = 110f;
-        [Tooltip("덤벼드는 동안의 초당 회전 (도). 한번 덤벼들면 방향을 거의 못 바꿔서, 드래곤이 급선회하면 헛물고 지나친다")]
+        [Tooltip("드래곤이 이 속도(m/s) 이상일 때만 덤벼드는 그리핀이 헛물고 지나친다. 느리면 끝까지 따라 돌아 문다. " +
+                 "61 m/s = 220 km/h, 소닉붐 속도와 같다 (해츨링은 못 닿고, 드레이크는 거의 끝까지 내리꽂아야, 드래곤은 쉽게)")]
+        public float monsterDodgeSpeed = 61f;
+        [Tooltip("덤벼드는 동안의 초당 회전 (도). 드래곤이 빠르면(monsterDodgeSpeed 이상) 방향을 거의 못 바꿔서 헛물고 지나친다")]
         public float monsterLungeTurnRate = 10f;
         [Tooltip("한 번 덤벼드는 시간 (초). 이 안에 못 물면 헛문 것")]
         public float monsterLungeTime = 1.2f;

@@ -296,6 +296,9 @@ namespace DragonRecipe.Care
             return true;
         }
 
+        /// <summary>업그레이드를 반영한 조합 시간 배율</summary>
+        public static float CombineTimeScale => IsLoaded ? Upgrades.combineTime : 1f;
+
         // ───────────── 텃밭 ─────────────
 
         /// <summary>업그레이드를 반영한 텃밭 자라는 시간 배율</summary>
@@ -371,7 +374,7 @@ namespace DragonRecipe.Care
         public static bool StartCombine(string uidA, string uidB)
         {
             if (!FarmReady || !Config.combineTable) return false;
-            if (FarmLogic.StartCombine(State.farm, Config.farm, Config.combineTable, uidA, uidB, Clock()) == null) return false;
+            if (FarmLogic.StartCombine(State.farm, Config.farm, Config.combineTable, uidA, uidB, Clock(), null, CombineTimeScale) == null) return false;
             Save();
             FarmChanged?.Invoke();
             return true;
@@ -395,7 +398,7 @@ namespace DragonRecipe.Care
             if (uidA == null && uidB == null && storageA == storageB) return false;
             var a = uidA != null ? FarmLogic.Find(State.farm, uidA) : StorageAnimal(storageA);
             var b = uidB != null ? FarmLogic.Find(State.farm, uidB) : StorageAnimal(storageB);
-            if (FarmLogic.StartCombine(State.farm, Config.farm, Config.combineTable, a, b, Clock()) == null) return false;
+            if (FarmLogic.StartCombine(State.farm, Config.farm, Config.combineTable, a, b, Clock(), null, CombineTimeScale) == null) return false;
             // 창고에서 뺀다 (뒤쪽 index부터 빼야 앞쪽 index가 안 밀린다)
             var used = new List<int>();
             if (uidA == null) used.Add(storageA);

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: DragonRecipe.Runtime::DragonRecipe.Flight.DragonStageData
   schema: 2
   stage: 1
-  displayName: "\uCCAD\uC18C\uB144 \uB4DC\uB798\uACE4"
+  displayName: "\uB4DC\uB808\uC774\uD06C"
   bodyScale: 1.5
   preyAwarenessScale: 0.7
   stats:
@@ -32,7 +32,8 @@ MonoBehaviour:
     drag: 0.007
     minSpeed: 3
     stallSpeed: 8
-    maxSpeed: 40
+    maxSpeed: 45
+    diveMaxSpeedBonus: 20
     runTapAccel: 1.5
     runMaxSpeed: 11
     runFriction: 3

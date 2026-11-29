@@ -63,35 +63,47 @@ namespace DragonRecipe.Tests
             var cam = follow.GetComponent<Camera>();
             float sonic = juice.tierSpeeds[juice.tierSpeeds.Length - 1];
 
-            // ── 새끼 드래곤: 제 최고 속도가 느려서 어떤 속도 단계에도 못 든다 ──
-            Assert.Less(model.Params.maxSpeed, juice.tierSpeeds[0], "새끼 드래곤 최고 속도가 첫 속도 단계보다 느려야 함");
-            Assert.AreEqual(0, juice.ReachableTiers(model.Params.maxSpeed));
+            // ── 해츨링: 끝까지 내리꽂아도(133 km/h) 어떤 속도 단계에도 못 든다 ──
+            float hatchTop = SpeedJuice.OwnTopSpeed(model.Params);
+            Assert.Less(hatchTop, juice.tierSpeeds[0], "해츨링 최고 속도가 첫 속도 단계보다 느려야 함");
+            Assert.AreEqual(0, juice.ReachableTiers(hatchTop));
 
-            yield return Fly(model, model.Params.maxSpeed, 1f);
-            Assert.AreEqual(0, juice.CurrentTier, "새끼 드래곤이 최고 속도에서 속도 단계에 듦");
+            yield return Fly(model, hatchTop, 1f);
+            Assert.AreEqual(0, juice.CurrentTier, "해츨링이 최고 속도에서 속도 단계에 듦");
 
-            // 급강하·연속 사냥 가속으로 초음속 속도를 넘겨도 마찬가지
+            // 고리·연속 사냥 가속으로 소닉붐 속도를 넘겨도 마찬가지
             yield return Fly(model, sonic + 15f, 1f);
-            Assert.AreEqual(0, juice.CurrentTier, "새끼 드래곤이 초음속 연출에 듦");
-            Assert.AreEqual(0, juice.TierHits, "새끼 드래곤에게 '펑'이 터짐");
-            Assert.Less(juice.Intensity, 0.3f, "새끼 드래곤의 속도 연출이 너무 셈");
-            Assert.IsFalse(juice.LeftContrail && juice.LeftContrail.emitting, "새끼 드래곤에게 비행운이 나옴");
+            Assert.AreEqual(0, juice.CurrentTier, "해츨링이 소닉붐 연출에 듦");
+            Assert.AreEqual(0, juice.TierHits, "해츨링에게 '펑'이 터짐");
+            Assert.Less(juice.Intensity, 0.3f, "해츨링의 속도 연출이 너무 셈");
+            Assert.IsFalse(juice.LeftContrail && juice.LeftContrail.emitting, "해츨링에게 비행운이 나옴");
 
-            // ── 청소년급(최고 속도 40): 첫 단계까지만 ──
-            model.Params.maxSpeed = 40f;
+            // ── 내리꽂아 180 km/h까지 나는 드래곤: 첫 단계까지만 ──
+            model.Params.maxSpeed = 30f;
+            model.Params.diveMaxSpeedBonus = 20f;
             yield return Fly(model, sonic + 15f, 1f);
-            Assert.AreEqual(1, juice.CurrentTier, "청소년은 첫 속도 단계까지만");
+            Assert.AreEqual(1, juice.CurrentTier, "첫 속도 단계까지만");
             Assert.AreEqual(1, juice.TierHits);
             yield return Fly(model, 8f, 1.5f);
             Assert.AreEqual(0, juice.CurrentTier);
             float slowFov = cam.fieldOfView;
 
-            // ── 성체급(최고 속도 50): 초음속까지. 단계마다 '펑', 줄기·떨림·비행운 ──
-            model.Params.maxSpeed = 50f;
-            Assert.AreEqual(juice.tierSpeeds.Length, juice.ReachableTiers(50f), "성체는 초음속까지 들 수 있어야 함");
+            // ── 드레이크 (수평 162, 내리꽂기 234 km/h): 내리꽂으면 소닉붐까지 ──
+            model.Params.maxSpeed = 45f;
+            model.Params.diveMaxSpeedBonus = 20f;
+            Assert.AreEqual(juice.tierSpeeds.Length, juice.ReachableTiers(SpeedJuice.OwnTopSpeed(model.Params)), "드레이크도 소닉붐에 들 수 있어야 함");
+            Assert.Less(model.Params.maxSpeed, sonic, "드레이크는 수평으로는 소닉붐에 못 닿아야 함 (내리꽂아야)");
+            yield return Fly(model, sonic + 2f, 1f);
+            Assert.AreEqual(juice.tierSpeeds.Length, juice.CurrentTier, "드레이크가 소닉붐에 들지 못함");
+            yield return Fly(model, 8f, 1.5f);
+            Assert.AreEqual(0, juice.CurrentTier);
+
+            // ── 드래곤 (수평 216, 내리꽂기 300 km/h): 단계마다 '펑', 줄기·떨림·비행운 ──
+            model.Params.maxSpeed = 60f;
+            model.Params.diveMaxSpeedBonus = 23.4f;
             int hitsBefore = juice.TierHits;
             float maxPunch = 0f, maxShake = 0f;
-            yield return Fly(model, 50f, 1.2f, () =>
+            yield return Fly(model, 80f, 1.2f, () =>
             {
                 maxPunch = Mathf.Max(maxPunch, follow.ExtraFov);
                 maxShake = Mathf.Max(maxShake, follow.ShakeOffset.magnitude);
@@ -109,7 +121,7 @@ namespace DragonRecipe.Tests
 
             // 같은 속도를 유지하면 다시 '펑'하지 않는다
             int hits = juice.TierHits;
-            yield return Fly(model, 50f, 0.3f);
+            yield return Fly(model, 80f, 0.3f);
             Assert.AreEqual(hits, juice.TierHits);
 
             // 느려지면 풀리고, 단계도 다시 열린다

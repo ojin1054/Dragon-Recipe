@@ -161,6 +161,19 @@ namespace DragonRecipe.Flight
             bank = cb[best];
         }
 
+        /// <summary>
+        /// 공중제비로 뒤집힌 채(기수 90도 너머) 옆으로도 뒤집히면(기울기 90도 너머) 실제로는 똑바로 선 자세다
+        /// (예: 기수를 올려 뒤집은 뒤 옆으로 반 바퀴 = 임멜만 턴). 같은 자세의 똑바른 표현
+        /// (180 - 기수, 방향 + 180, 기울기 + 180)으로 바꿔 둔다. 카메라가 거꾸로 따라가지 않게 한다.
+        /// </summary>
+        void UprightIfDoublyFlipped()
+        {
+            if (!Params.allowLoops || !IsInverted || !IsRolledOver) return;
+            Pitch = Mathf.DeltaAngle(0f, 180f - Pitch);
+            Yaw += 180f;
+            Bank = Mathf.DeltaAngle(0f, Bank + 180f);
+        }
+
         /// <summary>옆으로 굴러 등이 하늘보다 땅 쪽을 향함 (배럴 롤 가운데)</summary>
         public bool IsRolledOver => Mathf.Abs(Bank) > 90f;
 
@@ -424,6 +437,7 @@ namespace DragonRecipe.Flight
             // 무거운 먹이를 매달면 몸이 둔해진다
             float turnLoad = TurnLoadMultiplier;
             StepBank(dt, stick.x, turnLoad);
+            UprightIfDoublyFlipped();
             // 뒤집혀 있을 때(공중제비 윗부분)는 같은 쪽으로 기울여도 진행 방향이 반대로 돈다
             float upright = IsInverted ? -1f : 1f;
             Yaw += upright * TurnFactor(Bank, p.maxBank) * p.turnRate * turnLoad * dt;
@@ -482,6 +496,7 @@ namespace DragonRecipe.Flight
 
             float turnLoad = TurnLoadMultiplier;
             StepBank(dt, stick.x, turnLoad);
+            UprightIfDoublyFlipped();
             float upright = IsInverted ? -1f : 1f;
             Yaw += upright * TurnFactor(Bank, p.maxBank) * p.turnRate * WaterRules.TurnScale * turnLoad * dt;
 
