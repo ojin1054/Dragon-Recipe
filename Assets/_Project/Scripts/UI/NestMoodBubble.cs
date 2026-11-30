@@ -40,6 +40,7 @@ namespace DragonRecipe.UI
 
         NestUI _nest;
         NestDragonView _dragon;
+        Transform _head;
         FarmPanel _farm;
         RectTransform _canvas;
         RectTransform _root;
@@ -224,23 +225,56 @@ namespace DragonRecipe.UI
             LayoutRebuilder.ForceRebuildLayoutImmediate(_root);
         }
 
-        /// <summary>드래곤 머리 위 지점을 캔버스 좌표로. 화면 밖이면 false</summary>
+        /// <summary>
+        /// 드래곤 머리 위 지점을 캔버스 좌표로. 카메라 뒤면 false.
+        /// 몸 전체가 아니라 머리(Head) 둘레만 잰다: 날개·꼬리·스킨 모델·꺼 둔 기본 몸까지 넣으면
+        /// 꼭대기가 화면 위로 넘어가 말풍선이 사라졌다. 화면 끝에 걸리면 안쪽으로 밀어 넣어 항상 다 보이게 한다.
+        /// </summary>
         bool HeadOnScreen(out Vector2 local)
         {
             local = default;
-            var renderers = _dragon.GetComponentsInChildren<Renderer>();
-            if (renderers.Length == 0) return false;
-            var b = renderers[0].bounds;
-            for (int i = 1; i < renderers.Length; i++) b.Encapsulate(renderers[i].bounds);
+            if (!_head || !_head.IsChildOf(_dragon.transform)) _head = FindHead(_dragon.transform);
+            if (!TopOf(_head ? _head : _dragon.transform, out var b) && !(_head && TopOf(_dragon.transform, out b)))
+                return false;
             float scale = Mathf.Max(0.1f, _dragon.transform.lossyScale.y);
             var world = new Vector3(b.center.x, b.max.y + headGap * scale, b.center.z);
 
             // 화면 픽셀이 아니라 화면 비율(0~1)로 잡는다: 해상도·캔버스 모드가 달라도 같은 자리
             Vector3 vp = _cam.WorldToViewportPoint(world);
-            if (vp.z <= 0f || vp.x < 0f || vp.x > 1f || vp.y < 0f || vp.y > 1f) return false;
+            if (vp.z <= 0f) return false;
             var size = _canvas.rect.size;
             local = new Vector2((vp.x - 0.5f) * size.x, (vp.y - 0.5f) * size.y);
+
+            // 말풍선(꼬리 포함)이 화면 안에 다 들어오게
+            const float margin = 12f;
+            var box = _root.rect.size;
+            float halfW = Mathf.Max(0f, size.x * 0.5f - box.x * 0.5f - margin);
+            local.x = Mathf.Clamp(local.x, -halfW, halfW);
+            float top = size.y * 0.5f - box.y - tail - bob - margin;
+            float bottom = -size.y * 0.5f + margin;
+            local.y = Mathf.Clamp(local.y, bottom, Mathf.Max(bottom, top));
             return true;
+        }
+
+        /// <summary>root 아래 켜져 있는 모습(메시)만 모은 둘레. 효과·꺼 둔 기본 몸은 뺀다</summary>
+        static bool TopOf(Transform root, out Bounds b)
+        {
+            b = default;
+            bool any = false;
+            foreach (var r in root.GetComponentsInChildren<Renderer>())
+            {
+                if (!r.enabled || !(r is MeshRenderer || r is SkinnedMeshRenderer)) continue;
+                if (any) b.Encapsulate(r.bounds);
+                else { b = r.bounds; any = true; }
+            }
+            return any;
+        }
+
+        static Transform FindHead(Transform root)
+        {
+            foreach (var t in root.GetComponentsInChildren<Transform>())
+                if (t.name == "Head") return t;
+            return null;
         }
 
         // ───────── 그림 ─────────
