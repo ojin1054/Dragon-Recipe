@@ -1,0 +1,94 @@
+# 빌드·성능 (Build)
+
+[← 현황판](README.md)
+
+## 남은 일 · 예정 · 보류
+
+- ✅ [R-098](#r-098) 게임에 맞춘 성능 최적화 적용 — Frame Debugger·Profiler로 실측 필요, 지형 묶기는 메시 Read/Write 필요(확인 필요). `World` 아래 움직이는 오브젝트는 스크립트를 붙이거나 밖에 둬야 함(규칙).
+- ✅ [R-195](#r-195) APK 자동 빌드 후 구글 드라이브 업로드 — 다음 빌드 때 드라이브 수정 시각·링크 유지 확인
+- ✅ [R-203](#r-203) APK 빌드 실패 수정 (읽기 전용 폴더) — 빌드 중 읽기 전용을 붙이는 주체 미확인(재발 시 `attrib -r ... /s /d`), Defender 예외 추가는 사용자가 직접 할 일, APK가 734.9MB로 커진 원인 조사 제안(미답)
+- 🔧 [R-207](#r-207) APK 빌드·드라이브 업로드 실행 — 샌드박스 밖에서 다시 빌드하거나 사용자가 직접 `build-apk.ps1 -Background` 실행. 이 세션에서는 성공한 빌드가 없음.
+- ✅ [R-221](#r-221) 빌드 오류 확인 (Gradle AccessDenied) — 해제 후 재빌드 성공 여부는 이 세션에서 확인 안 함.
+
+## 기록 (요청일 순)
+
+### R-053 앱 이름·패키지 이름 설정
+- 상태: ✅ 완료
+- 요청일: 2026-11-27 (세션 S4)
+- 요청: 패키지 이름과 앱 이름을 직접 넣어 달라
+- 처리: ProjectSettings.asset에 Product Name `Dragon Recipe`, Company `Gyujin`, 패키지 `com.gyujin.dragonrecipe`(Android·PC·iOS 공통) 설정
+- 커밋: 513984a
+
+### R-054 가로 화면 고정
+- 상태: ✅ 완료
+- 요청일: 2026-11-27 (세션 S4)
+- 요청: 가로 화면으로만 고정
+- 처리: Portrait / Portrait Upside Down 끄고 Landscape Left/Right만 켜 둠(180° 회전은 따라감)
+- 커밋: 513984a
+
+### R-055 Dragon Recipe 메뉴에서 APK 빌드
+- 상태: ✅ 완료
+- 요청일: 2026-11-27 (세션 S4)
+- 요청: 유니티 상단 Dragon Recipe 메뉴에서 APK를 빌드할 수 있게. 이후 "Build Android APK만 남겨줘"
+- 처리: AndroidBuilder.cs에 Build Android APK 메뉴 추가(씬 저장 확인 → Android 전환 → `Builds/Android/DragonRecipe.apk` 빌드 → 폴더 열기). 처음 넣었던 Build And Run 항목은 요청에 따라 삭제
+- 커밋: 513984a
+
+### R-098 게임에 맞춘 성능 최적화 적용
+- 상태: ✅ 완료
+- 요청일: 2026-11-28 (세션 S2)
+- 요청: 최적화 기법을 지금 게임에 맞게 적용.
+- 처리: `TintCache.cs`(색별 공유 머티리얼로 SRP Batcher), `WorldBatcher.cs`(지형 런타임 정적 배칭, 스크립트·물리 붙은 것 제외), 모바일 HDR 끔, `FlightHUD` 숫자 0.1초 간격 갱신, `DragonSkills` RaycastNonAlloc. `PerformanceTests.cs`.
+- 커밋: 4b1e7b6
+- 남은 일: Frame Debugger·Profiler로 실측 필요, 지형 묶기는 메시 Read/Write 필요(확인 필요). `World` 아래 움직이는 오브젝트는 스크립트를 붙이거나 밖에 둬야 함(규칙).
+
+### R-195 APK 자동 빌드 후 구글 드라이브 업로드
+- 상태: ✅ 완료
+- 요청일: 2026-11-29 (세션 S4)
+- 요청: 빌드해서 나온 APK를 지정한 구글 드라이브 폴더에 올리는 자동화. rclone 대신 PowerShell로, 링크 파일 덮어쓰기 방식 문의
+- 처리: 처음 rclone 방식으로 만들었다가 데스크톱용 Google Drive + PowerShell 복사로 변경. Tools/build-apk.ps1(빌드+업로드), Tools/upload-apk.ps1(업로드만), Tools/drive-folder.txt(.gitignore, `G:\내 드라이브\게임\드래곤 레시피`). Drive 폴더에는 항상 `DragonRecipe.apk`로 덮어써 링크 유지, 로컬 Builds/Android에는 날짜·커밋 붙은 파일. 메뉴 `Build APK + 드라이브 업로드`. 사용자가 데스크톱 Drive 설치·폴더 확인함
+- 커밋: 1293dda
+- 남은 일: 다음 빌드 때 드라이브 수정 시각·링크 유지 확인
+
+### R-196 백그라운드 빌드
+- 상태: ✅ 완료
+- 요청일: 2026-11-29 (세션 S4)
+- 요청: 백그라운드에서 돌 수 있게
+- 처리: `build-apk.ps1 -Background` 및 메뉴 `백그라운드 빌드 + 드라이브 업로드`. 프로젝트를 `%LOCALAPPDATA%\DragonRecipeBuild`에 복사해 숨은 Unity로 빌드, 완료 시 작업 표시줄 알림, `Builds/Android/background.log`. 중복 실행 차단. 어떤 ps1을 실행할지 질문에는 build-apk.ps1이라고 안내
+- 커밋: 1293dda (확인 필요)
+
+### R-203 APK 빌드 실패 수정 (읽기 전용 폴더)
+- 상태: ✅ 완료
+- 요청일: 2026-11-29 (세션 S4)
+- 요청: APK 빌드가 안 되니 확인해 봐 → 스크린샷과 함께 "안돼", "빌드 오류가 또 나고 있어"
+- 처리: Gradle `mergeReleaseNativeLibs`의 arm64-v8a, Burst `Temp\BurstOutput`, `packageRelease\tmp` 폴더 삭제 실패를 차례로 추적. 처음엔 Defender·남은 Gradle 데몬 의심, 최종 원인은 Library·Temp 폴더의 읽기 전용 속성. AndroidBuilder.cs가 빌드 전 `Library\Bee\Android`, `Temp` 아래 읽기 전용 해제 후 Gradle launcher/unityLibrary build와 BurstOutput 삭제
+- 커밋: fbe5f5c
+- 남은 일: 빌드 중 읽기 전용을 붙이는 주체 미확인(재발 시 `attrib -r ... /s /d`), Defender 예외 추가는 사용자가 직접 할 일, APK가 734.9MB로 커진 원인 조사 제안(미답)
+
+### R-207 APK 빌드·드라이브 업로드 실행
+- 상태: 🔧 미완
+- 요청일: 2026-11-29 (세션 S5)
+- 요청: "지금 빌드", 실패 후 "끄고 다시 빌드"(남은 컴파일 서버 종료 후 재빌드).
+- 처리: 1·2차는 VBCSCompiler(PID 33028)가 `DragonRecipe.Runtime.rsp`를 못 열어 CS2011로 실패. 서버 종료 후 3차는 컴파일·IL2CPP 통과, Gradle 단계에서 `launcher` 폴더를 못 찾아(errno 3) 실패. 샌드박스의 파일 접근 제한을 원인으로 추정(확인 필요). 드라이브에는 아무것도 올라가지 않음.
+- 남은 일: 샌드박스 밖에서 다시 빌드하거나 사용자가 직접 `build-apk.ps1 -Background` 실행. 이 세션에서는 성공한 빌드가 없음.
+
+### R-221 빌드 오류 확인 (Gradle AccessDenied)
+- 상태: ✅ 완료
+- 요청일: 2026-11-29 (세션 S5)
+- 요청: "빌드 오류 나고 있어", "빌드 오류나니까 확인해".
+- 처리: 처음엔 Gradle 데몬(PID 8060)이 폴더를 잡은 것으로 추정해 수동 명령 안내. 다시 보니 `Library\Bee\Android\Prj\IL2CPP\Gradle` 안 719개 항목이 읽기 전용이라 `mergeReleaseNativeLibs`가 `arm64-v8a`를 못 지운 것이 원인이어서 읽기 전용 속성만 해제. 둥지 코드와는 무관.
+- 커밋: (이후 fbe5f5c "APK 빌드 전 읽기 전용 풀기…"가 이 문제를 스크립트로 처리한 것으로 보임, 확인 필요)
+- 남은 일: 해제 후 재빌드 성공 여부는 이 세션에서 확인 안 함.
+
+## 질문 (구현 요청 아님)
+
+### R-052 안드로이드 APK 만드는 방법
+- 상태: 💬 질문
+- 요청일: 2026-11-27 (세션 S4)
+- 요청: 안드로이드 APK를 만들려면 어떻게 하는지 물음
+- 처리: Build Profiles에서 Android 전환, Player Settings(앱 이름·패키지·IL2CPP 등), Build/Build And Run, AAB·Keystore 주의점 안내
+
+### R-206 빌드 후 구글 드라이브 배포 가능 여부
+- 상태: 💬 질문
+- 요청일: 2026-11-29 (세션 S5)
+- 요청: 여기서 빌드하고 구글 드라이브에 배포하라고 하면 할 수 있는지, `Tools/build-apk.ps1` 방식으로 가능한지.
+- 처리: 가능하다고 답함. `AndroidBuilder.BuildApkBatch`, Unity 6000.3.27f1, `Tools/drive-folder.txt`의 `G:\내 드라이브\게임\드래곤 레시피` 확인. `.\Tools\build-apk.ps1 -Background`는 프로젝트 복사본에서 빌드하고 `DragonRecipe.apk`로 덮어써서 공유 링크 유지.
