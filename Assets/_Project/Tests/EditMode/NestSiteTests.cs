@@ -460,6 +460,72 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void Arches_AreScattered_WithAHoleJustWideEnoughToFlyThrough_AndFoothillsRingTheMountains()
+        {
+            var arches = NestPeaks.All.Where(k => k.kind == PeakKind.Arch).ToList();
+            Assert.GreaterOrEqual(arches.Count, 10, "바위 아치가 곳곳에 있다");
+            // height = 구멍 반지름: 드래곤이 아슬아슬하게 지나갈 만큼 (6~11.5 m)
+            Assert.IsTrue(arches.All(k => k.height >= 5.9f && k.height <= 11.6f));
+            Assert.Greater(NestPeaks.ArchClearance, 1f, "구멍 아래가 땅에서 떠 있다");
+
+            // 큰 산 발치에는 둔덕이 둘러 있다: 산자락 가까이에 언덕이 있는 산이 대부분이다
+            var hills = NestPeaks.All.Where(k => k.kind == PeakKind.Hill).ToList();
+            var mountains = NestPeaks.All.Where(k => k.kind == PeakKind.Mountain).ToList();
+            int ringed = mountains.Count(m => hills.Any(h => Mathf.Abs(Vector3.Distance(h.pos, m.pos) - m.radius * 0.88f) < m.radius * 0.15f));
+            Assert.GreaterOrEqual(ringed, mountains.Count * 2 / 3);
+        }
+
+        [Test]
+        public void Calderas_AreBluntWithACraterLake()
+        {
+            // 화구 테두리가 가장 높고, 가운데는 패여 있지만 산 높이의 대부분을 지킨다 (뭉툭한 산)
+            Assert.AreEqual(1f, RockMesh.CalderaProfile(RockMesh.CraterRim), 0.02f);
+            Assert.AreEqual(RockMesh.CraterFloor, RockMesh.CalderaProfile(0f), 0.001f);
+            Assert.Less(RockMesh.CalderaProfile(0.1f), RockMesh.CalderaProfile(0.25f), "화구는 그릇 모양");
+            Assert.AreEqual(0f, RockMesh.CalderaProfile(1f), 0.001f);
+            // 호수 물높이는 화구 바닥보다 높고 테두리보다 낮다. 물가는 화구 안에 있다
+            Assert.Greater(RockMesh.CraterLake, RockMesh.CraterFloor);
+            Assert.Less(RockMesh.CraterLake, 0.95f);
+            float shore = RockMesh.CraterLakeRadius(400f) / 400f;
+            Assert.Less(shore, RockMesh.CraterRim);
+            Assert.AreEqual(RockMesh.CraterLake, RockMesh.CalderaProfile(shore), 0.06f, "물가에서 땅 높이가 물높이쯤");
+
+            var calderas = NestPeaks.All.Where(k => k.kind == PeakKind.Caldera).ToList();
+            Assert.GreaterOrEqual(calderas.Count, 5, "화구호 산이 여럿 있다");
+            Assert.IsTrue(calderas.All(k => k.radius >= 280f && k.height >= 250f), "넓고 높다");
+        }
+
+        [Test]
+        public void Chains_LinkSeveralMountainsWithSaddles()
+        {
+            var chains = NestPeaks.All.Where(k => k.kind == PeakKind.Chain).ToList();
+            Assert.GreaterOrEqual(chains.Count, 4, "산이 이어진 산줄기가 여럿 있다");
+            foreach (var k in chains)
+            {
+                var peaks = NestPeaks.ChainPeaksOf(k);
+                Assert.GreaterOrEqual(peaks.Count, 4, "봉우리 여럿이 이어진다");
+                for (int i = 0; i < peaks.Count; i++)
+                {
+                    var c = peaks[i];
+                    // 봉우리는 산줄기의 자리(길이·폭) 안에 든다
+                    Assert.LessOrEqual(Mathf.Abs(c.at.y) + c.radius, k.length * 0.5f + 0.5f);
+                    Assert.LessOrEqual(Mathf.Abs(c.at.x) + c.radius, k.radius + 0.5f);
+                    if (i + 1 >= peaks.Count) continue;
+                    var n = peaks[i + 1];
+                    // 이웃 봉우리와 자락이 겹치고, 그 사이 고개는 땅까지 꺼지지 않으면서 두 봉우리보다 낮다
+                    Assert.Less(Vector2.Distance(c.at, n.at), c.radius + n.radius);
+                    var mid = (c.at + n.at) * 0.5f;
+                    float saddle = RockMesh.ChainHeight(peaks, mid.x, mid.y, k.seed);
+                    Assert.Greater(saddle, Mathf.Min(c.height, n.height) * 0.3f, "고개가 이어져 있다");
+                    Assert.Less(saddle, Mathf.Max(c.height, n.height));
+                }
+                // 산줄기 밖은 땅속 (메시가 땅과 만나 끝난다)
+                Assert.Less(RockMesh.ChainHeight(peaks, k.radius * 3f, 0f, k.seed), 0f);
+            }
+            Assert.IsTrue(chains.Any(k => NestPeaks.ChainPeaksOf(k).Any(c => c.caldera)), "화구호 봉우리가 섞인 산줄기도 있다");
+        }
+
+        [Test]
         public void Peaks_AreTall_WithRangesAndCliffs_ButKeepClearOfNestsVillagesWaterAndRoutes()
         {
             var peaks = NestPeaks.All;

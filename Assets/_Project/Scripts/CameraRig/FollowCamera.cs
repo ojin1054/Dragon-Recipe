@@ -86,6 +86,8 @@ namespace DragonRecipe.CameraRig
             // 물속을 따라가는 중: 이미 물에 들어온 카메라는 연못 밖(땅속)이나 바닥 아래로 빠지지 않게
             if (Underwater && _rigPos.y < target.WaterSurfaceY)
                 _rigPos = WaterRules.KeepInWater(target.Ponds, target.transform.position, _rigPos, surfaceY: target.WaterSurfaceY);
+            // 부드럽게 따라가는 도중에도 산·절벽 속으로 들어가지 않게 한 번 더 막는다
+            _rigPos = KeepInSight(target.transform.position + Vector3.up * (0.6f * Mathf.Max(0.1f, target.transform.localScale.x)), _rigPos);
             _rigRot = Quaternion.Slerp(_rigRot, rot, kr);
             // 설정에서 화면 흔들림을 끄면 흔들림을 더하지 않는다
             bool shake = DragonRecipe.Core.GameOptions.CameraShake;
@@ -117,6 +119,22 @@ namespace DragonRecipe.CameraRig
             }
 
             pos = tr.position - back * dist + up * (height * scale);
+            // 산비탈을 타고 내려갈 때처럼 뒤쪽 지형이 드래곤보다 높으면 카메라가 산 속에 묻힌다:
+            // 드래곤에서 카메라 자리까지 지형에 막히면, 카메라를 점점 위로 올리고 당겨서 드래곤과 그 아래 땅이 보이는 자리를 찾는다
+            var focus = tr.position + up * (0.6f * scale);
+            if (BlockedBy(focus, pos, out _))
+            {
+                bool found = false;
+                for (int i = 1; i <= 4 && !found; i++)
+                {
+                    float lift = i / 4f;
+                    var cand = tr.position - back * (dist * (1f - 0.45f * lift)) + up * (height * scale + dist * lift);
+                    if (BlockedBy(focus, cand, out _)) continue;
+                    pos = cand;
+                    found = true;
+                }
+                if (!found) pos = KeepInSight(focus, pos);
+            }
             // 카메라가 땅속으로 들어가지 않게
             if (Physics.Raycast(pos + Vector3.up * 50f, Vector3.down, out var hit, 100f, ~0, QueryTriggerInteraction.Ignore)
                 && hit.point.y < tr.position.y)
@@ -127,6 +145,41 @@ namespace DragonRecipe.CameraRig
 
             Vector3 look = tr.position + (target.IsFlying ? target.Model.Velocity.normalized : flatForward) * lookAhead;
             rot = Quaternion.LookRotation(look - pos, up);
+        }
+
+        static readonly RaycastHit[] Hits = new RaycastHit[24];
+        /// <summary>카메라가 비켜 가야 하는 지형의 크기 (m). 이보다 작은 것(나무·바위·동물)은 가려도 그냥 둔다: 지나칠 때마다 화면이 출렁이지 않게</summary>
+        const float TerrainSize = 36f;
+        const float CameraRadius = 0.7f;
+
+        /// <summary>from에서 to까지 사이에 큰 지형(산·절벽·굴 벽)이 있는지. distance = 막힌 곳까지의 거리</summary>
+        static bool BlockedBy(Vector3 from, Vector3 to, out float distance)
+        {
+            distance = 0f;
+            var d = to - from;
+            float len = d.magnitude;
+            if (len < 0.01f) return false;
+            int n = Physics.SphereCastNonAlloc(from, CameraRadius, d / len, Hits, len, ~0, QueryTriggerInteraction.Ignore);
+            float best = float.MaxValue;
+            for (int i = 0; i < n; i++)
+            {
+                var c = Hits[i].collider;
+                if (!c || Hits[i].distance <= 0f) continue; // 처음부터 겹쳐 있던 것은 건너뛴다
+                var size = c.bounds.size;
+                if (Mathf.Max(size.x, Mathf.Max(size.y, size.z)) < TerrainSize) continue;
+                best = Mathf.Min(best, Hits[i].distance);
+            }
+            if (best == float.MaxValue) return false;
+            distance = best;
+            return true;
+        }
+
+        /// <summary>from에서 보이는 자리로 당긴 카메라 위치: 지형에 막히면 막힌 곳 바로 앞</summary>
+        static Vector3 KeepInSight(Vector3 from, Vector3 wanted)
+        {
+            if (!BlockedBy(from, wanted, out float hit)) return wanted;
+            var d = wanted - from;
+            return from + d.normalized * Mathf.Max(0.5f, hit - 0.3f);
         }
 
         /// <summary>드래곤이 수면 바로 아래(떠 있는 중)보다 깊이 들어감 → 카메라도 물속으로</summary>

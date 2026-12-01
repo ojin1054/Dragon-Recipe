@@ -224,6 +224,8 @@ namespace DragonRecipe.Nests
             public ScatterKind kind;
             public Transform root;
             public Renderer a, b; // 나무: 줄기 · 수관 / 나머지: a만
+            public MeshFilter aMesh, bMesh;
+            public CapsuleCollider capsule;
         }
 
         struct Palette
@@ -338,40 +340,62 @@ namespace DragonRecipe.Nests
         Piece Place(ScatterItem it)
         {
             var piece = Take(it.kind);
-            var pal = PaletteOf(it.biome, NestScatterLogic.BiomeDepth(it.pos));
+            // 땅 색 지도와 같은 풍토를 따른다: 둥지에서 멀어 들판으로 돌아간 곳은 나무·바위도 들판 것
+            float strength = NestGround.Strength(it.pos);
+            var biome = strength < 0.45f ? NestBiome.Meadow : it.biome;
+            var pal = PaletteOf(biome, strength);
             var t = piece.root;
             switch (it.kind)
             {
                 case ScatterKind.Tree:
                 {
                     t.SetPositionAndRotation(it.pos, Quaternion.Euler(0f, it.yaw, 0f));
+                    t.localScale = Vector3.one;
+                    bool top = FloraMesh.CrownOnTop(biome);
                     var trunk = piece.a.transform;
-                    trunk.localPosition = Vector3.up * (it.height * 0.5f);
-                    trunk.localScale = new Vector3(0.7f, it.height * 0.5f, 0.7f);
+                    trunk.localPosition = Vector3.zero;
+                    trunk.localScale = new Vector3(0.75f, it.height * (top ? 1.12f : 1f), 0.75f);
                     var crown = piece.b.transform;
-                    float stretch = it.biome == NestBiome.MoonHighland ? 1.4f : it.biome == NestBiome.MistForest ? 1.15f : 1f;
-                    crown.localPosition = Vector3.up * (it.height + it.size * 0.3f);
-                    crown.localScale = new Vector3(it.size, it.size * stretch, it.size);
+                    piece.bMesh.sharedMesh = FloraMesh.Crown(biome, it.variant);
+                    if (top)
+                    {
+                        float stretch = biome == NestBiome.MoonHighland ? 1.5f : biome == NestBiome.EmberPeak ? 1.3f : 1f;
+                        crown.localPosition = Vector3.up * (it.height + it.size * 0.28f);
+                        crown.localScale = new Vector3(it.size * 1.2f, it.size * 1.2f * stretch, it.size * 1.2f);
+                    }
+                    else
+                    {
+                        // 침엽수: 줄기 아래쪽부터 꼭대기 위까지 감싼다
+                        crown.localPosition = Vector3.up * (it.height * 0.28f);
+                        crown.localScale = new Vector3(it.size * 0.95f, it.height * 0.85f + it.size * 0.5f, it.size * 0.95f);
+                    }
+                    var cap = piece.capsule;
+                    cap.center = Vector3.up * ((it.height + it.size * 0.6f) * 0.5f);
+                    cap.height = it.height + it.size * 0.6f;
+                    cap.radius = Mathf.Max(0.5f, it.size * (top ? 0.34f : 0.28f));
                     piece.a.sharedMaterial = pal.trunk;
                     piece.b.sharedMaterial = it.variant == 0 ? pal.crown : pal.crown2;
                     break;
                 }
                 case ScatterKind.Rock:
                 {
-                    var size = new Vector3(it.size, it.size * it.height, it.size * 0.85f);
-                    t.SetPositionAndRotation(it.pos + Vector3.up * (size.y * 0.4f), Quaternion.Euler(it.yaw % 17f - 8f, it.yaw, it.yaw % 13f - 6f));
+                    var size = new Vector3(it.size, it.size * it.height, it.size * 0.85f) * 1.25f;
+                    piece.aMesh.sharedMesh = FloraMesh.Rock(biome, Mathf.RoundToInt(it.yaw) & 3);
+                    t.SetPositionAndRotation(it.pos + Vector3.up * (size.y * 0.3f), Quaternion.Euler(it.yaw % 17f - 8f, it.yaw, it.yaw % 13f - 6f));
                     t.localScale = size;
                     piece.a.sharedMaterial = pal.rock;
                     break;
                 }
                 case ScatterKind.Bush:
+                    piece.aMesh.sharedMesh = FloraMesh.Bush(it.variant);
                     t.SetPositionAndRotation(it.pos + Vector3.up * (it.size * 0.25f), Quaternion.Euler(0f, it.yaw, 0f));
                     t.localScale = new Vector3(it.size * 1.3f, it.size * 0.8f, it.size);
                     piece.a.sharedMaterial = it.variant == 0 ? pal.bush : pal.bush2;
                     break;
-                default: // Patch: 겹쳐도 깜빡이지 않게 높이를 조금씩 달리한다
+                default: // 땅 얼룩: 겹쳐도 깜빡이지 않게 높이를 조금씩 달리한다
+                    piece.aMesh.sharedMesh = FloraMesh.Patch(Mathf.RoundToInt(it.yaw) & 3);
                     t.SetPositionAndRotation(new Vector3(it.pos.x, 0.012f + (it.yaw / 360f) * 0.02f, it.pos.z), Quaternion.Euler(0f, it.yaw, 0f));
-                    t.localScale = new Vector3(it.size, 0.004f, it.size * 0.75f);
+                    t.localScale = new Vector3(it.size * 1.25f, 1f, it.size * 0.95f);
                     piece.a.sharedMaterial = it.variant == 0 ? pal.patch : pal.patch2;
                     break;
             }
@@ -388,33 +412,33 @@ namespace DragonRecipe.Nests
                 case ScatterKind.Tree:
                     piece.root = new GameObject("ScatterTree").transform;
                     piece.root.SetParent(transform, false);
-                    piece.a = Part(PrimitiveType.Cylinder, piece.root, collider: true, shadow: true);
-                    piece.b = Part(PrimitiveType.Sphere, piece.root, collider: true, shadow: true);
+                    piece.a = Part(piece.root, "Trunk", shadow: true, out piece.aMesh);
+                    piece.aMesh.sharedMesh = FloraMesh.Trunk;
+                    piece.b = Part(piece.root, "Crown", shadow: true, out piece.bMesh);
+                    piece.capsule = piece.root.gameObject.AddComponent<CapsuleCollider>();
                     break;
                 case ScatterKind.Rock:
-                    piece.a = Part(PrimitiveType.Cube, transform, collider: true, shadow: true);
+                    piece.a = Part(transform, "ScatterRock", shadow: true, out piece.aMesh);
                     piece.root = piece.a.transform;
-                    piece.root.name = "ScatterRock";
+                    piece.root.gameObject.AddComponent<SphereCollider>().radius = 0.44f;
                     break;
                 case ScatterKind.Bush:
-                    piece.a = Part(PrimitiveType.Sphere, transform, collider: false, shadow: false);
+                    piece.a = Part(transform, "ScatterBush", shadow: false, out piece.aMesh);
                     piece.root = piece.a.transform;
-                    piece.root.name = "ScatterBush";
                     break;
                 default:
-                    piece.a = Part(PrimitiveType.Cylinder, transform, collider: false, shadow: false);
+                    piece.a = Part(transform, "ScatterPatch", shadow: false, out piece.aMesh);
                     piece.root = piece.a.transform;
-                    piece.root.name = "ScatterPatch";
                     break;
             }
             return piece;
         }
 
-        static Renderer Part(PrimitiveType type, Transform parent, bool collider, bool shadow)
+        static Renderer Part(Transform parent, string name, bool shadow, out MeshFilter filter)
         {
-            var go = GameObject.CreatePrimitive(type);
+            var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
             go.transform.SetParent(parent, false);
-            if (!collider) DestroyImmediate(go.GetComponent<Collider>());
+            filter = go.GetComponent<MeshFilter>();
             var r = go.GetComponent<Renderer>();
             if (!shadow) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return r;
@@ -459,14 +483,19 @@ namespace DragonRecipe.Nests
         /// <summary>환경별 머티리얼. 땅 얼룩은 둥지에 가까울수록(depth) 그 둥지의 땅 색을 닮는다 (네 단계)</summary>
         Palette PaletteOf(NestBiome biome, float depth)
         {
-            int step = biome == NestBiome.Meadow ? 0 : Mathf.Clamp(Mathf.RoundToInt(depth * 3f), 0, 3);
+            int step = 0;
             int key = (int)biome * 4 + step;
             if (_palettes.TryGetValue(key, out var pal)) return pal;
             var look = LookOf(biome);
-            // 바탕 땅 색에서 조금 어둡게 · 조금 누렇게, 둥지 쪽으로 갈수록 그 둥지 땅 색으로
-            float k = biome == NestBiome.Meadow ? 0f : Mathf.Lerp(0.2f, 0.75f, step / 3f);
-            var dark = Color.Lerp(_ground * 0.9f, look.ground, k);
-            var light = Color.Lerp(Color.Lerp(_ground, new Color(0.62f, 0.72f, 0.36f), 0.22f), Color.Lerp(look.ground, Color.white, 0.12f), k);
+            // 땅 얼룩은 그 자리 땅 색(색 지도)보다 조금 짙거나 옅은 빛: 점처럼 튀지 않고 풀밭의 결처럼 보인다
+            var baseGround = biome == NestBiome.Meadow ? _ground : NestGround.Of(biome, new Vector3(key * 37f, 0f, key * 53f), _ground);
+            var dark = Color.Lerp(baseGround, Color.Lerp(look.ground, Color.black, 0.15f), biome == NestBiome.Meadow ? 0.12f : 0.45f);
+            var light = Color.Lerp(baseGround, Color.Lerp(look.ground, Color.white, 0.2f), biome == NestBiome.Meadow ? 0.1f : 0.4f);
+            if (biome == NestBiome.Meadow)
+            {
+                dark = Color.Lerp(_ground, new Color(0.26f, 0.5f, 0.24f), 0.3f);
+                light = Color.Lerp(_ground, new Color(0.6f, 0.74f, 0.36f), 0.28f);
+            }
             dark.a = light.a = 1f;
             pal = new Palette
             {

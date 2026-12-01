@@ -15,7 +15,13 @@ namespace DragonRecipe.Nests
         /// <summary>산맥: 봉우리가 여럿 이어진 긴 산줄기</summary>
         Range,
         /// <summary>절벽: 한쪽이 깎아지른 암벽인 긴 바위 턱</summary>
-        Cliff
+        Cliff,
+        /// <summary>화구호 산: 끝이 뭉툭하게 잘리고 꼭대기 화구에 호수가 고인 넓은 산 (백두산 천지 같은)</summary>
+        Caldera,
+        /// <summary>연봉: 산 여럿이 고개로 이어져 산맥을 이루는 산줄기 (뾰족한 봉우리와 화구호 봉우리가 섞인다)</summary>
+        Chain,
+        /// <summary>바위 아치: 둥근 구멍이 뚫린 바위 고리. 드래곤이 아슬아슬하게 빠져나갈 수 있다 (height = 구멍 반지름)</summary>
+        Arch
     }
 
     /// <summary>맵에 솟은 지형 하나. 산맥·절벽은 yaw 방향으로 length만큼 길쭉하다 (length = 0이면 둥글다)</summary>
@@ -68,9 +74,12 @@ namespace DragonRecipe.Nests
     /// </summary>
     public static class NestPeaks
     {
-        public const int Mountains = 26, Ranges = 8, Buttes = 30, Cliffs = 30, Hills = 90;
+        public const int Mountains = 18, Calderas = 8, Chains = 6, Ranges = 4, Buttes = 30, Cliffs = 30, Hills = 90, Arches = 18;
         /// <summary>둥지 사이 길목 한가운데에서 산을 이만큼은 띄운다 (m, 산자락 끝부터)</summary>
         public const float RouteClear = 110f;
+
+        /// <summary>바위 아치의 구멍 아래 끝이 땅에서 뜬 높이 (m)</summary>
+        public const float ArchClearance = 2.5f;
 
         static List<Peak> _all;
         public static IReadOnlyList<Peak> All => _all ??= Place();
@@ -122,7 +131,7 @@ namespace DragonRecipe.Nests
         /// <summary>이 지형을 놓아도 되는지: 비워 둘 곳과 이미 놓은 지형을 피한다 (길쭉한 지형은 길이를 따라 여러 점을 본다)</summary>
         public static bool Free(Peak k, IReadOnlyList<Peak> placed)
         {
-            bool big = k.kind != PeakKind.Hill;
+            bool big = k.kind != PeakKind.Hill && k.kind != PeakKind.Arch;
             int samples = k.Long ? Mathf.Max(3, Mathf.CeilToInt(k.length / Mathf.Max(40f, k.radius))) : 1;
             float half = k.Long ? k.length * 0.5f - k.radius : 0f;
             var along = k.Along;
@@ -167,12 +176,66 @@ namespace DragonRecipe.Nests
                     made++;
                 }
             }
-            // 큰 것부터 놓는다: 산맥 → 산 → 절벽 → 바위 봉우리 → 언덕
+            // 큰 것부터 놓는다: 연봉 → 산맥 → 화구호 산 → 산 → 절벽 → 바위 봉우리 → 언덕
+            Add(PeakKind.Chain, Chains, 360f, 480f, 430f, 700f, 1800f, 3000f, 12000);
             Add(PeakKind.Range, Ranges, 170f, 250f, 420f, 720f, 1000f, 2000f, 6000);
-            Add(PeakKind.Mountain, Mountains, 200f, 430f, 340f, 780f, 0f, 0f, 6000);
+            Add(PeakKind.Caldera, Calderas, 280f, 440f, 300f, 520f, 0f, 0f, 6000);
+            Add(PeakKind.Mountain, Mountains, 300f, 540f, 340f, 780f, 0f, 0f, 9000);
             Add(PeakKind.Cliff, Cliffs, 32f, 60f, 34f, 95f, 220f, 620f, 6000);
-            Add(PeakKind.Butte, Buttes, 34f, 70f, 60f, 150f, 0f, 0f, 5000);
+            Add(PeakKind.Butte, Buttes, 55f, 100f, 60f, 150f, 0f, 0f, 6000);
+            // 바위 아치: 구멍 반지름 7~10 m (radius = 발치까지의 자리). 길목 가까이에도 선다
+            Add(PeakKind.Arch, Arches, 15f, 21f, 7f, 10f, 0f, 0f, 6000);
+            // 산자락 둔덕: 큰 산·화구호 산의 발치에 언덕을 둘러, 평지에 산만 덜렁 솟아 보이지 않게 한다
+            int bigCount = list.Count;
+            for (int i = 0; i < bigCount; i++)
+            {
+                var m = list[i];
+                if (m.kind != PeakKind.Mountain && m.kind != PeakKind.Caldera) continue;
+                int n = 3 + rng.Next(3);
+                float a0 = R(0f, 360f);
+                for (int j = 0; j < n; j++)
+                {
+                    float a = (a0 + j * 360f / n + R(-25f, 25f)) * Mathf.Deg2Rad;
+                    float radius = R(80f, 150f);
+                    var pos = m.pos + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (m.radius * R(0.78f, 0.98f));
+                    if (!Clear(pos, radius, false)) continue;
+                    list.Add(new Peak { kind = PeakKind.Hill, pos = pos, radius = radius, height = R(24f, 62f), seed = 1000 + list.Count * 37 });
+                }
+            }
             Add(PeakKind.Hill, Hills, 36f, 95f, 10f, 30f, 0f, 0f, 8000);
+            return list;
+        }
+
+        /// <summary>
+        /// 연봉을 이루는 봉우리들 (산줄기 기준 좌표: +z로 뻗는다). 언제나 같은 모양.
+        /// 봉우리는 줄기를 따라 자락이 겹치게 늘어서고 좌우로 조금씩 어긋난다. 넷 중 하나쯤은 화구호가 있는 뭉툭한 봉우리다.
+        /// </summary>
+        public static List<RockMesh.ChainPeak> ChainPeaksOf(Peak k)
+        {
+            var list = new List<RockMesh.ChainPeak>();
+            var rng = new System.Random(k.seed * 31 + 7);
+            float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+            float half = k.length * 0.5f;
+            float z = -half;
+            bool lake = false;
+            while (true)
+            {
+                float radius = k.radius * R(0.6f, 0.8f);
+                if (list.Count == 0) z += radius;
+                if (z + radius > half) break;
+                // 가운데로 갈수록 높다
+                float mid = 1f - Mathf.Abs(z) / Mathf.Max(1f, half);
+                bool caldera = radius > k.radius * 0.68f && rng.NextDouble() < (lake ? 0.15 : 0.4);
+                lake |= caldera;
+                list.Add(new RockMesh.ChainPeak
+                {
+                    at = new Vector2(R(-0.2f, 0.2f) * k.radius, z), radius = radius,
+                    height = k.height * (0.55f + 0.45f * mid) * R(0.82f, 1f) * (caldera ? 0.8f : 1f),
+                    caldera = caldera, seed = k.seed + list.Count * 13
+                });
+                // 다음 봉우리: 자락이 넉넉히 겹치는 거리
+                z += radius * R(1.05f, 1.35f);
+            }
             return list;
         }
 
@@ -204,25 +267,68 @@ namespace DragonRecipe.Nests
         /// 산·산맥·절벽·바위 봉우리·언덕을 세운다. tint = 색으로 재질을 받아 오는 함수 (같은 색은 재질을 나눠 쓴다).
         /// 드래곤이 부딪히도록 메시 콜라이더를 단다. 색은 그 자리의 풍토(가까운 둥지)에 맞춘다.
         /// </summary>
-        public static Transform Build(Transform parent, System.Func<Color, Material> tint)
+        /// <summary>산비탈 색 지도 재질: 가파르면 암벽, 완만하면 바위, 낮고 평평하면 풀, 높고 완만하면 눈으로 서서히 바뀐다</summary>
+        public static Material RampMaterial(System.Func<Color, Material> tint, string name, Color grass, Color rock, Color cliff, Color snow, float snowFrom, float grassTo)
         {
+            const int size = 64;
+            var tex = new Texture2D(size, size, TextureFormat.RGB24, false) { name = name, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            tex.SetPixels32(RockMesh.RampPixels(grass, rock, cliff, snow, snowFrom, grassTo, size));
+            tex.Apply(false, true);
+            return new Material(tint(Color.white)) { name = name, mainTexture = tex };
+        }
+
+        public static Transform Build(Transform parent, System.Func<Color, Material> tint, Material water = null)
+        {
+            if (!water) water = tint(new Color(0.25f, 0.5f, 0.75f));
+            // 매끈한 산(화구호 산·연봉)은 색 지도 하나로 칠한다: 풍토와 눈·풀 높이가 같으면 재질을 나눠 쓴다
+            var ramps = new Dictionary<(NestBiome, float, float), Material>();
+            Material Ramp(NestBiome biome, Palette pal, float snowFrom, float grassTo)
+            {
+                if (ramps.TryGetValue((biome, snowFrom, grassTo), out var m)) return m;
+                m = RampMaterial(tint, "PeakRamp_" + biome, pal.grass, pal.rock, pal.cliff, pal.snow, snowFrom, grassTo);
+                ramps[(biome, snowFrom, grassTo)] = m;
+                return m;
+            }
+            // 화구호: 화구 그릇에 고인 물. 물가보다 넉넉한 원반을 깔아 가장자리는 바위 속에 묻힌다 (물가 선이 화구 모양을 따른다)
+            void Lake(Transform under, Vector3 local, float radius, float height)
+            {
+                var go = new GameObject("CraterLake", typeof(MeshFilter), typeof(MeshRenderer));
+                go.transform.SetParent(under, false);
+                go.transform.localPosition = local + Vector3.up * (height * RockMesh.CraterLake);
+                go.GetComponent<MeshFilter>().sharedMesh = RockMesh.Disc(RockMesh.CraterLakeRadius(radius) * 1.25f);
+                var r = go.GetComponent<MeshRenderer>();
+                r.sharedMaterial = water;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
             var root = new GameObject("Peaks").transform;
             root.SetParent(parent, false);
             foreach (var k in All)
             {
-                var pal = PaletteOf(NestScatterLogic.BiomeAt(k.pos));
+                var biome = NestScatterLogic.BiomeAt(k.pos);
+                var pal = PaletteOf(biome);
                 Mesh mesh;
                 Material[] mats;
                 var rot = Quaternion.identity;
+                List<RockMesh.ChainPeak> chain = null;
                 switch (k.kind)
                 {
+                    case PeakKind.Caldera:
+                        mesh = RockMesh.Caldera(k.radius, k.height, k.seed);
+                        mats = new[] { Ramp(biome, pal, 0.72f, 0.2f) };
+                        break;
+                    case PeakKind.Chain:
+                        chain = ChainPeaksOf(k);
+                        mesh = RockMesh.Chain(chain, k.seed);
+                        mats = new[] { Ramp(biome, pal, 0.62f, 0.13f) };
+                        rot = Quaternion.Euler(0f, k.yaw, 0f); // 메시는 +z로 뻗는다
+                        break;
                     case PeakKind.Mountain:
-                        mesh = RockMesh.Mountain(k.radius, k.height, k.seed, segments: 36, rings: 16);
-                        mats = new[] { tint(pal.grass), tint(pal.rock), tint(pal.cliff), tint(pal.snow) };
+                        mesh = RockMesh.Mountain(k.radius, k.height, k.seed, segments: 44, rings: 20, smooth: true);
+                        mats = new[] { Ramp(biome, pal, 0.72f, 0.2f) };
                         break;
                     case PeakKind.Range:
-                        mesh = RockMesh.Range(k.length, k.radius * 2f, k.height, k.seed);
-                        mats = new[] { tint(pal.grass), tint(pal.rock), tint(pal.cliff), tint(pal.snow) };
+                        mesh = RockMesh.Range(k.length, k.radius * 2f, k.height, k.seed, along: 72, across: 22, smooth: true);
+                        mats = new[] { Ramp(biome, pal, 0.62f, 0.14f) };
                         rot = Quaternion.Euler(0f, k.yaw, 0f); // 메시는 +z로 뻗는다
                         break;
                     case PeakKind.Cliff:
@@ -232,20 +338,32 @@ namespace DragonRecipe.Nests
                         break;
                     case PeakKind.Butte:
                         // 좁고 가파른 바위산: 눈 없이, 자락도 바위
-                        mesh = RockMesh.Mountain(k.radius, k.height, k.seed, snowFrom: 2f, segments: 20, rings: 9);
-                        mats = new[] { tint(Color.Lerp(pal.grass, pal.rock, 0.5f)), tint(pal.rock), tint(pal.cliff), tint(pal.snow) };
+                        mesh = RockMesh.Mountain(k.radius, k.height, k.seed, snowFrom: 2f, segments: 28, rings: 12, smooth: true);
+                        pal.grass = Color.Lerp(pal.grass, pal.rock, 0.5f);
+                        mats = new[] { Ramp(biome, pal, 2f, 0.18f) };
+                        break;
+                    case PeakKind.Arch:
+                        mesh = RockMesh.Arch(k.height, k.height * 0.5f, k.height * 1.15f, k.seed);
+                        mats = new[] { tint(pal.rock), tint(Color.Lerp(pal.rock, pal.grass, 0.6f)) };
+                        rot = Quaternion.Euler(0f, k.yaw, 0f);
                         break;
                     default:
-                        mesh = RockMesh.Hill(k.radius, k.height, k.seed);
-                        mats = new[] { tint(pal.grass), tint(Color.Lerp(pal.grass, pal.rock, 0.55f)) };
+                        mesh = RockMesh.Hill(k.radius, k.height, k.seed, 28, 10, smooth: true);
+                        mats = new[] { Ramp(biome, pal, 2f, 2f) };
                         break;
                 }
-                var go = new GameObject("Peak_" + k.kind, typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
+                var go = new GameObject(k.kind + "Peak", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
                 go.transform.SetParent(root, false);
-                go.transform.SetPositionAndRotation(new Vector3(k.pos.x, 0f, k.pos.z), rot);
+                // 아치는 구멍 아래가 땅에서 조금 떠 있게 세운다 (발치는 땅에 묻힌다)
+                float lift = k.kind == PeakKind.Arch ? k.height + ArchClearance : 0f;
+                go.transform.SetPositionAndRotation(new Vector3(k.pos.x, lift, k.pos.z), rot);
                 go.GetComponent<MeshFilter>().sharedMesh = mesh;
                 go.GetComponent<MeshRenderer>().sharedMaterials = mats;
                 go.GetComponent<MeshCollider>().sharedMesh = mesh;
+                if (k.kind == PeakKind.Caldera) Lake(go.transform, Vector3.zero, k.radius, k.height);
+                if (chain != null)
+                    foreach (var c in chain)
+                        if (c.caldera) Lake(go.transform, new Vector3(c.at.x, 0f, c.at.y), c.radius, c.height);
             }
             return root;
         }
