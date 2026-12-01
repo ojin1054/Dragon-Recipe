@@ -114,10 +114,11 @@ namespace DragonRecipe.Flight
         /// 물가가 지나는 칸만 촘촘해서 물가는 매끄럽고 꼭짓점 수는 적다.
         /// </summary>
         public static Mesh Build(string name, IReadOnlyList<PondArea> discs, float cell, float y, float grow = 0f,
-            bool bed = false, bool faceUp = true)
+            bool bed = false, bool faceUp = true, bool depthUV = false)
         {
             var verts = new List<Vector3>();
             var tris = new List<int>();
+            var uv = depthUV ? new List<Vector2>() : null;
             if (discs != null && discs.Count > 0)
             {
                 cell = Mathf.Max(0.5f, cell);
@@ -144,7 +145,7 @@ namespace DragonRecipe.Flight
                 // 격자점마다 물 안쪽 값(물가까지 거리, 안쪽이 양수)과 깊이를 한 번씩만 잰다. 원이 없는 칸은 물 밖
                 int stride = nx + 1;
                 var f = new float[stride * (nz + 1)];
-                var depth = bed ? new float[f.Length] : null;
+                var depth = bed || depthUV ? new float[f.Length] : null;
                 for (int j = 0; j <= nz; j++)
                 for (int i = 0; i <= nx; i++)
                 {
@@ -153,11 +154,14 @@ namespace DragonRecipe.Flight
                     if (near != null)
                         v = -Sample(discs, b.x + i * cell, b.y + j * cell, grow, WaterRules.MaxDepth, out deep, near);
                     f[j * stride + i] = Mathf.Max(v, -1e6f);
-                    if (bed) depth[j * stride + i] = deep;
+                    if (depth != null) depth[j * stride + i] = deep;
                 }
 
-                void Corner(int i, int j) =>
+                void Corner(int i, int j)
+                {
+                    if (depthUV) uv.Add(new Vector2(depth[j * stride + i], 0f));
                     verts.Add(new Vector3(b.x + i * cell, bed ? Mathf.Min(-0.02f, -depth[j * stride + i]) : y, b.y + j * cell));
+                }
                 void Quad(int i0, int j0, int step)
                 {
                     // 위에서 봤을 때 시계 방향: (x0,z0) → (x0,z1) → (x1,z1) → (x1,z0)
@@ -192,7 +196,7 @@ namespace DragonRecipe.Flight
                     if (full)
                     {
                         // 온통 물: 수면은 큰 네모 하나, 바닥은 깊이가 바뀌므로 4×4로
-                        int step = bed ? Block / 4 : Block;
+                        int step = bed || depthUV ? Block / 4 : Block;
                         for (int j = j0; j < j1; j += step)
                         for (int i = i0; i < i1; i += step)
                             Quad(i, j, step);
@@ -212,7 +216,7 @@ namespace DragonRecipe.Flight
                             Quad(i, j, 1);
                             continue;
                         }
-                        if (bed)
+                        if (depth != null)
                         {
                             cd[0] = depth[j * stride + i];
                             cd[1] = depth[(j + 1) * stride + i];
@@ -224,7 +228,7 @@ namespace DragonRecipe.Flight
                         {
                             int n = (k + 1) & 3;
                             // y에는 그 점의 깊이를 잠깐 담아 둔다 (물가 점은 0)
-                            if (cv[k] > 0f) poly.Add(new Vector3(cx[k], bed ? cd[k] : 0f, cz[k]));
+                            if (cv[k] > 0f) poly.Add(new Vector3(cx[k], depth != null ? cd[k] : 0f, cz[k]));
                             if ((cv[k] > 0f) != (cv[n] > 0f))
                             {
                                 // 변 위에서 물가가 지나는 점
@@ -235,7 +239,10 @@ namespace DragonRecipe.Flight
                         if (poly.Count < 3) continue;
                         int start = verts.Count;
                         foreach (var p in poly)
+                        {
+                            if (depthUV) uv.Add(new Vector2(p.y, 0f));
                             verts.Add(new Vector3(p.x, bed ? Mathf.Min(-0.02f, -p.y) : y, p.z)); // 물가는 땅과 겹치지 않게 살짝 아래
+                        }
                         for (int k = 1; k + 1 < poly.Count; k++)
                         {
                             tris.Add(start);
@@ -248,6 +255,7 @@ namespace DragonRecipe.Flight
             var mesh = new Mesh { name = name };
             if (verts.Count > 65000) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
             mesh.SetVertices(verts);
+            if (depthUV) mesh.SetUVs(0, uv);
             mesh.SetTriangles(tris, 0);
             if (bed) mesh.RecalculateNormals();
             else

@@ -148,8 +148,18 @@ namespace DragonRecipe.Nests
             var worldGo = GameObject.Find(WorldBatcher.RootName);
             var world = worldGo ? worldGo.transform : transform;
             GrabMaterials(world);
+            LandscapeArt.DressObstacles(world);
             WidenGround(world);
             if (Site.IsHome) LiftHome(world);
+            var homeCave = world.Find(CliffWall.RootName + "/CaveNook");
+            if (!homeCave && world.Find("NestRing") is Transform ring)
+            {
+                homeCave = new GameObject("MineralEntrance").transform;
+                homeCave.SetParent(world, false);
+                homeCave.position = ring.position - Vector3.up * .15f;
+            }
+            if (homeCave && _session.launchEdge)
+                LandscapeArt.DressMouth(homeCave, CliffWall.WallZ(_session.launchEdge.position.z) - homeCave.position.z, 6.8f, 11.5f);
             BuildHomeRiver(world);
             // 지금 출발하는 둥지는 바로 세운다 (드래곤이 그 위에 선다). 나머지 지형은 여러 프레임에 나눠 세운다:
             // 한 프레임에 다 세우면 몇 초 동안 화면이 멈춰 로딩 화면의 움직임까지 굳는다
@@ -744,6 +754,7 @@ namespace DragonRecipe.Nests
             var mesh = NestCraftMesh.Grotto(NestBed.GrottoHalfWidth, NestBed.GrottoHeight, NestBed.GrottoBack, NestBed.GrottoMouth, 2.8f, seed & 0xfff);
             var go = NestBed.Piece(nest, NestBed.GrottoName, Vector3.zero, Quaternion.identity, Vector3.one, mesh, shadows: false, Tint(inside), Tint(outside), Tint(top));
             go.AddComponent<MeshCollider>().sharedMesh = mesh;
+            LandscapeArt.DressMouth(nest, NestBed.GrottoMouth, NestBed.GrottoHalfWidth, NestBed.GrottoHeight);
             return go.transform;
         }
 

@@ -139,6 +139,7 @@ namespace DragonRecipe.Nests
         public const int HomeSeed = 1207;
 
         static List<PondArea> _homeWater;
+        static Material _jadeWater;
 
         /// <summary>고향 일대의 물 전부: 고향 강 + 바다. 한 덩어리로 그려서 하구가 둥글게 이어진다. 풍경 배치도 이것으로 물을 피한다</summary>
         public static IReadOnlyList<PondArea> HomeWater
@@ -187,8 +188,13 @@ namespace DragonRecipe.Nests
             }
             const float Cell = 2f;
             if (bank) Show(parent, $"RiverBank_{id}", WaterField.Build($"RiverBank_{id}", discs, Cell, y - 0.012f, grow: BankWidth), bank);
-            Show(parent, $"RiverSurface_{id}", WaterField.Build($"RiverSurface_{id}", discs, Cell, y), water);
-            Show(parent, $"RiverDeep_{id}", WaterField.Build($"RiverDeep_{id}", discs, Cell, y + 0.012f, grow: -DeepInset), water);
+            if (!_jadeWater)
+            {
+                var shader = Resources.Load<Shader>("Shaders/JadeWater");
+                if (shader && shader.isSupported) _jadeWater = new Material(shader) { name = "Jade Water" };
+            }
+            Show(parent, $"RiverSurface_{id}", WaterField.Build($"RiverSurface_{id}", discs, Cell, y, depthUV: _jadeWater != null),
+                _jadeWater ? _jadeWater : water);
         }
 
         static void Show(Transform parent, string name, Mesh mesh, Material mat)
