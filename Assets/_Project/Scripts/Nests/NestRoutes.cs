@@ -24,7 +24,7 @@ namespace DragonRecipe.Nests
         /// <summary>폭풍 띠 바깥으로 더 띄우는 거리</summary>
         public const float StormClear = 40f;
         /// <summary>길목 자리 사이 거리</summary>
-        public const float Spacing = 105f;
+        public const float Spacing = 70f;
         /// <summary>길 옆으로 흩어지는 폭</summary>
         public const float Lateral = 45f;
 
@@ -116,8 +116,10 @@ namespace DragonRecipe.Nests
     /// </summary>
     public class NestRoutes : MonoBehaviour
     {
-        /// <summary>한 자리의 무리 수</summary>
-        public const int HerdsPerStop = 1;
+        /// <summary>한 자리의 무리 수 (길 양옆으로 흩어져 산다)</summary>
+        public const int HerdsPerStop = 3;
+        /// <summary>둘째 무리부터 자리에서 이만큼까지 떨어져 산다 (m)</summary>
+        public const float HerdSpread = 55f;
         /// <summary>무리가 머무는 반지름</summary>
         public const float HerdRadius = 14f; // NestRouteLogic.Margin과 맞춘다
 
@@ -158,10 +160,18 @@ namespace DragonRecipe.Nests
                 {
                     var food = Pick(weights, byId, rng);
                     if (!food) continue;
-                    int size = Mathf.Clamp(rng.Next(food.herdMin, Mathf.Max(food.herdMin, food.herdMax) + 1), 2, 4);
+                    int size = Mathf.Clamp(rng.Next(food.herdMin, Mathf.Max(food.herdMin, food.herdMax) + 1), 3, 5);
+                    // 첫 무리는 자리 한가운데, 나머지는 둘레로 흩어진다 (구역·폭풍·고향 물에 닿으면 가운데로)
+                    var at = stop.position;
+                    if (h > 0)
+                    {
+                        float a = (float)rng.NextDouble() * Mathf.PI * 2f, r = HerdSpread * (0.5f + 0.5f * (float)rng.NextDouble());
+                        var off = stop.position + new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
+                        if (NestRouteLogic.IsFree(off, null, NestRouteLogic.Margin * 0.5f) && !NestRivers.NearHomeWater(off, HerdRadius)) at = off;
+                    }
                     int herd = spawner.NewHerdId();
                     for (int k = 0; k < size; k++)
-                        if (spawner.SpawnRoaming(food, stop.position, HerdRadius, herd)) SpawnedPrey++;
+                        if (spawner.SpawnRoaming(food, at, HerdRadius, herd)) SpawnedPrey++;
                 }
             }
         }

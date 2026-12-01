@@ -816,6 +816,34 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void OnTheGround_StaminaDoesNotRegen()
+        {
+            var p = new FlightParams();
+            var m = new FlightModel(p);
+            m.Reset(new Vector3(0, 50, 0), 0f, 20f);
+            m.TryFlap();
+            float low = m.Stamina;
+            m.Grounded = true;
+            for (int i = 0; i < 200; i++) m.Step(0.02f, Vector2.zero);
+            Assert.AreEqual(low, m.Stamina, 1e-4f, "땅에 닿아 있는 동안은 차지 않는다");
+            m.Grounded = false;
+            for (int i = 0; i < 100; i++) m.Step(0.02f, Vector2.zero);
+            Assert.Greater(m.Stamina, low, "다시 떠오르면 회복된다");
+        }
+
+        [Test]
+        public void Skid_KeepsGoing_UntilSpeedRunsOut()
+        {
+            var p = new FlightParams();
+            var m = new FlightModel(p);
+            m.Reset(Vector3.zero, 0f, 20f);
+            m.Skid(1f);
+            Assert.IsFalse(m.Stopped, "속도가 남아 있으면 비행이 끝나지 않는다");
+            for (int i = 0; i < 20; i++) m.Skid(0.5f);
+            Assert.IsTrue(m.Stopped, "마찰로 속도가 다 빠지면 멈춘 것");
+        }
+
+        [Test]
         public void ImpactAngle_IsZeroWhenMovingAway()
         {
             Assert.AreEqual(0f, FlightRules.ImpactAngle(new Vector3(0, 2f, 10f), Vector3.up));

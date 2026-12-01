@@ -30,7 +30,9 @@ namespace DragonRecipe.Tribes
 
         static readonly Color PanelBg = new Color(0.08f, 0.1f, 0.14f, 0.75f);
         /// <summary>둥지에서 호감도 칸을 줄여 그리는 배율</summary>
-        const float NestScale = 0.72f;
+        const float NestScale = 0.62f;
+        /// <summary>둥지 화면에서의 자리: 왼쪽 위 게이지 묶음(여백 40 + 높이 112) 바로 아래</summary>
+        static readonly Vector2 NestPos = new Vector2(40f, -160f);
         static readonly Color Up = new Color(0.45f, 1f, 0.45f);
         static readonly Color Down = new Color(1f, 0.4f, 0.35f);
         static readonly Color Gold = new Color(1f, 0.84f, 0.25f);
@@ -93,10 +95,9 @@ namespace DragonRecipe.Tribes
             }
             else
             {
-                // 둥지: 드래곤을 가리지 않게 위쪽에 작고 옅게 둔다 (전쟁 칸은 화면 아래 가운데로 따로 뺀다)
-                Place(_root, new Vector2(0.5f, 1), new Vector2(0, -16), new Vector2(600, 275), new Vector2(0.5f, 1));
+                // 둥지: 배고픔·성장 게이지 바로 아래에 늘 보인다. 뒤에 깔던 네모 판은 없다 (전쟁 칸은 화면 아래 가운데로 따로 뺀다)
+                Place(_root, new Vector2(0, 1), NestPos, new Vector2(600, 275), new Vector2(0, 1));
                 _root.localScale = Vector3.one * NestScale;
-                Img(_root, "Bg", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(PanelBg.r, PanelBg.g, PanelBg.b, 0.45f));
             }
 
             if (!_compact)
@@ -344,7 +345,10 @@ namespace DragonRecipe.Tribes
             // 칼끝을 맞댄 두 얼굴
             var a = Face(_war, war.sideA, new Vector2(-150, -20), 90f, Color.white);
             var b = Face(_war, war.sideB, new Vector2(150, -20), 90f, Color.white);
-            Swords(_war, new Vector2(0, -60));
+            // 규모(소·중·대)만큼 맞댄 칼이 한 쌍·두 쌍·세 쌍
+            int pairs = 1 + (int)war.scale;
+            for (int i = 0; i < pairs; i++)
+                Swords(_war, new Vector2((i - (pairs - 1) * 0.5f) * 34f, -60));
 
             // 남은 비행 횟수 점
             var dots = Text(_war, new string('●', Mathf.Max(0, war.flightsLeft)), new Vector2(0, -130), 30, Color.white);

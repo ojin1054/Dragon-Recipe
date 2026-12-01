@@ -180,7 +180,7 @@ namespace DragonRecipe.Flight
         public float safeLandingSink = 4.5f;
         [Tooltip("이 수평 속도 이하로 지면에 닿으면 안전 착지")]
         public float safeLandingSpeed = 17f;
-        [Tooltip("지면에 닿은 채 이 시간이 지나면 착지로 끝난다. 그 전에 날아오르면 계속 비행 (초)")]
+        [Tooltip("(쓰지 않음) 예전에는 지면에 닿은 채 이 시간이 지나면 착지로 끝났다. 지금은 속도가 최저 속도까지 떨어져 멈춰야 끝난다")]
         public float touchdownGrace = 1.8f;
         [Tooltip("지면에서 미끄러질 때 줄어드는 속도 (m/s²)")]
         public float groundFriction = 4f;

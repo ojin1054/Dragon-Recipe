@@ -338,6 +338,40 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void Wars_ComeInThreeSizes()
+        {
+            Assert.AreEqual(WarScale.Small, TribeLogic.PickWarScale(0.1f));
+            Assert.AreEqual(WarScale.Medium, TribeLogic.PickWarScale(0.6f));
+            Assert.AreEqual(WarScale.Large, TribeLogic.PickWarScale(0.95f));
+            Assert.Less(TribeLogic.WarPartySize(WarScale.Small), TribeLogic.WarPartySize(WarScale.Medium));
+            Assert.Less(TribeLogic.WarPartySize(WarScale.Medium), TribeLogic.WarPartySize(WarScale.Large));
+            Assert.AreEqual(20, TribeLogic.WarPartySize(WarScale.Small));
+            Assert.AreEqual(35, TribeLogic.WarPartySize(WarScale.Medium));
+            Assert.AreEqual(50, TribeLogic.WarPartySize(WarScale.Large));
+
+            var s = new TribeSettings();
+            var st = TribeLogic.CreateNew(s);
+            TribeLogic.StartWar(st, s, (Tribe.Human, Tribe.Orc), WarScale.Large);
+            Assert.AreEqual(WarScale.Large, st.war.scale);
+        }
+
+        [Test]
+        public void TribeLands_AreFarApart()
+        {
+            var all = new[] { TribeLands.Human, TribeLands.Orc, TribeLands.Elf };
+            for (int i = 0; i < all.Length; i++)
+            for (int j = i + 1; j < all.Length; j++)
+                Assert.Greater((all[i] - all[j]).magnitude, TribeLands.Radius * 2f, "종족 땅끼리 겹치지 않는다");
+            foreach (var c in all)
+            {
+                Assert.IsTrue(TribeLands.Contains(c));
+                Assert.IsFalse(DragonRecipe.Nests.NestRivers.NearHomeWater(c, TribeLands.VillageRadius), "마을이 강·바다에 걸치지 않는다");
+                Assert.IsTrue(DragonRecipe.Nests.NestScatterLogic.Blocked(c), "마을 자리에는 평지 풍경을 놓지 않는다");
+            }
+            Assert.IsFalse(TribeLands.Contains(new UnityEngine.Vector3(0f, 0f, 200f)), "고향 구역 한가운데는 종족 땅이 아니다");
+        }
+
+        [Test]
         public void NestRaid_StealsOnlyWhatIsStored()
         {
             var s = new TribeSettings { nestRaidLootPerRaider = 1 };

@@ -16,6 +16,17 @@ namespace DragonRecipe.Flight
         public const float MinDiveDepth = 0.4f;
         /// <summary>물속에서 헤엄치는 속도 (m/s). 더 빠르면 이 속도까지 느려지고, 느리면 이 속도까지 붙는다</summary>
         public const float SwimSpeed = 11f;
+        /// <summary>물속에 있는 동안 초당 닳는 스태미나 (회복은 없다)</summary>
+        public const float StaminaDrain = 5f;
+        /// <summary>물에서 스태미나가 다하면 가라앉는다: 가라앉는 속도 (m/s)와 비행이 끝나기까지의 시간 (s)</summary>
+        public const float SinkSpeed = 3.2f, SinkTime = 3f;
+
+        /// <summary>물에 잠긴 채 스태미나가 바닥났는지 → 힘이 빠져 가라앉는다</summary>
+        public static bool Exhausted(bool wet, float stamina) => wet && stamina <= 0f;
+
+        /// <summary>가라앉는 중의 다음 높이: 일정한 속도로 내려가다 강바닥(수면 - 깊이) 조금 위에서 멈춘다</summary>
+        public static float SinkY(float y, float depth, float dt, float surfaceY = 0f)
+            => Mathf.Max(surfaceY - Mathf.Max(0f, depth) + 0.5f, y - SinkSpeed * dt);
         /// <summary>물의 저항: 헤엄 속도보다 빠를 때 초당 줄어드는 속도 (m/s²)</summary>
         public const float Drag = 16f;
         /// <summary>헤엄 속도보다 느릴 때 붙는 가속 (m/s²)</summary>
@@ -75,19 +86,21 @@ namespace DragonRecipe.Flight
         public static float DepthAt(IReadOnlyList<PondArea> ponds, Vector3 p, float maxDepth = MaxDepth)
         {
             if (ponds == null) return 0f;
-            float best = 0f;
-            for (int i = 0; i < ponds.Count; i++)
-            {
-                float d2 = Distance2(ponds[i], p);
-                if (d2 >= 1f) continue;
-                best = Mathf.Max(best, maxDepth * (1f - d2));
-            }
-            return best;
+            // 그리는 물과 같은 계산: 원과 원 사이를 둥글게 메운 자리도 (얕은) 물이다
+            WaterField.Sample(ponds, p.x, p.z, 0f, maxDepth, out float depth);
+            return depth;
         }
+
+        /// <summary>이 연못의 가운데 깊이 (따로 정하지 않았으면 기본 깊이)</summary>
+        public static float DepthOf(PondArea pond, float maxDepth = MaxDepth) => pond.depth > 0f ? pond.depth : maxDepth;
+
+        /// <summary>강의 깊이: 넓을수록 깊다 (좁은 물길 약 3m, 큰 웅덩이는 연못만큼)</summary>
+        public static float RiverDepth(float radius) => Mathf.Clamp(radius * 0.42f, 2.5f, MaxDepth);
 
         /// <summary>연못 가운데로부터의 거리² (타원 기준: 0 = 가운데, 1 = 가장자리)</summary>
         public static float Distance2(PondArea pond, Vector3 p)
         {
+            if (pond.wobble > 0f) return pond.Dist2(p); // 들쭉날쭉한 물가 (강·바다)
             float dx = (p.x - pond.center.x) / Mathf.Max(0.01f, pond.radiusX);
             float dz = (p.z - pond.center.z) / Mathf.Max(0.01f, pond.radiusZ);
             return dx * dx + dz * dz;
@@ -126,7 +139,8 @@ namespace DragonRecipe.Flight
                 cam.x = pond.center.x + (cam.x - pond.center.x) * k;
                 cam.z = pond.center.z + (cam.z - pond.center.z) * k;
             }
-            float depth = maxDepth * (1f - Distance2(pond, cam));
+            // 겹친 원(강)에서는 그 자리의 실제 깊이를 쓴다
+            float depth = Mathf.Max(DepthOf(pond, maxDepth) * (1f - Distance2(pond, cam)), DepthAt(ponds, cam, maxDepth));
             float top = surfaceY - margin;
             float bottom = surfaceY - depth + margin;
             cam.y = bottom >= top ? surfaceY - depth * 0.5f : Mathf.Clamp(cam.y, bottom, top);

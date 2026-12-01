@@ -288,6 +288,9 @@ namespace DragonRecipe.Nests
             }
         }
 
+        /// <summary>랜드마크 위로 피어오르는 구름(연기) 덩이를 보일지. 둥지 근처에 둥근 구름이 떠 있는 게 거슬려 껐다</summary>
+        public static bool ShowPlume = false;
+
         void Plume(Vector3 basePos, float height, float size0, float size1, float speed, Color color, int count, float glow)
         {
             _plumeBase = basePos;
@@ -298,6 +301,7 @@ namespace DragonRecipe.Nests
             _plumeColor = color;
             _plumeMat = Mat(color, glow, 0.6f, unique: true);
             PlumeTop = basePos.y + height;
+            if (!ShowPlume) return; // 랜드마크 위로 피어오르는 구름 덩이는 껐다 (요청으로 없앰)
             for (int i = 0; i < count; i++)
             {
                 var t = Prim(PrimitiveType.Sphere, "Plume", transform, basePos, Vector3.one * size0, _plumeMat, collider: false);

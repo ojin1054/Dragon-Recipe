@@ -314,7 +314,7 @@ namespace DragonRecipe.Tribes
             Vector3 side = Vector3.Cross(Vector3.up, dir);
             // 무리마다 조금씩 다른 방향에서
             Vector3 from = a.center + Quaternion.Euler(0f, (wave - 1) * 25f, 0f) * dir * Settings.raidSpawnDistance;
-            if (area) from = area.ClampToArea(from);
+            if (area && _warMap) from = area.ClampToArea(from);
 
             int n = TribeLogic.RaidSize(wave, Settings);
             for (int i = 0; i < n; i++)

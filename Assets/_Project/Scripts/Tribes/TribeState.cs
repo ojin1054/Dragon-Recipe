@@ -47,6 +47,17 @@ namespace DragonRecipe.Tribes
         public bool rare;
     }
 
+    /// <summary>전쟁의 규모: 전쟁터에 나오는 병사 수가 달라진다</summary>
+    public enum WarScale
+    {
+        /// <summary>소규모: 편마다 20명</summary>
+        Small,
+        /// <summary>중규모: 편마다 35명</summary>
+        Medium,
+        /// <summary>대규모: 편마다 50명</summary>
+        Large
+    }
+
     public enum WarStatus
     {
         /// <summary>전쟁 없음</summary>
@@ -81,6 +92,8 @@ namespace DragonRecipe.Tribes
         public int breaches;
         /// <summary>다음 전쟁이 일어날 수 있을 때까지 남은 비행 횟수</summary>
         public int cooldown;
+        /// <summary>이번 전쟁의 규모 (소·중·대)</summary>
+        public WarScale scale;
 
         public bool Active => status != WarStatus.None;
         public bool Involves(Tribe t) => Active && (sideA == t || sideB == t);

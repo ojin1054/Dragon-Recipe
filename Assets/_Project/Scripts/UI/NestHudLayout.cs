@@ -50,7 +50,6 @@ namespace DragonRecipe.UI
         Image _hungerImage;
         // 성장 관문: 성장 게이지 끝의 동그라미. 다음 단계를 여는 둥지 색으로, 그 둥지에서 잡아 온 만큼 둥글게 찬다
         Image _gateBack, _gateFill;
-        Image _tribeDot;
         /// <summary>목표 동물 고르기 창: 드래곤 옆 나무 펫말(WatchSigns)을 누르면 열린다 (HUD 버튼은 없다)</summary>
         Popup _watchPopup;
         public WatchPicker Watch { get; private set; }
@@ -388,27 +387,16 @@ namespace DragonRecipe.UI
             // 농장(우리 + 바구니)·도감: 원래 버튼을 줄에 맞춰 옮긴다 (누르면 각자 패널이 열림)
             MoveRound(canvas.Find("FarmButton"), 0);
 
-            // 종족: 호감도·제단·전쟁 카드. 참전 요청이 오면 버튼에 빨간 점
-            var tribe = NewPopup("TribePopup", hud);
-            var tribePanel = FindAnyObjectByType<TribePanel>();
-            if (tribePanel) tribePanel.transform.SetParent(tribe.group.transform, false);
-            var tribeButton = MakeRound(hud, "TribeButton", 1, TribeLook.Face(Tribe.Human));
-            Bind(tribe, tribeButton);
-            _tribeDot = NewRect("Dot", tribeButton.rectTransform).gameObject.AddComponent<Image>();
-            Place(_tribeDot.rectTransform, new Vector2(1, 1), new Vector2(-10f, -10f), new Vector2(26f, 26f), new Vector2(0.5f, 0.5f));
-            _tribeDot.sprite = _round;
-            _tribeDot.color = Alert;
-            _tribeDot.raycastTarget = false;
-            _tribeDot.enabled = false;
-
-            MoveRound(canvas.Find("CodexButton"), 2);
+            // 종족 호감도는 버튼 없이 늘 보인다: 배고픔·성장 게이지 바로 아래 (TribePanel이 제자리를 잡는다).
+            // 참전 요청 카드는 화면 아래 가운데에 스스로 뜬다
+            MoveRound(canvas.Find("CodexButton"), 1);
 
             // 업그레이드: UpgradePanel이 만든 버튼을 같은 줄 네 번째로. HUD 안에 넣어 우리를 열면 같이 숨는다
             var upgrade = canvas.Find("UpgradeButton");
             if (upgrade)
             {
                 upgrade.SetParent(hud, false);
-                MoveRound(upgrade, 3);
+                MoveRound(upgrade, 2);
             }
 
             // 둥지 고르기: NestSitePicker가 만든 버튼을 다섯 번째로
@@ -416,7 +404,7 @@ namespace DragonRecipe.UI
             if (nestSite)
             {
                 nestSite.SetParent(hud, false);
-                MoveRound(nestSite, 4);
+                MoveRound(nestSite, 3);
             }
 
             // 목표 동물: 드래곤 옆 나무 펫말을 누르면 이 창이 열린다 (과녁 버튼은 없앴다)
@@ -427,7 +415,7 @@ namespace DragonRecipe.UI
             // 펫 둥지: 하늘에서 데려온 펫을 고른다 (여섯 번째 버튼. 펫 둥지를 배우기 전에는 숨긴다)
             var pets = NewPopup("PetPopup", hud);
             Pets = PetPicker.Build(pets.group.transform, icons, _round, _font);
-            _petButton = MakeRound(hud, "PetButton", 5, icons ? icons.egg : null);
+            _petButton = MakeRound(hud, "PetButton", 4, icons ? icons.egg : null);
             Bind(pets, _petButton);
             _petButton.GetComponent<Button>().onClick.AddListener(CloseFarm);
             _petButton.gameObject.SetActive(false);
@@ -595,13 +583,6 @@ namespace DragonRecipe.UI
                 if (_petButton.gameObject.activeSelf != canPet) _petButton.gameObject.SetActive(canPet);
             }
 
-            if (_tribeDot)
-            {
-                var war = s.tribes?.war;
-                bool asking = war != null && war.status == WarStatus.Requested;
-                _tribeDot.enabled = asking;
-                if (asking) _tribeDot.transform.localScale = Vector3.one * (1f + Mathf.Sin(Time.unscaledTime * 6f) * 0.15f);
-            }
         }
 
         /// <summary>우리에서 고른 먹이를 먹이면 찰 포만도·성장 (예전 농장 패널 게이지가 하던 것)</summary>

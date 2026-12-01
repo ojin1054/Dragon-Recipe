@@ -53,5 +53,14 @@ namespace DragonRecipe.Tribes
         internal bool garrison;
         /// <summary>둥지 습격대: 드래곤 둥지 아래로 행군해 창고를 턴다 (전쟁과 상관없이)</summary>
         internal bool nestRaider;
+        /// <summary>전쟁터 앞줄: 활 대신 달려들어 근접전을 한다</summary>
+        internal bool melee;
+        /// <summary>다음에 내려칠 수 있는 때</summary>
+        internal float nextStrike;
+        /// <summary>내려치며 몸을 내미는 동안</summary>
+        internal float lungeUntil = -1f;
+        /// <summary>지금 맞붙고 있는 적과, 다음에 적을 다시 고를 때</summary>
+        internal TribeMember foe;
+        internal float nextFoeSearch;
     }
 }

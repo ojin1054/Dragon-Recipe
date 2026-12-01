@@ -63,14 +63,14 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
-        public void FlightXp_StopsAtTheGate()
+        public void FlightXp_IsNotStoppedByAGate()
         {
             var c = new CareSettings();
             var s = DragonState.CreateNew(c, T0);
             var grow = new FeedOutcome { newStage = s.stage };
             float gained = CareLogic.GainXp(s, c, 9999f, ref grow);
-            Assert.AreEqual(c.xpToJuvenile, gained, 1e-3f, "관문 둥지 사냥 전에는 문턱까지만");
-            Assert.IsFalse(grow.stageChanged);
+            // R-259: 성장 관문 사냥 조건을 없앴다. 경험치는 문턱에서 멈추지 않는다
+            Assert.Greater(gained, c.xpToJuvenile, "관문 둥지 사냥 없이도 문턱을 넘어 쌓인다");
         }
 
         [Test]

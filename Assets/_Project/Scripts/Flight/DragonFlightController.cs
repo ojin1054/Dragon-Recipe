@@ -56,7 +56,9 @@ namespace DragonRecipe.Flight
         /// <summary>지면에 닿아 미끄러지는 중</summary>
         public bool IsSkidding => IsFlying && _groundTime > 0f;
         /// <summary>미끄러진 시간 / 유예 시간 (0~1). 1이 되면 착지로 끝남</summary>
-        public float SkidProgress => Model == null ? 0f : Mathf.Clamp01(_groundTime / Mathf.Max(0.01f, Model.Params.touchdownGrace));
+        public float SkidProgress => Model == null || !IsSkidding ? 0f
+            : Mathf.Clamp01(Mathf.InverseLerp(Mathf.Max(_skidStartSpeed, Model.Params.minSpeed + 0.1f), Model.Params.minSpeed, Model.Speed));
+        float _skidStartSpeed;
         /// <summary>(종류, 충돌 시 속도)</summary>
         public event Action<ImpactType, Vector3> Impacted;
 
@@ -249,6 +251,7 @@ namespace DragonRecipe.Flight
             Model.Launch(_rb.position, Model.Yaw, plan);
             RunUp = null;
             _launchTime = Time.time;
+            IsSinking = false;
             _groundTime = 0f;
             _airTime = ReimpactDelay;
             IsUnderwater = false;
@@ -298,6 +301,11 @@ namespace DragonRecipe.Flight
             }
 
             float dt = Time.fixedDeltaTime;
+            if (IsSinking)
+            {
+                StepSink(dt);
+                return;
+            }
             Vector2 move = input && !eating ? input.Move : Vector2.zero;
 
             // 날갯짓을 꾹 누르면 정지 비행 (업그레이드를 배웠을 때만 모델이 받아 준다)
@@ -381,6 +389,14 @@ namespace DragonRecipe.Flight
             Model.Submerged = wet;
             Model.SurfaceGap = WaterSurfaceY - to.y;
 
+            // 물에서 스태미나가 다하면 힘이 빠져 가라앉는다 (조종이 듣지 않고, 다 가라앉으면 비행이 끝난다)
+            if (WaterRules.Exhausted(wet, Model.Stamina))
+            {
+                Model.Position = to;
+                BeginSink();
+                return;
+            }
+
             // 숨: 머리까지 잠겨 있으면 줄고, 다하면 체력이 깎인다 (피해는 0.5초마다 모아서 → 체력 바가 움찔)
             Breath = WaterRules.StepBreath(Breath, WaterRules.HeadUnder(wet, Model.SurfaceGap), dt);
             _drown += WaterRules.DrownDamage(Breath, Model.Params.maxHealth, dt);
@@ -405,6 +421,7 @@ namespace DragonRecipe.Flight
             {
                 // 물속에서는 지면 판정을 하지 않는다 (미끄러짐·착지·충격 없음)
                 Altitude = Mathf.Max(0f, to.y - (WaterSurfaceY - depth));
+                Model.Grounded = false;
                 _groundTime = 0f;
                 _airTime = ReimpactDelay;
                 return;
@@ -426,8 +443,10 @@ namespace DragonRecipe.Flight
                     Altitude = clearance;
                 }
             }
+            Model.Grounded = touching;
             if (touching)
             {
+                if (_groundTime <= 0f) _skidStartSpeed = Model.Speed;
                 if (_groundTime <= 0f && _airTime >= ReimpactDelay)
                 {
                     // 새로 닿음: 각도·속도만큼 피해 + 감속 + 흙 이펙트
@@ -444,7 +463,8 @@ namespace DragonRecipe.Flight
                     return;
                 }
                 _groundTime += dt;
-                if (_groundTime >= Model.Params.touchdownGrace)
+                // 속도가 남아 있는 한 미끄러지며 계속 난다. 완전히 멈춰야 착지로 끝난다
+                if (Model.Stopped)
                 {
                     EndFlight(ImpactType.Landed, Model.Velocity);
                     return;
@@ -463,8 +483,68 @@ namespace DragonRecipe.Flight
             }
         }
 
+        /// <summary>물에서 스태미나가 다해 가라앉는 중 (조종 불가)</summary>
+        public bool IsSinking { get; private set; }
+        /// <summary>가라앉기 시작한 순간</summary>
+        public event Action SinkStarted;
+        float _sinkTime, _nextBubble;
+
+        void BeginSink()
+        {
+            if (IsSinking) return;
+            IsSinking = true;
+            IsUnderwater = true;
+            _sinkTime = 0f;
+            _nextBubble = 0f;
+            _flapRequested = false;
+            Model.WantHover = false;
+            Model.Wind = Vector3.zero;
+            SinkStarted?.Invoke();
+        }
+
+        /// <summary>
+        /// 가라앉기: 앞으로 가던 힘이 빠르게 죽고, 몸이 기울며 강바닥 쪽으로 내려간다. 공기 방울이 뽀글뽀글 올라온다.
+        /// <see cref="WaterRules.SinkTime"/>이 지나면 비행이 끝난다.
+        /// </summary>
+        void StepSink(float dt)
+        {
+            _sinkTime += dt;
+            var pos = Model.Position;
+            var ponds = _waterMap != null ? _waterMap.ponds : null;
+            float depth = WaterRules.DepthAt(ponds, pos);
+            Model.Speed = Mathf.MoveTowards(Model.Speed, 0f, 10f * dt);
+            var flat = Model.Forward;
+            flat.y = 0f;
+            pos += flat * (Model.Speed * dt);
+            pos.y = WaterRules.SinkY(pos.y, depth, dt, WaterSurfaceY);
+            // 힘이 빠져 고개를 떨구고 옆으로 천천히 돈다
+            Model.Pitch = Mathf.MoveTowards(Model.Pitch, -25f, 40f * dt);
+            Model.Bank = Mathf.MoveTowards(Model.Bank, 70f, 28f * dt);
+            Model.Position = pos;
+            Model.Submerged = true;
+            Model.SurfaceGap = WaterSurfaceY - pos.y;
+            _rb.MovePosition(pos);
+            _rb.MoveRotation(Model.Rotation);
+            Altitude = Mathf.Max(0f, pos.y - (WaterSurfaceY - depth));
+
+            // 공기 방울: 처음엔 많이, 갈수록 드문드문
+            _nextBubble -= dt;
+            if (_nextBubble <= 0f)
+            {
+                _nextBubble = Mathf.Lerp(0.05f, 0.22f, Mathf.Clamp01(_sinkTime / WaterRules.SinkTime));
+                float scale = transform.localScale.x;
+                var at = pos + UnityEngine.Random.insideUnitSphere * (0.8f * scale) + Vector3.up * (0.4f * scale);
+                float size = UnityEngine.Random.Range(0.12f, 0.38f);
+                DragonRecipe.Skills.SkillFx.Puff(at, Vector3.up * UnityEngine.Random.Range(2.2f, 4.2f) + UnityEngine.Random.insideUnitSphere * 0.5f,
+                    size, size * 1.6f, 1.1f, new Color(0.85f, 0.95f, 1f, 0.75f));
+            }
+
+            if (_sinkTime >= WaterRules.SinkTime) EndFlight(ImpactType.Crashed, Vector3.down * WaterRules.SinkSpeed);
+        }
+
         void EndFlight(ImpactType type, Vector3 velocity)
         {
+            IsSinking = false;
             IsFlying = false;
             IsUnderwater = false;
             Model.Submerged = false;

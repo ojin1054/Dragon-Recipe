@@ -85,6 +85,9 @@ namespace DragonRecipe.Flight
         /// 연못 자리에 서 있는 나무·바위·기둥을 치운다 (연못을 넓히면 예전에 세운 것이 물에 잠기므로).
         /// 끄기만 하므로 지형 찾기(<see cref="HabitatMap.Scan"/>)에서도 빠진다.
         /// </summary>
+        /// <summary>나무·바위·기둥이 물가에서 떨어져 있어야 하는 거리 (강가 모래띠 폭 + 여유). 물가에 바짝 서면 위에서 볼 때 물에 선 것처럼 보인다</summary>
+        const float ShoreClear = 8f;
+
         static void ClearObstacles(IReadOnlyList<PondArea> ponds)
         {
             foreach (var t in FindObjectsByType<Transform>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
@@ -93,19 +96,9 @@ namespace DragonRecipe.Flight
                 if (!n.StartsWith("Tree_") && !n.StartsWith("Rock_") && !n.StartsWith("Spire_")) continue;
                 var s = t.lossyScale;
                 float reach = n.StartsWith("Tree_") ? 3f : Mathf.Max(s.x, s.z) * 0.6f;
+                // 합쳐진 물 모양(둥글게 메운 모서리 포함)에서 물가 밖으로 제 크기만큼은 떨어져 있어야 한다
                 var p = t.position;
-                foreach (var pond in ponds)
-                {
-                    var grown = new PondArea
-                    {
-                        center = pond.center,
-                        radiusX = pond.radiusX + reach,
-                        radiusZ = pond.radiusZ + reach
-                    };
-                    if (WaterRules.Distance2(grown, p) >= 1f) continue;
-                    t.gameObject.SetActive(false);
-                    break;
-                }
+                if (WaterField.Signed(ponds, p.x, p.z) < reach + ShoreClear) t.gameObject.SetActive(false);
             }
         }
 
@@ -123,6 +116,7 @@ namespace DragonRecipe.Flight
             var rng = new System.Random(4242);
             for (int i = 0; i < _ponds.Count; i++)
                 BuildPond(_ponds[i], i, rng);
+            BuildStream();
 
             // 물 밖에서 들여다볼 때 쓸 재질. 셰이더가 없으면(빌드에서 빠짐 등) 예전처럼 물속에서만 보인다
             _renderers = _content.GetComponentsInChildren<Renderer>(true);
@@ -167,6 +161,22 @@ namespace DragonRecipe.Flight
             var root = new GameObject("Underwater_Pond" + index).transform;
             root.SetParent(_content, false);
 
+            if (pond.stream)
+            {
+                // 강 원판은 수십 개가 겹쳐 있다: 바닥·수면은 강 전체를 한 장으로 만들고(BuildStream),
+                // 풍경은 크기에 맞춰 조금씩만 둔다 (넓은 웅덩이에는 산호와 물고기 떼도)
+                float r = Mathf.Min(pond.radiusX, pond.radiusZ);
+                // 좁은 물길은 원판 셋에 수초 하나, 웅덩이는 넓이만큼 (원판이 수백 개라 아껴 둔다)
+                int streamWeeds = r >= 14f ? Mathf.Clamp(Mathf.RoundToInt(r * r / 150f * weedDensity), 1, 6) : (index % 3 == 0 ? 1 : 0);
+                for (int i = 0; i < streamWeeds; i++) Weed(pond, root, rng);
+                if (index % 4 == 0) Rock(pond, root, rng);
+                if (r >= 18f)
+                {
+                    Coral(pond, root, rng);
+                    if (index % 2 == 0) School(pond, root, rng);
+                }
+                return;
+            }
             Basin(pond, root);
             SurfaceUnderside(pond, root);
 
@@ -185,12 +195,29 @@ namespace DragonRecipe.Flight
             }
         }
 
-        /// <summary>연못 안 자리 (r = 가운데부터 0~1, a = 각도)의 바닥 높이 점</summary>
-        static Vector3 Floor(PondArea pond, float r, float a)
+        /// <summary>강 전체의 바닥과 (물속에서 올려다본) 수면: 겹친 원판들을 합친 모양으로 한 장씩</summary>
+        void BuildStream()
+        {
+            var discs = new List<PondArea>();
+            foreach (var p in _ponds)
+                if (p.stream) discs.Add(p);
+            if (discs.Count == 0) return;
+            const float cell = 3f;
+            var root = new GameObject("Underwater_Stream").transform;
+            root.SetParent(_content, false);
+            // 바닥: 그 자리 물 깊이만큼 내려간 면 (넓은 바다 안쪽은 성기게 만들어진다)
+            var bed = WaterField.Build("Underwater_StreamBed", discs, cell, 0f, bed: true);
+            MeshObject("Underwater_Basin", root, Vector3.zero, bed, Color.Lerp(Sand, DeepSand, 0.35f), lit: true);
+            var top = WaterField.Build("Underwater_StreamSurface", discs, cell, -0.03f, faceUp: false);
+            MeshObject("Underwater_Surface", root, Vector3.zero, top, SurfaceFromBelow, lit: false);
+        }
+
+        /// <summary>연못 안 자리 (r = 가운데부터 0~1, a = 각도)의 바닥 높이 점. 겹친 물(강)에서는 가장 깊은 쪽을 따른다</summary>
+        Vector3 Floor(PondArea pond, float r, float a)
         {
             var p = new Vector3(pond.center.x + Mathf.Cos(a) * r * pond.radiusX, 0f,
                 pond.center.z + Mathf.Sin(a) * r * pond.radiusZ);
-            p.y = -WaterRules.MaxDepth * (1f - r * r);
+            p.y = -Mathf.Max(WaterRules.DepthOf(pond) * (1f - r * r), WaterRules.DepthAt(_ponds, p));
             return p;
         }
 
@@ -321,7 +348,7 @@ namespace DragonRecipe.Flight
             school.SetParent(root, false);
             float r = Range(rng, 0.15f, 0.4f);
             school.position = Floor(pond, Range(rng, 0f, 0.15f), Range(rng, 0f, Mathf.PI * 2f));
-            school.position = new Vector3(school.position.x, -WaterRules.MaxDepth * Range(rng, 0.2f, 0.4f), school.position.z);
+            school.position = new Vector3(school.position.x, -WaterRules.DepthOf(pond) * Range(rng, 0.2f, 0.4f), school.position.z);
             var swim = school.gameObject.AddComponent<UnderwaterSchool>();
             swim.radiusX = pond.radiusX * r;
             swim.radiusZ = pond.radiusZ * r;

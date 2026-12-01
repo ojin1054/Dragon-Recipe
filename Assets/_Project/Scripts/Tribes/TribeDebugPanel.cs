@@ -206,12 +206,15 @@ namespace DragonRecipe.Tribes
         }
 
         /// <summary>지금 전쟁을 지우고 새 전쟁을 일으킨다. 우호 이상인 편이 참전을 요청한다</summary>
+        static int _debugScale;
+
         static void StartWar(Tribe a, Tribe b)
         {
             var st = State;
             if (st == null) return;
             st.war = new WarState();
-            TribeLogic.StartWar(st, Settings, (a, b));
+            // 누를 때마다 소 → 중 → 대 규모로 돌아가며 일으킨다
+            TribeLogic.StartWar(st, Settings, (a, b), (WarScale)(_debugScale++ % 3));
             Changed();
         }
 

@@ -62,7 +62,6 @@ namespace DragonRecipe.UI
         /// <summary>포만도 게이지 (왼쪽 위, 고도·속도 아래)</summary>
         public GameObject HungerGauge { get; private set; }
         public Image HungerFill { get; private set; }
-        Image _hungerFace;
         CareIcons.Mood _mood = CareIcons.Mood.Happy;
         Image _staminaIcon;
 
@@ -90,6 +89,11 @@ namespace DragonRecipe.UI
 
             if (!icons) icons = FindIcons();
             if (statsText) statsText.fontSize = StatsFontSize;
+
+            // 채움은 흰 네모 스프라이트로: 둥근 UISprite를 Filled로 늘이면 양 끝이 흐릿하게 가늘어져
+            // 바가 어디까지 찼는지 끝이 안 보였다. (스프라이트를 비우면 Filled가 무시돼 늘 꽉 찬다)
+            // 복제하기 전에 바꿔서 체력·숨 바도 같이 바뀐다
+            if (staminaFill) staminaFill.sprite = SquareSprite();
 
             if (!healthFill && staminaFill && staminaFill.transform.parent is RectTransform staminaBar)
             {
@@ -129,10 +133,10 @@ namespace DragonRecipe.UI
                 var rt = (RectTransform)go.transform;
                 rt.anchorMin = Vector2.zero;
                 rt.anchorMax = Vector2.one;
-                rt.offsetMin = new Vector2(-6f, -6f);
-                rt.offsetMax = new Vector2(6f, 6f);
+                rt.offsetMin = Vector2.zero; // 바 틀에 딱 맞게 (네모 바 밖으로 둥글게 번지지 않게)
+                rt.offsetMax = Vector2.zero;
                 _flashOverlay = go.AddComponent<Image>();
-                _flashOverlay.sprite = staminaFill.sprite;
+                _flashOverlay.sprite = SquareSprite();
                 _flashOverlay.raycastTarget = false;
                 _flashOverlay.color = new Color(1f, 1f, 1f, 0f);
 
@@ -144,6 +148,22 @@ namespace DragonRecipe.UI
                 }
             }
             BuildHungerGauge();
+        }
+
+        static Sprite _square;
+
+        /// <summary>끝이 또렷한 흰 네모 (게이지 채움·번뜩임용)</summary>
+        static Sprite SquareSprite()
+        {
+            if (_square) return _square;
+            var tex = new Texture2D(4, 4, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Point, hideFlags = HideFlags.HideAndDontSave };
+            var px = new Color32[16];
+            for (int i = 0; i < px.Length; i++) px[i] = new Color32(255, 255, 255, 255);
+            tex.SetPixels32(px);
+            tex.Apply();
+            _square = Sprite.Create(tex, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+            _square.hideFlags = HideFlags.HideAndDontSave;
+            return _square;
         }
 
         static UIIconSet FindIcons()
@@ -182,7 +202,7 @@ namespace DragonRecipe.UI
             return img;
         }
 
-        /// <summary>포만도 게이지: 고도·속도 두 줄 바로 아래. 얼굴 아이콘 + 작은 바</summary>
+        /// <summary>포만도 게이지: 고도·속도 두 줄 바로 아래의 작은 바 (아이콘 없이 바만)</summary>
         void BuildHungerGauge()
         {
             if (!statsText || HungerGauge) return;
@@ -196,22 +216,12 @@ namespace DragonRecipe.UI
             rt.sizeDelta = new Vector2(210f, 36f);
             HungerGauge = root;
 
-            float x = 0f;
-            if (icons && icons.faceHappy)
-            {
-                _hungerFace = BarIcon(rt, icons.faceHappy);
-                var face = _hungerFace.rectTransform;
-                face.pivot = new Vector2(0f, 0.5f);
-                face.anchoredPosition = Vector2.zero;
-                x = 46f;
-            }
-
             var back = new GameObject("Back", typeof(RectTransform), typeof(Image));
             var brt = (RectTransform)back.transform;
             brt.SetParent(rt, false);
             brt.anchorMin = brt.anchorMax = new Vector2(0f, 0.5f);
             brt.pivot = new Vector2(0f, 0.5f);
-            brt.anchoredPosition = new Vector2(x, 0f);
+            brt.anchoredPosition = Vector2.zero;
             brt.sizeDelta = new Vector2(160f, 16f);
             var backImage = back.GetComponent<Image>();
             backImage.color = new Color(0f, 0f, 0f, 0.45f);
@@ -225,7 +235,7 @@ namespace DragonRecipe.UI
             frt.offsetMin = new Vector2(3f, 3f);
             frt.offsetMax = new Vector2(-3f, -3f);
             HungerFill = fill.GetComponent<Image>();
-            HungerFill.sprite = staminaFill ? staminaFill.sprite : null;
+            HungerFill.sprite = SquareSprite(); // 다른 바처럼 끝이 또렷한 네모
             HungerFill.type = Image.Type.Filled;
             HungerFill.fillMethod = Image.FillMethod.Horizontal;
             HungerFill.color = HungerOk;
@@ -233,7 +243,7 @@ namespace DragonRecipe.UI
             root.SetActive(false);
         }
 
-        /// <summary>포만도 값과 얼굴을 맞춘다 (고도·속도 글자와 같은 간격으로)</summary>
+        /// <summary>포만도 값을 맞춘다</summary>
         void RefreshHunger()
         {
             if (!HungerGauge) return;
@@ -245,32 +255,19 @@ namespace DragonRecipe.UI
             var c = DragonCare.Config.care;
             HungerFill.fillAmount = c.maxHunger > 0f ? Mathf.Clamp01(s.hunger / c.maxHunger) : 0f;
             _mood = CareIcons.MoodOf(s, c);
-            if (_hungerFace && icons)
-            {
-                var face = _mood switch
-                {
-                    CareIcons.Mood.Starving => icons.faceStarving,
-                    CareIcons.Mood.Hungry => icons.faceHungry,
-                    CareIcons.Mood.Full => icons.faceFull,
-                    _ => icons.faceHappy
-                };
-                if (face) _hungerFace.sprite = face;
-            }
         }
 
-        /// <summary>배고프면 짙은 주황, 굶주리면 빨강에 얼굴이 깜빡인다 (글자 대신 색으로)</summary>
+        /// <summary>배고프면 짙은 주황, 굶주리면 빨강으로 바가 깜빡인다 (글자 대신 색으로)</summary>
         void UpdateHungerColor()
         {
             if (!HungerGauge || !HungerGauge.activeSelf) return;
             float blink = Mathf.PingPong(Time.unscaledTime * 3f, 1f);
             HungerFill.color = _mood switch
             {
-                CareIcons.Mood.Starving => HealthLow,
+                CareIcons.Mood.Starving => Color.Lerp(HealthLow, HurtColor, blink),
                 CareIcons.Mood.Hungry => HungerLow,
                 _ => HungerOk
             };
-            if (_hungerFace)
-                _hungerFace.color = _mood == CareIcons.Mood.Starving ? Color.Lerp(Color.white, HurtColor, blink) : Color.white;
         }
 
         void OnEnable()

@@ -45,6 +45,10 @@ namespace DragonRecipe.Flight
         public bool PerfectLaunch { get; private set; }
         /// <summary>물속에 있음: 양력·중력 대신 헤엄 규칙으로 움직인다 (<see cref="WaterRules"/>)</summary>
         public bool Submerged;
+        /// <summary>땅에 닿아 미끄러지는 중 (컨트롤러가 매 걸음 알려 준다). 땅에서는 스태미나가 회복되지 않는다</summary>
+        public bool Grounded;
+        /// <summary>땅에서 미끄러지다 멈췄다 (속도가 최저 속도까지 떨어짐). 이때 비행이 착지로 끝난다</summary>
+        public bool Stopped => Speed <= Params.minSpeed + 0.05f;
         /// <summary>물속일 때 수면에서 몸 중심까지 깊이 (m). 수면 가까이 오면 더 떠오르지 않고 둥둥 뜬다</summary>
         public float SurfaceGap = float.PositiveInfinity;
         /// <summary>공중에서 몸을 함께 실어 나르는 바람 (m/s, 월드). 먼 둥지를 둘러싼 폭풍 장벽 등. 물속에서는 받지 않는다</summary>
@@ -274,6 +278,7 @@ namespace DragonRecipe.Flight
             BoostSpeed = 0f;
             BoostTimeLeft = 0f;
             Submerged = false;
+            Grounded = false;
             PerfectLaunch = false;
             _lastFlapTime = float.NegativeInfinity;
             _rollRate = 0f;
@@ -617,8 +622,8 @@ namespace DragonRecipe.Flight
 
             Position += (Velocity + Wind) * dt;
 
-            // 스태미나 회복
-            if (Time - _lastFlapTime >= p.staminaRegenDelay)
+            // 스태미나 회복 (공중에서만: 땅에 닿아 있는 동안은 쉬어도 차지 않는다)
+            if (!Grounded && Time - _lastFlapTime >= p.staminaRegenDelay)
                 Stamina = Mathf.Min(p.maxStamina, Stamina + p.staminaRegen * dt);
 
             Time += dt;
@@ -652,8 +657,8 @@ namespace DragonRecipe.Flight
 
             Position += Velocity * dt;
 
-            if (Time - _lastFlapTime >= p.staminaRegenDelay)
-                Stamina = Mathf.Min(p.maxStamina, Stamina + p.staminaRegen * dt);
+            // 물속에서는 회복 없이 계속 닳는다
+            Stamina = Mathf.Max(0f, Stamina - WaterRules.StaminaDrain * dt);
             Time += dt;
         }
     }

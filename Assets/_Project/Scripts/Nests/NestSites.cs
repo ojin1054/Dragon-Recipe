@@ -106,13 +106,16 @@ namespace DragonRecipe.Nests
             return Mathf.Sqrt(dx * dx + dz * dz);
         }
 
-        /// <summary>폭풍 세기 0~1 (띠 가장자리에서 0, 양쪽 25%를 지나면 1)</summary>
+        /// <summary>
+        /// 폭풍 세기 0~1: 띠 가장자리에서 0, 한가운데에서만 1인 봉우리 모양.
+        /// 넓은 구간이 다 최대 세기면 맞바람보다 조금 빠른 드래곤이 띠 안에 너무 오래 갇혀 난기류에 지쳐 쓰러진다.
+        /// </summary>
         public float StormStrength(Vector3 p)
         {
             if (!HasStorm) return 0f;
             float u = (FlatDistanceToArea(p) - stormInner) / stormWidth;
             if (u <= 0f || u >= 1f) return 0f;
-            float edge = Mathf.Min(u, 1f - u) / 0.25f;
+            float edge = Mathf.Min(u, 1f - u) / 0.5f;
             return Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(edge));
         }
 
@@ -164,8 +167,11 @@ namespace DragonRecipe.Nests
         public const float NestToArea = 190f;
         /// <summary>폭풍 띠 안쪽 반지름: 동물 구역(반 변 160)과 바위산(가운데에서 190)을 모두 감싼다</summary>
         public const float StormInner = 300f;
-        /// <summary>성장 관문 둥지에서 잡아 와야 하는 동물 수</summary>
-        public const int GrowthHunts = 3;
+        /// <summary>
+        /// 성장 관문 둥지에서 잡아 와야 하는 동물 수. 0이면 관문 없이 경험치만으로 자란다 (R-259: 사냥 조건 없앰).
+        /// 다시 켜려면 3 같은 양수로 바꾼다 (HUD 관문 동그라미·경험치 상한이 함께 살아난다)
+        /// </summary>
+        public const int GrowthHunts = 0;
 
         static List<NestSite> _all;
         public static IReadOnlyList<NestSite> All => _all ??= Build();
@@ -322,6 +328,37 @@ namespace DragonRecipe.Nests
         }
 
         /// <summary>이 자리의 폭풍 바람 (모든 둥지의 장벽을 더한 것)</summary>
+        /// <summary>찾아서 등록한 둥지는 폭풍이 걷힌다 (한 번 뚫으면 다음부터는 바람 없이 드나든다). 고향은 원래 폭풍이 없다</summary>
+        public static bool StormActive(NestState s, NestSite site)
+            => site != null && site.HasStorm && !IsDiscovered(s, site.id);
+
+        /// <summary>아직 못 찾은 둥지의 폭풍만 더한 바람</summary>
+        public static Vector3 WindAt(NestState s, Vector3 p, IReadOnlyList<NestSite> all = null)
+        {
+            var w = Vector3.zero;
+            foreach (var site in all ?? NestCatalog.All)
+                if (StormActive(s, site)) w += site.WindAt(p);
+            return w;
+        }
+
+        /// <summary>아직 못 찾은 둥지의 폭풍 가운데 이 자리에서 가장 센 것</summary>
+        public static NestSite StormAt(NestState s, Vector3 p, out float strength, IReadOnlyList<NestSite> all = null)
+        {
+            NestSite best = null;
+            strength = 0f;
+            foreach (var site in all ?? NestCatalog.All)
+            {
+                if (!StormActive(s, site)) continue;
+                float k = site.StormStrength(p);
+                if (k > strength)
+                {
+                    strength = k;
+                    best = site;
+                }
+            }
+            return best;
+        }
+
         public static Vector3 WindAt(Vector3 p, IReadOnlyList<NestSite> all = null)
         {
             var w = Vector3.zero;

@@ -53,8 +53,9 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
-        public void HatchlingFedAtHome_StopsAtTheThreshold()
+        public void HatchlingFedAtHome_GrowsWithoutHunting()
         {
+            // R-259: 성장 관문 사냥 조건을 없앴다. 경험치만 차면 자란다
             var c = Settings();
             var s = Fresh(c);
             for (int i = 0; i < 10; i++)
@@ -62,62 +63,22 @@ namespace DragonRecipe.Tests
                 s.hunger = 0.5f;
                 CareLogic.Feed(s, c, 90f, FoodTrait.Earth);
             }
-            Assert.AreEqual(GrowthStage.Hatchling, s.stage, "관문 둥지에서 사냥하기 전에는 자라지 않는다");
-            Assert.AreEqual(c.xpToJuvenile, s.growthXp, 0.01f, "경험치는 문턱에서 멈춘다");
-            Assert.IsTrue(CareLogic.IsGrowthGated(s, c, out var gate));
-            Assert.AreEqual(NestLogic.GateFor(GrowthStage.Juvenile), gate);
+            Assert.AreEqual(GrowthStage.Adult, s.stage, "관문 둥지 사냥 없이 경험치만으로 자란다");
+            Assert.Greater(s.growthXp, c.xpToAdult - 0.01f, "경험치가 문턱에서 멈추지 않는다");
+            Assert.IsFalse(CareLogic.IsGrowthGated(s, c, out _));
         }
 
         [Test]
-        public void HuntingAtTheGateNest_GrowsRightAway_WithoutFeeding()
+        public void ThresholdReached_GrowsRightAway_WithoutGateHunts()
         {
             var c = Settings();
             var s = Fresh(c);
             s.growthXp = c.xpToJuvenile;
-            var gate = NestLogic.GateFor(GrowthStage.Juvenile);
             var o = new FeedOutcome();
-            Hunt(s, gate.id, gate.growthHunts - 1);
-            Assert.IsFalse(CareLogic.TryGrow(s, c, ref o), "모자라면 그대로");
-            Hunt(s, gate.id, 1);
             Assert.IsTrue(CareLogic.TryGrow(s, c, ref o));
             Assert.AreEqual(GrowthStage.Juvenile, s.stage);
             Assert.IsTrue(o.stageChanged);
-        }
-
-        [Test]
-        public void HuntingElsewhere_DoesNotOpenTheGate()
-        {
-            var c = Settings();
-            var s = Fresh(c);
-            s.growthXp = c.xpToJuvenile;
-            Hunt(s, NestCatalog.HomeId, 20);
-            Hunt(s, NestLogic.GateFor(GrowthStage.Adult).id, 20);
-            var o = new FeedOutcome();
-            Assert.IsFalse(CareLogic.TryGrow(s, c, ref o));
-            Assert.AreEqual(GrowthStage.Hatchling, s.stage);
-        }
-
-        [Test]
-        public void JuvenileNeedsTheNextNest_EvenAfterTheFirstGate()
-        {
-            var c = Settings();
-            var s = Fresh(c);
-            var first = NestLogic.GateFor(GrowthStage.Juvenile);
-            Hunt(s, first.id, first.growthHunts);
-            for (int i = 0; i < 10; i++)
-            {
-                s.hunger = 0.5f;
-                CareLogic.Feed(s, c, 90f, FoodTrait.Earth);
-            }
-            Assert.AreEqual(GrowthStage.Juvenile, s.stage);
-            Assert.AreEqual(c.xpToAdult, s.growthXp, 0.01f);
-
-            var second = NestLogic.GateFor(GrowthStage.Adult);
-            Hunt(s, second.id, second.growthHunts);
-            var o = new FeedOutcome();
-            Assert.IsTrue(CareLogic.TryGrow(s, c, ref o));
-            Assert.AreEqual(GrowthStage.Adult, s.stage);
-            Assert.AreNotEqual(DragonForm.None, o.newForm, "성체가 되면 모습이 정해진다");
+            Assert.IsTrue(float.IsPositiveInfinity(CareLogic.XpCap(s, c)), "경험치 상한 없음");
         }
 
         [Test]
@@ -140,7 +101,7 @@ namespace DragonRecipe.Tests
             NestLogic.Discover(s.nests, "mist_forest");
             var egg = CareLogic.HatchNewEgg(s, c, T0);
             Assert.IsTrue(NestLogic.IsDiscovered(egg.nests, "mist_forest"));
-            Assert.IsFalse(NestLogic.CanGrowTo(egg.nests, GrowthStage.Juvenile));
+            Assert.IsTrue(egg.nests.hunts == null || egg.nests.hunts.Count == 0, "사냥 기록은 새 드래곤이 다시 센다");
         }
     }
 }

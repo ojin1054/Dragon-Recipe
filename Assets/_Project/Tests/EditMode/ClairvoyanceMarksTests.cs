@@ -50,6 +50,16 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void Beam_FadesAtBothEnds()
+        {
+            Assert.AreEqual(0f, ClairvoyanceMarks.BeamAlpha(0f), 1e-4f, "아래 끝은 투명");
+            Assert.AreEqual(0f, ClairvoyanceMarks.BeamAlpha(1f), 1e-4f, "하늘 쪽 끝도 투명");
+            Assert.AreEqual(1f, ClairvoyanceMarks.BeamAlpha(0.5f), 1e-4f, "가운데는 진하다");
+            Assert.Greater(ClairvoyanceMarks.BeamAlpha(0.15f), 0.1f);
+            Assert.Less(ClairvoyanceMarks.BeamAlpha(0.15f), 0.9f, "끝으로 갈수록 서서히 흐려진다");
+        }
+
+        [Test]
         public void Fade_TurnsOffWhenClose()
         {
             Assert.AreEqual(0f, ClairvoyanceMarks.FadeFor(10f, 25f, 45f), 1e-4f, "가까이 가면 꺼진다");

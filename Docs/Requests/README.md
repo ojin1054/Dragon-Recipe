@@ -7,20 +7,20 @@
 
 ## 영역별 현황
 
-마지막 갱신: 2026-12-01 · 전체 252건
+마지막 갱신: 2026-12-01 · 전체 264건
 
 | 영역 | 문서 | 항목 | 완료 | 완료했지만 남은 일 | 열린 항목 |
 |---|---|---|---|---|---|
-| 비행 | [Flight.md](Flight.md) | 33 | 27 | 12 | – |
-| 둥지 | [Nests.md](Nests.md) | 10 | 9 | 8 | 💬 1 |
-| 돌보기(허기·성장·부상) | [Care.md](Care.md) | 15 | 13 | 6 | – |
-| 사냥·먹이·도감 | [Food.md](Food.md) | 18 | 15 | 6 | 💬 1 |
+| 비행 | [Flight.md](Flight.md) | 35 | 29 | 14 | – |
+| 둥지 | [Nests.md](Nests.md) | 12 | 11 | 10 | 💬 1 |
+| 돌보기(허기·성장·부상) | [Care.md](Care.md) | 16 | 14 | 7 | – |
+| 사냥·먹이·도감 | [Food.md](Food.md) | 19 | 16 | 7 | 💬 1 |
 | 동물 농장 | [Farm.md](Farm.md) | 19 | 16 | 7 | – |
 | 적(사냥꾼·몬스터) | [Hostile.md](Hostile.md) | 6 | 5 | 3 | – |
-| 종족·전쟁 | [Tribes.md](Tribes.md) | 19 | 16 | 8 | – |
+| 종족·전쟁 | [Tribes.md](Tribes.md) | 22 | 19 | 11 | – |
 | 드래곤 스킬·원소 | [Skills.md](Skills.md) | 12 | 10 | 6 | 💬 1 |
 | 업그레이드 | [Upgrades.md](Upgrades.md) | 22 | 18 | 10 | – |
-| UI·HUD·메뉴 | [UI.md](UI.md) | 42 | 37 | 17 | – |
+| UI·HUD·메뉴 | [UI.md](UI.md) | 45 | 40 | 20 | – |
 | 카메라 | [Camera.md](Camera.md) | 3 | 3 | 0 | – |
 | 빌드·성능 | [Build.md](Build.md) | 11 | 8 | 4 | 🔧 1 |
 | 아트·모델 | [Art.md](Art.md) | 15 | 11 | 6 | 📋 1 · 💬 1 |

@@ -120,6 +120,24 @@ namespace DragonRecipe.Nests
             if (_session.dragon) _session.dragon.transform.position += up;
         }
 
+        /// <summary>강가 모래띠 색</summary>
+        static readonly Color RiverBank = new Color(0.8f, 0.74f, 0.55f);
+
+        /// <summary>
+        /// 고향 강: 절벽 아래에서 흘러나와 깊은 웅덩이 셋을 지나 동쪽 바다(<see cref="NestSea"/>)로 흘러든다.
+        /// 씬에 있던 둥근 연못 둘(Pond · Pond2)은 끄고, 그 자리를 강의 큰 웅덩이로 삼는다 (물 모양과 판정이 하나로 맞는다).
+        /// 물길에 서 있던 나무·바위는 물속 풍경을 만들 때 치워진다 (PondUnderwater.ClearObstacles).
+        /// </summary>
+        void BuildHomeRiver(Transform world)
+        {
+            var a = world.Find("Pond");
+            var b = world.Find("Pond2");
+            if (a) a.gameObject.SetActive(false);
+            if (b) b.gameObject.SetActive(false);
+            // 강과 바다를 한 덩어리로 세운다: 하구가 둥글게 이어지고 겹치는 면이 없다
+            NestRivers.BuildWater(world, "home", NestRivers.HomeWater, _water, Tint(RiverBank), 0.03f);
+        }
+
         void Setup(FlightSession session)
         {
             _session = session;
@@ -131,6 +149,7 @@ namespace DragonRecipe.Nests
             GrabMaterials(world);
             WidenGround(world);
             if (Site.IsHome) LiftHome(world);
+            BuildHomeRiver(world);
 
             NestSite previous = NestCatalog.Home;
             foreach (var site in NestCatalog.All)
@@ -306,20 +325,39 @@ namespace DragonRecipe.Nests
             Box(root, "JumpZone", floor, rot, new Vector3(0f, 0.03f, RunUpLength - zone * 0.5f), new Vector3(4f, 0.04f, zone), _jumpZone, collider: false);
             Box(root, "JumpLine", floor, rot, new Vector3(0f, 0.05f, RunUpLength - line * 0.5f), new Vector3(4f, 0.05f, line), _jumpLine, collider: false);
 
-            // 연못 (콜라이더 없음. 드래곤이 들어가 헤엄칠 수 있다)
+            // 물: 깊은 웅덩이(호수) 몇 군데를 정하고 강으로 잇는다. 강은 구역 양 끝으로 빠져나간다 (호수가 없는 구역은 강도 없다)
             var ponds = new List<(Vector3 c, Vector2 r)>();
             Vector2 half = site.areaSize * 0.5f;
+            var lakes = new List<(Vector3 c, float r)>();
             for (int i = 0, tries = 0; i < look.ponds && tries < 60; tries++)
             {
-                var size = new Vector2(Range(rng, look.pondMin, look.pondMax), Range(rng, look.pondMin, look.pondMax) * 0.8f);
-                var c = site.areaCenter + new Vector3(Range(rng, -half.x + size.x, half.x - size.x), 0f, Range(rng, -half.y + size.y, half.y - size.y));
-                bool clash = false;
-                foreach (var o in ponds)
-                    if ((new Vector2(c.x - o.c.x, c.z - o.c.z)).magnitude < (Mathf.Max(size.x, size.y) + Mathf.Max(o.r.x, o.r.y)) * 0.6f) clash = true;
+                float r = Mathf.Min(38f, (Range(rng, look.pondMin, look.pondMax) + Range(rng, look.pondMin, look.pondMax) * 0.8f) * 0.25f);
+                var c = site.areaCenter + new Vector3(Range(rng, -half.x + r * 2f, half.x - r * 2f), 0f, Range(rng, -half.y + r * 2f, half.y - r * 2f));
+                bool clash = (new Vector2(c.x - foot.x, c.z - foot.z)).magnitude < 60f + r; // 바위산 발치는 비운다
+                foreach (var o in lakes)
+                    if ((new Vector2(c.x - o.c.x, c.z - o.c.z)).magnitude < (r + o.r) * 2.2f) clash = true;
                 if (clash) continue;
-                ponds.Add((c, size));
-                Prim(PrimitiveType.Cylinder, $"Pond_{site.id}_{i}", root, new Vector3(c.x, 0.07f, c.z), new Vector3(size.x, 0.02f, size.y), _water, collider: false);
+                lakes.Add((c, r));
                 i++;
+            }
+            if (lakes.Count > 0)
+            {
+                lakes.Sort((p, q) => p.c.x.CompareTo(q.c.x));
+                var nodes = new List<RiverNode> { new RiverNode(site.areaCenter.x - half.x + 6f, lakes[0].c.z + Range(rng, -50f, 50f)) };
+                for (int i = 0; i < lakes.Count; i++)
+                {
+                    if (i > 0)
+                    {
+                        // 호수 사이에 굽이 하나
+                        var bend = (lakes[i - 1].c + lakes[i].c) * 0.5f;
+                        nodes.Add(new RiverNode(bend.x + Range(rng, -15f, 15f), bend.z + Range(rng, -25f, 25f)));
+                    }
+                    nodes.Add(new RiverNode(lakes[i].c.x, lakes[i].c.z, lakes[i].r));
+                }
+                nodes.Add(new RiverNode(site.areaCenter.x + half.x - 6f, lakes[lakes.Count - 1].c.z + Range(rng, -50f, 50f)));
+                bool Skip(Vector3 c, float r) => (new Vector2(c.x - foot.x, c.z - foot.z)).magnitude < 46f + r; // 바위산 발치
+                foreach (var d in NestRivers.Build(root, site.id, nodes, _water, Tint(RiverBank), 0.09f, site.id.GetHashCode() & 0xffff, Skip))
+                    ponds.Add((d.center, new Vector2(d.radiusX * 2f, d.radiusZ * 2f))); // 나무·바위가 물에 서지 않게
             }
             bool InPond(Vector3 p, float margin)
             {

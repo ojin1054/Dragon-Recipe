@@ -173,12 +173,21 @@ namespace DragonRecipe.Food
         {
             var fish = FishFood();
             if (!fish) return;
-            int ponds = PondsInArea().Count;
-            if (ponds == 0) return;
+            // 따로 떨어진 연못은 연못마다 fishPerPond 마리, 강은 길이·폭에 맞춰 (강 원판 수백 개마다 세 마리씩 넣지 않는다)
+            var inArea = PondsInArea();
+            if (inArea.Count == 0) return;
+            int ponds = 0;
+            var stream = new List<float>();
+            foreach (int i in inArea)
+            {
+                var pond = Habitats.ponds[i];
+                if (pond.stream) stream.Add(Mathf.Min(pond.radiusX, pond.radiusZ));
+                else ponds++;
+            }
             int have = 0;
             foreach (var p in _prey)
                 if (!p.HasHome && HabitatRules.Resolve(p.Data) == Habitat.Water) have++;
-            int add = FishRules.MissingFish(have, ponds, fishPerPond);
+            int add = Mathf.Max(0, ponds * fishPerPond + FishRules.StreamFish(stream) - have);
             for (int i = 0; i < add; i++) PlaceRandom(Create(fish)); // 물고기가 가장 적은 연못부터 채운다
         }
 
@@ -217,6 +226,30 @@ namespace DragonRecipe.Food
             var inArea = PondsInArea();
             if (inArea.Count == 0) return false;
             var ponds = Habitats.ponds;
+            bool river = false;
+            foreach (int i in inArea)
+                if (ponds[i].stream) { river = true; break; }
+            if (river)
+            {
+                // 강: 아무 원판 몇 군데를 골라 보고, 다른 물고기와 가장 멀리 떨어진 자리에 놓는다 → 강 전체에 고르게 퍼진다
+                const int Tries = 10;
+                var spots = new Vector3[Tries];
+                var nearest = new float[Tries];
+                for (int t = 0; t < Tries; t++)
+                {
+                    spots[t] = HabitatMap.SampleInPond(ponds[inArea[Random.Range(0, inArea.Count)]]);
+                    float best = float.MaxValue;
+                    foreach (var other in _prey)
+                    {
+                        if (other == self || !other.IsAvailable || !other.IsFish) continue;
+                        float d = (other.transform.position - spots[t]).sqrMagnitude;
+                        if (d < best) best = d;
+                    }
+                    nearest[t] = best;
+                }
+                p = spots[FishRules.LoneliestIndex(nearest)];
+                return true;
+            }
             var counts = new int[inArea.Count];
             foreach (var other in _prey)
             {
@@ -289,6 +322,8 @@ namespace DragonRecipe.Food
         /// <summary>고향 구역 (종족 마을·가축)</summary>
         public Vector3 ClampToArea(Vector3 p)
         {
+            // 종족 마을은 고향 구역 밖 제 땅에 있다: 그 땅 안에서는 그대로 둔다
+            if (DragonRecipe.Tribes.TribeLands.Contains(p)) return p;
             Vector2 half = areaSize * 0.5f;
             p.x = Mathf.Clamp(p.x, areaCenter.x - half.x, areaCenter.x + half.x);
             p.z = Mathf.Clamp(p.z, areaCenter.z - half.y, areaCenter.z + half.y);

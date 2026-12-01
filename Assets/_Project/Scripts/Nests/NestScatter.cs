@@ -106,11 +106,13 @@ namespace DragonRecipe.Nests
         }
 
         /// <summary>
-        /// 풍경을 놓지 않는 자리: 고향 맵, 절벽 뒤, 먼 둥지 구역(거기는 NestWorld가 꾸민다), 둥지 바위산과 랜드마크 둘레
+        /// 풍경을 놓지 않는 자리: 고향 맵, 절벽 뒤, 바다, 먼 둥지 구역(거기는 NestWorld가 꾸민다), 둥지 바위산과 랜드마크 둘레
         /// </summary>
         public static bool Blocked(Vector3 p, float margin = 0f, IReadOnlyList<NestSite> all = null)
         {
             if (p.z < CliffZ + margin) return true;
+            if (NestRivers.NearHomeWater(p, Mathf.Max(0f, margin) + 8f)) return true; // 고향 강·바다와 그 물가
+            if (DragonRecipe.Tribes.TribeLands.Contains(p, DragonRecipe.Tribes.TribeLands.VillageRadius + Mathf.Max(0f, margin))) return true; // 종족 마을
             foreach (var s in all ?? NestCatalog.All)
             {
                 float hx = s.areaSize.x * 0.5f, hz = s.areaSize.y * 0.5f;
@@ -140,7 +142,8 @@ namespace DragonRecipe.Nests
                 float size = rng.Range(22f, 58f);
                 int variant = rng.Next() < 0.5f ? 0 : 1;
                 float roll = rng.Next();
-                if (roll > 0.7f || Blocked(p, -20f, all)) continue;
+                // 풀밭 얼룩은 넓적해서 물에 걸치면 물 위에 초록 막처럼 뜬다: 제 크기만큼 물에서 떨어뜨린다
+                if (roll > 0.7f || Blocked(p, -20f, all) || NestRivers.NearHomeWater(p, size * 0.6f + NestRivers.BankWidth + 2f)) continue;
                 into.Add(new ScatterItem { kind = ScatterKind.Patch, biome = BiomeAt(p, all), pos = p, size = size, variant = variant, yaw = rng.Next() * 360f });
             }
 

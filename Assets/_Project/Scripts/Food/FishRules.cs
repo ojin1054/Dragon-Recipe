@@ -29,6 +29,33 @@ namespace DragonRecipe.Food
         public const float RippleInterval = 1.1f;
         public const float FleeRippleInterval = 0.3f;
 
+        /// <summary>강 원판 하나가 품는 물고기 수 = 반지름 × 이 값 (좁은 물길은 40 m쯤에 한 마리, 넓은 웅덩이는 더 촘촘히)</summary>
+        public const float StreamFishPerRadius = 0.011f;
+
+        /// <summary>
+        /// 강에 살 물고기 수: 강을 이루는 원판들의 반지름으로 정한다 (원판은 물길을 따라 고르게 놓여 있으므로 강 길이·폭에 비례한다).
+        /// 강이 있으면 적어도 한 마리.
+        /// </summary>
+        public static int StreamFish(System.Collections.Generic.IReadOnlyList<float> radii)
+        {
+            if (radii == null || radii.Count == 0) return 0;
+            float sum = 0f;
+            for (int i = 0; i < radii.Count; i++) sum += Mathf.Max(0f, radii[i]);
+            return Mathf.Max(1, Mathf.RoundToInt(sum * StreamFishPerRadius));
+        }
+
+        /// <summary>
+        /// 후보 자리 가운데 다른 물고기와 가장 멀리 떨어진 자리의 번호 → 물고기가 한곳에 몰리지 않고 강 전체에 퍼진다.
+        /// nearest[i] = 후보 i에서 가장 가까운 물고기까지의 거리
+        /// </summary>
+        public static int LoneliestIndex(System.Collections.Generic.IReadOnlyList<float> nearest)
+        {
+            int best = 0;
+            for (int i = 1; i < nearest.Count; i++)
+                if (nearest[i] > nearest[best]) best = i;
+            return best;
+        }
+
         /// <summary>몸 윗면에서 지느러미 끝까지 높이 (몸 배율 1 기준)</summary>
         public static float FinRise => FinSize * 0.70710678f;
 

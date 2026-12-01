@@ -12,7 +12,8 @@ namespace DragonRecipe.UI
 {
     /// <summary>
     /// 천리안: 둥지에서 지정한 동물 (그리고 배웠으면 희귀 동물·침입자)을 비행 중 멀리서도 보여 준다.
-    /// - 대상이 있는 자리에 하늘로 솟는 빛기둥이 서고, 그 위에 그 동물 아이콘이 뜬다.
+    /// - 대상 머리 위로 조금 떠서 하늘로 솟는 빛기둥이 서고(양 끝은 서서히 흐려진다), 하늘 쪽 끝에 그 동물 아이콘이 뜬다.
+    ///   희귀 동물도 똑같이 그 동물 아이콘이 뜬다 (기둥 색만 금빛).
     /// - 화면 밖·등 뒤: 화면 가장자리에 아이콘이 붙고, 대상 쪽을 가리키는 화살표가 붙는다.
     /// - 가까이 가면 빛기둥과 표시가 흐려지다 꺼진다 (이제 눈으로 보이는 거리).
     /// 글자는 쓰지 않는다. 비행 씬이 열리면 스스로 생긴다.
@@ -33,12 +34,22 @@ namespace DragonRecipe.UI
         public float edgeMargin = 70f;
         public float ringSize = 78f;
         public float iconSize = 46f;
-        [Tooltip("빛기둥 높이 (m)")]
-        public float beamHeight = 70f;
+        [Tooltip("빛기둥 길이 (m)")]
+        public float beamHeight = 55f;
+        [Tooltip("빛기둥이 대상 위 이만큼 떠서 시작한다 (m)")]
+        public float beamGap = 5f;
         [Tooltip("빛기둥 굵기 (m). 멀수록 조금 굵게 보이게 한다")]
         public float beamWidth = 1.6f;
-        [Tooltip("아이콘을 대상 위 이만큼 띄운다 (m)")]
-        public float iconLift = 9f;
+        [Tooltip("아이콘을 빛기둥 하늘 쪽 끝에서 이만큼 더 띄운다 (m)")]
+        public float iconLift = 2f;
+        /// <summary>빛기둥 양 끝에서 흐려지는 구간 (길이 대비 비율)</summary>
+        public const float BeamFade = 0.3f;
+
+        /// <summary>빛기둥 높이 v(0 = 아래 끝, 1 = 하늘 쪽 끝)에서의 진하기: 양 끝은 0, 가운데는 1</summary>
+        public static float BeamAlpha(float v) => Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(Mathf.Min(v, 1f - v) / BeamFade));
+
+        /// <summary>빛기둥의 하늘 쪽 끝 (대상 자리 기준). 아이콘이 여기에 뜬다</summary>
+        public Vector3 BeamTop(Vector3 target) => target + Vector3.up * (beamGap + beamHeight + iconLift);
 
         public static readonly Color WatchColor = new Color(0.45f, 0.95f, 1f);
         public static readonly Color RareColor = new Color(1f, 0.85f, 0.3f);
@@ -77,6 +88,7 @@ namespace DragonRecipe.UI
         readonly List<Mark> _marks = new List<Mark>();
         readonly List<Renderer> _beams = new List<Renderer>();
         Material _beamMat;
+        Mesh _beamMesh;
         MaterialPropertyBlock _block;
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         static readonly int ColorId = Shader.PropertyToID("_Color");
@@ -182,7 +194,7 @@ namespace DragonRecipe.UI
 
         static Color Tint(Kind kind) => kind == Kind.Rare ? RareColor : kind == Kind.Raider ? RaiderColor : WatchColor;
 
-        /// <summary>대상 자리에 서는 빛기둥. 카메라 쪽을 보는 길쭉한 판 두 장 대신 가는 기둥 하나를 세운다</summary>
+        /// <summary>대상 위에 떠 있는 빛기둥. 양 끝이 서서히 흐려지는 가는 기둥 하나를 세운다</summary>
         void Beam(Target t, Camera cam, ref int used)
         {
             float alpha = FadeFor(t.dist, fadeNear, fadeFar);
@@ -196,10 +208,10 @@ namespace DragonRecipe.UI
             float width = beamWidth * Mathf.Lerp(1f, 3.2f, Mathf.InverseLerp(40f, maxRange, t.dist));
             float pulse = 1f + Mathf.Sin(Time.time * 3f + t.tr.GetInstanceID()) * 0.12f;
             var tr = r.transform;
-            tr.position = t.tr.position + Vector3.up * (beamHeight * 0.5f);
-            tr.localScale = new Vector3(width * pulse, beamHeight * 0.5f, width * pulse); // 원기둥은 높이 2
+            tr.position = t.tr.position + Vector3.up * beamGap;
+            tr.localScale = new Vector3(width * pulse, beamHeight, width * pulse); // 메시는 지름 1, 높이 0~1
             var c = Tint(t.kind);
-            c.a = 0.42f * alpha;
+            c.a = 0.6f * alpha;
             _block ??= new MaterialPropertyBlock();
             _block.SetColor(BaseColor, c);
             _block.SetColor(ColorId, c);
@@ -216,10 +228,9 @@ namespace DragonRecipe.UI
                 if (!shader) return null;
                 _beamMat = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
             }
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            go.name = "ClairvoyanceBeam";
-            var col = go.GetComponent<Collider>();
-            if (col) Destroy(col);
+            if (!_beamMesh) _beamMesh = BeamMesh();
+            var go = new GameObject("ClairvoyanceBeam", typeof(MeshFilter), typeof(MeshRenderer));
+            go.GetComponent<MeshFilter>().sharedMesh = _beamMesh;
             go.transform.SetParent(null, false);
             var r = go.GetComponent<Renderer>();
             r.sharedMaterial = _beamMat;
@@ -229,11 +240,46 @@ namespace DragonRecipe.UI
             return r;
         }
 
+        /// <summary>
+        /// 빛기둥 메시: 지름 1, 높이 0~1인 기둥. 꼭짓점 색의 알파가 양 끝에서 0으로 떨어져 위아래가 그라데이션으로 사라진다.
+        /// </summary>
+        public static Mesh BeamMesh(int segments = 12, int rings = 12)
+        {
+            var verts = new List<Vector3>();
+            var colors = new List<Color>();
+            var tris = new List<int>();
+            for (int i = 0; i <= rings; i++)
+            {
+                float v = (float)i / rings;
+                var c = new Color(1f, 1f, 1f, BeamAlpha(v));
+                for (int j = 0; j <= segments; j++)
+                {
+                    float a = (float)j / segments * Mathf.PI * 2f;
+                    verts.Add(new Vector3(Mathf.Cos(a) * 0.5f, v, Mathf.Sin(a) * 0.5f));
+                    colors.Add(c);
+                }
+            }
+            for (int i = 0; i < rings; i++)
+            for (int j = 0; j < segments; j++)
+            {
+                int a = i * (segments + 1) + j, b = a + 1, c = a + segments + 1, d = c + 1;
+                tris.Add(a); tris.Add(c); tris.Add(b);
+                tris.Add(b); tris.Add(c); tris.Add(d);
+            }
+            var mesh = new Mesh { name = "ClairvoyanceBeamMesh", hideFlags = HideFlags.HideAndDontSave };
+            mesh.SetVertices(verts);
+            mesh.SetColors(colors);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
         void OnDestroy()
         {
             foreach (var b in _beams)
                 if (b) Destroy(b.gameObject);
             if (_beamMat) Destroy(_beamMat);
+            if (_beamMesh) Destroy(_beamMesh);
         }
 
         void Collect(Vector3 d, UIIconSet icons)
@@ -275,7 +321,12 @@ namespace DragonRecipe.UI
                         if (!Usable(p) || !p.IsRare) continue;
                         float d2 = (p.transform.position - d).sqrMagnitude;
                         if (d2 > range2) continue;
-                        _kind.Add(new Target { tr = p.transform, kind = Kind.Rare, icon = icons.star, dist = Mathf.Sqrt(d2) });
+                        // 희귀 동물도 그 동물 아이콘으로 (기둥 색만 금빛). 아직 못 잡아 본 종은 검은 실루엣
+                        _kind.Add(new Target
+                        {
+                            tr = p.transform, kind = Kind.Rare, icon = p.Data.icon ? p.Data.icon : icons.star,
+                            unknown = (state.Codex(p.Data.id)?.caught ?? 0) == 0, dist = Mathf.Sqrt(d2)
+                        });
                     }
                     Keep(maxRare);
                 }
@@ -310,8 +361,8 @@ namespace DragonRecipe.UI
             float alpha = FadeFor(t.dist, fadeNear, fadeFar);
             if (alpha <= 0.01f) return;
 
-            // 아이콘은 빛기둥 중간쯤에 띄운다 (대상 몸을 가리지 않게)
-            Vector3 sp = cam.WorldToScreenPoint(t.tr.position + Vector3.up * iconLift);
+            // 아이콘은 빛기둥의 하늘 쪽 끝에 띄운다
+            Vector3 sp = cam.WorldToScreenPoint(BeamTop(t.tr.position));
             sp.x /= scale;
             sp.y /= scale;
             var pos = EdgePlace(sp, screen, edgeMargin, out bool onScreen, out float angle);

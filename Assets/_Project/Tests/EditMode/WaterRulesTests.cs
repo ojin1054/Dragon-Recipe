@@ -73,6 +73,20 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void Underwater_StaminaKeepsDraining_AndNeverRegens()
+        {
+            var m = new FlightModel(new FlightParams());
+            m.Reset(new Vector3(0, -5, 0), 0f, WaterRules.SwimSpeed);
+            m.Submerged = true;
+            m.SurfaceGap = 5f;
+            float before = m.Stamina;
+            for (int i = 0; i < 100; i++) m.Step(0.02f, Vector2.zero);
+            Assert.AreEqual(before - WaterRules.StaminaDrain * 2f, m.Stamina, 0.05f, "물속에서는 초당 일정하게 닳는다");
+            for (int i = 0; i < 5000; i++) m.Step(0.02f, Vector2.zero);
+            Assert.AreEqual(0f, m.Stamina, 1e-4f, "0 아래로는 안 내려간다");
+        }
+
+        [Test]
         public void Flap_UnderwaterKicksUp_ThenWaterSlowsIt()
         {
             var m = new FlightModel(new FlightParams());
@@ -138,6 +152,20 @@ namespace DragonRecipe.Tests
 
             for (int i = 0; i < 50 * 5; i++) breath = WaterRules.StepBreath(breath, false, 0.02f);
             Assert.AreEqual(WaterRules.BreathSeconds, breath, 1e-3f, "물 밖에서는 금방 다시 찬다");
+        }
+
+        [Test]
+        public void OutOfStaminaInWater_SinksToTheBed()
+        {
+            Assert.IsTrue(WaterRules.Exhausted(true, 0f), "물에서 스태미나가 다하면 가라앉는다");
+            Assert.IsFalse(WaterRules.Exhausted(true, 3f));
+            Assert.IsFalse(WaterRules.Exhausted(false, 0f), "물 밖에서는 아니다");
+            float y = -1f;
+            for (int i = 0; i < 50; i++) y = WaterRules.SinkY(y, 14f, 0.02f);
+            Assert.AreEqual(-1f - WaterRules.SinkSpeed, y, 0.01f, "1초에 SinkSpeed만큼 내려간다");
+            for (int i = 0; i < 1000; i++) y = WaterRules.SinkY(y, 14f, 0.02f);
+            Assert.AreEqual(-13.5f, y, 1e-3f, "강바닥 조금 위에서 멈춘다");
+            Assert.AreEqual(-2.5f, WaterRules.SinkY(-2.5f, 3f, 0.02f), 1e-3f, "얕은 물길에서는 바닥까지만");
         }
 
         [Test]

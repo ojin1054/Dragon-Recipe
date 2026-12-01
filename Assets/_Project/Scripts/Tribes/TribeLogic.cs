@@ -244,7 +244,7 @@ namespace DragonRecipe.Tribes
                 return;
             }
             if (rand() >= s.warStartChance) return;
-            StartWar(state, s, PickWarPair(s, rand()));
+            StartWar(state, s, PickWarPair(s, rand()), PickWarScale(rand()));
             report.warStarted = true;
         }
 
@@ -257,12 +257,21 @@ namespace DragonRecipe.Tribes
             return (Tribe.Orc, Tribe.Elf);
         }
 
+        /// <summary>전쟁 규모 뽑기 (roll 0~1): 소규모 45%, 중규모 35%, 대규모 20%</summary>
+        public static WarScale PickWarScale(float roll)
+            => roll < 0.45f ? WarScale.Small : roll < 0.8f ? WarScale.Medium : WarScale.Large;
+
+        /// <summary>전쟁터에 편마다 나오는 병사 수 (절반은 앞줄 근접, 절반은 뒷줄 원거리)</summary>
+        public static int WarPartySize(WarScale scale)
+            => scale == WarScale.Large ? 50 : scale == WarScale.Medium ? 35 : 20;
+
         /// <summary>전쟁을 일으킨다. 드래곤과 사이가 좋은 편은 참여를 요청한다</summary>
-        public static void StartWar(TribeState state, TribeSettings s, (Tribe a, Tribe b) sides)
+        public static void StartWar(TribeState state, TribeSettings s, (Tribe a, Tribe b) sides, WarScale scale = WarScale.Medium)
         {
             var war = state.war;
             war.sideA = sides.a;
             war.sideB = sides.b;
+            war.scale = scale;
             war.requestA = StandingOf(state, sides.a, s) >= s.requestFrom;
             war.requestB = StandingOf(state, sides.b, s) >= s.requestFrom;
             war.status = war.requestA || war.requestB ? WarStatus.Requested : WarStatus.Bystander;

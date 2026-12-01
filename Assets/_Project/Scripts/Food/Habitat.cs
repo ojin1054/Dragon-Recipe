@@ -28,10 +28,86 @@ namespace DragonRecipe.Food
         public Vector3 center;
         public float radiusX;
         public float radiusZ;
+        /// <summary>강을 이루는 원판 (웅덩이·물길). 수면·바닥을 원판마다 따로 만들지 않고 강 전체를 한 장으로 만든다</summary>
+        public bool stream;
+        /// <summary>가운데 깊이 (m). 0이면 기본 연못 깊이. 강은 넓은 웅덩이일수록 깊고 좁은 물길은 얕다</summary>
+        public float depth;
+        /// <summary>
+        /// 물가가 들쭉날쭉한 폭 (m). 0이면 매끈한 타원. 자리마다 노이즈만큼 반지름이 늘었다 줄었다 해서
+        /// 원을 겹친 티가 나지 않는 자연스러운 물가가 된다. 그리는 물과 물 판정이 같은 값을 쓴다.
+        /// </summary>
+        public float wobble;
+
+        /// <summary>
+        /// 이웃한 원과 부드럽게 이어지는 폭 (m). 0이면 원 그대로. 원과 원이 만나는 오목한 모서리를 이 폭쯤으로 둥글게 메운다
+        /// (<see cref="DragonRecipe.Flight.WaterField"/>).
+        /// </summary>
+        public float blend;
+
+        /// <summary>강 물가가 흔들리는 폭 (m)</summary>
+        public const float RiverWobble = 3f;
+        /// <summary>강 원판끼리 둥글게 이어지는 폭 (m)</summary>
+        public const float RiverBlend = 3.5f;
+        /// <summary>바다 원판끼리 둥글게 이어지는 폭 (m)</summary>
+        public const float SeaBlend = 16f;
+        /// <summary>바다 해안선이 흔들리는 폭 (m)</summary>
+        public const float SeaWobble = 34f;
+
+        static float Hash(int x, int z)
+        {
+            unchecked
+            {
+                uint h = (uint)(x * 374761393) ^ (uint)(z * 668265263);
+                h = (h ^ (h >> 13)) * 1274126177u;
+                h ^= h >> 16;
+                return (h & 0xffffff) / (float)0xffffff;
+            }
+        }
+
+        static float ValueNoise(float x, float z)
+        {
+            int xi = Mathf.FloorToInt(x), zi = Mathf.FloorToInt(z);
+            float fx = x - xi, fz = z - zi;
+            fx = fx * fx * (3f - 2f * fx);
+            fz = fz * fz * (3f - 2f * fz);
+            float a = Mathf.Lerp(Hash(xi, zi), Hash(xi + 1, zi), fx);
+            float b = Mathf.Lerp(Hash(xi, zi + 1), Hash(xi + 1, zi + 1), fx);
+            return Mathf.Lerp(a, b, fz) * 2f - 1f;
+        }
+
+        /// <summary>
+        /// 이 자리의 물가 흔들림 (-1 ~ 1). 큰 굴곡 위에 잔굴곡을 얹는다. 굴곡 길이는 흔들리는 폭에 비례한다
+        /// (강은 20 m쯤마다, 바다는 170 m쯤마다 들고 난다).
+        /// </summary>
+        public static float Noise(float x, float z, float wobble)
+        {
+            if (wobble <= 0f) return 0f;
+            // 굴곡이 물가 메시의 칸(2 m)보다 한참 길어야 계단처럼 각지지 않는다: 가장 짧은 굴곡도 17 m 이상
+            float len = Mathf.Max(40f, wobble * 8f);
+            float n = ValueNoise(x / len, z / len) * 0.6f + ValueNoise(x / len * 2.3f + 31.4f, z / len * 2.3f + 12.9f) * 0.4f;
+            if (len < 90f) return n;
+            // 넓은 물(바다)은 잔굴곡을 한 겹 더
+            return n * 0.85f + ValueNoise(x / len * 5.1f + 7.7f, z / len * 5.1f + 54.2f) * 0.15f;
+        }
+
+        /// <summary>
+        /// 연못 가운데로부터의 거리² (0 = 가운데, 1 = 물가). grow = 반지름에 더하는 여유 (m),
+        /// noise = 이 자리의 <see cref="Noise"/> 값 (여러 연못을 한꺼번에 잴 때 한 번만 구해 넘긴다)
+        /// </summary>
+        public float Dist2(float x, float z, float grow, float noise)
+        {
+            float push = wobble * noise;
+            float rx = Mathf.Max(radiusX * 0.5f, radiusX + push) + grow, rz = Mathf.Max(radiusZ * 0.5f, radiusZ + push) + grow;
+            float dx = (x - center.x) / Mathf.Max(0.01f, rx), dz = (z - center.z) / Mathf.Max(0.01f, rz);
+            return dx * dx + dz * dz;
+        }
+
+        public float Dist2(Vector3 p, float grow = 0f) => Dist2(p.x, p.z, grow, Noise(p.x, p.z, wobble));
 
         /// <summary>연못 안인지. scale 1 = 물 가장자리, 1.5 = 반지름을 1.5배로 넓힌 범위</summary>
         public bool Contains(Vector3 p, float scale = 1f)
         {
+            if (wobble > 0f) return Dist2(p) <= scale * scale;
             float rx = Mathf.Max(0.01f, radiusX * scale);
             float rz = Mathf.Max(0.01f, radiusZ * scale);
             float dx = (p.x - center.x) / rx;
@@ -74,7 +150,14 @@ namespace DragonRecipe.Food
                 if (n.StartsWith("Pond"))
                 {
                     var s = t.lossyScale; // 원기둥 프리미티브: 지름 = 스케일
-                    map.ponds.Add(new PondArea { center = t.position, radiusX = s.x * 0.5f, radiusZ = s.z * 0.5f });
+                    bool stream = n.Contains("River");
+                    // 강 원판은 스케일 y에 깊이를 담아 둔다 (그리지 않는 빈 오브젝트)
+                    map.ponds.Add(new PondArea
+                    {
+                        center = t.position, radiusX = s.x * 0.5f, radiusZ = s.z * 0.5f, stream = stream, depth = stream ? s.y : 0f,
+                        wobble = !stream ? 0f : n.Contains("_sea_") ? PondArea.SeaWobble : PondArea.RiverWobble,
+                        blend = !stream ? 0f : n.Contains("_sea_") ? PondArea.SeaBlend : PondArea.RiverBlend
+                    });
                 }
                 else if (n.StartsWith("Tree_")) map.trees.Add(t.position);
                 else if (n.StartsWith("Rock_") || n.StartsWith("Spire_"))
