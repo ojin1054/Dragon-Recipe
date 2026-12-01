@@ -800,9 +800,12 @@ namespace DragonRecipe.Nests
             const float gap = 46f, depth = 210f;
 
             var grass = Tint(new Color(0.4f, 0.62f, 0.33f));
-            var rock = Tint(new Color(0.58f, 0.56f, 0.52f));
+            var rock = LandscapeArt.Slate(Tint(new Color(0.58f, 0.56f, 0.52f)));
             var dark = Tint(new Color(0.41f, 0.39f, 0.37f));
             var scree = Tint(new Color(0.5f, 0.52f, 0.44f));
+            foreach (Transform section in cliff)
+                if (section.name.StartsWith("Wall") && section.TryGetComponent<MeshRenderer>(out var surface))
+                    surface.sharedMaterial = rock;
             var root = new GameObject("HomeCliffs").transform;
             root.SetParent(world, false);
 

@@ -155,7 +155,8 @@ namespace DragonRecipe.Nests
                 float up = (x + 0.5f) / size, h = (y + 0.5f) / size;
                 var c = Color.Lerp(cliff, rock, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.5f, 0.74f, up)));
                 float g = (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(grassTo - 0.05f, grassTo + 0.07f, h))) * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.7f, 0.9f, up));
-                c = Color.Lerp(c, grass, g);
+                var meadow = Color.Lerp(grass, new Color(.74f, .76f, .42f), .29f * Mathf.SmoothStep(0f, 1f, h));
+                c = Color.Lerp(c, meadow, g);
                 float s = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(snowFrom - 0.05f, snowFrom + 0.07f, h)) * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.3f, 0.62f, up));
                 c = Color.Lerp(c, snow, s);
                 c.a = 1f;
@@ -321,7 +322,7 @@ namespace DragonRecipe.Nests
             float subA = Hash(seed, 7, 4) * 6.28f, subD = radius * (0.26f + 0.16f * Hash(seed, 8, 5));
             float subH = Hash(seed, 9, 6) < 0.6f ? height * (0.4f + 0.3f * Hash(seed, 10, 7)) : 0f;
             var sub = new Vector2(Mathf.Cos(subA), Mathf.Sin(subA)) * subD;
-            float subR = radius * 0.16f;
+            float subR = radius * 0.20f;
             verts.Add(Vector3.zero); // 꼭대기 (아래에서 높이를 채운다)
             for (int i = 1; i <= rings; i++)
             {
@@ -338,7 +339,10 @@ namespace DragonRecipe.Nests
                     // 몸통: 가운데 body 비율 안에서 솟는다
                     float h = height * PeakProfile(d / body, sharp);
                     // 능선은 솟고 골은 팬다 + 바위 요철
-                    h *= 1f + 0.22f * ridge * (1f - d) * d * 4f;
+                    // A broken shoulder just below the summit catches snow beneath the sharp ridge.
+                    float shoulder = Mathf.Exp(-Mathf.Pow((d - .34f - .055f * ridge) / .11f, 2f));
+                    h += height * .105f * shoulder * (.65f + .35f * ridge);
+                    h *= 1f + 0.29f * ridge * (1f - d) * d * 4f;
                     h += height * 0.07f * Fbm(new Vector3(x * 0.012f, 3.1f, z * 0.012f) + off, 3) * Mathf.Sin(d * Mathf.PI);
                     // 곁봉우리
                     if (subH > 0f)
@@ -385,6 +389,7 @@ namespace DragonRecipe.Nests
             var verts = new List<Vector3>();
             var tris = new List<int>();
             var off = new Vector3(seed * 0.29f, seed * 0.61f, seed * 0.97f);
+            float twistHill = Hash(seed, 4, 1) * Mathf.PI;
             verts.Add(new Vector3(0f, height, 0f));
             for (int i = 1; i <= rings; i++)
             {
@@ -393,10 +398,11 @@ namespace DragonRecipe.Nests
                 {
                     float a = (float)j / segments * Mathf.PI * 2f;
                     float rr = radius * d * (1f + 0.18f * Fbm(new Vector3(Mathf.Cos(a) * 1.2f, 0.7f, Mathf.Sin(a) * 1.2f) + off, 2));
-                    float x = Mathf.Cos(a) * rr, z = Mathf.Sin(a) * rr;
+                    float x = Mathf.Cos(a) * rr * 1.12f, z = Mathf.Sin(a) * rr * .93f;
                     // 종 모양: 꼭대기는 둥글고 자락은 땅에 스며든다
                     float bell = Mathf.Cos(d * Mathf.PI * 0.5f);
-                    float h = height * bell * bell * (1f + 0.25f * Fbm(new Vector3(x * 0.03f, 1.7f, z * 0.03f) + off, 2));
+                    float saddle = Mathf.Sin(d * Mathf.PI) * Mathf.Cos(2f * a + twistHill);
+                    float h = height * bell * bell * (1f + .32f * saddle + 0.25f * Fbm(new Vector3(x * 0.03f, 1.7f, z * 0.03f) + off, 2));
                     if (i == rings) h = 0f;
                     verts.Add(new Vector3(x, Mathf.Max(0f, h), z));
                 }
@@ -581,7 +587,8 @@ namespace DragonRecipe.Nests
                         // 턱: 그 높이 위로는 암벽이 물러나거나(선반) 내민다
                         push -= 0.05f * shelf * Smooth(Mathf.InverseLerp(shelfAt - 0.04f, shelfAt + 0.04f, f));
                         // 처마: 위로 갈수록 앞으로 나온다
-                        push += 0.07f * overhang * f * f;
+                        push += 0.11f * overhang * f * f;
+                        push += .046f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.60f, .74f, f + block * .09f));
                         // 바위 결: 굵은 굴곡 + 잔 요철
                         push += 0.03f * Fbm(new Vector3(x * 0.03f, y * 0.035f, 3.7f) + off, 2) + 0.012f * Noise(new Vector3(x * 0.11f, y * 0.12f, 9.1f) + off);
                         z += depth * push * taper;

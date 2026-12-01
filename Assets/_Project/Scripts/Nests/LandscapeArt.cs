@@ -1,9 +1,35 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace DragonRecipe.Nests
 {
     public static class LandscapeArt
     {
+        static Material _slate;
+        static readonly Dictionary<string, GameObject> Prefabs = new Dictionary<string, GameObject>();
+
+        public static Material Slate(Material fallback)
+        {
+            if (!_slate)
+            {
+                var shader = Resources.Load<Shader>("Shaders/HighlandSlate");
+                if (!shader || !shader.isSupported) return fallback;
+                _slate = new Material(shader) { name = "Highland Slate" };
+            }
+            return _slate;
+        }
+
+        public static Transform Place(string model, Transform parent, Vector3 pos, Quaternion rotation, Vector3 scale)
+        {
+            if (!Prefabs.TryGetValue(model, out var prefab) || !prefab)
+                Prefabs[model] = prefab = Resources.Load<GameObject>("Landscape/" + model);
+            if (!prefab) return null;
+            var art = Object.Instantiate(prefab, parent, false).transform;
+            art.SetLocalPositionAndRotation(pos, rotation);
+            art.localScale = scale;
+            return art;
+        }
+
         public static void DressObstacles(Transform world)
         {
             var obstacles = world.Find("Obstacles");

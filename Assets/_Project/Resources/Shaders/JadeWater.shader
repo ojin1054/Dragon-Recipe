@@ -20,6 +20,19 @@ Shader "DragonRecipe/JadeWater"
                 o.depth = i.uv.x;
                 return o;
             }
+            float patchValue(float2 cell)
+            {
+                float3 h = frac(cell.xyx * float3(.1031,.1030,.0973));
+                h += dot(h,h.yzx+33.33);
+                return frac((h.x+h.y)*h.z);
+            }
+            float reflectionPatch(float2 p)
+            {
+                float2 cell=floor(p), t=frac(p);
+                t=t*t*(3-2*t);
+                return lerp(lerp(patchValue(cell),patchValue(cell+float2(1,0)),t.x),
+                            lerp(patchValue(cell+float2(0,1)),patchValue(cell+1),t.x),t.y);
+            }
             half4 frag(Output i) : SV_Target
             {
                 float2 p = i.xz;
@@ -28,11 +41,10 @@ Shader "DragonRecipe/JadeWater"
                 float depth = max(0,i.depth);
                 half3 col = lerp(half3(.27,.59,.40),half3(.045,.33,.32),smoothstep(0,3.5,depth));
                 col = lerp(col,half3(.018,.13,.22),smoothstep(2,13,depth));
-                float wave = p.y*1.7+p.x*.23+swell*1.6-time*.95;
-                float fade = 1-smoothstep(.12,.9,fwidth(wave));
-                float crest = smoothstep(.89,.995,sin(wave))*smoothstep(.50,.92,sin(p.x*.48+p.y*.17+1.7*sin(p.y*.22)+time*.28));
-                float shore = 1-smoothstep(.025,.14,abs(depth-.22-.05*swell));
-                col += .014*swell+half3(.30,.46,.40)*(crest*.39*fade+shore*.66);
+                // Broad drifting reflections and a softly lit bank, visible at flight height.
+                float reflection = reflectionPatch(p*.021+float2(time*.014,0))-.5;
+                float shore = 1-smoothstep(.03,.23,abs(depth-.16-.045*swell));
+                col += half3(.028,.037,.032)*reflection + half3(.14,.20,.16)*shore;
                 return half4(col,1);
             }
             ENDHLSL

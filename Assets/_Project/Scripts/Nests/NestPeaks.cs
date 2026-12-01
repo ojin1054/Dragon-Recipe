@@ -436,8 +436,9 @@ namespace DragonRecipe.Nests
                         rot = Quaternion.Euler(0f, k.yaw, 0f); // 메시는 +z로 뻗는다
                         break;
                     case PeakKind.Mountain:
-                        mesh = RockMesh.Mountain(k.radius, k.height, k.seed, segments: 44, rings: 20, smooth: true);
-                        mats = new[] { Ramp(biome, pal, 0.72f, 0.2f) };
+                        mesh = RockMesh.Mountain(k.radius, k.height, k.seed, snowFrom: .62f, segments: 40, rings: 18);
+                        mats = new[] { tint(pal.grass), tint(Color.Lerp(pal.rock, new Color(.46f, .53f, .59f), .38f)),
+                            tint(pal.cliff), tint(pal.snow) };
                         break;
                     case PeakKind.Range:
                         mesh = RockMesh.Range(k.length, k.radius * 2f, k.height, k.seed, along: 72, across: 22, smooth: true);
@@ -446,7 +447,8 @@ namespace DragonRecipe.Nests
                         break;
                     case PeakKind.Cliff:
                         mesh = RockMesh.Escarpment(k.length, k.height, k.radius * 2f, k.seed);
-                        mats = new[] { tint(pal.grass), tint(pal.rock), tint(pal.cliff), tint(Color.Lerp(pal.rock, pal.grass, 0.35f)) };
+                        var slate = LandscapeArt.Slate(tint(pal.rock));
+                        mats = new[] { tint(pal.grass), slate, slate, tint(Color.Lerp(pal.rock, pal.grass, 0.35f)) };
                         rot = Quaternion.Euler(0f, k.yaw - 90f, 0f); // 메시는 x로 뻗는다
                         break;
                     case PeakKind.Butte:
@@ -478,6 +480,17 @@ namespace DragonRecipe.Nests
                 go.GetComponent<MeshFilter>().sharedMesh = mesh;
                 go.GetComponent<MeshRenderer>().sharedMaterials = mats;
                 go.GetComponent<MeshCollider>().sharedMesh = mesh;
+                if (k.kind == PeakKind.Hill)
+                {
+                    // Place the flowers on actual surface vertices so every seeded hill fits.
+                    var points = mesh.vertices;
+                    for (int j = 0; j < 3; j++)
+                    {
+                        int index = 1 + (k.seed + j * 73) % (points.Length - 1);
+                        var scale = Mathf.Clamp(k.radius * .053f, 1.2f, 4.2f);
+                        LandscapeArt.Place("MeadowBloom", go.transform, points[index], Quaternion.Euler(0, index, 0), Vector3.one * scale);
+                    }
+                }
                 if (k.kind == PeakKind.Caldera) Lake(go.transform, Vector3.zero, k.radius, k.height);
                 if (chain != null)
                     foreach (var c in chain)

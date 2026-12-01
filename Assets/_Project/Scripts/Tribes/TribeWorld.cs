@@ -911,6 +911,7 @@ namespace DragonRecipe.Tribes
 
         void HumanHouse(Transform t)
         {
+            if (DragonRecipe.Nests.LandscapeArt.Place("Cottage", t, Vector3.zero, Quaternion.identity, Vector3.one)) return;
             Part(PrimitiveType.Cube, "Walls", t, new Vector3(0, 1.4f, 0), new Vector3(4f, 2.8f, 3.4f), new Color(0.85f, 0.78f, 0.62f));
             var roof = Part(PrimitiveType.Cube, "Roof", t, new Vector3(0, 3.3f, 0), new Vector3(2.9f, 2.9f, 3.8f), new Color(0.6f, 0.25f, 0.18f));
             roof.transform.localRotation = Quaternion.Euler(0, 0, 45f);
@@ -919,6 +920,7 @@ namespace DragonRecipe.Tribes
 
         void OrcHut(Transform t, float spin)
         {
+            if (DragonRecipe.Nests.LandscapeArt.Place("HideLodge", t, Vector3.zero, Quaternion.Euler(0, spin * .07f, 0), Vector3.one)) return;
             Part(PrimitiveType.Cylinder, "Hut", t, new Vector3(0, 1.2f, 0), new Vector3(4f, 1.2f, 4f), new Color(0.35f, 0.27f, 0.2f));
             var cone = Part(PrimitiveType.Cube, "HideRoof", t, new Vector3(0, 3f, 0), new Vector3(3f, 1.8f, 3f), new Color(0.45f, 0.33f, 0.22f));
             cone.transform.localRotation = Quaternion.Euler(45f, spin, 45f);
@@ -934,6 +936,7 @@ namespace DragonRecipe.Tribes
         /// </summary>
         void ElfTree(Transform t, float scale, bool house = true)
         {
+            if (house && DragonRecipe.Nests.LandscapeArt.Place("ArborHouse", t, Vector3.zero, Quaternion.identity, Vector3.one * scale)) return;
             var bark = new Color(0.86f, 0.86f, 0.8f);
             Part(PrimitiveType.Cylinder, "Trunk", t, new Vector3(0, 5f * scale, 0), new Vector3(0.7f, 5f * scale, 0.7f), bark);
             // 아래에서 위로 갈수록 작고 밝아지는 잎 세 층
@@ -1001,6 +1004,8 @@ namespace DragonRecipe.Tribes
                 if (InWater(center + mid, 2f)) continue;
                 float len = (q - p).magnitude + 0.25f;
                 var look = Quaternion.LookRotation((q - p).normalized);
+                var section = DragonRecipe.Nests.LandscapeArt.Place(orc ? "LogWall" : "StoneWall", wall, mid, look, new Vector3(1f, 1f, len / 6f));
+                if (section) continue;
                 Part(PrimitiveType.Cube, "WallSeg", wall, mid + Vector3.up * (h * 0.5f), new Vector3(thick, h, len), body).transform.localRotation = look;
                 if (orc)
                 {

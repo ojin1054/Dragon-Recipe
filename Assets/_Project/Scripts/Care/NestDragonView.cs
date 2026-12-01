@@ -17,6 +17,24 @@ namespace DragonRecipe.Care
         float _scale = -1f;
         float _chomp; // 1 → 0
 
+        void Start()
+        {
+            var ring = GameObject.Find("World/NestRing");
+            if (!ring) return;
+            var art = DragonRecipe.Nests.LandscapeArt.Place("Nursery", ring.transform.parent,
+                ring.transform.localPosition - Vector3.up * .15f, ring.transform.localRotation, Vector3.one);
+            if (art && ring.TryGetComponent<Renderer>(out var old)) old.enabled = false;
+
+            var cave = ring.transform.parent.Find("Cave");
+            if (!cave) return;
+            var ledge = DragonRecipe.Nests.LandscapeArt.Place("NurseryLedge", cave.parent,
+                cave.localPosition, cave.localRotation, Vector3.one);
+            if (!ledge) return;
+            foreach (var surface in cave.GetComponentsInChildren<MeshRenderer>()) surface.enabled = false;
+            var cliff = cave.parent.Find("Cliff");
+            if (cliff && cliff.TryGetComponent<Renderer>(out var cliffSurface)) cliffSurface.enabled = false;
+        }
+
         void OnEnable()
         {
             DragonCare.Fed += OnFed;

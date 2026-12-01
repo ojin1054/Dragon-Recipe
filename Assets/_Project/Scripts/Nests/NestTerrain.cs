@@ -73,6 +73,7 @@ namespace DragonRecipe.Nests
             float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
 
             Vector3 from = prev.areaCenter, to = site.areaCenter;
+            rock = LandscapeArt.Slate(rock);
             var path = CanyonPath(from, to, site.tier);
             float half = HalfWidth(site.tier), height = WallHeight(site.tier);
 
@@ -124,11 +125,13 @@ namespace DragonRecipe.Nests
                     if (InArea(site, p, 30f) || InArea(prev, p, 30f)) continue;
                     float radius = R(26f, 58f);
                     float h = R(5f, 9f) + 3f * site.tier;
-                    // 납작한 공: 위쪽만 땅 위로 솟는다
-                    var go = Prim(PrimitiveType.Sphere, "Hill", root, new Vector3(p.x, -h * 0.35f, p.z),
-                        new Vector3(radius * 2f, h * 2f, radius * 2f), hill ? hill : rock, collider: false);
-                    // 공 콜라이더는 찌그러진 모양을 못 따라가서 메시 콜라이더로 바꾼다
-                    go.AddComponent<MeshCollider>().sharedMesh = go.GetComponent<MeshFilter>().sharedMesh;
+                    var go = new GameObject("Hill", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
+                    go.transform.SetParent(root, false);
+                    go.transform.position = p;
+                    var mesh = RockMesh.Hill(radius, h * .65f, i + site.tier * 431, 22, 8);
+                    go.GetComponent<MeshFilter>().sharedMesh = mesh;
+                    go.GetComponent<MeshCollider>().sharedMesh = mesh;
+                    go.GetComponent<Renderer>().sharedMaterials = new[] { hill ? hill : rock, rock };
                     i++;
                 }
             }
