@@ -27,9 +27,11 @@ namespace DragonRecipe.Care
 
         static void Load(string scene)
         {
+            if (DragonRecipe.UI.LoadingScreen.IsLoading) return; // 이미 넘어가는 중
             GamePause.Set(false);
             DragonCare.Save();
-            SceneManager.LoadScene(scene);
+            // 로딩 화면을 덮고 불러온다 (비행 맵은 들어가며 지형을 세우느라 몇 초 걸린다)
+            DragonRecipe.UI.LoadingScreen.Load(scene);
         }
     }
 }

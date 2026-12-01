@@ -148,61 +148,72 @@ namespace DragonRecipe.Nests
             var world = worldGo ? worldGo.transform : transform;
             GrabMaterials(world);
             WidenGround(world);
-            PaintGround(world);
             if (Site.IsHome) LiftHome(world);
             BuildHomeRiver(world);
-
-            NestSite previous = NestCatalog.Home;
-            foreach (var site in NestCatalog.All)
-            {
-                if (site.IsHome) continue;
-                BuildRegion(site, world);
-                if (site.side) continue; // 곁가지 둥지(동굴)는 큰 길의 협곡·랜드마크가 없다
-                // 둥지를 잇던 상자 모양 협곡 벽은 없앴다: 절벽·산맥은 들판 곳곳에 자연스럽게 놓인다 (NestPeaks)
-                _landmarks.Add(NestLandmark.Build(site, transform, _base));
-            }
-            // 들판의 산·산맥·절벽·바위 봉우리·언덕, 고향 둥지를 품은 절벽
-            NestPeaks.Build(world, Tint, _water);
-            BuildHomeCliffs(world);
-            Routes = gameObject.AddComponent<NestRoutes>();
-            Routes.Setup(session);
-            Physics.SyncTransforms(); // 같은 프레임의 먹이 배치 레이가 새 바위산·나무에 걸리게
-
-            if (!Site.IsHome) StartFrom(Site);
-            else if (session.spawner) session.spawner.siteRareScale = 1f;
-            RefreshLandmarks();
-            // 평지 전체의 나무·바위·덤불 (출발 자리가 정해진 뒤에: 드래곤 둘레부터 채운다)
-            Scatter = gameObject.AddComponent<NestScatter>();
-            Scatter.Setup(session, _base);
-            Physics.SyncTransforms();
-            gameObject.AddComponent<NestStorm>().Setup(session, _base);
+            // 지금 출발하는 둥지는 바로 세운다 (드래곤이 그 위에 선다). 나머지 지형은 여러 프레임에 나눠 세운다:
+            // 한 프레임에 다 세우면 몇 초 동안 화면이 멈춰 로딩 화면의 움직임까지 굳는다
+            if (!Site.IsHome) BuildSite(Site, world);
+            Building = true;
+            BuildProgress = 0f;
+            StartCoroutine(BuildRest(world));
         }
 
-        /// <summary>먼 둥지에서 출발: 바위산 위 둥지·도약 지점을 쓰고, 야생 동물을 그 둘레로 옮긴다</summary>
-        void StartFrom(NestSite site)
-        {
-            var fwd = site.Forward;
-            var rot = Quaternion.Euler(0f, site.yaw, 0f);
-            var nest = new GameObject("Nest_" + site.id).transform;
-            nest.SetParent(transform, false);
-            nest.SetPositionAndRotation(FloorOf(site) + Vector3.up * StandHeight, rot);
-            var edge = new GameObject("LaunchEdge_" + site.id).transform;
-            edge.SetParent(transform, false);
-            edge.SetPositionAndRotation(nest.position + fwd * RunUpLength, rot);
-            _session.nest = nest;
-            _session.launchEdge = edge;
-            // 따라오는 카메라가 시작할 때 고향 절벽을 비추지 않게 드래곤을 미리 옮겨 둔다 (Park는 FlightSession.Start에서)
-            if (_session.dragon) _session.dragon.transform.SetPositionAndRotation(nest.position, rot);
+        /// <summary>지형을 아직 세우는 중인지 (로딩 화면이 이게 끝날 때까지 덮고 있다)</summary>
+        public static bool Building { get; private set; }
+        /// <summary>지형 세우기 진행 0~1</summary>
+        public static float BuildProgress { get; private set; } = 1f;
+        /// <summary>한 프레임에 지형 세우기에 쓰는 시간 (ms). 넘으면 다음 프레임으로 넘긴다</summary>
+        const long FrameBudgetMs = 12;
 
-            var spawner = _session.spawner;
-            if (spawner)
+        void OnDisable()
+        {
+            if (Active == this) Building = false;
+        }
+
+        void BuildSite(NestSite site, Transform world)
+        {
+            BuildRegion(site, world);
+            if (site.side) return; // 곁가지 둥지(동굴)는 큰 길의 랜드마크가 없다
+            _landmarks.Add(NestLandmark.Build(site, transform, _base));
+        }
+
+        System.Collections.IEnumerator BuildRest(Transform world)
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            bool Due()
             {
-                var weights = new Dictionary<string, float>();
-                foreach (var f in site.foods) weights[f.id] = f.weight;
-                spawner.SetWildArea(site.areaCenter, site.areaSize, site.nestFloor, weights);
-                spawner.count = site.preyCount;
-                spawner.siteRareScale = site.rareScale;
+                if (clock.ElapsedMilliseconds < FrameBudgetMs) return false;
+                clock.Restart();
+                return true;
             }
+            // 땅 색 지도 (첫 단계는 같은 프레임에 돈다: 땅 판이 정적 배칭으로 묶이기 전에 자리를 재야 한다)
+            foreach (float k in PaintGround(world))
+            {
+                BuildProgress = 0.25f * k;
+                if (Due()) yield return null;
+            }
+            // 다른 둥지 구역
+            int done = 0, count = NestCatalog.All.Count;
+            foreach (var site in NestCatalog.All)
+            {
+                done++;
+                if (site.IsHome || site == Site) continue;
+                BuildSite(site, world);
+                BuildProgress = 0.25f + 0.2f * done / count;
+                yield return null;
+                clock.Restart();
+            }
+            // 들판의 산·산맥·절벽·바위 봉우리·언덕·아치
+            foreach (float k in NestPeaks.BuildSteps(world, Tint, _water))
+            {
+                BuildProgress = 0.45f + 0.5f * k;
+                if (Due()) yield return null;
+            }
+            yield return null;
+            // 고향 둥지를 품은 절벽
+            BuildHomeCliffs(world);
+            BuildProgress = 1f;
+            Building = false;
         }
 
         void GrabMaterials(Transform world)
@@ -243,16 +254,16 @@ namespace DragonRecipe.Nests
         /// 땅에 풍토별 색을 입힌다: 큰 땅 판 하나에 색 지도(텍스처)를 씌워, 풍토마다 바닥 빛깔과 무늬가 다르고
         /// 경계는 서서히 섞인다 (<see cref="NestGround"/>). 지도는 둥지들이 있는 지역만 덮고, 그 밖은 가장자리의 들판 색이 이어진다.
         /// </summary>
-        void PaintGround(Transform world)
+        IEnumerable<float> PaintGround(Transform world)
         {
             var ground = world.Find("Ground");
             var filter = ground ? ground.GetComponent<MeshFilter>() : null;
             var renderer = ground ? ground.GetComponent<Renderer>() : null;
-            if (!filter || !renderer || !filter.sharedMesh) return;
+            if (!filter || !renderer || !filter.sharedMesh) yield break;
             var mesh = filter.sharedMesh;
             var vs = mesh.vertices;
             var uv = mesh.uv;
-            if (uv == null || uv.Length != vs.Length || vs.Length < 3) return;
+            if (uv == null || uv.Length != vs.Length || vs.Length < 3) yield break;
 
             // 땅 판의 UV → 월드 자리 (판이 뒤집혀 있거나 돌아가 있어도 맞게): 세 점으로 풀어 낸다
             int i0 = 0, iu = 0, iv = 0;
@@ -265,7 +276,7 @@ namespace DragonRecipe.Nests
             Vector3 w0 = ground.TransformPoint(vs[i0]), wu = ground.TransformPoint(vs[iu]), wv = ground.TransformPoint(vs[iv]);
             Vector2 t0 = uv[i0], du = uv[iu] - t0, dv = uv[iv] - t0;
             float det = du.x * dv.y - du.y * dv.x;
-            if (Mathf.Abs(det) < 1e-6f) return;
+            if (Mathf.Abs(det) < 1e-6f) yield break;
             // 월드 = origin + u * axisU + v * axisV
             Vector3 eu = wu - w0, ev = wv - w0;
             var axisU = (eu * dv.y - ev * du.y) / det;
@@ -287,6 +298,8 @@ namespace DragonRecipe.Nests
             var baseColor = renderer.sharedMaterial.color;
             var pixels = new Color32[w * h];
             for (int y = 0; y < h; y++)
+            {
+                if ((y & 7) == 0) yield return (float)y / h;
             for (int x = 0; x < w; x++)
             {
                 float u = Mathf.Lerp(lo.x, hi.x, (x + 0.5f) / w), v = Mathf.Lerp(lo.y, hi.y, (y + 0.5f) / h);
@@ -294,6 +307,7 @@ namespace DragonRecipe.Nests
                 // 맨 가장자리 줄은 들판 색 그대로: 지도 밖으로 이 색이 이어진다
                 bool edge = x == 0 || y == 0 || x == w - 1 || y == h - 1;
                 pixels[y * w + x] = edge ? (Color32)baseColor : (Color32)NestGround.ColorAt(p, baseColor);
+            }
             }
             var tex = new Texture2D(w, h, TextureFormat.RGB24, true) { name = "GroundMap", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4 };
             tex.SetPixels32(pixels);
@@ -693,6 +707,12 @@ namespace DragonRecipe.Nests
         /// 그 앞면을 층층이 턱이 지고 지층이 드러난 자연 암벽으로 덮는다 (둥지 굴 앞 90 m는 비워 드나드는 골짜기로 둔다).
         /// 골짜기 안쪽 벽은 큰 바위 덩이로 덮고, 절벽 뒤로는 눈 덮인 큰 산이 솟는다.
         /// </summary>
+        /// <summary>
+        /// 고향 뒤 산의 가운데가 절벽 앞면에서 뒤로 물러난 거리 (m). 산자락(반지름 520 m, 들쭉날쭉하면 더 넓다)이
+        /// 절벽 앞면을 넘어 나오면 둥지 굴 입구를 산이 덮어 버린다: 자락이 절벽 안에 다 들어가게 넉넉히 물린다
+        /// </summary>
+        const float HomeMountainBack = 720f;
+
         void BuildHomeCliffs(Transform world)
         {
             var cliff = world.Find(DragonRecipe.Core.CliffWall.RootName);
@@ -744,7 +764,7 @@ namespace DragonRecipe.Nests
             Rock(0f, top - 6f, -8f, 120f, 46f, 40f);     // 골짜기 꼭대기 마루
 
             // 뒤를 받치는 산: 고향 둥지는 큰 산자락의 절벽에 있다
-            MeshPiece(root, "HomeMountain", new Vector3(cx, 0f, wallZ - 430f), Quaternion.identity, Vector3.one,
+            MeshPiece(root, "HomeMountain", new Vector3(cx, 0f, wallZ - HomeMountainBack), Quaternion.identity, Vector3.one,
                 RockMesh.Mountain(520f, 760f, 3301, segments: 52, rings: 24, smooth: true), collider: true,
                 NestPeaks.RampMaterial(Tint, "PeakRamp_Home", new Color(0.4f, 0.62f, 0.33f), new Color(0.58f, 0.56f, 0.52f), new Color(0.41f, 0.39f, 0.37f),
                     new Color(0.96f, 0.97f, 1f), 0.72f, 0.2f));

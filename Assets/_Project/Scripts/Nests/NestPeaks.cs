@@ -279,6 +279,13 @@ namespace DragonRecipe.Nests
 
         public static Transform Build(Transform parent, System.Func<Color, Material> tint, Material water = null)
         {
+            foreach (var _ in BuildSteps(parent, tint, water)) { }
+            return parent.Find("Peaks");
+        }
+
+        /// <summary>지형을 하나씩 세우며 진행(0~1)을 돌려준다: 부르는 쪽이 여러 프레임에 나눠 돌릴 수 있다</summary>
+        public static IEnumerable<float> BuildSteps(Transform parent, System.Func<Color, Material> tint, Material water = null)
+        {
             if (!water) water = tint(new Color(0.25f, 0.5f, 0.75f));
             // 매끈한 산(화구호 산·연봉)은 색 지도 하나로 칠한다: 풍토와 눈·풀 높이가 같으면 재질을 나눠 쓴다
             var ramps = new Dictionary<(NestBiome, float, float), Material>();
@@ -302,6 +309,7 @@ namespace DragonRecipe.Nests
             }
             var root = new GameObject("Peaks").transform;
             root.SetParent(parent, false);
+            int built = 0;
             foreach (var k in All)
             {
                 var biome = NestScatterLogic.BiomeAt(k.pos);
@@ -364,8 +372,8 @@ namespace DragonRecipe.Nests
                 if (chain != null)
                     foreach (var c in chain)
                         if (c.caldera) Lake(go.transform, new Vector3(c.at.x, 0f, c.at.y), c.radius, c.height);
+                yield return ++built / (float)All.Count;
             }
-            return root;
         }
     }
 }
