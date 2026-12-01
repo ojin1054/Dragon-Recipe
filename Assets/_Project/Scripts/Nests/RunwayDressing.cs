@@ -11,7 +11,7 @@ namespace DragonRecipe.Nests
     /// 고향 둥지의 솟은 원판은 감추고 길과 같은 높이로 짚 깔개를 깐다 (달리다 둥지 턱에서 내려서지 않게).
     /// - 자주 달려서 닳은 흙길과 발톱 자국, 길가 자갈
     /// - 도약 구간(JumpZone)은 햇빛 받은 밝은 바위, 완벽 거리(JumpLine)는 이끼 낀 끝자락
-    /// - 발판 가장자리 풀 무더기·작은 꽃, 끝자락 이끼 덩이, 고향 절벽이면 동굴 입구에 늘어진 덩굴
+    /// - 발판 가장자리 풀 무더기·작은 꽃, 끝자락 이끼 덩이
     /// 'NestRing'과 'JumpZone'을 함께 가진 곳(고향 'World', 먼 둥지 'NestRegion_*')마다 한 번 붙는다.
     /// 정적 배칭(WorldBatcher, 두 프레임 뒤)보다 먼저 세워서 함께 묶인다. 콜라이더 없음.
     /// </summary>
@@ -140,8 +140,9 @@ namespace DragonRecipe.Nests
             float lineLen = line ? Mathf.Max(0.3f, line.localScale.z) : 0f;
             float zoneStart = length - zoneLen;
             bool grotto = ring.Find(NestBed.GrottoName);
-            // 고향 절벽: 동굴 폭 안쪽만, 발판(바깥)은 벽에서 튀어나온 마지막 구간. 바위굴 둥지: 굴 입구까지가 안쪽
-            float halfInside = homeCliff ? CliffWall.CaveWidth * 0.5f - 0.6f : grotto ? NestBed.GrottoHalfWidth - 1.5f : 7.5f;
+            // 고향 절벽: 동굴 폭 안쪽만, 발판(바깥)은 벽에서 튀어나온 마지막 구간. 바위굴 둥지: 굴 입구까지가 안쪽.
+            // 굴 안은 벽 쪽으로 바닥이 오목하게 휘어 오르고 무너진 바위가 쌓여 있다: 자갈은 평평한 가운데에만 둔다
+            float halfInside = homeCliff ? CliffWall.CaveWidth * 0.5f * 0.68f : grotto ? NestBed.GrottoHalfWidth * 0.58f : 7.5f;
             float halfLedge = homeCliff ? CliffWall.LedgeWidth * 0.5f - 0.4f : 8.5f;
             float outsideFrom = homeCliff ? length - CliffWall.LedgeLength : grotto ? NestBed.GrottoMouth + 0.8f : 0f;
             var rng = new System.Random(container.name.GetHashCode() & 0x7fffffff);
@@ -251,32 +252,7 @@ namespace DragonRecipe.Nests
                 Solid(root, "MossLip", P(x, length - R(0.1f, 0.35f), 0.02f), Quaternion.Euler(0f, R(0f, 360f), 0f),
                     new Vector3(s, 0.26f, s * 0.6f), _pebbles[i % _pebbles.Length], mossMat, mossTop, shadows: false);
             }
-
-            // ── 동굴 입구에 늘어진 덩굴 (고향 절벽) ──
-            if (homeCliff)
-            {
-                float wallZ = length - CliffWall.LedgeLength;
-                float roof = CliffWall.CaveHeight;
-                float[] xs = { -4.7f, -3.4f, -1.9f, 2.2f, 3.6f, 4.8f };
-                var vineMat = Mat(pal.vine);
-                var leafMat = Mat(pal.grassA);
-                foreach (float vx in xs)
-                {
-                    float len = R(1.8f, 4.6f);
-                    float x = vx + R(-0.3f, 0.3f);
-                    float z = wallZ + R(0.6f, 1.1f);
-                    Part(root, PrimitiveType.Cylinder, "Vine", P(x, z, roof - len * 0.5f + 0.4f), rot * Quaternion.Euler(0f, 0f, R(-4f, 4f)),
-                        new Vector3(0.09f, len * 0.5f, 0.09f), vineMat);
-                    int leaves = Mathf.Max(2, Mathf.RoundToInt(len * 1.2f));
-                    for (int k = 0; k < leaves; k++)
-                    {
-                        float y = roof + 0.3f - len * (k + 0.5f) / leaves;
-                        float s = R(0.22f, 0.36f);
-                        Part(root, PrimitiveType.Sphere, "Leaf", P(x + R(-0.15f, 0.15f), z - 0.05f, y), Quaternion.Euler(0f, R(0f, 360f), 0f),
-                            new Vector3(s, s * 0.7f, s * 0.5f), leafMat);
-                    }
-                }
-            }
+            // 굴 입구의 덩굴·이끼·종유석은 굴과 함께 세운다 (CaveNook)
         }
 
         /// <summary>예전 네모 판(도약 구간·완벽 거리)은 자리 표시로만 남기고 감춘다</summary>
@@ -301,20 +277,6 @@ namespace DragonRecipe.Nests
             r.sharedMaterials = mesh.subMeshCount > 1 ? new[] { a, b } : new[] { a };
             if (!shadows) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return go;
-        }
-
-        static void Part(Transform root, PrimitiveType type, string name, Vector3 pos, Quaternion rot, Vector3 scale, Material mat)
-        {
-            var go = GameObject.CreatePrimitive(type);
-            go.name = name;
-            go.transform.SetParent(root, false);
-            go.transform.SetPositionAndRotation(pos, rot);
-            go.transform.localScale = scale;
-            var col = go.GetComponent<Collider>();
-            if (col) { col.enabled = false; Object.Destroy(col); }
-            var r = go.GetComponent<Renderer>();
-            r.sharedMaterial = mat;
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
     }
 }

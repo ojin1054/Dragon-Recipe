@@ -24,6 +24,8 @@ namespace DragonRecipe.Core
         public const float CaveHeight = 10f;
         /// <summary>둥지 뒤로 동굴이 들어간 깊이 (따라오는 카메라가 들어갈 자리)</summary>
         public const float CaveBack = 24f;
+        /// <summary>벽 몸통에 파낸 자리의 반폭·높이, 굴 안쪽 끝 뒤로 더 판 깊이 (m). 둥근 굴 껍질이 이 안에 들어간다</summary>
+        public const float HoleHalfWidth = 8f, HoleHeight = 13.5f, HoleMargin = 3f;
 
         /// <summary>벽면의 z (이보다 뒤는 전부 바위)</summary>
         public static float WallZ(float edgeZ) => edgeZ - LedgeLength;
@@ -91,9 +93,10 @@ namespace DragonRecipe.Core
             float cx = nestFloor.x;
             float wallZ = WallZ(edgeZ);
             float backZ = wallZ - WallDepth;
-            float caveEnd = nestFloor.z - CaveBack;
-            float halfW = CaveWidth * 0.5f;
-            float roof = h + CaveHeight;
+            // 벽 몸통에 파낸 자리는 굴 껍질(둥근 메시)보다 넉넉하다: 껍질이 상자 벽 속으로 들어가 가려지지 않게
+            float caveEnd = nestFloor.z - CaveBack - HoleMargin;
+            float halfW = HoleHalfWidth;
+            float roof = h + HoleHeight;
             var rng = new System.Random(11);
 
             // ── 벽 몸통: 동굴 자리만 비우고 네 덩어리로 채운다 ──
@@ -103,13 +106,11 @@ namespace DragonRecipe.Core
             Box(root, "WallAbove", cx - halfW, cx + halfW, roof, WallTop, backZ, wallZ, rock);
             Box(root, "WallBehindCave", cx - halfW, cx + halfW, h, roof, backZ, caveEnd, rock);
 
-            // ── 동굴 안쪽 면 (어두운 바위. 벽 몸통 바로 안쪽에 얇게 덧댄다) ──
-            const float skin = 0.3f;
-            Box(root, "CaveFloor", cx - halfW, cx + halfW, h - skin, h + 0.02f, caveEnd, wallZ, caveRock, collider: false); // 벽 몸통 윗면과 겹쳐 깜빡이지 않게 살짝 위
-            Box(root, "CaveSideL", cx - halfW, cx - halfW + skin, h, roof, caveEnd, wallZ, caveRock, collider: false);
-            Box(root, "CaveSideR", cx + halfW - skin, cx + halfW, h, roof, caveEnd, wallZ, caveRock, collider: false);
-            Box(root, "CaveRoof", cx - halfW, cx + halfW, roof - skin, roof, caveEnd, wallZ, caveRock, collider: false);
-            Box(root, "CaveEnd", cx - halfW, cx + halfW, h, roof, caveEnd, caveEnd + skin, caveRock, collider: false);
+            // ── 동굴 안쪽: 실제 굴처럼 둥근 껍질과 종유석·석순·무너진 바위·이끼 (DragonRecipe.Nests.CaveNook) ──
+            // 예전 '굴 바닥' 재질 이름은 다른 곳(고향 둥지 높이기)이 재질을 찾을 때 쓴다: 껍질 아래 감춘 판으로 남긴다
+            var floorSkin = Box(root, "CaveFloor", cx - halfW, cx + halfW, h - 0.3f, h - 0.05f, caveEnd, wallZ, caveRock, collider: false);
+            floorSkin.GetComponent<Renderer>().enabled = false;
+            DragonRecipe.Nests.CaveNook.BuildHome(root, nestFloor, wallZ, rock, caveRock, HoleHalfWidth, HoleHeight);
 
             // ── 발판: 벽에서 튀어나온 판 + 아래로 갈수록 짧아지는 받침 (옆에서 보면 비스듬한 턱) ──
             float lw = LedgeWidth * 0.5f;
@@ -123,27 +124,6 @@ namespace DragonRecipe.Core
                 float inset = 0.6f + i * 0.5f;
                 Box(root, $"LedgeBrace_{i}", cx - lw + inset, cx + lw - inset, y - step, y, wallZ, wallZ + LedgeLength * reach[i], rock);
                 y -= step;
-            }
-
-            // ── 입구 둘레 바위: 네모난 입구를 울퉁불퉁한 아치처럼 (콜라이더 없음) ──
-            for (int i = 0; i < 7; i++)
-            {
-                float t = i / 6f;
-                float s = Range(rng, 2.4f, 3.6f);
-                float arch = Mathf.Sin(t * Mathf.PI) * 1.2f; // 가운데가 조금 높다
-                Lump(root, PrimitiveType.Sphere, $"MouthTop_{i}",
-                    new Vector3(cx + Mathf.Lerp(-halfW, halfW, t), roof + 0.2f + arch * 0.3f - (1f - Mathf.Sin(t * Mathf.PI)) * 1.6f, wallZ + 0.2f),
-                    new Vector3(s, s * 0.8f, s * 0.6f), Vector3.zero, caveRock);
-            }
-            for (int side = -1; side <= 1; side += 2)
-            {
-                for (int i = 0; i < 3; i++)
-                {
-                    float s = Range(rng, 2f, 3.2f);
-                    Lump(root, PrimitiveType.Sphere, $"MouthSide_{(side < 0 ? "L" : "R")}{i}",
-                        new Vector3(cx + side * (halfW + Range(rng, 0f, 0.4f)), h + CaveHeight * (0.15f + 0.3f * i), wallZ + 0.2f),
-                        new Vector3(s * 0.7f, s, s * 0.6f), Vector3.zero, caveRock);
-                }
             }
 
             // ── 벽면 결: 가로 지층 턱과 튀어나온 바위로 밋밋한 면을 깬다 (콜라이더 없음) ──
@@ -162,19 +142,10 @@ namespace DragonRecipe.Core
                 float x = cx + Range(rng, -WallHalfWidth * 0.7f, WallHalfWidth * 0.7f);
                 float yy = Range(rng, 2f, WallTop - 10f);
                 float s = Range(rng, 5f, 13f);
-                if (Mathf.Abs(x - cx) < halfW + s && yy > h - 18f && yy < roof + s) continue;
+                if (Mathf.Abs(x - cx) < halfW + s + 6f && yy > h - 18f && yy < roof + s + 6f) continue; // 입구 둘레 바위 테두리와 겹치지 않게
                 Lump(root, PrimitiveType.Cube, $"Crag_{i}", new Vector3(x, yy, wallZ - s * 0.2f),
                     new Vector3(s, s * Range(rng, 0.7f, 1.6f), s * 0.8f),
                     new Vector3(Range(rng, -12f, 12f), Range(rng, 0f, 60f), Range(rng, -12f, 12f)), rock);
-            }
-
-            // ── 종유석 (콜라이더 없음) ──
-            for (int i = 0; i < 12; i++)
-            {
-                float len = Range(rng, 0.8f, 2f);
-                Lump(root, PrimitiveType.Cube, $"Stalactite_{i}",
-                    new Vector3(cx + Range(rng, -halfW * 0.85f, halfW * 0.85f), roof - len * 0.5f, Range(rng, caveEnd + 1f, wallZ - 1.5f)),
-                    new Vector3(0.35f, len, 0.35f), new Vector3(0f, 45f, 0f), caveRock);
             }
 
             // ── 둥지를 비추는 따뜻한 불빛 ──

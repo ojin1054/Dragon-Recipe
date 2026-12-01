@@ -4,7 +4,7 @@ using UnityEngine;
 namespace DragonRecipe.Nests
 {
     /// <summary>
-    /// 둥지와 출발 길에 쓰는 다듬은 메시: 나뭇가지를 엮은 새둥지, 둥지를 덮은 바위굴, 가장자리가 들쭉날쭉한 길 띠, 풀 포기, 작은 꽃.
+    /// 둥지와 출발 길에 쓰는 다듬은 메시: 나뭇가지를 엮은 새둥지, 가장자리가 들쭉날쭉한 길 띠, 풀 포기, 작은 꽃.
     /// 상자·공을 늘어놓는 대신 곡선을 따라 깎은 메시라서 윤곽이 각지지 않는다. 같은 seed면 언제나 같은 모양이다.
     /// 좌표는 모두 둥지 기준: 원점 = 둥지 바닥 가운데, +z = 달려 나가는 쪽.
     /// </summary>
@@ -137,92 +137,6 @@ namespace DragonRecipe.Nests
         }
 
         // ───────── 바위굴 둥지 ─────────
-
-        /// <summary>
-        /// 둥지를 덮은 바위굴: 바닥 가운데가 원점이고 +z(달려 나가는 쪽)로 입구가 뚫려 있다.
-        /// 안쪽 반폭 halfW, 천장 높이 height, 뒤벽까지 back(둥글게 막힌다), 입구까지 mouth, 바위 두께 thick.
-        /// 벽 아래쪽은 바위산 꼭대기 아래로 묻힌다. 입구 위쪽은 처마처럼 조금 더 내밀고 가장자리가 들쭉날쭉하다.
-        /// 면은 매끈하게 이어 붙인다 (각진 윤곽 없음). 색 묶음 3개: 0 = 굴 안쪽, 1 = 바깥 바위, 2 = 바깥에서 위를 보는 면.
-        /// </summary>
-        public static Mesh Grotto(float halfW, float height, float back, float mouth, float thick, int seed)
-        {
-            const int around = 26, along = 18;
-            var off = new Vector3(seed * 0.37f, seed * 0.53f, seed * 0.29f);
-            var verts = new List<Vector3>();
-            float th0 = -0.09f * Mathf.PI, th1 = Mathf.PI - th0;
-            float Lip(float th) => Mathf.Max(0f, Mathf.Sin(th)) * 2.4f + RockMesh.Fbm(new Vector3(th * 1.7f, 3.3f, 0f) + off, 3) * 1.6f;
-
-            int Shell(float w, float h, float b, float bump, float extraLip)
-            {
-                int first = verts.Count;
-                float round = Mathf.Min(b * 0.6f, w);
-                for (int k = 0; k <= along; k++)
-                {
-                    float v = (float)k / along;
-                    float zBase = Mathf.Lerp(-b, mouth, v);
-                    float s = Mathf.Clamp01((zBase + b) / round);
-                    float f = Mathf.Sqrt(1f - (1f - s) * (1f - s));
-                    f = Mathf.Max(f, 0.04f);
-                    float flare = 1f + 0.14f * Mathf.Clamp01((zBase - (mouth - 4f)) / 4f);
-                    for (int a = 0; a <= around; a++)
-                    {
-                        float th = Mathf.Lerp(th0, th1, (float)a / around);
-                        var radial = new Vector3(Mathf.Cos(th), Mathf.Sin(th), 0f);
-                        var p = new Vector3(w * f * flare * Mathf.Cos(th), h * f * Mathf.Sin(th), zBase + (Lip(th) + extraLip) * Mathf.Pow(v, 6f));
-                        // 벽이 울퉁불퉁하다. 바닥 가까이는 덜 (드래곤이 서는 자리에 튀어나오지 않게)
-                        float n = RockMesh.Fbm(p * 0.2f + off, 3);
-                        float keep = Mathf.Clamp01(Mathf.Sin(th) * 2f + 0.35f);
-                        p += radial * (n * bump * keep);
-                        if (k == 0) p = new Vector3(0f, Mathf.Max(0f, p.y * 0.2f), p.z);
-                        verts.Add(p);
-                    }
-                }
-                return first;
-            }
-
-            int inner = Shell(halfW, height, back, 0.9f, 0f);
-            int outer = Shell(halfW + thick, height + thick, back + thick, 1.9f, 0.35f);
-            var tris = new List<int>();
-            int Row(int start, int k, int a) => start + k * (around + 1) + a;
-            for (int k = 0; k < along; k++)
-            for (int a = 0; a < around; a++)
-            {
-                foreach (int s in new[] { inner, outer })
-                {
-                    int p00 = Row(s, k, a), p01 = Row(s, k, a + 1), p10 = Row(s, k + 1, a), p11 = Row(s, k + 1, a + 1);
-                    tris.Add(p00); tris.Add(p10); tris.Add(p01);
-                    tris.Add(p01); tris.Add(p10); tris.Add(p11);
-                }
-            }
-            int rimFrom = tris.Count;
-            // 입구 테두리: 안쪽 마지막 고리와 바깥 마지막 고리를 잇는다
-            for (int a = 0; a < around; a++)
-            {
-                int i0 = Row(inner, along, a), i1 = Row(inner, along, a + 1), o0 = Row(outer, along, a), o1 = Row(outer, along, a + 1);
-                tris.Add(i0); tris.Add(o0); tris.Add(i1);
-                tris.Add(i1); tris.Add(o0); tris.Add(o1);
-            }
-
-            // 면이 보는 방향을 맞추고 색 묶음을 나눈다: 안쪽 껍질은 굴 안을, 바깥 껍질은 밖을, 테두리는 앞을 본다
-            var groups = new[] { new List<int>(), new List<int>(), new List<int>() };
-            int outerFirst = outer;
-            for (int i = 0; i < tris.Count; i += 3)
-            {
-                int a = tris[i], b = tris[i + 1], c = tris[i + 2];
-                Vector3 pa = verts[a], pb = verts[b], pc = verts[c];
-                var n = Vector3.Cross(pb - pa, pc - pa);
-                var mid = (pa + pb + pc) / 3f;
-                var center = new Vector3(0f, height * 0.3f, Mathf.Max(mid.z, -back + Mathf.Min(back * 0.6f, halfW)));
-                bool rim = i >= rimFrom;
-                bool isOuter = !rim && a >= outerFirst;
-                Vector3 want = rim ? Vector3.forward : isOuter ? mid - center : center - mid;
-                if (Vector3.Dot(n, want) < 0f) { (b, c) = (c, b); n = -n; }
-                int g = !isOuter ? 0 : (n.normalized.y > 0.62f ? 2 : 1);
-                if (rim) g = n.normalized.y > 0.62f ? 2 : 1;
-                groups[g].Add(a); groups[g].Add(b); groups[g].Add(c);
-            }
-            return Finish("NestGrotto", verts, groups);
-        }
 
         // ───────── 길 띠·풀·꽃 ─────────
 

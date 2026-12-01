@@ -85,12 +85,13 @@ namespace DragonRecipe.Nests
         static Vector3 FloorOf(NestSite site) => site.nestFloor + (site == Site ? Vector3.up * Lift : Vector3.zero);
 
         /// <summary>
-        /// 고향 둥지를 높인다: 절벽 벽을 높인 자리에 다시 세우고(동굴·발판이 그만큼 올라간다),
-        /// 둥지 자리·도약 구간 표시·출발 지점을 같이 올린다. 정적 배칭으로 묶이기 전에 한다
+        /// 고향 절벽을 다시 세운다: 씬에 저장된 예전 절벽(상자 굴)을 지금의 굴(<see cref="CaveNook"/>)로 바꾸고,
+        /// lift만큼 높인 자리에 세운다(동굴·발판이 그만큼 올라간다). 둥지 자리·도약 구간 표시·출발 지점도 같이 올린다.
+        /// 정적 배칭으로 묶이기 전에 한다
         /// </summary>
-        void LiftHome(Transform world)
+        void RebuildHomeCliff(Transform world, float lift)
         {
-            if (Lift <= 0f || !_session.nest || !_session.launchEdge) return;
+            if (!_session.nest || !_session.launchEdge) return;
             var cliff = world.Find(CliffWall.RootName);
             var ring = world.Find("NestRing");
             if (!cliff || !ring) return;
@@ -102,7 +103,7 @@ namespace DragonRecipe.Nests
             }
             var rock = MatOf("WallBelow") ?? _base;
             var cave = MatOf("CaveFloor") ?? rock;
-            var up = Vector3.up * Lift;
+            var up = Vector3.up * Mathf.Max(0f, lift);
             var floor = new Vector3(ring.position.x, ring.position.y - 0.15f, ring.position.z) + up;
             float edgeZ = _session.launchEdge.position.z;
 
@@ -150,7 +151,7 @@ namespace DragonRecipe.Nests
             GrabMaterials(world);
             LandscapeArt.DressObstacles(world);
             WidenGround(world);
-            if (Site.IsHome) LiftHome(world);
+            RebuildHomeCliff(world, Site.IsHome ? Lift : 0f);
             var homeCave = world.Find(CliffWall.RootName + "/CaveNook");
             if (!homeCave && world.Find("NestRing") is Transform ring)
             {
@@ -198,7 +199,6 @@ namespace DragonRecipe.Nests
             if (cam) cam.Snap();
         }
 
-        /// <summary>지형을 아직 세우는 중인지 (로딩 화면이 이게 끝날 때까지 덮고 있다)</summary>
         /// <summary>
         /// 야생 동물(과 사냥꾼·그리핀)이 사는 구역을 고른 둥지 둘레로 옮긴다: 그 둥지의 동물 목록·수·희귀 배율을 쓴다.
         /// 먹이 생성기의 Start보다 먼저 불려야 한다 (씬이 막 열린 때)
@@ -237,6 +237,7 @@ namespace DragonRecipe.Nests
             gameObject.AddComponent<NestStorm>().Setup(_session, _base);
         }
 
+        /// <summary>지형을 아직 세우는 중인지 (로딩 화면이 이게 끝날 때까지 덮고 있다)</summary>
         public static bool Building { get; private set; }
         /// <summary>지형 세우기 진행 0~1</summary>
         public static float BuildProgress { get; private set; } = 1f;
@@ -520,9 +521,9 @@ namespace DragonRecipe.Nests
             Box(root, "JumpLine", floor, rot, new Vector3(0f, 0.05f, RunUpLength - line * 0.5f), new Vector3(4f, 0.05f, line), _jumpLine, collider: false);
 
             // 물: 깊은 웅덩이(호수) 몇 군데를 정하고 강으로 잇는다. 강은 구역 양 끝으로 빠져나간다 (호수가 없는 구역은 강도 없다)
-            var ponds = new List<(Vector3 c, Vector2 r)>();
             // 불꽃 봉우리는 물 대신 용암 웅덩이와 용암 강 (빠지면 체력이 탄다, NestLava)
             bool lava = site.biome == NestBiome.EmberPeak;
+            var ponds = new List<(Vector3 c, Vector2 r)>();
             Vector2 half = site.areaSize * 0.5f;
             var lakes = new List<(Vector3 c, float r)>();
             int lakeCount = lava ? 4 : look.ponds;
@@ -659,8 +660,8 @@ namespace DragonRecipe.Nests
         /// 둥지: 풍토마다 새둥지식이나 동굴식이다 (지붕을 얹지 않는다).
         ///  · 안개 숲: 이끼 낀 짙은 나뭇가지로 엮은 큰 새둥지
         ///  · 거울 호수: 마른 갈대로 엮은 밝은 새둥지, 안쪽은 흰 깃털
-        ///  · 불꽃 봉우리: 검은 현무암 바위굴, 굴 벽에 붉게 달아오른 바위 조각
-        ///  · 달빛 고원: 서리 낀 바위굴, 굴 벽과 입구에 빛나는 수정
+        ///  · 불꽃 봉우리: 검은 현무암 바위굴, 벽과 바닥을 따라 달아오른 금 (굴 안은 <see cref="CaveNook"/>: 종유석·석순·무너진 바위)
+        ///  · 달빛 고원: 서리 낀 바위굴, 벽 발치와 입구에서 자라 나온 수정 무더기
         ///  · 바위 동굴: 긴 굴이 이미 덮고 있다 → 짚 깔개만
         /// 둥지 바닥은 길과 같은 높이라서 드래곤이 둥지 턱에서 내려서지 않고 평평하게 달려 나간다 (NestBed).
         /// 바위굴은 둥지 뒤 26 m에서 둥글게 막히고 앞 7 m에 입구가 뚫려 있다. 카메라(다 자라면 드래곤 뒤 20 m, 위 8 m)도 굴 안에 들어가도록 깊고 높게 판다.
@@ -672,10 +673,6 @@ namespace DragonRecipe.Nests
             nest.SetParent(root, false);
             nest.SetPositionAndRotation(floor, rot);
             int seed = (site.id.GetHashCode() & 0x7fffffff) % 100000;
-            var rng = new System.Random(seed ^ 911);
-            float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
-            _crystal ??= RockMesh.Crystal();
-            _spike ??= RockMesh.Spike(19, 9, 7);
 
             var straw = new NestBed.Colors
             {
@@ -706,17 +703,14 @@ namespace DragonRecipe.Nests
                     straw.bed = new Color(0.3f, 0.24f, 0.2f); straw.bedEdge = new Color(0.22f, 0.18f, 0.16f);
                     straw.twigA = new Color(0.36f, 0.27f, 0.2f); straw.twigB = new Color(0.22f, 0.17f, 0.14f); straw.twigC = new Color(0.5f, 0.3f, 0.16f);
                     NestBed.Build(nest, NestBed.Style.Cave, straw, Tint, seed);
-                    var glow = Tint(new Color(1f, 0.45f, 0.1f));
-                    var grotto = BuildGrotto(nest, new Color(0.16f, 0.13f, 0.13f), new Color(0.2f, 0.17f, 0.16f), new Color(0.42f, 0.38f, 0.36f), seed);
-                    // 굴 벽에 박힌 달아오른 바위 조각
-                    for (int i = 0; i < 14; i++)
+                    // 검은 현무암 굴: 재 낀 바닥, 벽과 바닥을 따라 달아오른 금, 무너진 바위 틈의 불씨
+                    BuildGrotto(nest, CaveNook.Accent.Ember, new CaveNook.Palette
                     {
-                        float z = R(-16f, 5f), side = i % 2 == 0 ? -1f : 1f;
-                        float th = R(0.15f, 1.1f);
-                        var p = new Vector3(side * Mathf.Cos(th) * (NestBed.GrottoHalfWidth - 0.4f), Mathf.Sin(th) * (NestBed.GrottoHeight - 0.7f), z);
-                        var q = Quaternion.LookRotation(Vector3.forward, -new Vector3(side * Mathf.Cos(th), Mathf.Sin(th), 0f)) * Quaternion.Euler(R(-15f, 15f), R(0f, 360f), 0f);
-                        NestBed.Piece(grotto, "GrottoEmber", p, q, new Vector3(0.9f, R(1f, 2.2f), 0.9f), _spike, shadows: false, Tint(new Color(0.12f, 0.1f, 0.1f)), glow);
-                    }
+                        rock = new Color(0.2f, 0.17f, 0.16f), deep = new Color(0.08f, 0.07f, 0.07f), calcite = new Color(0.42f, 0.36f, 0.32f),
+                        damp = new Color(0.12f, 0.1f, 0.09f), floor = new Color(0.24f, 0.2f, 0.18f), sediment = new Color(0.36f, 0.33f, 0.31f),
+                        accent = new Color(0.46f, 0.43f, 0.41f), rubble = new Color(0.15f, 0.13f, 0.12f), rubbleTop = new Color(0.3f, 0.27f, 0.25f),
+                        drip = new Color(0.27f, 0.23f, 0.21f), dripTip = new Color(0.55f, 0.32f, 0.18f), pool = new Color(0.5f, 0.2f, 0.06f),
+                    }, new Color(0.2f, 0.17f, 0.16f), new Color(0.42f, 0.38f, 0.36f), seed);
                     break;
                 }
                 case NestBiome.MoonHighland:
@@ -724,22 +718,14 @@ namespace DragonRecipe.Nests
                     straw.bed = new Color(0.7f, 0.72f, 0.84f); straw.bedEdge = new Color(0.6f, 0.62f, 0.76f);
                     straw.twigA = new Color(0.78f, 0.8f, 0.9f); straw.twigB = new Color(0.62f, 0.64f, 0.8f); straw.twigC = new Color(0.86f, 0.88f, 0.98f);
                     NestBed.Build(nest, NestBed.Style.Cave, straw, Tint, seed);
-                    var grotto = BuildGrotto(nest, new Color(0.3f, 0.3f, 0.46f), new Color(0.5f, 0.5f, 0.62f), new Color(0.84f, 0.86f, 0.96f), seed);
-                    var gem = Tint(new Color(0.75f, 0.88f, 1f));
-                    var gem2 = Tint(new Color(0.62f, 0.55f, 0.95f));
-                    // 굴 벽과 입구에서 자라난 수정
-                    for (int i = 0; i < 16; i++)
+                    // 서리 낀 바위굴: 벽 발치와 움푹한 곳에서 수정 무더기가 자라 나오고, 바닥에 서리가 낀다
+                    BuildGrotto(nest, CaveNook.Accent.Frost, new CaveNook.Palette
                     {
-                        float z = i < 4 ? NestBed.GrottoMouth + R(0.5f, 1.8f) : R(-16f, 6f);
-                        float side = i % 2 == 0 ? -1f : 1f;
-                        float th = i < 4 ? R(0.05f, 0.6f) : R(0.1f, 1.2f);
-                        float wall = i < 4 ? NestBed.GrottoHalfWidth * 1.14f : NestBed.GrottoHalfWidth - 0.3f;
-                        var p = new Vector3(side * Mathf.Cos(th) * wall, Mathf.Sin(th) * (NestBed.GrottoHeight - 0.8f), z);
-                        var inward = -new Vector3(side * Mathf.Cos(th), Mathf.Sin(th), 0f);
-                        var q = Quaternion.FromToRotation(Vector3.up, (inward + new Vector3(0f, 0.35f, R(-0.3f, 0.3f))).normalized);
-                        float s = R(1.6f, 3.4f);
-                        NestBed.Piece(grotto, "GrottoCrystal", p, q, new Vector3(s * 0.38f, s, s * 0.38f), _crystal, shadows: false, i % 3 == 0 ? gem2 : gem);
-                    }
+                        rock = new Color(0.42f, 0.42f, 0.56f), deep = new Color(0.16f, 0.16f, 0.26f), calcite = new Color(0.82f, 0.84f, 0.95f),
+                        damp = new Color(0.26f, 0.26f, 0.38f), floor = new Color(0.5f, 0.5f, 0.62f), sediment = new Color(0.66f, 0.67f, 0.8f),
+                        accent = new Color(0.75f, 0.88f, 1f), rubble = new Color(0.38f, 0.38f, 0.52f), rubbleTop = new Color(0.72f, 0.74f, 0.88f),
+                        drip = new Color(0.74f, 0.76f, 0.9f), dripTip = new Color(0.9f, 0.94f, 1f), pool = new Color(0.3f, 0.38f, 0.6f),
+                    }, new Color(0.5f, 0.5f, 0.62f), new Color(0.84f, 0.86f, 0.96f), seed);
                     break;
                 }
                 default: // 바위 동굴: 긴 굴이 덮고 있다
@@ -748,12 +734,18 @@ namespace DragonRecipe.Nests
             }
         }
 
-        /// <summary>둥지를 덮는 바위굴 (NestCraftMesh.Grotto). 안쪽·바깥·위를 보는 면 색. 굴 벽은 부딪힌다</summary>
-        Transform BuildGrotto(Transform nest, Color inside, Color outside, Color top, int seed)
+        /// <summary>
+        /// 둥지를 덮는 바위굴 (<see cref="CaveNook"/>): 둥근 굴 껍질(바깥 벽 두께 2.8 m)과 굴 안 장식. 바깥·위를 보는 면 색.
+        /// 굴 벽은 부딪힌다 (바닥은 빼고: 드래곤이 바닥 메시에 걸리지 않게)
+        /// </summary>
+        Transform BuildGrotto(Transform nest, CaveNook.Accent accent, CaveNook.Palette pal, Color outside, Color top, int seed)
         {
-            var mesh = NestCraftMesh.Grotto(NestBed.GrottoHalfWidth, NestBed.GrottoHeight, NestBed.GrottoBack, NestBed.GrottoMouth, 2.8f, seed & 0xfff);
-            var go = NestBed.Piece(nest, NestBed.GrottoName, Vector3.zero, Quaternion.identity, Vector3.one, mesh, shadows: false, Tint(inside), Tint(outside), Tint(top));
-            go.AddComponent<MeshCollider>().sharedMesh = mesh;
+            const float thick = 2.8f;
+            var shape = new CaveNook.Shape(NestBed.GrottoHalfWidth, NestBed.GrottoHeight, NestBed.GrottoBack, NestBed.GrottoMouth, seed & 0xfff);
+            var go = CaveNook.Build(nest, shape, pal, accent, Tint, clearHalf: 2.6f, clearTop: 9.6f, outerThick: thick, outside: outside, outsideTop: top,
+                glow: accent == CaveNook.Accent.Ember ? LavaMat(hot: true) : null);
+            go.name = NestBed.GrottoName;
+            go.AddComponent<MeshCollider>().sharedMesh = CaveNook.Shell(shape, thick, floor: false);
             LandscapeArt.DressMouth(nest, NestBed.GrottoMouth, NestBed.GrottoHalfWidth, NestBed.GrottoHeight);
             return go.transform;
         }
@@ -913,8 +905,8 @@ namespace DragonRecipe.Nests
             Rock(mouth - mouthSide * (W + 44f) + mouthDir * 20f, 52f, mouthYaw, 96f, 150f, 86f, dark);
             Rock(mouth + mouthSide * (W + 44f) + mouthDir * 20f, 52f, mouthYaw, 96f, 150f, 86f, dark);
 
-            // 종유석·석순: 통로를 따라 번갈아 길을 막는다 (피해 나는 재미). 부딪힌다
-            var spikes = new[] { RockMesh.Spike(3), RockMesh.Spike(8), RockMesh.Spike(15), RockMesh.Spike(22) };
+            // 종유석·석순: 통로를 따라 번갈아 길을 막는다 (피해 나는 재미). 부딪힌다.
+            // 밑동이 넓게 퍼져 천장·바닥에 녹아들고 몸통에 물결 마디가 진 메시 (CaveNook): 바위에 꽂아 둔 뿔처럼 보이지 않게
             var stone = Tint(Color.Lerp(look.crag, new Color(0.78f, 0.74f, 0.66f), 0.45f));
             var tip = Tint(new Color(0.88f, 0.85f, 0.76f));
             int si = 0;
@@ -922,8 +914,10 @@ namespace DragonRecipe.Nests
             {
                 var pos = foot + rot * new Vector3(at.x, hanging ? ceiling + 4f : -1f, at.y);
                 var q = rot * Quaternion.Euler(hanging ? 180f : 0f, R(0f, 360f), 0f) * Quaternion.Euler(R(-5f, 5f), 0f, R(-5f, 5f));
-                MeshPiece(caveRoot, hanging ? "Stalactite" : "Stalagmite", pos, q, new Vector3(length * 0.8f, length + 5f, length * 0.8f),
-                    spikes[si++ % spikes.Length], collider: true, stone, tip);
+                float girth = length * (hanging ? 0.62f : 0.66f);
+                MeshPiece(caveRoot, hanging ? "Stalactite" : "Stalagmite", pos, q, new Vector3(girth, length + 5f, girth),
+                    hanging ? CaveNook.Stalactite(si) : CaveNook.Stalagmite(si), collider: true, stone, tip);
+                si++;
             }
             foreach (var sp in NestCave.Spikes()) SpikeAt(sp.at, sp.length, sp.hanging, H - 6f);
             // 둥지 방 가장자리의 종유석 (둥지에서 통로로 달려 나가는 길은 비워 둔다)
@@ -960,6 +954,36 @@ namespace DragonRecipe.Nests
             Cluster(new Vector2(-CR + 14f, -8f), 8f);
             Cluster(new Vector2(CR - 14f, -20f), 8f);
             Cluster(new Vector2(0f, -CR + 12f), 10f);
+
+            // 둥지 방 벽 발치: 무너진 큰 바위와 굴러 나온 잔돌 무더기, 석회 테두리 물웅덩이 (달려 나가는 길은 비운다)
+            var rubble = Tint(Color.Lerp(look.crag, Color.black, 0.18f));
+            var rubbleTop = Tint(Color.Lerp(look.crag, look.ground, 0.35f));
+            for (int k = 0; k < 11; k++)
+            {
+                float ang = (k + R(0.1f, 0.9f)) / 11f * Mathf.PI * 2f;
+                var dir = new Vector2(Mathf.Sin(ang), Mathf.Cos(ang));
+                var at = dir * R(CR * 0.8f, CR * 0.92f);
+                if (at.y > -12f && Mathf.Abs(at.x) < W + 6f) continue;
+                float boulder = R(7f, 13f);
+                MeshPiece(caveRoot, "CaveBoulder", foot + rot * new Vector3(at.x, boulder * 0.18f, at.y), rot * Quaternion.Euler(R(-10f, 10f), R(0f, 360f), R(-10f, 10f)),
+                    new Vector3(boulder * R(1.1f, 1.5f), boulder * R(0.65f, 0.9f), boulder * R(0.9f, 1.2f)), CaveNook.Rubble(k), collider: false, rubble, rubbleTop);
+                for (int b = 0; b < 5; b++)
+                {
+                    var bp = at - dir * R(0.4f, 1.4f) * boulder + new Vector2(dir.y, -dir.x) * R(-1f, 1f) * boulder;
+                    if (bp.y > -12f && Mathf.Abs(bp.x) < W) continue;
+                    float sz = boulder * R(0.12f, 0.3f);
+                    MeshPiece(caveRoot, "CaveRubble", foot + rot * new Vector3(bp.x, sz * 0.12f, bp.y), rot * Quaternion.Euler(R(-20f, 20f), R(0f, 360f), R(-20f, 20f)),
+                        new Vector3(sz * R(1f, 1.4f), sz * R(0.55f, 0.85f), sz), CaveNook.Rubble(b + k), collider: false, rubble, rubbleTop);
+                }
+            }
+            var poolRim = Tint(new Color(0.78f, 0.74f, 0.64f));
+            var poolWater = Tint(new Color(0.16f, 0.24f, 0.3f));
+            foreach (var at in new[] { new Vector2(-CR * 0.62f, -CR * 0.35f), new Vector2(CR * 0.58f, -CR * 0.5f), new Vector2(-CR * 0.3f, -CR * 0.7f) })
+            {
+                float r = R(5f, 9f);
+                MeshPiece(caveRoot, "CavePoolRim", foot + rot * new Vector3(at.x, 0.04f, at.y), rot, Vector3.one, RockMesh.Patch(r * 1.25f, (int)(r * 97f), 26), collider: false, poolRim, poolRim);
+                MeshPiece(caveRoot, "CavePool", foot + rot * new Vector3(at.x, 0.07f, at.y), rot, Vector3.one, RockMesh.Patch(r, (int)(r * 131f), 26), collider: false, poolWater, poolRim);
+            }
         }
 
         // ───────── 랜드마크 · 찾기 ─────────
