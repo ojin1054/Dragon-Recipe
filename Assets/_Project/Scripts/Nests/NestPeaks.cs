@@ -21,7 +21,9 @@ namespace DragonRecipe.Nests
         /// <summary>연봉: 산 여럿이 고개로 이어져 산맥을 이루는 산줄기 (뾰족한 봉우리와 화구호 봉우리가 섞인다)</summary>
         Chain,
         /// <summary>바위 아치: 둥근 구멍이 뚫린 바위 고리. 드래곤이 아슬아슬하게 빠져나갈 수 있다 (height = 구멍 반지름)</summary>
-        Arch
+        Arch,
+        /// <summary>돌 고리 길: 동그란 돌 고리 여럿이 굽은 길을 따라 줄지어 선다. 고리를 차례로 빠져나가며 날 수 있다 (height = 구멍 반지름, radius = 길이 휘는 폭)</summary>
+        RingTrail
     }
 
     /// <summary>맵에 솟은 지형 하나. 산맥·절벽은 yaw 방향으로 length만큼 길쭉하다 (length = 0이면 둥글다)</summary>
@@ -74,7 +76,7 @@ namespace DragonRecipe.Nests
     /// </summary>
     public static class NestPeaks
     {
-        public const int Mountains = 18, Calderas = 8, Chains = 6, Ranges = 4, Buttes = 30, Cliffs = 30, Hills = 90, Arches = 18;
+        public const int Mountains = 18, Calderas = 8, Chains = 6, Ranges = 4, Buttes = 30, Cliffs = 30, Hills = 90, Arches = 18, RingTrails = 7;
         /// <summary>둥지 사이 길목 한가운데에서 산을 이만큼은 띄운다 (m, 산자락 끝부터)</summary>
         public const float RouteClear = 110f;
 
@@ -131,7 +133,7 @@ namespace DragonRecipe.Nests
         /// <summary>이 지형을 놓아도 되는지: 비워 둘 곳과 이미 놓은 지형을 피한다 (길쭉한 지형은 길이를 따라 여러 점을 본다)</summary>
         public static bool Free(Peak k, IReadOnlyList<Peak> placed)
         {
-            bool big = k.kind != PeakKind.Hill && k.kind != PeakKind.Arch;
+            bool big = k.kind != PeakKind.Hill && k.kind != PeakKind.Arch && k.kind != PeakKind.RingTrail;
             int samples = k.Long ? Mathf.Max(3, Mathf.CeilToInt(k.length / Mathf.Max(40f, k.radius))) : 1;
             float half = k.Long ? k.length * 0.5f - k.radius : 0f;
             var along = k.Along;
@@ -203,6 +205,57 @@ namespace DragonRecipe.Nests
                 }
             }
             Add(PeakKind.Hill, Hills, 36f, 95f, 10f, 30f, 0f, 0f, 8000);
+            // 돌 고리 길: 맨 나중에 놓아 앞의 지형 자리는 그대로 둔다. 구멍 반지름 8~10.5 m, 길이 380~640 m
+            Add(PeakKind.RingTrail, RingTrails, 70f, 95f, 8f, 10.5f, 380f, 640f, 8000);
+            return list;
+        }
+
+        /// <summary>돌 고리 하나: 고리 길 기준 좌표(+z로 뻗는다)의 땅 위 자리, 길을 따라 돌린 각도(deg), 구멍 반지름</summary>
+        public struct TrailRing
+        {
+            public Vector3 at;
+            public float yaw;
+            public float hole;
+            public int seed;
+        }
+
+        /// <summary>
+        /// 돌 고리 길의 고리들 (언제나 같은 모양). 길은 완만한 활이나 S자로 굽고, 고리는 그 길을 따라 고르게 늘어서며
+        /// 저마다 길이 뻗는 방향을 본다: 한 고리를 빠져나가면 다음 고리가 조금 꺾인 쪽에 보인다.
+        /// </summary>
+        public static List<TrailRing> RingsOf(Peak k)
+        {
+            var list = new List<TrailRing>();
+            var rng = new System.Random(k.seed * 17 + 3);
+            float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+            // 휘는 폭: 고리가 길 폭(radius) 밖으로 나가지 않게
+            // 짧은 길은 덜 휜다: 고리 사이에서 너무 급하게 꺾이지 않게
+            float amp = Mathf.Min(Mathf.Max(20f, k.radius - k.height * 1.9f), k.length * 0.12f);
+            float waves = R(0.45f, 0.95f); // 0.5쯤 = 한쪽으로 휜 활, 0.9쯤 = S자
+            float phase = R(0f, Mathf.PI * 2f);
+            float spacing = R(40f, 52f);
+            int count = Mathf.Max(5, Mathf.RoundToInt(k.length * 0.9f / spacing));
+            float span = k.length * 0.5f - k.height * 1.5f;
+            // 양 끝으로 갈수록 휘는 폭을 줄여(fade) 길이 가운데 선 가까이에서 시작하고 끝난다
+            for (int i = 0; i < count; i++)
+            {
+                float t = count == 1 ? 0f : (float)i / (count - 1); // 0 ~ 1
+                float z = Mathf.Lerp(-span, span, t);
+                float fade = Mathf.Sin(Mathf.Lerp(0.18f, 0.82f, t) * Mathf.PI);
+                float a = phase + t * Mathf.PI * 2f * waves;
+                float x = amp * Mathf.Sin(a) * fade;
+                // 길이 뻗는 방향 (dx/dz)
+                float dfade = Mathf.Cos(Mathf.Lerp(0.18f, 0.82f, t) * Mathf.PI) * Mathf.PI * 0.64f;
+                float dxdt = amp * (Mathf.Cos(a) * Mathf.PI * 2f * waves * fade + Mathf.Sin(a) * dfade);
+                float dzdt = span * 2f;
+                list.Add(new TrailRing
+                {
+                    at = new Vector3(x, 0f, z),
+                    yaw = Mathf.Atan2(dxdt, dzdt) * Mathf.Rad2Deg,
+                    hole = k.height * R(0.92f, 1.08f),
+                    seed = k.seed + i * 11
+                });
+            }
             return list;
         }
 
@@ -355,6 +408,11 @@ namespace DragonRecipe.Nests
                         mats = new[] { tint(pal.rock), tint(Color.Lerp(pal.rock, pal.grass, 0.6f)) };
                         rot = Quaternion.Euler(0f, k.yaw, 0f);
                         break;
+                    case PeakKind.RingTrail:
+                        BuildTrail(root, k, new[] { tint(Color.Lerp(pal.rock, Color.white, 0.12f)), tint(Color.Lerp(pal.rock, pal.grass, 0.55f)) },
+                            new[] { tint(pal.cliff), tint(Color.Lerp(pal.rock, pal.grass, 0.4f)) });
+                        yield return ++built / (float)All.Count;
+                        continue;
                     default:
                         mesh = RockMesh.Hill(k.radius, k.height, k.seed, 28, 10, smooth: true);
                         mats = new[] { Ramp(biome, pal, 2f, 2f) };
@@ -373,6 +431,49 @@ namespace DragonRecipe.Nests
                     foreach (var c in chain)
                         if (c.caldera) Lake(go.transform, new Vector3(c.at.x, 0f, c.at.y), c.radius, c.height);
                 yield return ++built / (float)All.Count;
+            }
+        }
+
+        /// <summary>돌 고리 길 하나를 세운다: 동그란 돌 고리마다 땅에 묻힌 받침돌을 두고, 고리 아래 끝은 땅에서 조금 띄운다</summary>
+        static void BuildTrail(Transform root, Peak k, Material[] ringMats, Material[] footMats)
+        {
+            var trail = new GameObject("RingTrailPeak").transform;
+            trail.SetParent(root, false);
+            trail.SetPositionAndRotation(new Vector3(k.pos.x, 0f, k.pos.z), Quaternion.Euler(0f, k.yaw, 0f));
+            var foot = RockMesh.Blob(k.seed + 5, 0.22f, 14, 9);
+            foreach (var r in RingsOf(k))
+            {
+                // 고리: 어디나 같은 굵기의 둥근 돌 고리 (구멍이 동그랗게 남는다). 조금씩 기울어 손으로 세운 듯하다
+                var ring = new GameObject("TrailRing", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
+                ring.transform.SetParent(trail, false);
+                float thick = r.hole * 0.36f;
+                ring.transform.localPosition = r.at + Vector3.up * (r.hole + ArchClearance);
+                ring.transform.localRotation = Quaternion.Euler(0f, r.yaw, (Hash01(r.seed) - 0.5f) * 8f);
+                var mesh = RockMesh.Arch(r.hole, thick, r.hole * 0.7f, r.seed, even: true, around: 44, tube: 12);
+                ring.GetComponent<MeshFilter>().sharedMesh = mesh;
+                ring.GetComponent<MeshRenderer>().sharedMaterials = ringMats;
+                ring.GetComponent<MeshCollider>().sharedMesh = mesh;
+                // 받침돌: 고리 발치를 땅에 묻는 납작한 바위 (고리가 땅 위에 덜렁 얹혀 보이지 않게)
+                var rock = new GameObject("TrailRingFoot", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
+                rock.transform.SetParent(trail, false);
+                rock.transform.localPosition = r.at + Vector3.up * (-r.hole * 0.04f);
+                rock.transform.localRotation = Quaternion.Euler(0f, r.yaw + 90f + (Hash01(r.seed + 1) - 0.5f) * 20f, 0f);
+                rock.transform.localScale = new Vector3(r.hole * 0.95f, r.hole * 0.42f, r.hole * 1.5f);
+                rock.GetComponent<MeshFilter>().sharedMesh = foot;
+                rock.GetComponent<MeshRenderer>().sharedMaterials = footMats;
+                rock.GetComponent<MeshCollider>().sharedMesh = foot;
+            }
+        }
+
+        static float Hash01(int s)
+        {
+            unchecked
+            {
+                uint h = (uint)s * 2654435761u;
+                h ^= h >> 15;
+                h *= 2246822519u;
+                h ^= h >> 13;
+                return (h & 0xFFFFFF) / (float)0xFFFFFF;
             }
         }
     }

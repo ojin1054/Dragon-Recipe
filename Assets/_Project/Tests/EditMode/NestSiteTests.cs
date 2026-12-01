@@ -476,6 +476,36 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void RingTrails_LineUpRoundStoneRingsAlongACurve()
+        {
+            var trails = NestPeaks.All.Where(k => k.kind == PeakKind.RingTrail).ToList();
+            Assert.GreaterOrEqual(trails.Count, 4, "돌 고리 길이 여럿 있다");
+            foreach (var k in trails)
+            {
+                Assert.IsTrue(k.Long);
+                var rings = NestPeaks.RingsOf(k);
+                Assert.GreaterOrEqual(rings.Count, 6, "고리가 연달아 선다");
+                bool bends = false;
+                for (int i = 0; i < rings.Count; i++)
+                {
+                    var r = rings[i];
+                    // 고리는 길 자리 안에 들고, 바깥 테두리까지 길 폭을 넘지 않는다
+                    Assert.LessOrEqual(Mathf.Abs(r.at.x) + r.hole * 1.72f, k.radius + 0.5f);
+                    Assert.LessOrEqual(Mathf.Abs(r.at.z), k.length * 0.5f);
+                    Assert.IsTrue(r.hole >= 7f && r.hole <= 11.5f, "드래곤이 빠져나갈 만한 구멍");
+                    if (Mathf.Abs(r.yaw) > 8f) bends = true;
+                    if (i + 1 >= rings.Count) continue;
+                    // 이웃 고리는 겹치지 않고, 다음 고리가 보일 만큼 가깝다. 고리 사이에서 급하게 꺾이지 않는다
+                    float gap = Vector3.Distance(r.at, rings[i + 1].at);
+                    Assert.Greater(gap, 30f);
+                    Assert.Less(gap, 80f);
+                    Assert.Less(Mathf.Abs(Mathf.DeltaAngle(r.yaw, rings[i + 1].yaw)), 35f);
+                }
+                Assert.IsTrue(bends, "길이 굽어 있다");
+            }
+        }
+
+        [Test]
         public void Calderas_AreBluntWithACraterLake()
         {
             // 화구 테두리가 가장 높고, 가운데는 패여 있지만 산 높이의 대부분을 지킨다 (뭉툭한 산)

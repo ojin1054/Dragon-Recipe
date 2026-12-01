@@ -589,6 +589,13 @@ namespace DragonRecipe.Nests
                     else if (pz[j] < -0.1f && j < across)
                         y *= 1f + 0.22f * Fbm(new Vector3(x * 0.02f, 8.3f, z * 0.02f) + off, 2); // 뒤쪽 비탈도 굴곡진다
                     if ((i == 0 && taperLeft) || (i == along && taperRight)) y = 0f;
+                    // 꼭대기부터 뒤쪽 비탈은 줄마다 반드시 뒤로 물러난다: 암벽 맨 윗줄이 뒤로 밀려 뒤 비탈 줄을 넘어서면
+                    // 면이 접혀 뒤집히고, 뒤집힌 면은 그려지지 않아 절벽 속이 뚫려 보인다
+                    if (j > faceTo)
+                    {
+                        float prevZ = verts[verts.Count - 1].z;
+                        z = Mathf.Min(z, prevZ - depth * 0.025f * narrow);
+                    }
                     verts.Add(new Vector3(x, Mathf.Max(0f, y), z));
                 }
             }
@@ -607,7 +614,31 @@ namespace DragonRecipe.Nests
                 else g = Fbm(new Vector3(m.x * 0.045f, m.y * 0.008f, 1.9f) + off, 2) > 0.04f ? 2 : 1;
                 groups.Add(g); groups.Add(g);
             }
-            return Facet("Escarpment", verts, tris, 4, null, new Vector3(0f, -depth, -depth * 0.3f), groups);
+            // 높이 그대로 잘린 끝은 단면을 막는다 (막지 않으면 잘린 끝으로 절벽 속이 들여다보인다).
+            // 단면 둘레를 한 바퀴 돌며 땅 위 가운데 점에서 부채꼴로 채운다. 색은 어두운 바위
+            void Cap(int i, bool left)
+            {
+                int start = i * (across + 1);
+                var mid = Vector3.zero;
+                for (int j = 0; j <= across; j++) mid += verts[start + j];
+                mid /= across + 1;
+                mid.y *= 0.5f;
+                int center = verts.Count;
+                verts.Add(mid);
+                for (int j = 0; j <= across; j++)
+                {
+                    int p = start + j, q = start + (j + 1) % (across + 1);
+                    // 왼쪽 끝은 -x를, 오른쪽 끝은 +x를 보게 감는다
+                    var n = Vector3.Cross(verts[p] - verts[center], verts[q] - verts[center]);
+                    if ((n.x > 0f) == left) (p, q) = (q, p);
+                    tris.Add(center); tris.Add(p); tris.Add(q);
+                    groups.Add(2);
+                }
+            }
+            if (!taperLeft) Cap(0, true);
+            if (!taperRight) Cap(along, false);
+            // 감는 방향은 격자에서 이미 바깥을 본다 (안쪽 점 기준으로 다시 뒤집으면 처마처럼 아래를 보는 면이 안으로 뒤집힌다)
+            return Facet("Escarpment", verts, tris, 4, null, null, groups);
         }
 
         // ───────── 바위 아치 ─────────
