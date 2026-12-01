@@ -35,6 +35,39 @@ namespace DragonRecipe.Tests
         }
 
         [UnityTest]
+        public IEnumerator AdultElementsSwapOnTheLiveNestAndFlightRig()
+        {
+            foreach (string scene in new[] { "Nest", "FlightPrototype" })
+            {
+                yield return SceneManager.LoadSceneAsync(scene);
+                yield return null;
+                var look = UnityEngine.Object.FindFirstObjectByType<DragonLook>();
+                var state = DragonCare.State;
+                state.stage = GrowthStage.Adult;
+                Mesh previous = null;
+                foreach (DragonForm form in Enum.GetValues(typeof(DragonForm)))
+                {
+                    if (form == DragonForm.None) continue;
+                    state.form = form;
+                    look.Refresh(state, DragonCare.Config.care);
+                    var prefab = Resources.Load<GameObject>("DragonForms/" + form);
+                    Assert.IsNotNull(prefab, form.ToString());
+                    var body = prefab.transform.Find("Body/Body_skin").GetComponent<MeshFilter>().sharedMesh;
+                    Assert.AreEqual(1, VisibleMeshes(look, body), scene + " " + form);
+                    if (previous) Assert.AreEqual(0, VisibleMeshes(look, previous));
+                    var wing = prefab.transform.Find("WingR/Membrane/WingR_Membrane_wing").GetComponent<MeshFilter>().sharedMesh;
+                    Assert.AreEqual(1, VisibleMeshes(look.model.Find("WingR"), wing));
+                    previous = body;
+                    yield return null;
+                }
+                state.form = DragonForm.None;
+                state.stage = GrowthStage.Hatchling;
+                look.Refresh(state, DragonCare.Config.care);
+                Assert.AreEqual(0, VisibleMeshes(look, previous));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator NestTrimFollowsStageInNurseryAndFlight()
         {
             foreach (var scene in new[] { "Nest", "FlightPrototype" })

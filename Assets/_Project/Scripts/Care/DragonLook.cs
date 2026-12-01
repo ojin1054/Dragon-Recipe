@@ -27,9 +27,7 @@ namespace DragonRecipe.Care
         Color _wingBase = new Color(0.85f, 0.55f, 0.35f);
         Material _decoMat;
         MaterialPropertyBlock _block;
-        Transform _deco;
-        DragonForm _decoForm = (DragonForm)(-1);
-        readonly List<Transform> _flames = new List<Transform>();
+        readonly Dictionary<DragonForm, GameObject> _formModels = new();
         float _nextRefresh;
         readonly List<Renderer> _crest = new List<Renderer>();
         Color _crestBase;
@@ -134,7 +132,6 @@ namespace DragonRecipe.Care
 
         void Update()
         {
-            AnimateFlames();
             if (Time.unscaledTime < _nextRefresh || !DragonCare.IsLoaded) return;
             _nextRefresh = Time.unscaledTime + refreshInterval;
             Refresh(DragonCare.State, DragonCare.Config.care);
@@ -143,22 +140,32 @@ namespace DragonRecipe.Care
         public void Refresh(DragonState s, CareSettings c)
         {
             var stage = DragonCare.Config ? DragonCare.Config.StageData(s.stage) : null;
-            if (_skin.Set(stage ? stage.skinModel : null))
+            GameObject source = stage ? stage.skinModel : null;
+            bool elementForm = s.stage == GrowthStage.Adult && s.form != DragonForm.None;
+            if (elementForm)
+            {
+                if (!_formModels.TryGetValue(s.form, out var formModel))
+                    _formModels[s.form] = formModel = Resources.Load<GameObject>("DragonForms/" + s.form);
+                if (formModel) source = formModel;
+            }
+            if (_skin.Set(source))
             {
                 CacheSkinMaterials();
                 _painted = null;
             }
+            UpdateArmor();
+            // Adult form meshes carry their complete palette, including accent scales and wing veins.
+            if (elementForm && source) return;
             Color body, wing;
             Color crest = _crestBase;
             if (s.stage == GrowthStage.Juvenile && CareLogic.DominantTrait(s, out var trait, out float share) && share > 0f)
             {
                 (body, wing, crest) = DrakeColors(trait);
             }
-            else if (s.form != DragonForm.None)
+            else if (elementForm)
             {
-                var fc = FormColor(s.form);
-                body = Color.Lerp(_bodyBase, fc, 0.75f);
-                wing = Color.Lerp(_wingBase, Color.Lerp(fc, Color.white, 0.25f), 0.6f);
+                body = _bodyBase;
+                wing = _wingBase;
             }
             else
             {
@@ -168,14 +175,12 @@ namespace DragonRecipe.Care
                 body = Color.Lerp(_bodyBase, diet, k);
                 wing = Color.Lerp(_wingBase, Color.Lerp(diet, Color.white, 0.25f), k * 0.6f);
             }
-            UpdateArmor();
             var palette = (s.form, body, wing, crest);
             if (_painted.HasValue && _painted.Value.Equals(palette)) return;
             _painted = palette;
             Paint(_crest, crest);
             Paint(_body, body);
             Paint(_wing, wing);
-            BuildDecorations(s.form);
         }
 
         // Body, wing membrane and crest. Wind keeps the original Windblade palette.
@@ -197,109 +202,6 @@ namespace DragonRecipe.Care
             _block.SetColor(ColorId, c);
             foreach (var r in rs)
                 if (r) r.SetPropertyBlock(_block);
-        }
-
-        // ───────────── 성체 모습 장식 ─────────────
-
-        void BuildDecorations(DragonForm form)
-        {
-            if (form == _decoForm) return;
-            _decoForm = form;
-            _flames.Clear();
-            if (_deco) Destroy(_deco.gameObject);
-            if (form == DragonForm.None) return;
-
-            _deco = new GameObject($"Form_{form}").transform;
-            _deco.SetParent(model, false);
-            var main = FormColor(form);
-            var light = Color.Lerp(main, Color.white, 0.45f);
-            var dark = Color.Lerp(main, Color.black, 0.35f);
-
-            switch (form)
-            {
-                case DragonForm.Hunter: // 크게 휜 뿔 + 등 가시
-                    Deco(PrimitiveType.Cube, new Vector3(-0.2f, 1.05f, 1.15f), new Vector3(-55, -15, 0), new Vector3(0.14f, 0.7f, 0.14f), light);
-                    Deco(PrimitiveType.Cube, new Vector3(0.2f, 1.05f, 1.15f), new Vector3(-55, 15, 0), new Vector3(0.14f, 0.7f, 0.14f), light);
-                    for (int i = 0; i < 4; i++)
-                        Deco(PrimitiveType.Cube, new Vector3(0, 0.5f, 0.6f - i * 0.45f), new Vector3(45, 0, 45), Vector3.one * (0.3f - i * 0.04f), dark);
-                    break;
-                case DragonForm.Tide: // 등지느러미 + 꼬리지느러미
-                    Deco(PrimitiveType.Cube, new Vector3(0, 0.75f, -0.1f), new Vector3(-20, 0, 0), new Vector3(0.05f, 0.7f, 1.3f), light);
-                    Deco(PrimitiveType.Cube, new Vector3(0, 0.1f, -2.9f), new Vector3(0, 0, 0), new Vector3(1.4f, 0.05f, 0.7f), light);
-                    Deco(PrimitiveType.Cube, new Vector3(-0.32f, 0.6f, 1.45f), new Vector3(0, -30, 0), new Vector3(0.05f, 0.25f, 0.35f), dark);
-                    Deco(PrimitiveType.Cube, new Vector3(0.32f, 0.6f, 1.45f), new Vector3(0, 30, 0), new Vector3(0.05f, 0.25f, 0.35f), dark);
-                    break;
-                case DragonForm.Ember: // 목과 머리를 따라 흔들리는 불꽃 갈기
-                    for (int i = 0; i < 6; i++)
-                    {
-                        float t = i / 5f;
-                        var pos = Vector3.Lerp(new Vector3(0, 0.95f, 1.35f), new Vector3(0, 0.55f, -0.6f), t);
-                        var col = Color.Lerp(new Color(1f, 0.85f, 0.2f), main, t);
-                        _flames.Add(Deco(PrimitiveType.Cube, pos, new Vector3(0, 45, 0), Vector3.one * Mathf.Lerp(0.35f, 0.22f, t), col));
-                    }
-                    break;
-                case DragonForm.Grove: // 머리의 깃 + 날개 끝 깃
-                    Deco(PrimitiveType.Cube, new Vector3(-0.15f, 1.0f, 1.35f), new Vector3(0, 0, 35), new Vector3(0.45f, 0.05f, 0.25f), light);
-                    Deco(PrimitiveType.Cube, new Vector3(0.15f, 1.0f, 1.35f), new Vector3(0, 0, -35), new Vector3(0.45f, 0.05f, 0.25f), light);
-                    AddWingLeaf("WingL", -1, main);
-                    AddWingLeaf("WingR", 1, main);
-                    Deco(PrimitiveType.Sphere, new Vector3(0, 0.15f, -3.0f), Vector3.zero, Vector3.one * 0.45f, light);
-                    break;
-                case DragonForm.Prism: // 등에 박힌 무지갯빛 수정
-                    var rainbow = new[]
-                    {
-                        new Color(1f, 0.5f, 0.5f), new Color(1f, 0.85f, 0.4f), new Color(0.5f, 0.9f, 0.5f),
-                        new Color(0.45f, 0.7f, 1f), new Color(0.8f, 0.55f, 1f)
-                    };
-                    for (int i = 0; i < rainbow.Length; i++)
-                        Deco(PrimitiveType.Cube, new Vector3(0, 0.55f, 0.8f - i * 0.4f), new Vector3(45, 45, 0), new Vector3(0.18f, 0.45f, 0.18f), rainbow[i]);
-                    Deco(PrimitiveType.Cube, new Vector3(0, 1.05f, 1.4f), new Vector3(45, 45, 0), Vector3.one * 0.22f, Color.white);
-                    break;
-                case DragonForm.Radiant: // 머리 둘레 금빛 수정 왕관 + 등의 빛 구슬
-                    for (int i = 0; i < 5; i++)
-                    {
-                        float a = Mathf.Lerp(-60f, 60f, i / 4f) * Mathf.Deg2Rad;
-                        Deco(PrimitiveType.Cube, new Vector3(Mathf.Sin(a) * 0.35f, 1.1f, 1.25f + Mathf.Cos(a) * 0.15f),
-                            new Vector3(0, 0, -Mathf.Rad2Deg * a * 0.6f), new Vector3(0.1f, 0.38f, 0.1f), light);
-                    }
-                    for (int i = 0; i < 3; i++)
-                        Deco(PrimitiveType.Sphere, new Vector3(0, 0.6f, 0.5f - i * 0.6f), Vector3.zero, Vector3.one * 0.26f, Color.white);
-                    break;
-                case DragonForm.Umbra: // 등과 꼬리를 따라 검보랏빛 가시
-                    for (int i = 0; i < 6; i++)
-                        Deco(PrimitiveType.Cube, new Vector3(0, 0.55f - i * 0.04f, 1.0f - i * 0.6f), new Vector3(-30, 0, 0),
-                            new Vector3(0.12f, 0.5f - i * 0.05f, 0.12f), i % 2 == 0 ? dark : main);
-                    Deco(PrimitiveType.Cube, new Vector3(-0.22f, 1.0f, 1.2f), new Vector3(-70, -20, 0), new Vector3(0.1f, 0.55f, 0.1f), dark);
-                    Deco(PrimitiveType.Cube, new Vector3(0.22f, 1.0f, 1.2f), new Vector3(-70, 20, 0), new Vector3(0.1f, 0.55f, 0.1f), dark);
-                    break;
-            }
-        }
-
-        void AddWingLeaf(string wingName, int side, Color c)
-        {
-            var wing = model.Find(wingName);
-            if (!wing) return;
-            var leaf = Deco(PrimitiveType.Cube, Vector3.zero, Vector3.zero, new Vector3(0.9f, 0.05f, 0.6f), c);
-            leaf.SetParent(wing, false); // 날개와 같이 퍼덕이게
-            leaf.localPosition = new Vector3(2.6f * side, 0.02f, -0.4f);
-            leaf.localRotation = Quaternion.Euler(0, -35f * side, 0);
-        }
-
-        Transform Deco(PrimitiveType type, Vector3 localPos, Vector3 euler, Vector3 scale, Color color)
-        {
-            var go = GameObject.CreatePrimitive(type);
-            DestroyImmediate(go.GetComponent<Collider>()); // 드래곤 충돌은 SphereCast로만
-            go.transform.SetParent(_deco, false);
-            go.transform.localPosition = localPos;
-            go.transform.localRotation = Quaternion.Euler(euler);
-            go.transform.localScale = scale;
-            var r = go.GetComponent<Renderer>();
-            if (_decoMat) r.sharedMaterial = _decoMat;
-            var b = new MaterialPropertyBlock();
-            b.SetColor(BaseColorId, color);
-            b.SetColor(ColorId, color);
-            r.SetPropertyBlock(b);
-            return go.transform;
         }
 
         // ───────────── 사람의 갑옷 (종족 업그레이드) ─────────────
@@ -388,16 +290,5 @@ namespace DragonRecipe.Care
             r.SetPropertyBlock(b);
         }
 
-        void AnimateFlames()
-        {
-            for (int i = 0; i < _flames.Count; i++)
-            {
-                var f = _flames[i];
-                if (!f) continue;
-                float s = 1f + Mathf.Sin(Time.time * 12f + i * 1.7f) * 0.25f;
-                float baseSize = Mathf.Lerp(0.35f, 0.22f, i / 5f);
-                f.localScale = new Vector3(baseSize, baseSize * s * 1.4f, baseSize);
-            }
-        }
     }
 }
