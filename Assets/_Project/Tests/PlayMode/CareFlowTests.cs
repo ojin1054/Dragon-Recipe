@@ -35,6 +35,47 @@ namespace DragonRecipe.Tests
         }
 
         [UnityTest]
+        public IEnumerator AdultNeckStaysOnChestWhenHeadTurns()
+        {
+            yield return SceneManager.LoadSceneAsync("Nest");
+            yield return null;
+            var look = UnityEngine.Object.FindFirstObjectByType<DragonLook>();
+            var state = DragonCare.State;
+            state.stage = GrowthStage.Adult;
+            state.form = DragonForm.Grove;
+            look.Refresh(state, DragonCare.Config.care);
+            var pivot = look.model.Find("HeadPivot");
+            // BakeMesh measures in renderer space. Isolate the turn from the nursery's
+            // non-uniform breathing scale so it can be compared to the rigid chest.
+            look.model.localScale = Vector3.one;
+            pivot.localRotation = Quaternion.Euler(18f, 40f, 7f);
+            var chest = Array.Find(look.model.Find("Body").GetComponentsInChildren<MeshFilter>(),
+                f => f.sharedMesh.name == "Body_cream" && f.GetComponent<MeshRenderer>().enabled);
+            var neck = Array.Find(look.GetComponentsInChildren<DragonNeckSkin>(),
+                n => n.GetComponent<SkinnedMeshRenderer>().sharedMesh.name.StartsWith("Neck_cream"));
+            Assert.IsNotNull(neck);
+            var renderer = neck.GetComponent<SkinnedMeshRenderer>();
+            var posed = new Mesh();
+            try
+            {
+                renderer.BakeMesh(posed);
+                var verts = posed.vertices;
+                var blend = renderer.sharedMesh.uv2;
+                var body = Array.ConvertAll(chest.sharedMesh.vertices, chest.transform.TransformPoint);
+                int matched = 0;
+                for (int i = 0; i < verts.Length; i++)
+                {
+                    if (blend[i] != Vector2.zero) continue;
+                    var p = renderer.transform.TransformPoint(verts[i]);
+                    Assert.IsTrue(Array.Exists(body, b => Vector3.Distance(b, p) < .001f), "Neck rim separated from chest");
+                    matched++;
+                }
+                Assert.Greater(matched, 0);
+            }
+            finally { UnityEngine.Object.Destroy(posed); }
+        }
+
+        [UnityTest]
         public IEnumerator AdultElementsSwapOnTheLiveNestAndFlightRig()
         {
             foreach (string scene in new[] { "Nest", "FlightPrototype" })

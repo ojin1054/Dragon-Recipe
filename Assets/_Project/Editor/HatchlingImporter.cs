@@ -7,13 +7,13 @@ using UnityEngine;
 
 namespace DragonRecipe.EditorTools
 {
-    [ScriptedImporter(1, "hatchling")]
+    [ScriptedImporter(2, "hatchling")]
     public class HatchlingImporter : ScriptedImporter
     {
         [Serializable] class ModelData { public Swatch[] palette; public Part[] parts; }
         [Serializable] class Swatch { public string key, hex; }
         [Serializable] class Part { public string path; public Vector3 anchor; public Group[] groups; }
-        [Serializable] class Group { public string color; public float[] points; public int[] indices; }
+        [Serializable] class Group { public string color; public float[] points; public int[] indices; public float[] neckBlend; }
 
         public override void OnImportAsset(AssetImportContext ctx)
         {
@@ -21,6 +21,8 @@ namespace DragonRecipe.EditorTools
             ctx.DependsOnSourceAsset(basePath);
             var template = AssetDatabase.LoadAssetAtPath<Material>(basePath);
             var data = JsonUtility.FromJson<ModelData>(File.ReadAllText(ctx.assetPath));
+            bool adultScales = Array.Exists(data.parts, p => p.path == "Neck" &&
+                Array.Exists(p.groups, g => g.neckBlend != null && g.neckBlend.Length > 0));
             var materials = new Dictionary<string, Material>();
             foreach (var swatch in data.palette)
             {
@@ -30,6 +32,11 @@ namespace DragonRecipe.EditorTools
                 if (!ColorUtility.TryParseHtmlString("#" + swatch.hex, out var color))
                     throw new InvalidDataException(swatch.hex);
                 mat.color = color;
+                if (adultScales && swatch.key != "ink" && swatch.key != "amber")
+                {
+                    mat.SetFloat("_SpecularHighlights", 0f);
+                    mat.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+                }
                 materials.Add(swatch.key, mat);
                 ctx.AddObjectToAsset("material-" + swatch.key, mat);
             }
@@ -48,14 +55,21 @@ namespace DragonRecipe.EditorTools
                     // Split faces for the low-poly surface and keep a single palette colour per renderer.
                     var vertices = new Vector3[group.indices.Length];
                     var triangles = new int[vertices.Length];
+                    var blend = group.neckBlend == null || group.neckBlend.Length == 0 ? null : new Vector2[vertices.Length];
                     for (int i = 0; i < vertices.Length; i++)
                     {
                         int p = group.indices[i] * 3;
                         vertices[i] = new Vector3(group.points[p], group.points[p + 1], group.points[p + 2]);
+                        if (blend != null)
+                        {
+                            int j = group.indices[i] * 2;
+                            blend[i] = new Vector2(group.neckBlend[j], group.neckBlend[j + 1]);
+                        }
                         triangles[i] = i;
                     }
                     mesh.vertices = vertices;
                     mesh.triangles = triangles;
+                    if (blend != null) mesh.uv2 = blend;
                     mesh.RecalculateNormals();
                     mesh.RecalculateBounds();
                     ctx.AddObjectToAsset("mesh-" + mesh.name, mesh);

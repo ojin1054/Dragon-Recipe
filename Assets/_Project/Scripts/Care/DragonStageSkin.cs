@@ -46,7 +46,19 @@ namespace DragonRecipe.Care
             offsets.Clear();
 
             current = source;
-            if (source) Attach(source.transform, model, "");
+            if (source)
+            {
+                Attach(source.transform, model, "");
+                var neck = source.transform.Find("Neck");
+                if (neck && anchors.TryGetValue("Head", out var head))
+                    foreach (var surface in surfaces)
+                    {
+                        if (surface.transform.parent != anchors["Neck"]) continue;
+                        DragonNeckSkin.Bind(surface, anchors["Body"], anchors["Neck"], head,
+                            neck.localPosition - source.transform.Find("Body").localPosition,
+                            neck.localPosition - source.transform.Find("Head").localPosition);
+                    }
+            }
             return true;
         }
 

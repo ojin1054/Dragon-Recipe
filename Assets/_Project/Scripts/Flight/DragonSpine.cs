@@ -76,6 +76,9 @@ namespace DragonRecipe.Flight
         public Vector2 Bend => new Vector2(_pitch, _yaw);
         public bool Active => _bones[0];
         public Transform BoneAt(int i) => _bones[i];
+        internal Matrix4x4 RestInverse(int i) => _restInv[i];
+        internal void ChestWeights(float z, out int a, out float wa, out int b, out float wb)
+            => SpineMath.Weights(z, _minZ, _maxZ, out a, out wa, out b, out wb);
 
         void Awake()
         {

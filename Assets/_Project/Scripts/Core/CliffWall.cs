@@ -151,7 +151,8 @@ namespace DragonRecipe.Core
             // ── 둥지를 비추는 따뜻한 불빛 ──
             var lightGo = new GameObject("CaveGlow");
             lightGo.transform.SetParent(root, false);
-            lightGo.transform.position = new Vector3(cx, h + 3.5f, nestFloor.z - 0.5f);
+            // Light the shoulders from the side, clear of a full-grown dragon's back.
+            lightGo.transform.position = new Vector3(cx - 3.2f, h + 5.8f, nestFloor.z + 1.6f);
             var glow = lightGo.AddComponent<Light>();
             glow.type = LightType.Point;
             glow.color = new Color(1f, 0.72f, 0.42f);

@@ -32,6 +32,7 @@ namespace DragonRecipe.Flight
         float _flapT = 1f;
         float _flapStrength = 1f;
         float _current;
+        float _restSweep;
         Vector3 _bodyBase;
         float _crouch;
         float _chew;
@@ -246,14 +247,18 @@ namespace DragonRecipe.Flight
                 body.localRotation = eating ? Quaternion.Euler(12f + Mathf.Sin(_chew) * 10f, 0f, 0f)
                     : Quaternion.Slerp(body.localRotation, swimPose, 10f * Time.deltaTime);
             }
+            bool broadAdult = sitting && DragonRecipe.Care.DragonCare.IsLoaded
+                && DragonRecipe.Care.DragonCare.State.stage == GrowthStage.Adult
+                && DragonRecipe.Care.DragonCare.State.form != DragonRecipe.Care.DragonForm.None;
+            _restSweep = Mathf.Lerp(_restSweep, broadAdult ? 30f : 0f, 1f - Mathf.Exp(-10f * Time.deltaTime));
             if (_soft)
             {
-                _soft.wingFold = sitting ? 1f : 0f;
+                _soft.wingFold = sitting ? (broadAdult ? .18f : 1f) : 0f;
                 _soft.flapVelocity = Time.deltaTime > 0f ? (_current - _prevWing) / Time.deltaTime : 0f;
             }
             _prevWing = _current;
-            if (leftWing) leftWing.localRotation = Quaternion.Euler(0, 0, _current);
-            if (rightWing) rightWing.localRotation = Quaternion.Euler(0, 0, -_current);
+            if (leftWing) leftWing.localRotation = Quaternion.Euler(0, -_restSweep, _current - _restSweep * .27f);
+            if (rightWing) rightWing.localRotation = Quaternion.Euler(0, _restSweep, -_current + _restSweep * .27f);
             if (tail)
             {
                 // 물속에서는 꼬리를 크게 흔들어 나아간다

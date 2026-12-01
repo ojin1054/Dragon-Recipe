@@ -23,7 +23,7 @@ PALETTES = {
 }
 
 
-def loft(mesh, sections, coat, under=None, sides=14, first=0, last=None):
+def loft(mesh, sections, coat, under=None, sides=14, first=0, last=None, cap_start=True, cap_end=True):
     """Elliptical sections across a curved spine, with a continuous pale ventral surface."""
     rings=[]
     last = len(sections)-1 if last is None else last
@@ -44,7 +44,7 @@ def loft(mesh, sections, coat, under=None, sides=14, first=0, last=None):
             mesh.faces.extend([(a[i],a[j],b[j]),(a[i],b[j],b[i])])
             c=under if under and math.sin((i+.5)*math.tau/sides)<-.55 else coat
             mesh.colors.extend([c,c])
-    for ring in (rings[0][::-1],rings[-1]):
+    for ring in ([rings[0][::-1]] if cap_start else [])+([rings[-1]] if cap_end else []):
         for i in range(1,sides-1):
             mesh.faces.append((ring[0],ring[i],ring[i+1]))
             mesh.colors.append(coat)
@@ -62,11 +62,20 @@ def falcon_breast(body, neck):
         (.971,.98,.283,.291),(1.045,1.093,.25,.246),(1.155,1.17,.222,.202),
         (1.285,1.216,.20,.17),(1.39,1.235,.16,.139)]
     seam=9
-    loft(body,sections,"skin","cream",24,last=seam)
-    loft(neck,sections,"skin","cream",24,first=seam)
-    # A recessed collar covers the inner bend when the head turns on the live rig.
-    inner=[(z,y,w*.90,h*.90) for z,y,w,h in sections[seam-2:seam+2]]
-    loft(neck,inner,"skin","cream",24)
+    loft(body,sections,"skin","cream",24,last=seam,cap_end=False)
+    loft(neck,sections,"skin","cream",24,first=seam,cap_start=False)
+    # Each circumferential row shares weights, even across separate palette surfaces.
+    neck.blend=[pair for pair in [(0,0),(.23,0),(.55,.04),(.70,.18),(.48,.48),(.20,.80),(0,1)]
+                for _ in range(24)]
+    # Paired shoulder-to-haunch ridges form a swept V in the chase-camera view.
+    for side in (-1,1):
+        for j in range(3):
+            z=.52-j*.43
+            y=[.78,.58,.42][j]
+            sweep(body,side,[(.36-j*.045,y,z,.09,.052),(.30-j*.04,y+.075,z-.15,.115,.061),
+                             (.12,y-.045,z-.48,.013,.015)],"jade")
+            sweep(body,side,[(.34-j*.045,y+.045,z-.05,.026,.023),
+                             (.27-j*.04,y+.118,z-.19,.048,.024),(.14,y-.010,z-.42,.006,.007)],"accent")
 
 
 def falcon_eye(mesh,side,y,z):
@@ -202,7 +211,7 @@ def generate(name):
                (z-.24,.10,.16,.14),(z+.24,y+.01,.19,.18)],"skin","cream")
     fan=part("TailPivot/TailTip",(0,.31,tipz))
     for s in (-1,1):
-        edge=.83 if cloud else .31
+        edge=.83 if cloud else .55 if falcon else .31
         panel(fan,[(0,.25,tipz+.24),(s*edge*.7,.32,tipz+.03),(s*edge,.43,tipz-.28),
                    (s*edge*.75,.40,tipz-.30),(s*edge*.48,.37,tipz-.24),(0,.30,tipz-.19 if cloud else tipz+.02)],
               (s*edge*.29,.38,tipz-.01),["wing","accent","cream","wing"])
@@ -215,8 +224,11 @@ def generate(name):
             faces=[f for f,shade in zip(mesh.faces,mesh.colors) if shade==c]
             used=sorted(set(i for f in faces for i in f))
             idx={v:i for i,v in enumerate(used)}
-            groups.append(dict(color=c,points=(np.array(mesh.vertices)[used]-anchor).round(5).flatten().tolist(),
-                               indices=[idx[v] for f in faces for v in f]))
+            group=dict(color=c,points=(np.array(mesh.vertices)[used]-anchor).round(5).flatten().tolist(),
+                       indices=[idx[v] for f in faces for v in f])
+            if hasattr(mesh,"blend"):
+                group["neckBlend"]=[weight for i in used for weight in mesh.blend[i]]
+            groups.append(group)
         data["parts"].append(dict(path=path,anchor=dict(zip("xyz",anchor.tolist())),groups=groups))
     path=OUT/(name+".hatchling")
     path.write_text(json.dumps(data,separators=(",",":")))
