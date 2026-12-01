@@ -92,8 +92,6 @@ namespace DragonRecipe.Flight
         Vector3 _runStart;
         Vector3 _parkPosition;
 
-        /// <summary>둥지 자리 원판(NestRing)의 윗면 높이와 반지름: 원판은 콜라이더가 없어서 그 위에 설 때 따로 띄운다</summary>
-        public const float NestRingTop = 0.45f, NestRingRadius = 2f;
         /// <summary>도약 직후 이 시간 동안은 "땅 가까이 있음"만으로 땅에 닿은 것으로 치지 않는다 (발판에서 막 뛰어오른 순간)</summary>
         const float LaunchGrace = 0.4f;
 
@@ -170,9 +168,9 @@ namespace DragonRecipe.Flight
         /// <summary>둥지·도움닫기 길에서 서는 높이: 바닥(또는 둥지 원판 윗면)에 발끝이 닿게</summary>
         float StandY(float distanceFromNest)
         {
+            // 둥지 바닥은 길과 같은 높이로 깔려 있다: 둥지에서 발판 끝까지 같은 높이로 달린다 (둥지 턱에서 내려서지 않는다)
             if (!_hasFloor) return _parkPosition.y + (GroundClearance - collisionRadius);
-            float ring = NestRingTop * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(NestRingRadius - 0.6f, NestRingRadius + 0.4f, distanceFromNest)));
-            return _floorY + ring + GroundClearance;
+            return _floorY + GroundClearance;
         }
         float _groundTime;
         float _airTime;
@@ -561,7 +559,7 @@ namespace DragonRecipe.Flight
             RunUp.Step(dt, Model.Params);
             Vector3 forward = Quaternion.Euler(0, Model.Yaw, 0) * Vector3.forward;
             Vector3 pos = _runStart + forward * RunUp.Distance;
-            pos.y = StandY(RunUp.Distance); // 둥지 원판에서 내려와 발판 바닥을 딛고 달린다
+            pos.y = StandY(RunUp.Distance); // 발판 바닥을 딛고 달린다
             Model.Position = pos;
             _rb.MovePosition(pos);
         }

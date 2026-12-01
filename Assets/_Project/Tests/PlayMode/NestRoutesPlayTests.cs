@@ -142,11 +142,11 @@ namespace DragonRecipe.Tests
 
             var session = Object.FindFirstObjectByType<FlightSession>();
             var dragon = session.dragon;
-            // 서 있는 높이 = 발판 바닥 + 둥지 원판 + 발끝 깊이: 모델의 가장 낮은 점(날개·꼬리 빼고)이 원판 윗면에 닿는다
+            // 서 있는 높이 = 발판 바닥 + 발끝 깊이: 모델의 가장 낮은 점(날개·꼬리 빼고)이 바닥에 닿는다 (둥지 깔개는 바닥과 같은 높이)
             Assert.IsTrue(Physics.Raycast(session.nest.position + Vector3.up * 0.5f, Vector3.down, out var floor, 6f, ~0, QueryTriggerInteraction.Ignore));
-            float top = floor.point.y + DragonRecipe.Flight.DragonFlightController.NestRingTop;
+            float top = floor.point.y;
             yield return new WaitForSeconds(0.6f); // 단계 모델이 붙고 발끝을 다시 잴 때까지
-            Assert.AreEqual(top, LowestPoint(dragon.transform), 0.06f, "해츨링 발끝이 둥지 원판 윗면에 닿아야 함");
+            Assert.AreEqual(top, LowestPoint(dragon.transform), 0.06f, "해츨링 발끝이 둥지 바닥에 닿아야 함");
 
             // 드래곤(성체)으로 자라면 몸이 커진 만큼 더 높이 선다
             var adult = UnityEngine.Resources.FindObjectsOfTypeAll<DragonRecipe.Flight.DragonStageData>()

@@ -7,6 +7,8 @@ namespace DragonRecipe.Nests
 {
     /// <summary>
     /// [임시 풍경] 출발 도움닫기 길(둥지 → 발판 끝)을 꾸민다. 시안 A '흙길과 이끼'.
+    /// 상자·공 대신 다듬은 메시(NestCraftMesh·RockMesh)로 만든다: 가장자리가 물결치는 흙길 띠, 끝이 뾰족한 발톱 홈, 둥글게 닳은 자갈, 휘어진 풀 포기와 꽃잎.
+    /// 고향 둥지의 솟은 원판은 감추고 길과 같은 높이로 짚 깔개를 깐다 (달리다 둥지 턱에서 내려서지 않게).
     /// - 자주 달려서 닳은 흙길과 발톱 자국, 길가 자갈
     /// - 도약 구간(JumpZone)은 햇빛 받은 밝은 바위, 완벽 거리(JumpLine)는 이끼 낀 끝자락
     /// - 발판 가장자리 풀 무더기·작은 꽃, 끝자락 이끼 덩이, 고향 절벽이면 동굴 입구에 늘어진 덩굴
@@ -98,8 +100,11 @@ namespace DragonRecipe.Nests
             if (!ring || !zone || container.Find(RootName)) return;
             var line = container.Find("JumpLine");
             var cliff = container.Find(CliffWall.RootName);
-            var r = ring.GetComponent<Renderer>();
-            if (!_base && r) _base = r.sharedMaterial;
+            if (!_base)
+            {
+                var r = ring.GetComponent<Renderer>() ?? zone.GetComponent<Renderer>();
+                if (r) _base = r.sharedMaterial;
+            }
             if (!_base) return;
             Build(container, ring, zone, line, cliff != null, PaletteOf(biome));
         }
@@ -112,12 +117,18 @@ namespace DragonRecipe.Nests
             return m;
         }
 
+        static Mesh[] _pebbles;
+        static Mesh[] _tufts;
+        static Mesh _flower;
+
         static void Build(Transform container, Transform ring, Transform zone, Transform line, bool homeCliff, Palette pal)
         {
             var root = new GameObject(RootName).transform;
             root.SetParent(container, false);
 
-            Vector3 floor = ring.position - Vector3.up * 0.15f;
+            // 둥지 원판(고향 'NestRing' 원기둥)은 바닥보다 솟아 있다: 감추고 길과 같은 높이로 짚 깔개를 깐다
+            var ringRenderer = ring.GetComponent<Renderer>();
+            Vector3 floor = ringRenderer ? ring.position - Vector3.up * 0.15f : ring.position;
             Vector3 fwd = zone.position - ring.position;
             fwd.y = 0f;
             if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward;
@@ -126,93 +137,119 @@ namespace DragonRecipe.Nests
             var rot = Quaternion.LookRotation(fwd, Vector3.up);
             float length = NestWorld.RunUpLength;
             float zoneLen = Mathf.Max(0.5f, zone.localScale.z);
+            float lineLen = line ? Mathf.Max(0.3f, line.localScale.z) : 0f;
             float zoneStart = length - zoneLen;
-            // 고향 절벽: 동굴 폭 안쪽만, 발판(바깥)은 벽에서 튀어나온 마지막 구간
-            float halfInside = homeCliff ? CliffWall.CaveWidth * 0.5f - 0.6f : 7.5f;
+            bool grotto = ring.Find(NestBed.GrottoName);
+            // 고향 절벽: 동굴 폭 안쪽만, 발판(바깥)은 벽에서 튀어나온 마지막 구간. 바위굴 둥지: 굴 입구까지가 안쪽
+            float halfInside = homeCliff ? CliffWall.CaveWidth * 0.5f - 0.6f : grotto ? NestBed.GrottoHalfWidth - 1.5f : 7.5f;
             float halfLedge = homeCliff ? CliffWall.LedgeWidth * 0.5f - 0.4f : 8.5f;
-            float outsideFrom = homeCliff ? length - CliffWall.LedgeLength : 0f;
+            float outsideFrom = homeCliff ? length - CliffWall.LedgeLength : grotto ? NestBed.GrottoMouth + 0.8f : 0f;
             var rng = new System.Random(container.name.GetHashCode() & 0x7fffffff);
+            int seed = container.name.GetHashCode() & 0xfff;
 
             Vector3 P(float x, float z, float y) => floor + right * x + fwd * z + Vector3.up * y;
             float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+            _pebbles ??= new[] { RockMesh.Blob(301, 0.3f, 9, 6), RockMesh.Blob(317, 0.22f, 9, 6), RockMesh.Blob(331, 0.36f, 9, 6), RockMesh.Blob(347, 0.26f, 9, 6) };
+            _tufts ??= new[] { NestCraftMesh.Tuft(11), NestCraftMesh.Tuft(23, 12), NestCraftMesh.Tuft(37, 7) };
+            _flower ??= NestCraftMesh.Flower();
 
-            // ── 도약 구간은 햇빛 받은 바위, 완벽 거리는 이끼 낀 끝자락 (넓혀서 바닥 결처럼) ──
-            Recolor(zone, Mat(pal.sunStone), 7f);
-            if (line) Recolor(line, Mat(pal.moss), 9f);
-
-            // ── 닳은 흙길: 넓고 어두운 바깥 띠 + 가운데 밝게 닳은 띠 ──
-            float pathFrom = 1.2f, pathTo = zoneStart;
-            float pathLen = pathTo - pathFrom, pathMid = (pathFrom + pathTo) * 0.5f;
-            Part(root, PrimitiveType.Cube, "Path", P(0f, pathMid, 0.03f), rot, new Vector3(4.2f, 0.02f, pathLen), Mat(pal.dirt));
-            Part(root, PrimitiveType.Cube, "PathWorn", P(0f, pathMid - 0.1f, 0.04f), rot, new Vector3(2.4f, 0.02f, pathLen - 0.2f), Mat(pal.dirtWorn));
-            // 흙길 가장자리를 들쭉날쭉하게
-            for (int i = 0; i < 10; i++)
+            if (ringRenderer)
             {
-                float z = R(pathFrom + 1f, pathTo - 1f);
-                float side = i % 2 == 0 ? -1f : 1f;
-                Part(root, PrimitiveType.Cylinder, "PathEdge", P(side * R(1.9f, 2.3f), z, 0.025f), rot,
-                    new Vector3(R(0.8f, 1.5f), 0.01f, R(1.2f, 2.2f)), Mat(pal.dirt));
+                // 고향 둥지는 절벽 굴 안: 동굴식 짚 깔개
+                ringRenderer.enabled = false;
+                var bed = new GameObject("NestBed").transform;
+                bed.SetParent(root, false);
+                bed.SetPositionAndRotation(floor, rot);
+                NestBed.Build(bed, NestBed.Style.Cave, new NestBed.Colors
+                {
+                    bed = new Color(0.66f, 0.54f, 0.32f), bedEdge = new Color(0.55f, 0.44f, 0.27f),
+                    twigA = new Color(0.72f, 0.6f, 0.36f), twigB = new Color(0.58f, 0.46f, 0.27f), twigC = new Color(0.8f, 0.7f, 0.45f),
+                    lining = new Color(0.9f, 0.88f, 0.8f), stone = pal.pebbleA, stoneTop = pal.pebbleB,
+                }, Mat, seed);
             }
 
-            // ── 발톱 자국: 세 줄씩 ──
+            // ── 도약 구간은 햇빛 받은 바위, 완벽 거리는 이끼 낀 끝자락: 네모 판 대신 가장자리가 들쭉날쭉한 판 ──
+            HideBox(zone);
+            if (line) HideBox(line);
+            Flat(root, "SunStone", P(0f, zoneStart, 0.035f), rot, NestCraftMesh.Ribbon(zoneLen, 3.4f, 0.22f, seed + 1, roundStart: true, roundEnd: false), Mat(pal.sunStone));
+            if (line)
+                Flat(root, "MossLine", P(0f, length - lineLen, 0.05f), rot, NestCraftMesh.Ribbon(lineLen, 4.3f, 0.3f, seed + 2, roundStart: true, roundEnd: false, rows: 8), Mat(pal.moss));
+
+            // ── 닳은 흙길: 넓고 어두운 바깥 띠 + 가운데 밝게 닳은 띠 (가장자리가 물결치는 띠) ──
+            float pathFrom = NestBed.BedRadius * 0.7f, pathTo = zoneStart + 1.2f;
+            Flat(root, "Path", P(0f, pathFrom, 0.03f), rot, NestCraftMesh.Ribbon(pathTo - pathFrom, 2.2f, 0.28f, seed + 3), Mat(pal.dirt));
+            Flat(root, "PathWorn", P(0f, pathFrom + 0.5f, 0.04f), rot, NestCraftMesh.Ribbon(pathTo - pathFrom - 1.2f, 1.15f, 0.3f, seed + 4), Mat(pal.dirtWorn));
+            // 흙길 양옆으로 번진 흙
+            for (int i = 0; i < 8; i++)
+            {
+                float z = R(pathFrom + 1f, pathTo - 3f);
+                float side = i % 2 == 0 ? -1f : 1f;
+                Flat(root, "PathEdge", P(side * R(1.8f, 2.3f), z, 0.025f), rot * Quaternion.Euler(0f, R(-25f, 25f), 0f),
+                    NestCraftMesh.Ribbon(R(1.4f, 2.6f), R(0.35f, 0.6f), 0.35f, seed + 10 + i), Mat(pal.dirt));
+            }
+
+            // ── 발톱 자국: 끝이 뾰족한 홈 세 줄씩 ──
             var clawMat = Mat(pal.claw);
+            var groove = NestCraftMesh.Ribbon(1f, 0.5f, 0f, 7, rows: 6, cols: 2);
             for (int g = 0; g < 6; g++)
             {
-                float z = Mathf.Lerp(pathFrom + 2f, pathTo - 1.5f, (g + R(0f, 0.6f)) / 6f);
+                float z = Mathf.Lerp(pathFrom + 2f, zoneStart - 1.5f, (g + R(0f, 0.6f)) / 6f);
                 float x = (g % 2 == 0 ? -0.55f : 0.55f) + R(-0.15f, 0.15f);
                 var gr = rot * Quaternion.Euler(0f, R(-14f, 14f), 0f);
                 Vector3 side = gr * Vector3.right;
                 for (int k = -1; k <= 1; k++)
-                    Part(root, PrimitiveType.Cube, "Claw", P(x, z, 0.052f) + side * (k * 0.2f), gr, new Vector3(0.07f, 0.01f, 0.75f - Mathf.Abs(k) * 0.15f), clawMat);
+                {
+                    float len = 0.8f - Mathf.Abs(k) * 0.18f;
+                    var go = Flat(root, "Claw", P(x, z, 0.052f) + side * (k * 0.2f) - (gr * Vector3.forward) * (len * 0.5f), gr, groove, clawMat);
+                    go.transform.localScale = new Vector3(0.14f, 1f, len);
+                }
             }
 
-            // ── 길가 자갈 ──
-            for (int i = 0; i < 26; i++)
+            // ── 길가 자갈: 둥글게 닳은 돌 ──
+            for (int i = 0; i < 30; i++)
             {
                 float z = R(1f, length - 0.8f);
                 float half = z < outsideFrom ? halfInside : halfLedge;
                 float x = (rng.NextDouble() < 0.5 ? -1f : 1f) * R(2.4f, half);
-                float s = R(0.15f, 0.42f);
-                Part(root, PrimitiveType.Sphere, "Pebble", P(x, z, s * 0.18f), Quaternion.Euler(0f, R(0f, 360f), 0f),
-                    new Vector3(s, s * 0.6f, s * R(0.8f, 1.2f)), Mat(i % 3 == 0 ? pal.pebbleB : pal.pebbleA));
+                float s = R(0.18f, 0.5f);
+                Solid(root, "Pebble", P(x, z, s * 0.15f), Quaternion.Euler(R(-10f, 10f), R(0f, 360f), R(-10f, 10f)),
+                    new Vector3(s * R(1f, 1.4f), s * 0.6f, s), _pebbles[i % _pebbles.Length], Mat(i % 3 == 0 ? pal.pebbleB : pal.pebbleA), Mat(pal.moss));
             }
 
-            // ── 발판 가장자리 풀 무더기와 작은 꽃 (동굴 밖) ──
+            // ── 발판 가장자리 풀 포기와 작은 꽃 (굴 밖) ──
             float grassFrom = Mathf.Max(outsideFrom + 0.6f, 1f);
-            for (int i = 0; i < 26; i++)
+            var grassA = Mat(pal.grassA);
+            var grassB = Mat(pal.grassB);
+            var flowerHeart = Mat(new Color(0.95f, 0.72f, 0.22f));
+            for (int i = 0; i < 30; i++)
             {
                 float side = i % 2 == 0 ? -1f : 1f;
                 float z = R(grassFrom, length - 0.6f);
-                float x = side * R(3.6f, halfLedge);
-                var basePos = P(x, z, 0f);
-                for (int b = 0; b < 3; b++)
-                {
-                    float h = R(0.35f, 0.7f);
-                    var tilt = rot * Quaternion.Euler(R(-18f, 18f), R(0f, 360f), side * R(5f, 25f));
-                    Part(root, PrimitiveType.Cube, "Grass", basePos + tilt * Vector3.up * (h * 0.5f) + right * R(-0.15f, 0.15f), tilt,
-                        new Vector3(0.07f, h, 0.07f), Mat(b == 0 ? pal.grassB : pal.grassA));
-                }
+                float x = side * R(3.4f, halfLedge);
+                float h = R(0.45f, 0.85f);
+                Solid(root, "Grass", P(x, z, 0f), Quaternion.Euler(0f, R(0f, 360f), 0f), new Vector3(h * R(0.9f, 1.3f), h, h * R(0.9f, 1.3f)),
+                    _tufts[i % _tufts.Length], grassB, grassA, shadows: false);
                 if (i % 3 == 0)
-                    Part(root, PrimitiveType.Sphere, "Flower", basePos + Vector3.up * R(0.35f, 0.55f) + fwd * R(-0.2f, 0.2f),
-                        Quaternion.identity, Vector3.one * 0.13f, Mat(pal.flower));
+                    Solid(root, "Flower", P(x + R(-0.2f, 0.2f), z + R(-0.2f, 0.2f), h * R(0.55f, 0.8f)), Quaternion.Euler(R(-12f, 12f), R(0f, 360f), R(-12f, 12f)),
+                        Vector3.one * R(0.32f, 0.45f), _flower, Mat(pal.flower), flowerHeart, shadows: false);
             }
-            // 가장자리 이끼 덩이
+            // 가장자리 이끼 얼룩
             for (int i = 0; i < 8; i++)
             {
                 float side = i % 2 == 0 ? -1f : 1f;
-                float s = R(0.7f, 1.3f);
-                Part(root, PrimitiveType.Sphere, "MossPatch", P(side * R(halfLedge - 1.2f, halfLedge), R(grassFrom, length - 0.5f), 0.04f),
-                    Quaternion.Euler(0f, R(0f, 360f), 0f), new Vector3(s, 0.16f, s * 0.7f), Mat(pal.grassB));
+                Flat(root, "MossPatch", P(side * R(halfLedge - 1.4f, halfLedge - 0.4f), R(grassFrom, length - 0.5f), 0.045f), Quaternion.Euler(0f, R(0f, 360f), 0f),
+                    RockMesh.Patch(R(0.6f, 1.1f), seed + 40 + i, 18), grassB, Mat(Color.Lerp(pal.grassB, pal.grassA, 0.5f)));
             }
 
             // ── 끝자락 이끼 덩이 (완벽 거리 자리를 따라) ──
             var mossMat = Mat(pal.moss);
+            var mossTop = Mat(Color.Lerp(pal.moss, Color.white, 0.15f));
             for (int i = 0; i < 11; i++)
             {
                 float x = Mathf.Lerp(-halfLedge + 0.4f, halfLedge - 0.4f, i / 10f) + R(-0.2f, 0.2f);
                 float s = R(0.6f, 1f);
-                Part(root, PrimitiveType.Sphere, "MossLip", P(x, length - R(0.1f, 0.35f), 0.06f), Quaternion.Euler(0f, R(0f, 360f), 0f),
-                    new Vector3(s, 0.22f, s * 0.6f), mossMat);
+                Solid(root, "MossLip", P(x, length - R(0.1f, 0.35f), 0.02f), Quaternion.Euler(0f, R(0f, 360f), 0f),
+                    new Vector3(s, 0.26f, s * 0.6f), _pebbles[i % _pebbles.Length], mossMat, mossTop, shadows: false);
             }
 
             // ── 동굴 입구에 늘어진 덩굴 (고향 절벽) ──
@@ -242,12 +279,28 @@ namespace DragonRecipe.Nests
             }
         }
 
-        static void Recolor(Transform t, Material m, float width)
+        /// <summary>예전 네모 판(도약 구간·완벽 거리)은 자리 표시로만 남기고 감춘다</summary>
+        static void HideBox(Transform t)
         {
             var r = t.GetComponent<Renderer>();
-            if (r) r.sharedMaterial = m;
-            var s = t.localScale;
-            if (s.x < width) t.localScale = new Vector3(width, s.y, s.z);
+            if (r) r.enabled = false;
+        }
+
+        /// <summary>바닥에 붙은 납작한 메시 (그림자 없음)</summary>
+        static GameObject Flat(Transform root, string name, Vector3 pos, Quaternion rot, Mesh mesh, params Material[] mats)
+            => Solid(root, name, pos, rot, Vector3.one, mesh, mats[0], mats.Length > 1 ? mats[1] : mats[0], shadows: false);
+
+        static GameObject Solid(Transform root, string name, Vector3 pos, Quaternion rot, Vector3 scale, Mesh mesh, Material a, Material b, bool shadows = true)
+        {
+            var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(root, false);
+            go.transform.SetPositionAndRotation(pos, rot);
+            go.transform.localScale = scale;
+            go.GetComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.GetComponent<MeshRenderer>();
+            r.sharedMaterials = mesh.subMeshCount > 1 ? new[] { a, b } : new[] { a };
+            if (!shadows) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return go;
         }
 
         static void Part(Transform root, PrimitiveType type, string name, Vector3 pos, Quaternion rot, Vector3 scale, Material mat)
