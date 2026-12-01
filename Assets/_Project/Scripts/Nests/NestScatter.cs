@@ -112,6 +112,8 @@ namespace DragonRecipe.Nests
         {
             if (p.z < CliffZ + margin) return true;
             if (NestRivers.NearHomeWater(p, Mathf.Max(0f, margin) + 8f)) return true; // 고향 강·바다와 그 물가
+            if (NestPeaks.Contains(p, Mathf.Max(0f, margin))) return true; // 산·산맥·절벽·바위 봉우리·언덕 위
+            if (NestCave.Near(p, Mathf.Max(0f, margin) + 10f)) return true; // 동굴을 덮은 바위
             if (DragonRecipe.Tribes.TribeLands.Contains(p, DragonRecipe.Tribes.TribeLands.VillageRadius + Mathf.Max(0f, margin))) return true; // 종족 마을
             foreach (var s in all ?? NestCatalog.All)
             {
@@ -119,7 +121,7 @@ namespace DragonRecipe.Nests
                 float pad = (s.IsHome ? HomeMargin : 45f) + margin; // 먼 둥지 구역은 가장자리 40 m 밖까지 나무가 있다
                 if (Mathf.Abs(p.x - s.areaCenter.x) < hx + pad && Mathf.Abs(p.z - s.areaCenter.z) < hz + pad) return true;
                 if (s.IsHome) continue;
-                if (s.FlatDistance(p) < 55f + margin) return true;
+                if (s.FlatDistance(p) < 55f + margin) return true; // 둥지 바위산
                 var lm = NestLandmark.GroundSpot(s, 90f);
                 float dx = p.x - lm.x, dz = p.z - lm.z;
                 if (dx * dx + dz * dz < (85f + margin) * (85f + margin)) return true;

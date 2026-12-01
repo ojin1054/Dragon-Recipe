@@ -17,7 +17,9 @@ namespace DragonRecipe.Nests
         /// <summary>불꽃 봉우리: 검은 바위와 용암 기둥</summary>
         EmberPeak,
         /// <summary>달빛 고원: 은빛 나무와 수정</summary>
-        MoonHighland
+        MoonHighland,
+        /// <summary>바위굴: 산속 동굴 안에 둥지가 있다</summary>
+        RockCave
     }
 
     /// <summary>그 둥지 둘레에 사는 동물 한 종 (먹이 id, 나오는 비율)</summary>
@@ -73,6 +75,13 @@ namespace DragonRecipe.Nests
 
         /// <summary>둥지에서 이 거리 안으로 날아오면 찾은 것 (수평 거리)</summary>
         public float discoverRadius = 70f;
+        /// <summary>이 높이보다 낮게 날아야 찾은 것으로 친다 (m). 0이면 높이는 따지지 않는다. 동굴 둥지는 굴 안으로 들어가야 한다</summary>
+        public float discoverCeiling;
+        /// <summary>
+        /// 곁가지 둥지: 고향에서 달빛 고원까지 이어지는 큰 길(멀기 순서·길목·협곡·폭풍·랜드마크·성장 관문)에 들지 않는,
+        /// 따로 찾아가는 숨은 둥지 (동굴 둥지 등)
+        /// </summary>
+        public bool side;
 
         // ───── 성장 관문: 이 둥지 둘레 동물을 잡아 와야 다음 단계로 자란다 ─────
 
@@ -178,6 +187,24 @@ namespace DragonRecipe.Nests
 
         public static NestSite Home => All[0];
 
+        static List<NestSite> _main;
+        /// <summary>큰 길의 둥지들 (고향 → … → 달빛 고원). 곁가지 둥지는 빠진다</summary>
+        public static IReadOnlyList<NestSite> Main
+        {
+            get
+            {
+                if (_main != null) return _main;
+                _main = new List<NestSite>();
+                foreach (var s in All)
+                    if (!s.side) _main.Add(s);
+                return _main;
+            }
+        }
+
+        public const string CaveId = "deep_cave";
+        /// <summary>둥지와 둥지 사이는 적어도 이만큼 떨어져 있다 (m, 둥지 자리끼리). 한 번에 여러 둥지를 훑지 못하게</summary>
+        public const float MinNestGap = 1500f;
+
         public static NestSite Find(string id)
         {
             if (string.IsNullOrEmpty(id)) return null;
@@ -201,25 +228,42 @@ namespace DragonRecipe.Nests
             // 찾은 둥지에서 다시 출발해 다음 둥지로 간다.
             // 폭풍 맞바람: 해츨링 최고 속도 25 · 유체 45 · 성체 75 사이에 놓아 성장해야 뚫리게 한다.
             //   안개 숲 16 → 해츨링도 간신히 / 거울 호수 34 → 유체부터 / 불꽃 봉우리 52 → 성체부터 / 달빛 고원 64 → 성체 + 속도 업그레이드
-            Remote("mist_forest", "안개 숲", NestBiome.MistForest, 1, new Vector3(-700f, 0f, 1100f), 30f,
+            Remote("mist_forest", "안개 숲", NestBiome.MistForest, 1, new Vector3(-900f, 0f, 1500f), 30f,
                 new[] { F("rabbit", 2.5f), F("deer", 2f), F("boar", 2f), F("wolf", 1f), F("goblin", 1.5f), F("slime", 1.5f), F("shade_boar", 1.5f), F("lumen_hare", 1f) },
                 rare: 1.3f, griffins: 0, hunters: 1, damage: 1.1f, griffinSpeed: 1f,
                 storm: new Storm(width: 120f, wind: 16f, down: 1f, jolt: 2.5f, joltDamage: 0f), gate: GrowthStage.Juvenile),
             // 중간 둥지부터 그리핀이 산다
-            Remote("mirror_lake", "거울 호수", NestBiome.MirrorLake, 2, new Vector3(500f, 0f, 2100f), 34f,
+            Remote("mirror_lake", "거울 호수", NestBiome.MirrorLake, 2, new Vector3(700f, 0f, 3100f), 34f,
                 new[] { F("salmon", 2.5f), F("lizardman", 3f), F("crab", 1.5f), F("deer", 1.5f), F("boar", 1f), F("rock_tortoise", 1.5f) },
                 rare: 1.6f, griffins: 2, hunters: 1, damage: 1.2f, griffinSpeed: 1f,
                 storm: new Storm(width: 180f, wind: 34f, down: 3f, jolt: 1.8f, joltDamage: 0f), gate: GrowthStage.Adult),
-            Remote("ember_peak", "불꽃 봉우리", NestBiome.EmberPeak, 3, new Vector3(-600f, 0f, 3100f), 40f,
+            Remote("ember_peak", "불꽃 봉우리", NestBiome.EmberPeak, 3, new Vector3(-900f, 0f, 4800f), 40f,
                 new[] { F("ember_lizard", 2f), F("fire_goat", 3f), F("wolf", 2f), F("boar", 1.5f), F("goblin", 1f), F("cinder_fox", 2.5f), F("rock_tortoise", 1.5f) },
                 rare: 2f, griffins: 4, hunters: 2, damage: 1.35f, griffinSpeed: 1.05f,
                 storm: new Storm(width: 240f, wind: 52f, down: 4.5f, jolt: 1.4f, joltDamage: 3f)),
             // 가장 먼 둥지: 다른 데서는 못 보는 달사슴과 야생 들소
-            Remote("moon_highland", "달빛 고원", NestBiome.MoonHighland, 4, new Vector3(300f, 0f, 4200f), 46f,
+            Remote("moon_highland", "달빛 고원", NestBiome.MoonHighland, 4, new Vector3(500f, 0f, 6700f), 46f,
                 new[] { F("moon_deer", 2.5f), F("bison", 2f), F("wolf", 2f), F("deer", 1.5f), F("fire_goat", 1f), F("sun_stag", 2.5f), F("lumen_hare", 2f) },
                 rare: 2.6f, griffins: 6, hunters: 3, damage: 1.5f, griffinSpeed: 1.1f,
                 storm: new Storm(width: 300f, wind: 64f, down: 6f, jolt: 1.1f, joltDamage: 5f)),
+            // 곁가지: 고향 서쪽 멀리 바위산 속 동굴. 폭풍은 없지만 굴 입구를 찾아 안으로 날아 들어가야 찍힌다.
+            // 둥지는 굴 안 바위 턱 위에 있고, 굴 입구는 고향 반대쪽을 본다 (고향에서 오면 산을 돌아가야 보인다)
+            Cave(CaveId, "바위굴", new Vector3(-2500f, 0f, -350f), 16f,
+                new[] { F("rabbit", 2f), F("boar", 2f), F("wolf", 1.5f), F("goblin", 2f), F("rock_tortoise", 2.5f), F("shade_boar", 2f) }),
         };
+
+        static NestSite Cave(string id, string name, Vector3 area, float height, NestFood[] foods)
+        {
+            var site = Remote(id, name, NestBiome.RockCave, 1, area, height, foods,
+                rare: 1.5f, griffins: 0, hunters: 1, damage: 1.1f, griffinSpeed: 1f, storm: new Storm(0f, 0f, 0f, 2f, 0f));
+            site.side = true;
+            // 둥지는 긴 굴의 맨 안쪽 방에 있다: 사냥 구역(굴 입구 앞 들판)에서 굴 길이만큼 물러난 자리
+            var back = site.Forward * -(NestCave.MouthZ + 170f);
+            site.nestFloor = new Vector3(area.x + back.x, height, area.z + back.z);
+            site.discoverRadius = 46f;
+            site.discoverCeiling = NestCave.ChamberHeight - 20f;
+            return site;
+        }
 
         /// <summary>폭풍 장벽 수치 묶음</summary>
         readonly struct Storm
@@ -322,6 +366,8 @@ namespace DragonRecipe.Nests
             foreach (var site in all ?? NestCatalog.All)
             {
                 if (IsDiscovered(s, site.id)) continue;
+                // 동굴 둥지: 산 위를 지나가는 것으로는 안 되고 굴 안(천장 아래)까지 들어와야 한다
+                if (site.discoverCeiling > 0f && dragon.y > site.discoverCeiling) continue;
                 if (site.FlatDistance(dragon) <= site.discoverRadius) return site;
             }
             return null;

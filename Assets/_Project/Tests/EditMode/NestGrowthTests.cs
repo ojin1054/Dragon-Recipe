@@ -13,7 +13,7 @@ namespace DragonRecipe.Tests
     {
         public static void OpenAll(DragonState s)
         {
-            foreach (var site in NestCatalog.All)
+            foreach (var site in NestCatalog.Main)
                 if (site.growthGate != null) NestLogic.RecordHunt(s.nests, site.id, site.growthHunts);
         }
     }

@@ -24,7 +24,7 @@ namespace DragonRecipe.Nests
         /// <summary>폭풍 띠 바깥으로 더 띄우는 거리</summary>
         public const float StormClear = 40f;
         /// <summary>길목 자리 사이 거리</summary>
-        public const float Spacing = 70f;
+        public const float Spacing = 110f;
         /// <summary>길 옆으로 흩어지는 폭</summary>
         public const float Lateral = 45f;
 
@@ -37,8 +37,11 @@ namespace DragonRecipe.Nests
         /// </summary>
         public static List<RouteStop> Stops(IReadOnlyList<NestSite> all = null, int seed = 1234)
         {
+            // 큰 길의 둥지만 멀기 순서로 잇는다 (곁가지 둥지로 가는 길목은 없다)
+            var order = new List<NestSite>();
+            foreach (var s in all ?? NestCatalog.All)
+                if (!s.side) order.Add(s);
             all ??= NestCatalog.All;
-            var order = new List<NestSite>(all);
             order.Sort((a, b) => a.tier.CompareTo(b.tier));
             var rng = new System.Random(seed);
             var stops = new List<RouteStop>();
@@ -117,7 +120,7 @@ namespace DragonRecipe.Nests
     public class NestRoutes : MonoBehaviour
     {
         /// <summary>한 자리의 무리 수 (길 양옆으로 흩어져 산다)</summary>
-        public const int HerdsPerStop = 3;
+        public const int HerdsPerStop = 2;
         /// <summary>둘째 무리부터 자리에서 이만큼까지 떨어져 산다 (m)</summary>
         public const float HerdSpread = 55f;
         /// <summary>무리가 머무는 반지름</summary>
@@ -167,7 +170,8 @@ namespace DragonRecipe.Nests
                     {
                         float a = (float)rng.NextDouble() * Mathf.PI * 2f, r = HerdSpread * (0.5f + 0.5f * (float)rng.NextDouble());
                         var off = stop.position + new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
-                        if (NestRouteLogic.IsFree(off, null, NestRouteLogic.Margin * 0.5f) && !NestRivers.NearHomeWater(off, HerdRadius)) at = off;
+                        if (NestRouteLogic.IsFree(off, null, NestRouteLogic.Margin * 0.5f) && !NestRivers.NearHomeWater(off, HerdRadius)
+                            && !NestPeaks.Contains(off, HerdRadius)) at = off;
                     }
                     int herd = spawner.NewHerdId();
                     for (int k = 0; k < size; k++)

@@ -25,7 +25,7 @@ namespace DragonRecipe.Tests
             var shader = Shader.Find("DragonRecipe/LandmarkHaze");
             Assert.IsNotNull(shader, "랜드마크 셰이더가 Resources에 있어야 함");
             var biomes = new HashSet<NestBiome>();
-            foreach (var site in NestCatalog.All)
+            foreach (var site in NestCatalog.Main)
             {
                 if (site.IsHome) continue;
                 var lm = NestLandmark.Build(site, null, null);
@@ -62,7 +62,7 @@ namespace DragonRecipe.Tests
         public void Routes_LinkEveryNest_OutsideAreasAndStorms()
         {
             var stops = NestRouteLogic.Stops();
-            var order = new List<NestSite>(NestCatalog.All);
+            var order = new List<NestSite>(NestCatalog.Main);
             order.Sort((a, b) => a.tier.CompareTo(b.tier));
             for (int i = 0; i + 1 < order.Count; i++)
             {
@@ -102,7 +102,7 @@ namespace DragonRecipe.Tests
         {
             var items = new List<ScatterItem>();
             // 고향 구역 한가운데 칸, 둥지 구역 한가운데 칸: 풍경 없음
-            foreach (var site in NestCatalog.All)
+            foreach (var site in NestCatalog.Main)
             {
                 items.Clear();
                 NestScatterLogic.Fill(Mathf.FloorToInt(site.areaCenter.x / NestScatterLogic.Cell), Mathf.FloorToInt(site.areaCenter.z / NestScatterLogic.Cell), items);

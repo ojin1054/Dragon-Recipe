@@ -13,7 +13,7 @@ namespace DragonRecipe.Tests
         [Test]
         public void FirstSite_IsHome_AndTiersClimbWithDistance()
         {
-            var all = NestCatalog.All;
+            var all = NestCatalog.Main;
             Assert.AreEqual(NestCatalog.HomeId, all[0].id);
             Assert.IsTrue(all[0].IsHome);
             float last = -1f;
@@ -29,7 +29,7 @@ namespace DragonRecipe.Tests
         [Test]
         public void Griffins_OnlyFromTheMiddleNests()
         {
-            foreach (var s in NestCatalog.All)
+            foreach (var s in NestCatalog.Main)
             {
                 if (s.tier < 2) Assert.AreEqual(0, s.griffins, s.id + ": 초반 둥지에는 그리핀이 없다");
                 else Assert.Greater(s.griffins, 0, s.id);
@@ -39,7 +39,7 @@ namespace DragonRecipe.Tests
         [Test]
         public void FartherNests_AreRarerAndMoreDangerous()
         {
-            var all = NestCatalog.All;
+            var all = NestCatalog.Main;
             for (int i = 2; i < all.Count; i++)
             {
                 var near = all[i - 1];
@@ -56,7 +56,7 @@ namespace DragonRecipe.Tests
         public void RemoteNests_HaveTheirOwnAnimals()
         {
             Assert.IsNull(NestCatalog.Home.WeightOf("rabbit"), "고향은 먹이 에셋의 기본 비율");
-            var remote = NestCatalog.All.Where(s => !s.IsHome).ToList();
+            var remote = NestCatalog.Main.Where(s => !s.IsHome).ToList();
             foreach (var s in remote)
             {
                 Assert.IsNotEmpty(s.foods, s.id);
@@ -77,7 +77,7 @@ namespace DragonRecipe.Tests
         [Test]
         public void RemoteNest_FacesItsAnimalArea()
         {
-            foreach (var s in NestCatalog.All.Where(s => !s.IsHome))
+            foreach (var s in NestCatalog.Main.Where(s => !s.IsHome))
             {
                 var toArea = new Vector3(s.areaCenter.x - s.nestFloor.x, 0f, s.areaCenter.z - s.nestFloor.z);
                 Assert.AreEqual(NestCatalog.NestToArea, toArea.magnitude, 0.01f, s.id);
@@ -133,7 +133,7 @@ namespace DragonRecipe.Tests
         public void StormWalls_GateNestsByGrowth()
         {
             Assert.IsFalse(NestCatalog.Home.HasStorm);
-            var remote = NestCatalog.All.Where(s => !s.IsHome).ToList();
+            var remote = NestCatalog.Main.Where(s => !s.IsHome).ToList();
             Assert.IsTrue(remote.All(s => s.HasStorm));
             for (int i = 1; i < remote.Count; i++)
             {
@@ -197,7 +197,7 @@ namespace DragonRecipe.Tests
         [Test]
         public void Nests_AreFarApart_AndStormsDoNotOverlap()
         {
-            var all = NestCatalog.All;
+            var all = NestCatalog.Main;
             foreach (var s in all.Where(s => !s.IsHome))
                 Assert.AreEqual(0f, NestLogic.WindAt(HomeFloor + Vector3.up * 30f).magnitude, 1e-4f, "고향 둘레에 바람이 없다");
             for (int i = 1; i < all.Count; i++)
@@ -212,7 +212,7 @@ namespace DragonRecipe.Tests
                 Assert.Greater(hop, 1000f, all[i].id + ": 둥지 사이는 1km 넘게 떨어져 있다");
             }
             foreach (var s in all)
-                Assert.Less(s.FlatDistanceToArea(Vector3.zero) + s.StormOuter, 5000f, s.id + ": 넓힌 땅(10km) 안");
+                Assert.Less(s.FlatDistanceToArea(Vector3.zero) + s.StormOuter, 10000f, s.id + ": 넓힌 땅(20km) 안");
         }
 
         [Test]
@@ -288,12 +288,12 @@ namespace DragonRecipe.Tests
         [Test]
         public void Barrier_WrapsTheStormBelt_AndScattersPieceByPiece()
         {
-            foreach (var s in NestCatalog.All.Where(s => !s.IsHome))
+            foreach (var s in NestCatalog.Main.Where(s => !s.IsHome))
             {
                 float r = NestBarrier.Radius(s);
                 Assert.Greater(r, s.StormOuter, s.id + ": 돔이 폭풍 띠를 다 덮는다");
                 Assert.Greater(r - NestBarrier.MistThickness(s), s.stormInner, s.id + ": 안개 층은 둥지 구역 안쪽까지 들어오지 않는다");
-                foreach (var o in NestCatalog.All.Where(o => o != s && !o.IsHome))
+                foreach (var o in NestCatalog.Main.Where(o => o != s && !o.IsHome))
                     Assert.Greater(s.FlatDistanceToArea(o.areaCenter), r + NestBarrier.Radius(o), s.id + " / " + o.id + ": 돔끼리 겹치지 않는다");
                 Assert.Greater(s.FlatDistanceToArea(NestCatalog.Home.areaCenter), r + 300f, s.id + ": 고향 구역에 닿지 않는다");
                 Assert.Greater(r, s.FlatDistanceToArea(s.nestFloor) + 50f, "둥지 바위산이 보호막 안에 있다");
@@ -316,7 +316,7 @@ namespace DragonRecipe.Tests
             Assert.IsTrue(NestRivers.NearHomeWater(new Vector3(-40f, 0f, 140f)), "고향 큰 웅덩이");
             Assert.IsFalse(NestRivers.NearHomeWater(new Vector3(0f, 0f, 60f), 5f), "뭍");
             Assert.AreEqual(NestSea.Depth, DragonRecipe.Flight.WaterRules.DepthAt(NestSea.Discs, new Vector3(730f, 0f, 300f)), 0.01f, "강·연못보다 깊다");
-            foreach (var s in NestCatalog.All)
+            foreach (var s in NestCatalog.Main)
             {
                 Assert.IsFalse(NestSea.Contains(s.areaCenter, 100f), s.id + " 구역이 바다에 잠기지 않는다");
                 Assert.IsFalse(NestSea.Contains(s.nestFloor, 100f), s.id);
@@ -402,6 +402,103 @@ namespace DragonRecipe.Tests
             }
             Assert.AreEqual(1f, NestBarrier.VeilAlphaFor(1f, 0f, 0.7f), 1e-4f, "돔 면을 지나는 순간에는 막이 다 짙다");
             Assert.AreEqual(0.7f, NestBarrier.VeilAlphaFor(1f, -60f, 0.7f), 1e-4f, "안으로 들어오면 조금 옅어져 앞이 비친다");
+        }
+
+        [Test]
+        public void CaveNest_IsASideNest_FoundOnlyDeepInsideALongCave()
+        {
+            var cave = NestCatalog.Find(NestCatalog.CaveId);
+            Assert.IsNotNull(cave);
+            Assert.IsTrue(cave.side, "큰 길에 들지 않는 곁가지 둥지");
+            Assert.IsFalse(cave.HasStorm, "바람길은 없다");
+            Assert.IsFalse(NestCatalog.Main.Contains(cave));
+            Assert.IsTrue(NestCatalog.All.Contains(cave));
+
+            // 굴은 길고 굽어 있다: 탐험하는 느낌
+            Assert.Greater(NestCave.Length, 700f, "굴이 길게 이어진다");
+            Assert.Greater(NestCave.Path.Max(p => p.x) - NestCave.Path.Min(p => p.x), 100f, "곧지 않고 굽이친다");
+            Assert.GreaterOrEqual(NestCave.HalfWidth * 2f, 90f, "드래곤이 날 만큼 넓다");
+            Assert.GreaterOrEqual(NestCave.Height, 70f);
+
+            var st = new NestState();
+            Assert.IsNull(NestLogic.FindNear(st, cave.nestFloor + Vector3.up * 300f), "산 위를 지나가는 것으로는 찍히지 않는다");
+            Assert.AreSame(cave, NestLogic.FindNear(st, cave.nestFloor + Vector3.up * 14f), "맨 안쪽 방까지 들어와야 찍힌다");
+            Assert.IsNull(NestLogic.FindNear(st, NestCave.ToWorld(cave, 0f, 20f, NestCave.MouthZ)), "입구에서는 아직 멀다");
+            Assert.IsNull(NestLogic.FindNear(st, NestCave.ToWorld(cave, 0f, 20f, 200f)), "통로 중간에서도 아직");
+            Assert.IsTrue(NestCave.Near(NestCave.ToWorld(cave, 60f, 0f, 400f)), "통로 둘레는 바위로 덮여 있다");
+            Assert.IsFalse(NestCave.Near(cave.areaCenter), "굴 입구 앞 사냥 구역은 열린 들판");
+
+            // 종유석·석순: 통로를 따라 여럿, 한 자리에 하나씩이라 반대쪽은 늘 비어 있다
+            var spikes = NestCave.Spikes();
+            Assert.GreaterOrEqual(spikes.Count, 15, "피해 날 종유석이 넉넉하다");
+            Assert.IsTrue(spikes.Any(k => k.hanging) && spikes.Any(k => !k.hanging), "천장과 바닥 둘 다");
+            foreach (var k in spikes)
+            {
+                var w = NestCave.ToWorld(cave, k.at.x, 0f, k.at.y);
+                Assert.Less(NestCave.Distance(cave, w), NestCave.HalfWidth * 0.8f, "통로 안에 있다");
+                Assert.Less(k.length, NestCave.Height * 0.65f, "위나 아래로 지나갈 틈이 남는다");
+            }
+            for (int i = 1; i < spikes.Count; i++)
+                Assert.Greater(Vector2.Distance(spikes[i].at, spikes[i - 1].at), 20f, "서로 붙어 길을 막지 않는다");
+            // 길목은 큰 길만 잇는다
+            foreach (var stop in NestRouteLogic.Stops())
+                Assert.IsFalse(stop.from.side || stop.to.side);
+        }
+
+        [Test]
+        public void Nests_KeepAMinimumDistanceFromEachOther()
+        {
+            var all = NestCatalog.All;
+            for (int i = 0; i < all.Count; i++)
+            for (int j = i + 1; j < all.Count; j++)
+                Assert.GreaterOrEqual(all[i].FlatDistance(all[j].nestFloor), NestCatalog.MinNestGap, all[i].id + " / " + all[j].id);
+            // 바람길 돔끼리도 넉넉히 떨어져 있다
+            var domes = NestCatalog.Main.Where(s => s.HasStorm).ToList();
+            for (int i = 0; i < domes.Count; i++)
+            for (int j = i + 1; j < domes.Count; j++)
+                Assert.Greater(domes[i].FlatDistanceToArea(domes[j].areaCenter), NestBarrier.Radius(domes[i]) + NestBarrier.Radius(domes[j]) + 500f);
+        }
+
+        [Test]
+        public void Peaks_AreTall_WithRangesAndCliffs_ButKeepClearOfNestsVillagesWaterAndRoutes()
+        {
+            var peaks = NestPeaks.All;
+            var mountains = peaks.Where(k => k.kind == PeakKind.Mountain).ToList();
+            Assert.GreaterOrEqual(mountains.Count, 12, "산이 넉넉히 있다");
+            Assert.Greater(mountains.Min(k => k.height), 280f, "산은 드래곤이 나는 높이보다 한참 높다");
+            Assert.Greater(mountains.Max(k => k.height), 600f);
+            var ranges = peaks.Where(k => k.kind == PeakKind.Range).ToList();
+            Assert.GreaterOrEqual(ranges.Count, 4, "산맥이 있다");
+            Assert.IsTrue(ranges.All(k => k.Long && k.length >= 1000f), "산맥은 길게 이어진다");
+            var cliffs = peaks.Where(k => k.kind == PeakKind.Cliff).ToList();
+            Assert.GreaterOrEqual(cliffs.Count, 12, "절벽이 곳곳에 있다");
+            Assert.IsTrue(cliffs.All(k => k.Long));
+            Assert.GreaterOrEqual(peaks.Count(k => k.kind == PeakKind.Hill), 40, "언덕이 넉넉히 있다");
+            Assert.GreaterOrEqual(peaks.Count(k => k.kind == PeakKind.Butte), 12);
+
+            var home = NestCatalog.Home;
+            foreach (var k in peaks)
+            {
+                // 길쭉한 지형은 양 끝과 가운데를 본다
+                float half = k.Long ? k.length * 0.5f - k.radius : 0f;
+                foreach (float t in new[] { -half, 0f, half })
+                {
+                    var p = k.pos + k.Along * t;
+                    Assert.IsFalse(NestRivers.NearHomeWater(p, k.radius), "물 위에 서지 않는다");
+                    Assert.IsFalse(DragonRecipe.Tribes.TribeLands.Contains(p, DragonRecipe.Tribes.TribeLands.Radius + k.radius), "종족 땅을 비운다");
+                    foreach (var s in NestCatalog.All.Where(s => !s.IsHome))
+                        Assert.Greater(s.FlatDistance(p), 200f + k.radius, s.id + " 둥지 바위산을 덮지 않는다");
+                    Assert.IsFalse(NestCave.Near(p, k.radius), "동굴을 덮지 않는다");
+                    Assert.IsTrue(NestPeaks.Contains(p));
+                    Assert.IsTrue(NestScatterLogic.Blocked(p), "산 위에는 나무·바위를 흩지 않는다");
+                    Assert.Less(k.Distance(p), 0f);
+                }
+                Assert.Greater(k.Distance(k.pos + k.Along * (half + k.radius + 60f)), 50f, "자락 밖은 밖이다");
+            }
+            Assert.IsFalse(NestPeaks.Contains(home.areaCenter), "고향 구역 한가운데는 평지");
+            Assert.AreEqual(1f, RockMesh.PeakProfile(0f), 1e-4f);
+            Assert.AreEqual(0f, RockMesh.PeakProfile(1f), 1e-4f);
+            Assert.Less(RockMesh.PeakProfile(0.5f), 0.5f, "꼭대기는 뾰족하고 자락은 완만하다");
         }
 
         [Test]
