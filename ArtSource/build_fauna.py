@@ -17,6 +17,8 @@ DATA = ROOT / "Assets/_Project/Data"
 
 # Body, secondary coat, horn/element, muzzle/belly.
 SPECIES = {
+    "goblin": ("biped", "869754 526846 cdb67b adc489"),
+    "lizardman": ("biped", "568e77 446961 e2ac67 a2be85"),
     "rabbit": ("hare", "b9855e 825745 f6b4a2 f5d9ab"),
     "lumen_hare": ("hare", "ede4ad 92b8a4 96ffdd fff8d8"),
     "deer": ("stag", "bd8050 785345 684838 f8ddaf"),
@@ -53,6 +55,10 @@ INK = "282a36"
 class Sculpt:
     def __init__(self):
         self.vertices, self.faces, self.colors = [], [], []
+        self.limbs = []
+
+    def limb(self, start, pivot, phase):
+        self.limbs.append((start, len(self.vertices), pivot, phase))
 
     def sweep(self, path, color, sides=7):
         """Join elliptical rings perpendicular to the spine, cap both ends."""
@@ -101,10 +107,12 @@ def sculpt(key, family, colors):
     def legs(x,y,z,wide, color, bent=.0):
         for s in (-1,1):
             for e in (-1,1):
+                start = len(m.vertices)
                 toe = e*z + s*.027
                 tube([(s*x,y,toe,wide,wide),(s*x,y*.50,toe-e*bent,wide*.72,wide*.7),
                       (s*x,.065,toe+.02,wide*.55,wide*.55)],color)
                 egg(s*x,.063,toe+.04,wide*.67,.064,wide*.93,dark,6)
+                m.limb(start,(s*x,y,toe),0 if s==e else .5)
 
     def ears(x,y,z,length,width):
         for s in (-1,1):
@@ -177,13 +185,41 @@ def sculpt(key, family, colors):
         else:
             tube([(0,y+.10,-.58,.073,.065),(.04,y-.13,-.67,.055,.048),
                   (.045,y-.19,-.65,.03,.03)],dark)
+    elif family=="biped":
+        reptile = key=="lizardman"
+        egg(0,.53,0,.20,.27,.15,coat)
+        egg(0,.87,.055,.19,.17,.17,coat)
+        egg(0,.83,.18,.144,.092,.17 if reptile else .076,pale)
+        eyes(.163,.90,.12,.031)
+        for side in (-1,1):
+            start=len(m.vertices)
+            tube([(side*.10,.42,0,.085,.08),(side*.12,.23,.04,.065,.06),
+                  (side*.12,.065,0,.046,.05)],dark)
+            egg(side*.12,.06,.04,.067,.059,.097,coat)
+            m.limb(start,(side*.1,.42,0),0 if side<0 else .5)
+            start=len(m.vertices)
+            tube([(side*.15,.69,0,.07,.07),(side*.245,.52,-.025,.052,.048),
+                  (side*.24,.42,.08,.048,.052)],coat)
+            m.limb(start,(side*.15,.69,0),.5 if side<0 else 0)
+            if not reptile:
+                tube([(side*.14,.89,.01,.075,.07),(side*.33,.96,-.03,.015,.015)],coat)
+        if reptile:
+            tube([(0,.41,-.06,.11,.095),(0,.24,-.28,.08,.066),
+                  (.075,.13,-.49,.024,.022)],coat)
+            for j in range(3):
+                tube([(0,.89+j*.032,-.10+j*.055,.036,.05),
+                      (0,1.01+j*.037,-.13+j*.054,.007,.009)],accent)
     elif family=="hare":
         egg(0,.30,-.13,.27,.30,.36,coat)
         egg(0,.49,.21,.21,.21,.23,coat)
         for s in (-1,1):
+            start=len(m.vertices)
             egg(s*.18,.19,-.20,.15,.175,.19,dark)
             egg(s*.17,.065,-.08,.10,.061,.22,coat)
+            m.limb(start,(s*.16,.28,-.2),0)
+            start=len(m.vertices)
             egg(s*.12,.085,.18,.078,.085,.12,pale)
+            m.limb(start,(s*.12,.2,.18),.5)
         ears(.083,.62,.18,.43,.079)
         eyes(.182,.535,.29)
         egg(0,.46,.42,.056,.039,.04,dark)
@@ -194,9 +230,11 @@ def sculpt(key, family, colors):
         egg(0,.26,0,.34,.22,.49,coat)
         for s in (-1,1):
             for e in (-1,1):
+                start=len(m.vertices)
                 tube([(s*.23,.22,e*.26,.09,.09),(s*.40,.13,e*.30-.08,.08,.07),
                       (s*.43,.06,e*.30+.09,.055,.039)],coat)
                 egg(s*.43,.045,e*.30+.13,.075,.042,.10,pale)
+                m.limb(start,(s*.23,.22,e*.26), (0 if e<0 else .5) if frog else (0 if s==e else .5))
         egg(0,.27,.43,.26 if frog else .18,.14,.20,coat)
         eyes(.215 if frog else .155,.34,.51)
         if turtle:
@@ -218,9 +256,11 @@ def sculpt(key, family, colors):
         egg(0,.27,-.02,.43,.22,.34,coat)
         for s in (-1,1):
             for j in range(3):
+                start=len(m.vertices)
                 z=-.25+j*.16
                 tube([(s*.31,.22,z,.068,.07),(s*.50,.19,z-.07,.057,.05),
                       (s*.63,.025,z-.12,.015,.012)],dark)
+                m.limb(start,(s*.31,.22,z),((j+(s>0))%2)*.5)
             tube([(s*.29,.23,.17,.083,.09),(s*.48,.30,.30,.09,.088)],coat)
             egg(s*.49,.33,.38,.145,.10,.15,accent)
             for k in (-1,1):
@@ -288,9 +328,11 @@ def prepare(key):
         float(v) for v in re.search(r'bodySize: {x: (.*?), y: (.*?), z: (.*?)}', data).groups()])
     pts = np.array(model.vertices)
     low, high = pts.min(axis=0), pts.max(axis=0)
-    pts -= [(low[0]+high[0])/2,low[1],(low[2]+high[2])/2]
+    center = np.array([(low[0]+high[0])/2,low[1],(low[2]+high[2])/2])
+    pts -= center
     # Keep the species' sculpt proportions. Anchor feet at the gameplay floor.
-    pts *= size[2]*1.12/(high[2]-low[2])
+    fit = size[1]/(high[1]-low[1]) if family=="biped" else size[2]*1.12/(high[2]-low[2])
+    pts *= fit
     if key=="salmon":
         pts[:,1] *= (size[1]+.42/math.sqrt(2))/max(pts[:,1])
     pts[:,1] -= size[1]/2
@@ -299,6 +341,11 @@ def prepare(key):
     payload = dict(points=(pts/size).round(5).flatten().tolist(),
                    triangles=np.array(model.faces).flatten().tolist(),
                    palette=palette, swatches=[palette.index(c) for c in model.colors])
+    payload["gait"] = {"biped":"Biped","hare":"Hop","frog":"Hop","crab":"Crab","fish":"Fish","eel":"Eel"}.get(family,"Walk")
+    payload["size"] = size.tolist()
+    payload["limbs"] = [dict(start=start,end=end,phase=phase,
+                             pivot=((np.array(pivot)-center)*fit/size-[0,.5,0]).round(5).tolist())
+                        for start,end,pivot,phase in model.limbs]
     (OUT/f"{key}.fauna").write_text(json.dumps(payload,separators=(",",":")),encoding="ascii")
     return name, model
 

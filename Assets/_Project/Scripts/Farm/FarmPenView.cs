@@ -58,6 +58,7 @@ namespace DragonRecipe.Farm
             public float pop;      // 0 → 1 나타남
             public bool leaving;
             public bool hops;
+            public bool animated;
             public float phase;
         }
 
@@ -142,6 +143,11 @@ namespace DragonRecipe.Farm
             a.root.position = pos;
             a.root.rotation = Quaternion.Slerp(a.root.rotation, Quaternion.LookRotation(dir, Vector3.up), dt * 6f);
 
+            if (a.animated)
+            {
+                SetHeight(a, 0f);
+                return;
+            }
             a.phase += dt * a.speed * 6f;
             SetHeight(a, a.hops ? Mathf.Abs(Mathf.Sin(a.phase)) * 0.35f : Mathf.Abs(Mathf.Sin(a.phase)) * 0.06f);
         }
@@ -268,6 +274,7 @@ namespace DragonRecipe.Farm
                 wait = Random.Range(0f, 2f),
                 speed = walkSpeed * Random.Range(0.7f, 1.2f) * (food ? Mathf.Clamp(food.wanderSpeed, 0.5f, 1.5f) : 1f),
                 pop = popIn ? 0f : 1f,
+                animated = model != null,
                 hops = a.hybrid,
                 phase = Random.Range(0f, 6f)
             };

@@ -15,6 +15,7 @@ namespace DragonRecipe.Food
             if (!model) return null;
             var instance = Object.Instantiate(model, parent, false);
             instance.transform.localScale = bodySize;
+            if (id == "crab") instance.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
             return instance.GetComponent<Renderer>();
         }
     }
