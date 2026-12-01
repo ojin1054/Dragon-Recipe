@@ -109,6 +109,9 @@ namespace DragonRecipe.Care
         /// <summary>펫 둥지 (하늘에서 데려온 펫들). 새 알을 부화시켜도 이어진다</summary>
         public PetState pets = new PetState();
 
+        /// <summary>돌 고리 길 도전 기록 (길마다 최고 기록, 하루 한 번 보상). 새 알을 부화시켜도 이어진다</summary>
+        public DragonRecipe.Nests.RingTrailState ringTrails = new DragonRecipe.Nests.RingTrailState();
+
         public static DragonState CreateNew(CareSettings s, DateTime nowUtc) => new DragonState
         {
             hunger = s.startingHunger,

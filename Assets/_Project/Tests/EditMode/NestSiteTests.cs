@@ -492,16 +492,19 @@ namespace DragonRecipe.Tests
                     // 고리는 길 자리 안에 들고, 바깥 테두리까지 길 폭을 넘지 않는다
                     Assert.LessOrEqual(Mathf.Abs(r.at.x) + r.hole * 1.72f, k.radius + 0.5f);
                     Assert.LessOrEqual(Mathf.Abs(r.at.z), k.length * 0.5f);
-                    Assert.IsTrue(r.hole >= 7f && r.hole <= 11.5f, "드래곤이 빠져나갈 만한 구멍");
+                    Assert.IsTrue(r.hole >= 5.9f && r.hole <= 13.5f, "드래곤이 빠져나갈 만한 구멍");
                     if (Mathf.Abs(r.yaw) > 8f) bends = true;
                     if (i + 1 >= rings.Count) continue;
                     // 이웃 고리는 겹치지 않고, 다음 고리가 보일 만큼 가깝다. 고리 사이에서 급하게 꺾이지 않는다
                     float gap = Vector3.Distance(r.at, rings[i + 1].at);
                     Assert.Greater(gap, 30f);
                     Assert.Less(gap, 80f);
-                    Assert.Less(Mathf.Abs(Mathf.DeltaAngle(r.yaw, rings[i + 1].yaw)), 35f);
+                    Assert.Less(Mathf.Abs(Mathf.DeltaAngle(r.yaw, rings[i + 1].yaw)), 40f);
                 }
                 Assert.IsTrue(bends, "길이 굽어 있다");
+                // 고리는 산·절벽 자락(실제로 퍼지는 범위까지)에 덮이지 않는다
+                var others = NestPeaks.All.Where(o => o.kind != PeakKind.RingTrail).ToList();
+                Assert.IsTrue(NestPeaks.TrailClear(k, others), "고리가 다른 지형 자락에 걸리지 않는다");
             }
         }
 

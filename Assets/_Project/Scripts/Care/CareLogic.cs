@@ -282,6 +282,7 @@ namespace DragonRecipe.Care
             s.nests = old.nests ?? new DragonRecipe.Nests.NestState(); // 찾은 둥지도 이어진다
             s.nests.hunts?.Clear(); // 성장 관문 사냥은 새 드래곤이 다시 한다
             s.pets = old.pets ?? new PetState(); // 펫 둥지의 펫도 이어진다
+            s.ringTrails = old.ringTrails ?? new DragonRecipe.Nests.RingTrailState(); // 돌 고리 길 기록도 이어진다
             return s;
         }
 

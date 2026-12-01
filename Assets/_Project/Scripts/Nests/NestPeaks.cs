@@ -174,6 +174,7 @@ namespace DragonRecipe.Nests
                         seed = 1000 + list.Count * 37
                     };
                     if (!Free(k, list)) continue;
+                    if (kind == PeakKind.RingTrail && !TrailClear(k, list)) continue;
                     list.Add(k);
                     made++;
                 }
@@ -210,12 +211,62 @@ namespace DragonRecipe.Nests
             return list;
         }
 
+        /// <summary>
+        /// 지형 메시가 실제로 퍼지는 범위: 기준 반지름(radius)의 몇 배까지 땅을 덮는지.
+        /// 산은 능선 쪽 자락이 들쭉날쭉 뻗고, 산맥은 능선이 좌우로 휘며, 절벽은 뒤쪽 비탈이 기준선 뒤로 길게 내려간다.
+        /// </summary>
+        public static float Reach(PeakKind kind)
+        {
+            switch (kind)
+            {
+                case PeakKind.Mountain: case PeakKind.Butte: return 1.35f;
+                case PeakKind.Caldera: return 1.28f;
+                case PeakKind.Chain: return 1.1f;
+                case PeakKind.Range: return 2f;
+                case PeakKind.Cliff: return 2.85f;
+                case PeakKind.Hill: return 1.25f;
+                default: return 1.1f;
+            }
+        }
+
+        /// <summary>고리 둘레로 비워 두는 거리 (m, 고리 바깥 테두리부터): 다가가며 고리가 산자락에 가리지 않게</summary>
+        public const float TrailRingClear = 14f;
+
+        /// <summary>
+        /// 고리 길의 고리 하나하나가 다른 지형(실제로 퍼지는 자락까지)과 비워 둘 곳에서 떨어져 있는지.
+        /// 길 전체를 굵은 막대로 보는 <see cref="Free"/>만으로는 큰 산의 들쭉날쭉한 자락이나 절벽 뒤 비탈이 고리를 덮을 수 있다.
+        /// </summary>
+        public static bool TrailClear(Peak k, IReadOnlyList<Peak> placed)
+        {
+            foreach (var r in RingsOf(k))
+            {
+                var p = TrailToWorld(k, r.at);
+                float outer = r.hole * 1.72f;
+                if (!Clear(p, outer + TrailRingClear, false)) return false;
+                foreach (var o in placed)
+                {
+                    if (o.kind == PeakKind.RingTrail && o.pos == k.pos) continue;
+                    if (o.Distance(p) < o.radius * (Reach(o.kind) - 1f) + outer + TrailRingClear) return false;
+                }
+            }
+            return true;
+        }
+
+        /// <summary>고리 길 기준 좌표(+z로 뻗는다)를 월드 좌표로 (길의 yaw만큼 돌리고 자리로 옮긴다)</summary>
+        public static Vector3 TrailToWorld(Peak k, Vector3 local)
+        {
+            float a = k.yaw * Mathf.Deg2Rad, c = Mathf.Cos(a), s = Mathf.Sin(a);
+            return new Vector3(k.pos.x + local.x * c + local.z * s, k.pos.y + local.y, k.pos.z - local.x * s + local.z * c);
+        }
+
         /// <summary>돌 고리 하나: 고리 길 기준 좌표(+z로 뻗는다)의 땅 위 자리, 길을 따라 돌린 각도(deg), 구멍 반지름</summary>
         public struct TrailRing
         {
             public Vector3 at;
             public float yaw;
             public float hole;
+            /// <summary>옆으로 살짝 기운 각도 (deg): 손으로 세운 듯 고리마다 조금씩 다르다</summary>
+            public float roll;
             public int seed;
         }
 
@@ -253,6 +304,7 @@ namespace DragonRecipe.Nests
                     at = new Vector3(x, 0f, z),
                     yaw = Mathf.Atan2(dxdt, dzdt) * Mathf.Rad2Deg,
                     hole = k.height * R(0.92f, 1.08f),
+                    roll = (Hash01(k.seed + i * 11) - 0.5f) * 8f,
                     seed = k.seed + i * 11
                 });
             }
@@ -448,7 +500,7 @@ namespace DragonRecipe.Nests
                 ring.transform.SetParent(trail, false);
                 float thick = r.hole * 0.36f;
                 ring.transform.localPosition = r.at + Vector3.up * (r.hole + ArchClearance);
-                ring.transform.localRotation = Quaternion.Euler(0f, r.yaw, (Hash01(r.seed) - 0.5f) * 8f);
+                ring.transform.localRotation = Quaternion.Euler(0f, r.yaw, r.roll);
                 var mesh = RockMesh.Arch(r.hole, thick, r.hole * 0.7f, r.seed, even: true, around: 44, tube: 12);
                 ring.GetComponent<MeshFilter>().sharedMesh = mesh;
                 ring.GetComponent<MeshRenderer>().sharedMaterials = ringMats;
