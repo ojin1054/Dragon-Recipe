@@ -29,6 +29,8 @@ namespace DragonRecipe.Flight
 
         /// <summary>지금 연못 물속에 있음 (수면 아래)</summary>
         public bool IsUnderwater { get; private set; }
+        /// <summary>물이 아니라 용암에 빠져 있다 (IsUnderwater도 true: 헤엄은 같고, 숨 대신 체력이 탄다)</summary>
+        public bool IsInLava { get; private set; }
         /// <summary>연못 수면 높이</summary>
         public float WaterSurfaceY => 0f;
         /// <summary>물속에서 남은 숨 (초). 다하면 체력이 깎인다</summary>
@@ -218,6 +220,7 @@ namespace DragonRecipe.Flight
         {
             IsFlying = false;
             IsUnderwater = false;
+            IsInLava = false;
             RunUp = new RunUpModel(runUpDistance);
             Stand(position, yaw);
         }
@@ -253,6 +256,7 @@ namespace DragonRecipe.Flight
             _groundTime = 0f;
             _airTime = ReimpactDelay;
             IsUnderwater = false;
+            IsInLava = false;
             Breath = WaterRules.BreathSeconds;
             _drown = 0f;
             _drownTick = 0f;
@@ -335,12 +339,16 @@ namespace DragonRecipe.Flight
             bool touching = false;
             Vector3 touchPoint = default, touchNormal = Vector3.up, touchVelocity = Model.Velocity;
             // 연못: 잠수할 만큼 깊은 곳에서는 바닥(지면)에 부딪히지 않고 물속으로 들어간다
+            // 용암 웅덩이도 같은 그릇 모양이다 (더 얕다): 둘 중 깊은 쪽에 빠진다
             var ponds = _waterMap != null ? _waterMap.ponds : null;
-            float depth = WaterRules.DepthAt(ponds, to);
+            float waterDepth = WaterRules.DepthAt(ponds, to);
+            float lavaDepth = LavaAt(to);
+            float depth = Mathf.Max(waterDepth, lavaDepth);
+            bool lavaHere = lavaDepth > waterDepth;
             RaycastHit hit = default;
             bool hitSomething = dist > 0.0001f && SweepPath(from, delta / dist, dist, out hit);
             if (hitSomething && FlightRules.IsGround(hit.normal) && hit.point.y <= WaterSurfaceY + 0.3f
-                && WaterRules.CanDive(WaterRules.DepthAt(ponds, hit.point)))
+                && WaterRules.CanDive(Mathf.Max(WaterRules.DepthAt(ponds, hit.point), LavaAt(hit.point))))
                 hitSomething = false;
             if (hitSomething)
             {
@@ -379,6 +387,7 @@ namespace DragonRecipe.Flight
             if (wet != wasWet)
             {
                 IsUnderwater = wet;
+                IsInLava = wet && lavaHere;
                 float strength = Mathf.Clamp01(touchVelocity.magnitude / 30f);
                 Splashed?.Invoke(new Vector3(to.x, WaterSurfaceY, to.z), wet, strength);
                 if (wet) Model.EnterWater(WaterRules.EntrySpeedKeep);
@@ -396,8 +405,11 @@ namespace DragonRecipe.Flight
             }
 
             // 숨: 머리까지 잠겨 있으면 줄고, 다하면 체력이 깎인다 (피해는 0.5초마다 모아서 → 체력 바가 움찔)
-            Breath = WaterRules.StepBreath(Breath, WaterRules.HeadUnder(wet, Model.SurfaceGap), dt);
+            // 용암: 숨은 줄지 않고, 빠져 있는 동안 체력이 계속 탄다 (같은 0.5초 묶음으로 깎는다)
+            if (wet) IsInLava = lavaHere;
+            Breath = WaterRules.StepBreath(Breath, WaterRules.HeadUnder(wet && !IsInLava, Model.SurfaceGap), dt);
             _drown += WaterRules.DrownDamage(Breath, Model.Params.maxHealth, dt);
+            _drown += LavaRules.BurnDamage(wet && IsInLava, Model.Params.maxHealth, dt);
             _drownTick -= dt;
             if (_drownTick <= 0f)
             {
@@ -481,6 +493,14 @@ namespace DragonRecipe.Flight
             }
         }
 
+        /// <summary>이 자리의 용암 깊이 (용암 밖이면 0)</summary>
+        float LavaAt(Vector3 p)
+        {
+            var lavas = _waterMap != null ? _waterMap.lavas : null;
+            if (lavas == null || lavas.Count == 0) return 0f;
+            return Mathf.Min(LavaRules.Depth, WaterRules.DepthAt(lavas, p, LavaRules.Depth));
+        }
+
         /// <summary>물에서 스태미나가 다해 가라앉는 중 (조종 불가)</summary>
         public bool IsSinking { get; private set; }
         /// <summary>가라앉기 시작한 순간</summary>
@@ -509,7 +529,7 @@ namespace DragonRecipe.Flight
             _sinkTime += dt;
             var pos = Model.Position;
             var ponds = _waterMap != null ? _waterMap.ponds : null;
-            float depth = WaterRules.DepthAt(ponds, pos);
+            float depth = Mathf.Max(WaterRules.DepthAt(ponds, pos), LavaAt(pos));
             Model.Speed = Mathf.MoveTowards(Model.Speed, 0f, 10f * dt);
             var flat = Model.Forward;
             flat.y = 0f;
@@ -534,7 +554,7 @@ namespace DragonRecipe.Flight
                 var at = pos + UnityEngine.Random.insideUnitSphere * (0.8f * scale) + Vector3.up * (0.4f * scale);
                 float size = UnityEngine.Random.Range(0.12f, 0.38f);
                 DragonRecipe.Skills.SkillFx.Puff(at, Vector3.up * UnityEngine.Random.Range(2.2f, 4.2f) + UnityEngine.Random.insideUnitSphere * 0.5f,
-                    size, size * 1.6f, 1.1f, new Color(0.85f, 0.95f, 1f, 0.75f));
+                    size, size * 1.6f, 1.1f, IsInLava ? new Color(0.28f, 0.22f, 0.2f, 0.8f) : new Color(0.85f, 0.95f, 1f, 0.75f));
             }
 
             if (_sinkTime >= WaterRules.SinkTime) EndFlight(ImpactType.Crashed, Vector3.down * WaterRules.SinkSpeed);

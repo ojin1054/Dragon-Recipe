@@ -77,5 +77,8 @@ namespace DragonRecipe.Hostile
         [Tooltip("서성이는 높이 (수면 위)")]
         public float monsterSearchHeight = 7f;
         public float monsterSearchSpeed = 9f;
+
+        /// <summary>한 녀석만 따로 고칠 수 있게 복사한다 (둥지 몬스터마다 수치가 다르다)</summary>
+        public HostileParams Clone() => (HostileParams)MemberwiseClone();
     }
 }

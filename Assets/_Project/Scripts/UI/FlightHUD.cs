@@ -321,7 +321,7 @@ namespace DragonRecipe.UI
         {
             if (!_breathBar) return;
             float t = dragon.Breath01;
-            bool show = dragon.IsFlying && (dragon.IsUnderwater || t < 0.999f);
+            bool show = dragon.IsFlying && ((dragon.IsUnderwater && !dragon.IsInLava) || t < 0.999f); // 용암에선 숨이 아니라 체력이 탄다
             if (_breathBar.activeSelf != show) _breathBar.SetActive(show);
             if (!show || !_breathFill) return;
             _breathFill.fillAmount = t;

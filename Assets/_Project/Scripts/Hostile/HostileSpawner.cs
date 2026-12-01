@@ -33,6 +33,12 @@ namespace DragonRecipe.Hostile
             public float aim; // > 0: 시위 당기는 중
             public float fleeUntil;
             public Vector3 fleeDir;
+            /// <summary>이 녀석의 수치 (둥지 몬스터는 제 것, 사냥꾼은 settings)</summary>
+            public HostileParams p;
+            /// <summary>둥지 몬스터: 쏘는 것의 모양·색, 입(쏘는 자리), 조준할 때 들썩이는 몸</summary>
+            public BeastShot shot;
+            public Transform muzzle, body;
+            public Vector3 bodyRest;
         }
 
         class Monster
@@ -52,6 +58,13 @@ namespace DragonRecipe.Hostile
             public bool searching;
             public float searchUntil;
             public Vector3 searchAt;
+            /// <summary>이 녀석의 수치 (둥지 몬스터는 제 것, 그리핀은 settings)</summary>
+            public HostileParams p;
+            /// <summary>날갯짓 (느릴 때·쫓을 때 빠르기, 폭 도)</summary>
+            public float flapSlow = 9f, flapFast = 18f, flapAmp = 40f;
+            public Color eyeIdle = EyeIdle, eyeAngry = EyeAngry;
+            /// <summary>둥지 몬스터 (멀면 쉰다)</summary>
+            public bool beast;
         }
 
         class Arrow
@@ -60,6 +73,9 @@ namespace DragonRecipe.Hostile
             public Vector3 velocity;
             public float age;
             public bool stuck;
+            public float damage;
+            /// <summary>몬스터가 뱉은 덩어리: 꽂히지 않고 땅에 닿으면 터진다</summary>
+            public BeastShot orb;
         }
 
         static readonly Color TipIdle = new Color(0.55f, 0.55f, 0.6f);
@@ -111,6 +127,8 @@ namespace DragonRecipe.Hostile
             if (!area) area = session.spawner;
             session.StateChanged += OnStateChanged;
             Build();
+            // 둥지마다 그 풍토의 몬스터 (둥지 세계가 있는 비행 씬에서만)
+            if (DragonRecipe.Nests.NestWorld.Active) StartCoroutine(SpawnBeasts());
         }
 
         void OnDestroy()
@@ -136,7 +154,7 @@ namespace DragonRecipe.Hostile
                 h.root.position = new Vector3(h.home.x, h.groundY, h.home.z);
                 h.aim = 0f;
                 h.fleeUntil = -1f;
-                h.reload = Random.Range(0f, settings.hunterReloadMax);
+                h.reload = Random.Range(0f, h.p.hunterReloadMax);
             }
             foreach (var m in _monsters)
             {
@@ -160,24 +178,37 @@ namespace DragonRecipe.Hostile
             Vector3 targetVel = dragon ? dragon.Model.Velocity : Vector3.zero;
             float hitRadius = dragon ? dragon.collisionRadius * dragon.transform.localScale.x + 0.5f : 1f;
 
+            // 둥지 몬스터는 드래곤이 멀면 쉰다 (여러 둥지에 흩어져 있다)
+            Vector3 near = dragon ? dragon.transform.position : target;
             foreach (var h in _hunters)
             {
+                if (h.shot != null && FarAway(h.root.position, near)) continue;
                 float hd = dt;
                 if (!SkillHoldHunter(h, ref hd)) UpdateHunter(h, hd, active, target, targetVel); // 스킬 기절·잠·쓰러짐·둔화
             }
             foreach (var m in _monsters)
             {
+                if (m.beast && !m.chasing && FarAway(m.root.position, near)) continue;
                 float md = dt;
                 if (!SkillHoldMonster(m, ref md)) UpdateMonster(m, md, active, dragon, target, hitRadius);
             }
             UpdateArrows(dt, active, dragon, target, hitRadius);
         }
 
+        /// <summary>둥지 몬스터가 쉬는 거리 (m)</summary>
+        const float BeastSleepDistance = 480f;
+
+        static bool FarAway(Vector3 a, Vector3 b)
+        {
+            float dx = a.x - b.x, dz = a.z - b.z;
+            return dx * dx + dz * dz > BeastSleepDistance * BeastSleepDistance;
+        }
+
         // ───────── 사냥꾼 ─────────
 
         void UpdateHunter(Hunter h, float dt, bool active, Vector3 target, Vector3 targetVel)
         {
-            var p = settings;
+            var p = h.p;
             Vector3 pos = h.root.position;
 
             if (active && HostileRules.Frightened(pos, target, p) && Time.time >= h.fleeUntil)
@@ -238,7 +269,8 @@ namespace DragonRecipe.Hostile
             if (speed > 0f)
             {
                 pos += move * (speed * DragonFear.ScaleAt(pos) * dt);
-                if (area) pos = area.ClampToArea(pos);
+                if (h.shot != null) pos = Leash(pos, h.home, BeastLeash); // 둥지 몬스터는 제 자리 둘레에서만
+                else if (area) pos = area.ClampToArea(pos);
                 pos.y = h.groundY;
                 h.root.position = pos;
             }
@@ -252,13 +284,23 @@ namespace DragonRecipe.Hostile
                 float pitch = draw > 0f && active ? -Mathf.Clamp(Mathf.Atan2(toTarget.y, new Vector2(toTarget.x, toTarget.z).magnitude) * Mathf.Rad2Deg, -10f, 80f) : 60f;
                 h.bow.localRotation = Quaternion.Slerp(h.bow.localRotation, Quaternion.Euler(pitch, 0f, 0f), 10f * dt);
             }
-            if (h.tip) SetColor(h.tip, Color.Lerp(TipIdle, TipAim, draw));
+            if (h.shot != null)
+            {
+                if (h.tip) SetColor(h.tip, Color.Lerp(h.shot.idle, h.shot.color, draw));
+                AnimateShooter(h, draw);
+            }
+            else if (h.tip) SetColor(h.tip, Color.Lerp(TipIdle, TipAim, draw));
         }
 
         void Fire(Hunter h, Vector3 target, Vector3 targetVel)
         {
-            var p = settings;
-            Vector3 from = h.bow ? h.bow.position : h.root.position + Vector3.up * 1.4f;
+            var p = h.p;
+            Vector3 from = h.muzzle ? h.muzzle.position : h.bow ? h.bow.position : h.root.position + Vector3.up * 1.4f;
+            if (h.shot != null)
+            {
+                FireOrb(h, from, target, targetVel);
+                return;
+            }
             HostileRules.LeadDirection(from, target, targetVel, p.arrowSpeed, out var dir);
             dir = Quaternion.Euler(Random.Range(-p.arrowSpread, p.arrowSpread), Random.Range(-p.arrowSpread, p.arrowSpread), 0f) * dir;
 
@@ -272,7 +314,7 @@ namespace DragonRecipe.Hostile
             trail.startColor = new Color(1f, 0.9f, 0.8f, 0.8f);
             trail.endColor = new Color(1f, 0.9f, 0.8f, 0f);
             trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            _arrows.Add(new Arrow { t = go.transform, velocity = dir * p.arrowSpeed });
+            _arrows.Add(new Arrow { t = go.transform, velocity = dir * p.arrowSpeed, damage = p.arrowDamage });
         }
 
         void UpdateArrows(float dt, bool active, DragonFlightController dragon, Vector3 target, float hitRadius)
@@ -299,14 +341,23 @@ namespace DragonRecipe.Hostile
                 if (active && HostileRules.SegmentDistance(from, to, target) <= hitRadius)
                 {
                     // 명중: 체력 감소 + 몸이 움찔 (체력 바가 흔들리는 건 HUD가 처리)
-                    dragon.ApplyDamage(settings.arrowDamage);
+                    dragon.ApplyDamage(a.damage);
                     if (dragon.IsFlying) dragon.Model.Jolt(Random.Range(-8f, 8f), Random.Range(-4f, 2f), 0f);
+                    if (a.orb != null) Burst(a.orb, a.t.position);
                     Destroy(a.t.gameObject);
                     _arrows.RemoveAt(i);
                     continue;
                 }
                 if (Physics.Linecast(from, to, out var hit, ~0, QueryTriggerInteraction.Ignore))
                 {
+                    if (a.orb != null)
+                    {
+                        // 덩어리는 땅에 닿으면 터진다
+                        Burst(a.orb, hit.point);
+                        Destroy(a.t.gameObject);
+                        _arrows.RemoveAt(i);
+                        continue;
+                    }
                     // 땅이나 나무에 꽂힘
                     a.t.position = hit.point;
                     a.stuck = true;
@@ -321,12 +372,12 @@ namespace DragonRecipe.Hostile
 
         void UpdateMonster(Monster m, float dt, bool active, DragonFlightController dragon, Vector3 target, float hitRadius)
         {
-            var p = settings;
+            var p = m.p;
             Vector3 pos = m.root.position;
             bool retreating = Time.time < m.retreatUntil;
 
             // 드래곤이 물속에 숨으면 보이지 않는다: 쫓던 그리핀은 들어간 자리 위를 서성이다 돌아간다
-            bool hidden = active && dragon.IsUnderwater;
+            bool hidden = active && dragon.IsUnderwater && !dragon.IsInLava; // 용암 속은 숨을 데가 아니다
             if (hidden && !m.searching && (m.chasing || retreating))
             {
                 m.searching = true;
@@ -397,10 +448,10 @@ namespace DragonRecipe.Hostile
             else if (m.searching) m.root.rotation *= Quaternion.Euler(18f, Mathf.Sin(Time.time * 2.3f + m.circlePhase) * 30f, 0f);
 
             // 날갯짓: 쫓을 때 더 빠르게
-            float flap = Mathf.Sin(Time.time * (m.chasing ? 18f : 9f) + m.circlePhase) * 40f;
+            float flap = Mathf.Sin(Time.time * (m.chasing ? m.flapFast : m.flapSlow) + m.circlePhase) * m.flapAmp;
             if (m.wingL) m.wingL.localRotation = Quaternion.Euler(0f, 0f, flap);
             if (m.wingR) m.wingR.localRotation = Quaternion.Euler(0f, 0f, -flap);
-            var eye = m.chasing ? EyeAngry : EyeIdle;
+            var eye = m.chasing ? m.eyeAngry : m.eyeIdle;
             foreach (var e in m.eyes) SetColor(e, eye);
         }
 
@@ -421,13 +472,17 @@ namespace DragonRecipe.Hostile
                 {
                     var off = Random.insideUnitCircle * p.hunterGroupSpread;
                     var at = center + new Vector3(off.x, 0f, off.y);
-                    _hunters.Add(MakeHunter(at, center.y));
+                    var hunter = MakeHunter(at, center.y);
+                    hunter.p = settings;
+                    _hunters.Add(hunter);
                 }
             }
             for (int i = 0; i < p.monsterCount; i++)
             {
                 if (!FindGround(out var g)) continue;
-                _monsters.Add(MakeMonster(g + Vector3.up * p.monsterHoverHeight));
+                var griffin = MakeMonster(g + Vector3.up * p.monsterHoverHeight);
+                griffin.p = settings;
+                _monsters.Add(griffin);
             }
             ResetAll();
         }
@@ -585,7 +640,7 @@ namespace DragonRecipe.Hostile
             alerted = m.chasing;
             // 물속에 숨은 드래곤을 찾아 서성이는 동안에도 ?
             suspicious = !alerted && (m.searching || Time.time >= m.retreatUntil
-                         && HostileRules.Suspects(m.root.position, m.home, dragon, settings));
+                         && HostileRules.Suspects(m.root.position, m.home, dragon, m.p));
             return m.root;
         }
 

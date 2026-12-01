@@ -12,6 +12,7 @@ namespace DragonRecipe.Nests
     /// - 둥지 화면에서 고른 둥지의 바위산에서 출발하고, 야생 동물·적은 그 둥지 둘레에 나온다 (종족 마을과 가축은 고향 그대로).
     /// - 둥지마다 멀리서도 보이는 랜드마크(고목·돌 아치·화산·떠 있는 수정, NestLandmark)가 서 있고, 가까이 날아가면 찾은 것으로 저장되며 둥지 화로에 불이 붙는다.
     /// - 평지 전체에 나무·바위·덤불이 깔리고(NestScatter), 둥지 사이 길목에는 야생 동물 무리가 산다 (NestRoutes).
+    /// - 둥지 구역마다 그 둥지의 동물 무리가 늘 산다 (NestFauna). 고른 둥지에서는 야생 동물 구역도 그 둘레로 옮긴다.
     /// 프리미티브로 만든 자리표시용. 비행 씬(FlightSession)이 열릴 때 스스로 붙고, 전쟁 맵에는 붙지 않는다.
     /// 나무·바위·연못은 'World' 아래에 이름 규칙(Tree_ · Rock_ · Spire_ · Pond)대로 세워서 서식지 찾기·물속 풍경·정적 배칭이 그대로 쓴다.
     /// </summary>
@@ -32,6 +33,7 @@ namespace DragonRecipe.Nests
         public IReadOnlyList<NestLandmark> Landmarks => _landmarks;
         public NestRoutes Routes { get; private set; }
         public NestScatter Scatter { get; private set; }
+        public NestFauna Fauna { get; private set; }
         readonly Dictionary<Color, Material> _tinted = new Dictionary<Color, Material>();
         Material _base;
         Material _water;
@@ -156,6 +158,7 @@ namespace DragonRecipe.Nests
                 BuildSite(Site, world);
                 MoveLaunchTo(Site);
             }
+            UseSiteWild(Site);
             Building = true;
             BuildProgress = 0f;
             StartCoroutine(BuildRest(world));
@@ -186,6 +189,44 @@ namespace DragonRecipe.Nests
         }
 
         /// <summary>지형을 아직 세우는 중인지 (로딩 화면이 이게 끝날 때까지 덮고 있다)</summary>
+        /// <summary>
+        /// 야생 동물(과 사냥꾼·그리핀)이 사는 구역을 고른 둥지 둘레로 옮긴다: 그 둥지의 동물 목록·수·희귀 배율을 쓴다.
+        /// 먹이 생성기의 Start보다 먼저 불려야 한다 (씬이 막 열린 때)
+        /// </summary>
+        void UseSiteWild(NestSite site)
+        {
+            var spawner = _session ? _session.spawner : null;
+            if (!spawner) return;
+            if (site.IsHome)
+            {
+                spawner.siteRareScale = 1f;
+                return;
+            }
+            var weights = new Dictionary<string, float>();
+            foreach (var f in site.foods) weights[f.id] = f.weight;
+            spawner.SetWildArea(site.areaCenter, site.areaSize, site.nestFloor, weights);
+            spawner.count = site.preyCount;
+            spawner.siteRareScale = site.rareScale;
+        }
+
+        /// <summary>
+        /// 지형을 다 세운 뒤에 붙이는 것들: 둥지 사이 길목 동물(NestRoutes), 둥지 구역마다 사는 동물 무리(NestFauna),
+        /// 평지의 나무·바위·덤불(NestScatter), 폭풍 장벽(NestStorm), 찾은 둥지 표시
+        /// </summary>
+        void AttachLiving()
+        {
+            Physics.SyncTransforms(); // 먹이·풍경 배치 레이가 방금 세운 산·바위에 걸리게
+            Routes = gameObject.AddComponent<NestRoutes>();
+            Routes.Setup(_session);
+            Fauna = gameObject.AddComponent<NestFauna>();
+            Fauna.Setup(_session);
+            RefreshLandmarks();
+            Scatter = gameObject.AddComponent<NestScatter>();
+            Scatter.Setup(_session, _base);
+            Physics.SyncTransforms();
+            gameObject.AddComponent<NestStorm>().Setup(_session, _base);
+        }
+
         public static bool Building { get; private set; }
         /// <summary>지형 세우기 진행 0~1</summary>
         public static float BuildProgress { get; private set; } = 1f;
@@ -239,6 +280,7 @@ namespace DragonRecipe.Nests
             yield return null;
             // 고향 둥지를 품은 절벽
             BuildHomeCliffs(world);
+            AttachLiving();
             BuildProgress = 1f;
             Building = false;
         }
@@ -256,6 +298,15 @@ namespace DragonRecipe.Nests
             _water = Of("Pond") ?? Tint(new Color(0.25f, 0.5f, 0.75f));
             _jumpZone = Of("JumpZone") ?? Tint(new Color(1f, 0.85f, 0.3f));
             _jumpLine = Of("JumpLine") ?? Tint(Color.white);
+        }
+
+        Material _lava, _lavaHot;
+        /// <summary>빛나는 용암 재질 (hot = 한가운데의 더 밝은 용암)</summary>
+        Material LavaMat(bool hot)
+        {
+            // 빛이 너무 세면 햇빛과 더해져 누런 흰색으로 날아간다: 바탕은 어둡게, 스스로 내는 빛으로 붉은 주황을 낸다
+            if (hot) return _lavaHot ? _lavaHot : (_lavaHot = NestLava.Glowing(_base, new Color(0.85f, 0.36f, 0.04f), 1.05f));
+            return _lava ? _lava : (_lava = NestLava.Glowing(_base, new Color(0.55f, 0.1f, 0.02f), 1.35f));
         }
 
         Material Tint(Color c)
@@ -460,11 +511,15 @@ namespace DragonRecipe.Nests
 
             // 물: 깊은 웅덩이(호수) 몇 군데를 정하고 강으로 잇는다. 강은 구역 양 끝으로 빠져나간다 (호수가 없는 구역은 강도 없다)
             var ponds = new List<(Vector3 c, Vector2 r)>();
+            // 불꽃 봉우리는 물 대신 용암 웅덩이와 용암 강 (빠지면 체력이 탄다, NestLava)
+            bool lava = site.biome == NestBiome.EmberPeak;
             Vector2 half = site.areaSize * 0.5f;
             var lakes = new List<(Vector3 c, float r)>();
-            for (int i = 0, tries = 0; i < look.ponds && tries < 60; tries++)
+            int lakeCount = lava ? 4 : look.ponds;
+            float lakeMin = lava ? 40f : look.pondMin, lakeMax = lava ? 60f : look.pondMax;
+            for (int i = 0, tries = 0; i < lakeCount && tries < 60; tries++)
             {
-                float r = Mathf.Min(38f, (Range(rng, look.pondMin, look.pondMax) + Range(rng, look.pondMin, look.pondMax) * 0.8f) * 0.25f);
+                float r = Mathf.Min(38f, (Range(rng, lakeMin, lakeMax) + Range(rng, lakeMin, lakeMax) * 0.8f) * 0.25f);
                 var c = site.areaCenter + new Vector3(Range(rng, -half.x + r * 2f, half.x - r * 2f), 0f, Range(rng, -half.y + r * 2f, half.y - r * 2f));
                 bool clash = (new Vector2(c.x - foot.x, c.z - foot.z)).magnitude < 60f + r || NestCave.Near(c, r + 30f); // 바위산 발치와 동굴은 비운다
                 foreach (var o in lakes)
@@ -489,7 +544,10 @@ namespace DragonRecipe.Nests
                 }
                 nodes.Add(new RiverNode(site.areaCenter.x + half.x - 6f, lakes[lakes.Count - 1].c.z + Range(rng, -50f, 50f)));
                 bool Skip(Vector3 c, float r) => (new Vector2(c.x - foot.x, c.z - foot.z)).magnitude < 46f + r || NestCave.Near(c, r + 20f); // 바위산 발치와 동굴
-                foreach (var d in NestRivers.Build(root, site.id, nodes, _water, Tint(RiverBank), 0.09f, site.id.GetHashCode() & 0xffff, Skip))
+                var discs = lava
+                    ? NestLava.Build(root, site.id, nodes, LavaMat(false), LavaMat(true), Tint(new Color(0.09f, 0.07f, 0.07f)), site.id.GetHashCode() & 0xffff, Skip)
+                    : NestRivers.Build(root, site.id, nodes, _water, Tint(RiverBank), 0.09f, site.id.GetHashCode() & 0xffff, Skip);
+                foreach (var d in discs)
                     ponds.Add((d.center, new Vector2(d.radiusX * 2f, d.radiusZ * 2f))); // 나무·바위가 물에 서지 않게
             }
             bool InPond(Vector3 p, float margin)

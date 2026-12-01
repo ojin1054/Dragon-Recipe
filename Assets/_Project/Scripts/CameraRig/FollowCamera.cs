@@ -182,8 +182,8 @@ namespace DragonRecipe.CameraRig
             return from + d.normalized * Mathf.Max(0.5f, hit - 0.3f);
         }
 
-        /// <summary>드래곤이 수면 바로 아래(떠 있는 중)보다 깊이 들어감 → 카메라도 물속으로</summary>
-        bool Underwater => target && target.IsFlying && target.IsUnderwater
+        /// <summary>드래곤이 수면 바로 아래(떠 있는 중)보다 깊이 들어감 → 카메라도 물속으로 (용암은 얕고 불투명해서 카메라는 위에 남는다)</summary>
+        bool Underwater => target && target.IsFlying && target.IsUnderwater && !target.IsInLava
                            && target.transform.position.y < target.WaterSurfaceY - 1.2f;
 
         /// <summary>

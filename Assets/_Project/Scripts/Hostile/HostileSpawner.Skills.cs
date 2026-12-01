@@ -229,7 +229,8 @@ namespace DragonRecipe.Hostile
             {
                 push.y = 0f;
                 pos += push;
-                if (area) pos = area.ClampToArea(pos);
+                if (h.shot != null) pos = Leash(pos, h.home, BeastLeash);
+                else if (area) pos = area.ClampToArea(pos);
                 pos.y = h.groundY;
                 h.root.position = pos;
             }
@@ -240,13 +241,13 @@ namespace DragonRecipe.Hostile
                 var lie = Quaternion.Euler(-85f, h.root.eulerAngles.y, 0f);
                 h.root.rotation = Quaternion.Slerp(h.root.rotation, lie, 8f * realDt);
                 h.aim = 0f;
-                if (h.tip) SetColor(h.tip, TipIdle);
+                if (h.tip) SetColor(h.tip, h.shot != null ? h.shot.idle : TipIdle);
                 return true;
             }
             if (held)
             {
                 h.aim = 0f; // 시위가 풀린다
-                if (h.tip) SetColor(h.tip, TipIdle);
+                if (h.tip) SetColor(h.tip, h.shot != null ? h.shot.idle : TipIdle);
             }
             return held;
         }
@@ -281,7 +282,7 @@ namespace DragonRecipe.Hostile
                 float flap = Mathf.Sin(Time.time * 4f) * 15f;
                 if (m.wingL) m.wingL.localRotation = Quaternion.Euler(0f, 0f, flap);
                 if (m.wingR) m.wingR.localRotation = Quaternion.Euler(0f, 0f, -flap);
-                foreach (var e in m.eyes) SetColor(e, EyeIdle);
+                foreach (var e in m.eyes) SetColor(e, m.eyeIdle);
             }
             return held;
         }

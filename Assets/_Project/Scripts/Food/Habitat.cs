@@ -126,6 +126,10 @@ namespace DragonRecipe.Food
     public class HabitatMap
     {
         public readonly List<PondArea> ponds = new List<PondArea>();
+        /// <summary>용암 웅덩이·용암 강 (물이 아니다: 물고기·헤엄치는 동물·물속 풍경에는 쓰지 않는다)</summary>
+        public readonly List<PondArea> lavas = new List<PondArea>();
+        /// <summary>용암 판정 원판 이름 앞부분 (스케일 = 지름, y 스케일 = 깊이)</summary>
+        public const string LavaPrefix = "Lava_";
         public readonly List<Vector3> trees = new List<Vector3>();
         public readonly List<RockSpot> rocks = new List<RockSpot>();
 
@@ -147,12 +151,13 @@ namespace DragonRecipe.Food
             foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
             {
                 string n = t.name;
-                if (n.StartsWith("Pond"))
+                bool lava = n.StartsWith(LavaPrefix);
+                if (n.StartsWith("Pond") || lava)
                 {
                     var s = t.lossyScale; // 원기둥 프리미티브: 지름 = 스케일
                     bool stream = n.Contains("River");
                     // 강 원판은 스케일 y에 깊이를 담아 둔다 (그리지 않는 빈 오브젝트)
-                    map.ponds.Add(new PondArea
+                    (lava ? map.lavas : map.ponds).Add(new PondArea
                     {
                         center = t.position, radiusX = s.x * 0.5f, radiusZ = s.z * 0.5f, stream = stream, depth = stream ? s.y : 0f,
                         wobble = !stream ? 0f : n.Contains("_sea_") ? PondArea.SeaWobble : PondArea.RiverWobble,
@@ -173,6 +178,13 @@ namespace DragonRecipe.Food
         {
             foreach (var pond in ponds)
                 if (pond.Contains(p, scale)) return true;
+            return false;
+        }
+
+        public bool InLava(Vector3 p, float scale = 1f)
+        {
+            foreach (var lava in lavas)
+                if (lava.Contains(p, scale)) return true;
             return false;
         }
 
@@ -204,6 +216,7 @@ namespace DragonRecipe.Food
         /// </summary>
         public bool Fits(Habitat h, Vector3 p)
         {
+            if (InLava(p, 1.15f)) return false; // 용암 웅덩이·용암 강과 그 가장자리엔 아무도 살지 않는다
             switch (h)
             {
                 case Habitat.Water:
