@@ -24,6 +24,9 @@ namespace DragonRecipe.Care
             var art = DragonRecipe.Nests.LandscapeArt.Place("Nursery", ring.transform.parent,
                 ring.transform.localPosition - Vector3.up * .15f, ring.transform.localRotation, Vector3.one);
             if (art && ring.TryGetComponent<Renderer>(out var old)) old.enabled = false;
+            // 드래곤이 자라면 둥지도 커진다. 둥지 바닥이 너무 솟아 드래곤이 파묻히지 않게 높이는 덜 키운다
+            if (art) art.gameObject.AddComponent<DragonRecipe.Nests.NestBedGrowth>().upright = 0.5f;
+            else ring.AddComponent<DragonRecipe.Nests.NestBedGrowth>().upright = 0f;
 
             var cave = ring.transform.parent.Find("Cave");
             if (!cave) return;

@@ -213,6 +213,7 @@ namespace DragonRecipe.Nests
                 float half = z < outsideFrom ? halfInside : halfLedge;
                 float x = (rng.NextDouble() < 0.5 ? -1f : 1f) * R(2.4f, half);
                 float s = R(0.18f, 0.5f);
+                if (new Vector2(x, z).magnitude < NestBed.BedRadius * NestBed.MaxScale) continue; // 다 자란 드래곤의 둥지 깔개 밑에 깔리지 않게
                 Solid(root, "Pebble", P(x, z, s * 0.15f), Quaternion.Euler(R(-10f, 10f), R(0f, 360f), R(-10f, 10f)),
                     new Vector3(s * R(1f, 1.4f), s * 0.6f, s), _pebbles[i % _pebbles.Length], Mat(i % 3 == 0 ? pal.pebbleB : pal.pebbleA), Mat(pal.moss));
             }

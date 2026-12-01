@@ -48,5 +48,28 @@ namespace DragonRecipe.Tests
                 Assert.Less(end.y, s.height * 0.5f, "안쪽 끝이 둥글게 막히지 않음");
             }
         }
+
+        [Test]
+        public void NestBed_GrowsWithTheDragon_UpToMaxScale()
+        {
+            Assert.AreEqual(1f, NestBed.ScaleFor(1f), 1e-4f, "해츨링 둥지는 그대로");
+            Assert.AreEqual(1.4f, NestBed.ScaleFor(1.5f), 1e-4f, "어린 용 둥지");
+            Assert.Greater(NestBed.ScaleFor(2.2f), NestBed.ScaleFor(1.5f), "다 자란 용 둥지가 더 크다");
+            Assert.LessOrEqual(NestBed.ScaleFor(2.2f), NestBed.MaxScale);
+            Assert.AreEqual(NestBed.MaxScale, NestBed.ScaleFor(9f), 1e-4f, "아무리 커도 최대 배율까지");
+            Assert.AreEqual(1f, NestBed.ScaleFor(0.5f), 1e-4f, "해츨링보다 작아지지 않는다");
+        }
+
+        [Test]
+        public void GrownCaveNest_StaysInsideTheCaves()
+        {
+            float side = NestBed.CaveSideReach * NestBed.MaxScale;
+            float back = NestBed.CaveReach * NestBed.MaxScale;
+            foreach (var s in new[] { Home, new CaveNook.Shape(NestBed.GrottoHalfWidth, NestBed.GrottoHeight, NestBed.GrottoBack, NestBed.GrottoMouth, 77) })
+            {
+                Assert.Less(side, s.halfW, "다 자란 둥지의 짚이 굴 벽을 뚫는다");
+                Assert.Less(back, s.back - 2.5f, "다 자란 둥지 뒤쪽 돌이 굴 안쪽 끝에 닿는다");
+            }
+        }
     }
 }

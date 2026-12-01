@@ -699,7 +699,7 @@ namespace DragonRecipe.Nests
             var dripTip = mat(p.dripTip);
             var rubble = mat(p.rubble);
             var rubbleTop = mat(p.rubbleTop);
-            float bedClear = NestBed.BedRadius + 1.9f;
+            float bedClear = NestBed.CaveReach * NestBed.MaxScale + 0.4f; // 다 자란 드래곤의 둥지(가장 크게 자란 깔개·짚·돌)까지 비운다
             bool Blocked(Vector3 at, float r) =>
                 Mathf.Abs(at.x) < clearHalf + r || new Vector2(at.x, at.z).magnitude < bedClear + r || at.z > s.mouth - 1.2f - r || at.z < -s.back + 2.5f;
 

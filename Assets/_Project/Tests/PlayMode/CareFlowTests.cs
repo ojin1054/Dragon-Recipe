@@ -35,6 +35,32 @@ namespace DragonRecipe.Tests
         }
 
         [UnityTest]
+        public IEnumerator NestTrimFollowsStageInNurseryAndFlight()
+        {
+            foreach (var scene in new[] { "Nest", "FlightPrototype" })
+            {
+                yield return SceneManager.LoadSceneAsync(scene);
+                yield return null;
+                var beds = UnityEngine.Object.FindObjectsByType<DragonRecipe.Nests.NestBedGrowth>(FindObjectsSortMode.None);
+                Assert.IsNotEmpty(beds, scene);
+                foreach (var stage in new[] { GrowthStage.Hatchling, GrowthStage.Juvenile, GrowthStage.Adult, GrowthStage.Hatchling })
+                {
+                    DragonCare.State.stage = stage;
+                    foreach (var bed in beds) bed.Snap();
+                    yield return null;
+                    yield return null;
+                    foreach (var bed in beds)
+                    {
+                        var leaves = bed.transform.Find("NestLeafRim(Clone)");
+                        var branches = bed.transform.Find("NestBranchCrown(Clone)");
+                        Assert.AreEqual(stage >= GrowthStage.Juvenile, leaves && leaves.gameObject.activeSelf);
+                        Assert.AreEqual(stage == GrowthStage.Adult, branches && branches.gameObject.activeSelf);
+                    }
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator JuvenileSkin_FollowsStageInNestAndFlight()
         {
             yield return SceneManager.LoadSceneAsync("Nest");
