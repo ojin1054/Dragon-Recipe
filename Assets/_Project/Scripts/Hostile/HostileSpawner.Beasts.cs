@@ -336,7 +336,6 @@ namespace DragonRecipe.Hostile
             var root = Root("Wasp", home, scale);
             var black = new Color(0.12f, 0.1f, 0.08f);
             var yellow = new Color(0.95f, 0.72f, 0.12f);
-            var wing = new Color(0.82f, 0.9f, 0.95f);
             Piece(root, "Thorax", BeastMesh.Egg(0.1f), V(0f, 0f, 0f), Vector3.zero, V(0.8f, 0.75f, 1.05f), black);
             Piece(root, "Head", BeastMesh.Egg(0.3f), V(0f, 0.08f, 0.9f), V(10f, 0f, 0f), V(0.78f, 0.7f, 0.62f), yellow);
             var eyes = new[] { Eye(root, V(-0.28f, 0.16f, 1f), 0.36f, Color.black), Eye(root, V(0.28f, 0.16f, 1f), 0.36f, Color.black) };
@@ -358,8 +357,8 @@ namespace DragonRecipe.Hostile
             var wingR = Pivot(root, "WingR", V(0.22f, 0.36f, 0.1f));
             foreach (var (w, s) in new[] { (wingL, -1), (wingR, 1) })
             {
-                Piece(w, "ForeWing", BeastMesh.InsectWing(2.1f, 0.72f), Vector3.zero, V(0f, s * -18f, 0f), V(s, 1f, 1f), wing, shadows: false);
-                Piece(w, "HindWing", BeastMesh.InsectWing(1.5f, 0.55f), V(0f, -0.02f, -0.3f), V(0f, s * -38f, 0f), V(s, 1f, 1f), wing, shadows: false);
+                LandscapeArt.Place("WaspFlight", w, Vector3.zero, Quaternion.Euler(V(0f, s * -18f, 0f)), V(s * 2.1f, 1f, 1.44f));
+                LandscapeArt.Place("WaspFlight", w, V(0f, -0.02f, -0.3f), Quaternion.Euler(V(0f, s * -38f, 0f)), V(s * 1.5f, 1f, 1.10f));
             }
             return new Monster
             {
@@ -375,7 +374,6 @@ namespace DragonRecipe.Hostile
             var root = Root("Dragonfly", home, scale);
             var teal = new Color(0.1f, 0.45f, 0.5f);
             var blue = new Color(0.15f, 0.42f, 0.85f);
-            var wing = new Color(0.78f, 0.9f, 0.96f);
             Piece(root, "Thorax", BeastMesh.Egg(0.1f), V(0f, 0f, 0f), Vector3.zero, V(0.6f, 0.62f, 0.95f), teal);
             Piece(root, "Head", BeastMesh.Egg(), V(0f, 0.05f, 0.62f), Vector3.zero, V(0.58f, 0.5f, 0.45f), teal);
             var eyes = new[] { Eye(root, V(-0.2f, 0.12f, 0.7f), 0.38f, teal), Eye(root, V(0.2f, 0.12f, 0.7f), 0.38f, teal) };
@@ -389,8 +387,8 @@ namespace DragonRecipe.Hostile
             var wingR = Pivot(root, "WingR", V(0.16f, 0.28f, 0.1f));
             foreach (var (w, s) in new[] { (wingL, -1), (wingR, 1) })
             {
-                Piece(w, "ForeWing", BeastMesh.InsectWing(2.6f, 0.5f), V(0f, 0f, 0.15f), V(0f, s * -6f, 0f), V(s, 1f, 1f), wing, shadows: false);
-                Piece(w, "HindWing", BeastMesh.InsectWing(2.45f, 0.58f), V(0f, -0.02f, -0.22f), V(0f, s * 8f, 0f), V(s, 1f, 1f), wing, shadows: false);
+                LandscapeArt.Place("LakeFlight", w, V(0f, 0f, 0.15f), Quaternion.Euler(V(0f, s * -6f, 0f)), V(s * 2.6f, 1f, 1.00f));
+                LandscapeArt.Place("LakeFlight", w, V(0f, -0.02f, -0.22f), Quaternion.Euler(V(0f, s * 8f, 0f)), V(s * 2.45f, 1f, 1.16f));
             }
             return new Monster
             {
@@ -401,7 +399,7 @@ namespace DragonRecipe.Hostile
         }
 
         /// <summary>박쥐 (불박쥐·동굴 박쥐): 뾰족한 귀, 송곳니, 손가락 사이가 파인 막 날개. 불박쥐는 날개 앞전이 불씨처럼 빛난다</summary>
-        Monster MakeBat(Vector3 home, float scale, Color body, Color wing, Color? ember, Color eye)
+        Monster MakeBat(Vector3 home, float scale, Color body, Color? ember, Color eye)
         {
             var root = Root("Bat", home, scale);
             Piece(root, "Body", BeastMesh.Egg(0.2f, 0.2f), Vector3.zero, Vector3.zero, V(0.7f, 0.65f, 1.1f), body);
@@ -418,7 +416,7 @@ namespace DragonRecipe.Hostile
             var wingR = Pivot(root, "WingR", V(0.3f, 0.12f, 0.1f));
             foreach (var (w, s) in new[] { (wingL, -1), (wingR, 1) })
             {
-                Piece(w, "Membrane", BeastMesh.BatWing(2.4f, 1.3f), Vector3.zero, Vector3.zero, V(s, 1f, 1f), wing, shadows: true);
+                LandscapeArt.Place(ember.HasValue ? "EmberFlight" : "CavernFlight", w, Vector3.zero, Quaternion.identity, V(s * 1.8f, 1f, 1.7f));
                 // 날개 뼈: 앞전과 손가락 셋
                 Piece(w, "Arm", BeastMesh.Taper(0.07f, 0.03f, 0f), V(0f, 0.16f, 0.35f), V(0f, s * 84f, 0f), V(1f, 1f, 1.15f), ember ?? body, glow: ember.HasValue, shadows: false);
                 Piece(w, "Hand", BeastMesh.Taper(0.04f, 0.01f, 0f), V(s * 1.1f, 0.17f, 0.6f), V(0f, s * 100f, 0f), V(1f, 1f, 1.4f), ember ?? body, glow: ember.HasValue, shadows: false);
@@ -434,10 +432,10 @@ namespace DragonRecipe.Hostile
         }
 
         Monster MakeFireBat(Vector3 home, float scale) =>
-            MakeBat(home, scale, new Color(0.16f, 0.12f, 0.12f), new Color(0.38f, 0.09f, 0.06f), new Color(1f, 0.45f, 0.08f), new Color(1f, 0.6f, 0.15f));
+            MakeBat(home, scale, new Color(0.16f, 0.12f, 0.12f), new Color(1f, 0.45f, 0.08f), new Color(1f, 0.6f, 0.15f));
 
         Monster MakeCaveBat(Vector3 home, float scale) =>
-            MakeBat(home, scale, new Color(0.33f, 0.25f, 0.21f), new Color(0.24f, 0.18f, 0.16f), null, new Color(0.85f, 0.75f, 0.4f));
+            MakeBat(home, scale, new Color(0.33f, 0.25f, 0.21f), null, new Color(0.85f, 0.75f, 0.4f));
 
         /// <summary>달빛 고원 올빼미: 은빛 깃, 둥근 얼굴판에 빛나는 큰 눈, 귀깃, 끝이 갈라진 넓은 깃털 날개와 부채꼴 꽁지</summary>
         Monster MakeOwl(Vector3 home, float scale)
@@ -461,7 +459,7 @@ namespace DragonRecipe.Hostile
             var wingL = Pivot(root, "WingL", V(-0.48f, 0.25f, 0.12f));
             var wingR = Pivot(root, "WingR", V(0.48f, 0.25f, 0.12f));
             foreach (var (w, s) in new[] { (wingL, -1), (wingR, 1) })
-                Piece(w, "Wing", BeastMesh.FeatherWing(3f, 1.3f), Vector3.zero, Vector3.zero, V(s, 1f, 1f), silver);
+                LandscapeArt.Place("OwlFlight", w, Vector3.zero, Quaternion.identity, V(s * 2.45f, 1f, 1.7f));
             return new Monster
             {
                 root = root, wingL = wingL, wingR = wingR, eyes = eyes, home = home, forward = root.forward,

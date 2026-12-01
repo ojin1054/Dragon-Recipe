@@ -1,3 +1,4 @@
+using DragonRecipe.Nests;
 using System.Collections.Generic;
 using DragonRecipe.Care;
 using DragonRecipe.Core;
@@ -15,107 +16,20 @@ namespace DragonRecipe.Skills
     {
         public static Transform Build(Transform parent, string species, float size, out Transform wingL, out Transform wingR)
         {
-            var color = PetLogic.SpeciesColor(species);
-            var dark = Color.Lerp(color, Color.black, 0.22f);
-            var light = Color.Lerp(color, Color.white, 0.4f);
             var root = new GameObject("SkyBeast_" + species).transform;
             if (parent) root.SetParent(parent, false);
-            switch (species)
+            var visual = new GameObject("Plumage").transform;
+            visual.SetParent(root, false);
+            visual.localScale = Vector3.one * size;
+            if (!LandscapeArt.Place(species, visual, Vector3.zero, Quaternion.identity, Vector3.one))
             {
-                case "storm_roc": Roc(root, size, color, dark, light, out wingL, out wingR); break;
-                case "cloud_wyvern": Wyvern(root, size, color, dark, light, out wingL, out wingR); break;
-                case "moon_bat": Bat(root, size, color, dark, light, out wingL, out wingR); break;
-                default: Ray(root, size, color, dark, light, out wingL, out wingR); break;
+                species = "sky_ray";
+                LandscapeArt.Place(species, visual, Vector3.zero, Quaternion.identity, Vector3.one);
             }
+            string wing = species + "Wing";
+            wingL = LandscapeArt.Place(wing, visual, new Vector3(-.30f, .08f, 0f), Quaternion.identity, new Vector3(-1f, 1f, 1f));
+            wingR = LandscapeArt.Place(wing, visual, new Vector3(.30f, .08f, 0f), Quaternion.identity, Vector3.one);
             return root;
-        }
-
-        static GameObject Part(PrimitiveType type, string name, Transform root, float size, Vector3 pos, Vector3 scale, Color c, Vector3 euler = default)
-        {
-            var go = SkillFx.Shape(type, name, root, pos * size, scale * size, c);
-            if (euler != default) go.transform.localRotation = Quaternion.Euler(euler);
-            return go;
-        }
-
-        /// <summary>크고 멍한 눈 한 쌍 (흰자 + 한쪽으로 쏠린 눈동자)</summary>
-        static void Eyes(Transform root, float s, Vector3 at, float gap, float r)
-        {
-            for (int side = -1; side <= 1; side += 2)
-            {
-                var p = at + new Vector3(side * gap, 0f, 0f);
-                Part(PrimitiveType.Sphere, side < 0 ? "EyeL" : "EyeR", root, s, p, Vector3.one * r, Color.white);
-                // 눈동자가 서로 다른 데를 본다 (멍한 얼굴)
-                Part(PrimitiveType.Sphere, "Pupil", root, s, p + new Vector3(side * r * 0.12f, side * r * 0.1f, r * 0.36f), Vector3.one * r * 0.45f, new Color(0.08f, 0.08f, 0.1f));
-            }
-        }
-
-        /// <summary>날개 한 장: 몸에 비해 짧고 뭉툭하다</summary>
-        static Transform Wing(Transform root, int side, float size, Color color, float span, float chord, float y, float z)
-        {
-            var pivot = new GameObject(side < 0 ? "WingL" : "WingR").transform;
-            pivot.SetParent(root, false);
-            pivot.localPosition = new Vector3(side * 0.3f, y, z) * size;
-            Part(PrimitiveType.Sphere, "Flap", pivot, size, new Vector3(side * span * 0.5f, 0f, 0f), new Vector3(span, 0.1f, chord), color);
-            return pivot;
-        }
-
-        /// <summary>둥실가오리: 납작한 빈대떡 몸, 짧은 꼬리</summary>
-        static void Ray(Transform root, float s, Color c, Color dark, Color light, out Transform wingL, out Transform wingR)
-        {
-            Part(PrimitiveType.Sphere, "Body", root, s, Vector3.zero, new Vector3(1.2f, 0.4f, 1.3f), c);
-            Part(PrimitiveType.Sphere, "Belly", root, s, new Vector3(0f, -0.1f, 0.05f), new Vector3(0.9f, 0.26f, 1f), light);
-            Part(PrimitiveType.Cube, "Tail", root, s, new Vector3(0f, 0f, -0.95f), new Vector3(0.1f, 0.08f, 0.7f), dark, new Vector3(0f, 12f, 0f));
-            Eyes(root, s, new Vector3(0f, 0.16f, 0.5f), 0.26f, 0.22f);
-            wingL = Wing(root, -1, s, c, 0.9f, 0.9f, 0f, 0f);
-            wingR = Wing(root, 1, s, c, 0.9f, 0.9f, 0f, 0f);
-        }
-
-        /// <summary>뚱보새: 공처럼 둥근 몸, 작은 머리, 뭉툭한 부리, 삐죽 솟은 깃 하나</summary>
-        static void Roc(Transform root, float s, Color c, Color dark, Color light, out Transform wingL, out Transform wingR)
-        {
-            var beak = new Color(1f, 0.75f, 0.3f);
-            Part(PrimitiveType.Sphere, "Body", root, s, Vector3.zero, new Vector3(1.05f, 1f, 1.2f), c);
-            Part(PrimitiveType.Sphere, "Belly", root, s, new Vector3(0f, -0.15f, 0.2f), new Vector3(0.85f, 0.75f, 0.9f), light);
-            Part(PrimitiveType.Sphere, "Head", root, s, new Vector3(0f, 0.45f, 0.6f), Vector3.one * 0.5f, c);
-            Part(PrimitiveType.Sphere, "Beak", root, s, new Vector3(0f, 0.4f, 0.9f), new Vector3(0.2f, 0.14f, 0.26f), beak);
-            Part(PrimitiveType.Cube, "Tuft", root, s, new Vector3(0.04f, 0.78f, 0.52f), new Vector3(0.05f, 0.22f, 0.05f), dark, new Vector3(0f, 0f, -18f));
-            Part(PrimitiveType.Cube, "Tail", root, s, new Vector3(0f, 0.1f, -0.65f), new Vector3(0.3f, 0.06f, 0.3f), dark);
-            Part(PrimitiveType.Cube, "FootL", root, s, new Vector3(-0.2f, -0.55f, 0.05f), new Vector3(0.08f, 0.18f, 0.14f), beak);
-            Part(PrimitiveType.Cube, "FootR", root, s, new Vector3(0.2f, -0.55f, 0.05f), new Vector3(0.08f, 0.18f, 0.14f), beak);
-            Eyes(root, s, new Vector3(0f, 0.55f, 0.78f), 0.17f, 0.18f);
-            wingL = Wing(root, -1, s, dark, 0.75f, 0.6f, 0.1f, 0f);
-            wingR = Wing(root, 1, s, dark, 0.75f, 0.6f, 0.1f, 0f);
-        }
-
-        /// <summary>꼬마 와이번: 몸에 비해 머리만 큰 새끼 비룡. 목이 짧고 꼬리가 통통하다</summary>
-        static void Wyvern(Transform root, float s, Color c, Color dark, Color light, out Transform wingL, out Transform wingR)
-        {
-            Part(PrimitiveType.Sphere, "Body", root, s, Vector3.zero, new Vector3(0.8f, 0.75f, 1.1f), c);
-            Part(PrimitiveType.Sphere, "Belly", root, s, new Vector3(0f, -0.14f, 0.1f), new Vector3(0.62f, 0.5f, 0.8f), light);
-            Part(PrimitiveType.Sphere, "Head", root, s, new Vector3(0f, 0.38f, 0.75f), new Vector3(0.7f, 0.62f, 0.72f), c);
-            Part(PrimitiveType.Sphere, "Snout", root, s, new Vector3(0f, 0.28f, 1.08f), new Vector3(0.36f, 0.26f, 0.3f), light);
-            Part(PrimitiveType.Sphere, "NubL", root, s, new Vector3(-0.2f, 0.7f, 0.62f), Vector3.one * 0.14f, dark);
-            Part(PrimitiveType.Sphere, "NubR", root, s, new Vector3(0.2f, 0.7f, 0.62f), Vector3.one * 0.14f, dark);
-            Part(PrimitiveType.Sphere, "Tail", root, s, new Vector3(0f, -0.05f, -0.8f), new Vector3(0.34f, 0.3f, 0.8f), c);
-            Eyes(root, s, new Vector3(0f, 0.5f, 1f), 0.22f, 0.22f);
-            wingL = Wing(root, -1, s, dark, 0.85f, 0.7f, 0.15f, 0.05f);
-            wingR = Wing(root, 1, s, dark, 0.85f, 0.7f, 0.15f, 0.05f);
-        }
-
-        /// <summary>졸린박쥐: 둥근 몸, 축 처진 큰 귀, 반쯤 감긴 눈</summary>
-        static void Bat(Transform root, float s, Color c, Color dark, Color light, out Transform wingL, out Transform wingR)
-        {
-            Part(PrimitiveType.Sphere, "Body", root, s, Vector3.zero, new Vector3(0.9f, 0.9f, 1f), c);
-            Part(PrimitiveType.Sphere, "Head", root, s, new Vector3(0f, 0.3f, 0.6f), Vector3.one * 0.62f, light);
-            Part(PrimitiveType.Sphere, "EarL", root, s, new Vector3(-0.38f, 0.42f, 0.55f), new Vector3(0.22f, 0.5f, 0.1f), dark, new Vector3(0f, 0f, 70f));
-            Part(PrimitiveType.Sphere, "EarR", root, s, new Vector3(0.38f, 0.42f, 0.55f), new Vector3(0.22f, 0.5f, 0.1f), dark, new Vector3(0f, 0f, -70f));
-            Part(PrimitiveType.Sphere, "Nose", root, s, new Vector3(0f, 0.24f, 0.92f), Vector3.one * 0.12f, dark);
-            Eyes(root, s, new Vector3(0f, 0.38f, 0.84f), 0.17f, 0.16f);
-            // 반쯤 감긴 눈꺼풀
-            Part(PrimitiveType.Cube, "LidL", root, s, new Vector3(-0.17f, 0.45f, 0.88f), new Vector3(0.2f, 0.07f, 0.14f), light);
-            Part(PrimitiveType.Cube, "LidR", root, s, new Vector3(0.17f, 0.45f, 0.88f), new Vector3(0.2f, 0.07f, 0.14f), light);
-            wingL = Wing(root, -1, s, dark, 0.95f, 0.8f, 0.1f, 0f);
-            wingR = Wing(root, 1, s, dark, 0.95f, 0.8f, 0.1f, 0f);
         }
 
         /// <summary>날개 퍼덕임 (phase = 시간 x 빠르기)</summary>

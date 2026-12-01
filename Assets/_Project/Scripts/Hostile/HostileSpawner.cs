@@ -565,7 +565,6 @@ namespace DragonRecipe.Hostile
             var feather = new Color(0.95f, 0.93f, 0.86f);  // 독수리 머리·가슴 깃
             var beak = new Color(0.98f, 0.76f, 0.18f);
             var wingColor = new Color(0.5f, 0.33f, 0.17f);
-            var wingTip = new Color(0.9f, 0.86f, 0.74f);
 
             // 사자 몸통과 뒷다리, 꼬리
             Part(PrimitiveType.Sphere, "Body", root, new Vector3(0, 0, -0.1f), new Vector3(1.2f, 1.05f, 2f), fur);
@@ -600,8 +599,8 @@ namespace DragonRecipe.Hostile
                 Part(PrimitiveType.Cube, "Talons", root, new Vector3(side * 0.36f, -0.78f, 1.08f), new Vector3(0.3f, 0.1f, 0.34f), new Color(0.2f, 0.18f, 0.16f));
             }
 
-            var wingL = MakeGriffinWing(root, "WingL", -1, wingColor, wingTip);
-            var wingR = MakeGriffinWing(root, "WingR", 1, wingColor, wingTip);
+            var wingL = MakeGriffinWing(root, "WingL", -1);
+            var wingR = MakeGriffinWing(root, "WingR", 1);
 
             return new Monster
             {
@@ -611,16 +610,12 @@ namespace DragonRecipe.Hostile
         }
 
         /// <summary>깃털 날개: 안쪽은 갈색, 끝은 밝은 깃 세 가닥</summary>
-        Transform MakeGriffinWing(Transform root, string name, int side, Color wingColor, Color wingTip)
+        Transform MakeGriffinWing(Transform root, string name, int side)
         {
             var w = new GameObject(name).transform;
             w.SetParent(root, false);
             w.localPosition = new Vector3(side * 0.5f, 0.35f, 0.15f);
-            Part(PrimitiveType.Cube, "Inner", w, new Vector3(side * 1.1f, 0, 0), new Vector3(2.2f, 0.1f, 1.5f), wingColor);
-            Part(PrimitiveType.Cube, "Outer", w, new Vector3(side * 2.7f, 0, -0.2f), new Vector3(1.4f, 0.08f, 1.15f), wingColor);
-            for (int i = 0; i < 3; i++)
-                Part(PrimitiveType.Cube, "Feather", w, new Vector3(side * (3.3f + i * 0.28f), 0, -0.55f + i * 0.4f), new Vector3(0.75f, 0.06f, 0.3f), wingTip)
-                    .transform.localRotation = Quaternion.Euler(0f, side * (20f - i * 18f), 0f);
+            DragonRecipe.Nests.LandscapeArt.Place("GriffinFlight", w, Vector3.zero, Quaternion.identity, new Vector3(side * 3.2f, 1f, 1.65f));
             return w;
         }
 

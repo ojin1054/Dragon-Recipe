@@ -884,14 +884,11 @@ namespace DragonRecipe.Tribes
             // 성벽: 인간은 돌 성벽, 오크는 통나무 방책. 엘프는 벽 없이 숲이 마을을 감싼다
             if (tribe != Tribe.Elf) BuildWall(tribe, root, center, v.radius);
 
-            if (tribe == Tribe.Orc)
-            {
-                // 토템
-                var totem = Part(PrimitiveType.Cylinder, "Totem", root, new Vector3(4f, 2.5f, 3f), new Vector3(0.9f, 2.5f, 0.9f), new Color(0.3f, 0.22f, 0.15f));
-                DragonRecipe.Food.PreyObstacles.AddCircle(totem, totem.transform.position, 0.5f);
-                Part(PrimitiveType.Sphere, "TotemSkull", root, new Vector3(4f, 5.4f, 3f), Vector3.one * 1.1f, new Color(0.9f, 0.88f, 0.8f));
-            }
-            else if (tribe == Tribe.Elf)
+            var landmark = DragonRecipe.Nests.LandscapeArt.Place(tribe + "Landmark", root,
+                new Vector3(4f, 0f, 3f), Quaternion.identity, Vector3.one);
+            if (landmark)
+                DragonRecipe.Food.PreyObstacles.AddCircle(landmark.gameObject, landmark.position, 1.4f);
+            if (tribe == Tribe.Elf)
             {
                 // 엘프 숲: 마을 둘레 큰 나무들
                 for (int i = 0; i < 30; i++)
@@ -1040,34 +1037,8 @@ namespace DragonRecipe.Tribes
             m.reload = Random.Range(0.5f, Settings.Combat(v.tribe).reloadMax);
             m.wanderTarget = at;
 
-            var skin = TribeLook.Skin(v.tribe);
-            switch (v.tribe)
-            {
-                case Tribe.Orc:
-                    Part(PrimitiveType.Capsule, "Body", root, new Vector3(0, 0.95f, 0), new Vector3(0.8f, 0.95f, 0.65f),
-                        soldier ? new Color(0.25f, 0.2f, 0.18f) : new Color(0.45f, 0.35f, 0.25f));
-                    Part(PrimitiveType.Sphere, "Head", root, new Vector3(0, 2.05f, 0.05f), Vector3.one * 0.5f, skin);
-                    Part(PrimitiveType.Cube, "TuskL", root, new Vector3(-0.12f, 1.92f, 0.28f), new Vector3(0.06f, 0.14f, 0.06f), Color.white);
-                    Part(PrimitiveType.Cube, "TuskR", root, new Vector3(0.12f, 1.92f, 0.28f), new Vector3(0.06f, 0.14f, 0.06f), Color.white);
-                    break;
-                case Tribe.Elf:
-                    Part(PrimitiveType.Capsule, "Body", root, new Vector3(0, 0.9f, 0), new Vector3(0.42f, 0.9f, 0.38f),
-                        soldier ? new Color(0.2f, 0.45f, 0.3f) : new Color(0.55f, 0.75f, 0.55f));
-                    Part(PrimitiveType.Sphere, "Head", root, new Vector3(0, 1.95f, 0), Vector3.one * 0.34f, skin);
-                    Part(PrimitiveType.Cube, "EarL", root, new Vector3(-0.2f, 2.02f, 0), new Vector3(0.18f, 0.06f, 0.06f), skin)
-                        .transform.localRotation = Quaternion.Euler(0, 0, -25f);
-                    Part(PrimitiveType.Cube, "EarR", root, new Vector3(0.2f, 2.02f, 0), new Vector3(0.18f, 0.06f, 0.06f), skin)
-                        .transform.localRotation = Quaternion.Euler(0, 0, 25f);
-                    Part(PrimitiveType.Sphere, "Hair", root, new Vector3(0, 2.05f, -0.06f), new Vector3(0.36f, 0.3f, 0.36f), new Color(0.98f, 0.86f, 0.45f));
-                    break;
-                default:
-                    var tunics = new[] { new Color(0.55f, 0.2f, 0.18f), new Color(0.25f, 0.35f, 0.6f), new Color(0.5f, 0.4f, 0.25f) };
-                    Part(PrimitiveType.Capsule, "Body", root, new Vector3(0, 0.75f, 0), new Vector3(0.55f, 0.75f, 0.45f),
-                        soldier ? new Color(0.45f, 0.47f, 0.52f) : tunics[Random.Range(0, tunics.Length)]);
-                    Part(PrimitiveType.Sphere, "Head", root, new Vector3(0, 1.7f, 0), Vector3.one * 0.38f, skin);
-                    if (soldier) Part(PrimitiveType.Sphere, "Helmet", root, new Vector3(0, 1.8f, 0), new Vector3(0.42f, 0.25f, 0.42f), new Color(0.6f, 0.62f, 0.66f));
-                    break;
-            }
+            string figure = v.tribe.ToString() + (soldier ? "Soldier" : "Resident");
+            DragonRecipe.Nests.LandscapeArt.Place(figure, root, Vector3.zero, Quaternion.identity, Vector3.one);
 
             if (soldier)
             {

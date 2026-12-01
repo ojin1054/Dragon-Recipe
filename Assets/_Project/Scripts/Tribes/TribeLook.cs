@@ -37,102 +37,11 @@ namespace DragonRecipe.Tribes
 
         static Sprite[] _faces;
 
-        /// <summary>
-        /// [임시] 종족 얼굴 아이콘 (16×16 도트, 코드로 그림).
-        /// 사람 = 갈색 머리, 오크 = 초록 피부와 엄니, 엘프 = 뾰족한 귀와 금발
-        /// </summary>
         public static Sprite Face(Tribe t)
         {
             _faces ??= new Sprite[3];
             int i = (int)t;
-            if (_faces[i]) return _faces[i];
-            string[] rows = t switch
-            {
-                Tribe.Orc => new[]
-                {
-                    "................",
-                    "................",
-                    ".....oooooo.....",
-                    "....oggggggo....",
-                    "...oggggggggo...",
-                    "...ogkkggkkgo...",
-                    "...ogkwggkwgo...",
-                    "...oggggggggo...",
-                    "...oggggggggo...",
-                    "...ogwggggwgo...",
-                    "...ogwddddwgo...",
-                    "....oggggggo....",
-                    ".....oooooo.....",
-                    "................",
-                    "................",
-                    "................"
-                },
-                Tribe.Elf => new[]
-                {
-                    "................",
-                    ".....oooooo.....",
-                    "....oyyyyyyo....",
-                    "...oyyyyyyyyo...",
-                    "o..oyssssssyo..o",
-                    "so.osssssssso.os",
-                    ".sosskssskssos..",
-                    "..oss.sssssso...",
-                    "...osssssssso...",
-                    "...osssssssso...",
-                    "....ossddsso....",
-                    ".....oooooo.....",
-                    "................",
-                    "................",
-                    "................",
-                    "................"
-                },
-                _ => new[]
-                {
-                    "................",
-                    ".....oooooo.....",
-                    "....obbbbbbo....",
-                    "...obbbbbbbbo...",
-                    "...obssssssbo...",
-                    "...osssssssso...",
-                    "...osskssksso...",
-                    "...osssssssso...",
-                    "...osssssssso...",
-                    "...ossrssrsso...",
-                    "....ossrrsso....",
-                    ".....oooooo.....",
-                    "................",
-                    "................",
-                    "................",
-                    "................"
-                }
-            };
-
-            var skin = Skin(t);
-            var tex = new Texture2D(16, 16, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
-            for (int y = 0; y < 16; y++)
-            {
-                string row = rows[15 - y].PadRight(16, '.');
-                for (int x = 0; x < 16; x++)
-                {
-                    Color c = row[x] switch
-                    {
-                        'o' => new Color(0.12f, 0.1f, 0.1f),
-                        's' => skin,
-                        'g' => skin,
-                        'k' => new Color(0.1f, 0.08f, 0.08f),
-                        'w' => new Color(0.97f, 0.95f, 0.88f),
-                        'd' => new Color(0.3f, 0.12f, 0.1f),
-                        'r' => new Color(0.75f, 0.35f, 0.3f),
-                        'b' => new Color(0.45f, 0.28f, 0.15f),
-                        'y' => new Color(0.98f, 0.86f, 0.45f),
-                        _ => Color.clear
-                    };
-                    tex.SetPixel(x, y, c);
-                }
-            }
-            tex.Apply();
-            _faces[i] = Sprite.Create(tex, new Rect(0, 0, 16, 16), new Vector2(0.5f, 0.5f), 16f);
-            _faces[i].name = $"face_{t}";
+            if (!_faces[i]) _faces[i] = Resources.Load<Sprite>("Portraits/" + t);
             return _faces[i];
         }
     }

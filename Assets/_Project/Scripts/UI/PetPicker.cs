@@ -125,14 +125,13 @@ namespace DragonRecipe.UI
             if (!usable) card.color = new Color(CardColor.r, CardColor.g, CardColor.b, 0.5f);
 
             // 펫 모습: 종의 색 동그라미 + 날개
-            var face = NewImage("Face", rt, _round, PetLogic.SpeciesColor(pet.species)).rectTransform;
+            var portrait = Resources.Load<Sprite>("Portraits/" + pet.species);
+            var face = NewImage("Face", rt, portrait ? portrait : _round, portrait ? Color.white : PetLogic.SpeciesColor(pet.species)).rectTransform;
             face.anchorMin = face.anchorMax = new Vector2(0.5f, 1f);
             face.pivot = new Vector2(0.5f, 1f);
             face.anchoredPosition = new Vector2(0f, -16f);
             face.sizeDelta = new Vector2(96f, 96f);
-            var wing = NewImage("Wing", face, _icons ? _icons.wing : null, new Color(0.05f, 0.08f, 0.12f)).rectTransform;
-            wing.anchorMin = wing.anchorMax = new Vector2(0.5f, 0.5f);
-            wing.sizeDelta = new Vector2(60f, 60f);
+
 
             // 하는 일 + 효과 크기
             var kind = NewImage("Kind", rt, KindIcon(pet), Color.white).rectTransform;
