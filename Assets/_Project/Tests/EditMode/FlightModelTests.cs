@@ -95,12 +95,13 @@ namespace DragonRecipe.Tests
         [Test]
         public void Diving_GoesPastLevelTopSpeed_AndFasterThanWithoutDiveBoost()
         {
-            var m = NewHatchling(altitude: 1000f);
+            var m = new FlightModel(new FlightParams { allowDownLoops = false });
+            m.Reset(new Vector3(0, 1000f, 0), 0f, 14f);
             Run(m, 4f, new Vector2(0, -1));
             Assert.Greater(m.Speed, m.Params.maxSpeed, "깊이 하강해도 수평 최고 속도를 못 넘음");
             Assert.LessOrEqual(m.Speed, m.Params.maxSpeed + m.Params.diveMaxSpeedBonus + 0.01f);
 
-            var plain = new FlightModel(new FlightParams { diveAcceleration = 1f, diveDragScale = 1f, diveMaxSpeedBonus = 0f });
+            var plain = new FlightModel(new FlightParams { allowDownLoops = false, diveAcceleration = 1f, diveDragScale = 1f, diveMaxSpeedBonus = 0f });
             plain.Reset(new Vector3(0, 1000f, 0), 0f, 14f);
             Run(plain, 4f, new Vector2(0, -1));
             Assert.Greater(m.Speed, plain.Speed + 5f);
@@ -122,11 +123,196 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
-        public void Loop_UprightPushDown_IsStillLimited()
+        public void Loop_DownLoopsOff_PushDownIsLimited()
         {
-            var m = NewHatchling(altitude: 300f, speed: 25f);
+            var m = new FlightModel(new FlightParams { allowDownLoops = false });
+            m.Reset(new Vector3(0, 300f, 0), 0f, 25f);
             Run(m, 3f, new Vector2(0, -1));
             Assert.GreaterOrEqual(m.Pitch, -m.Params.maxPitchDown - 0.01f);
+        }
+
+        [Test]
+        public void Loop_PushingDown_GoesAllTheWayAround()
+        {
+            var m = NewHatchling(altitude: 2000f, speed: 30f);
+            bool inverted = false, backUpright = false;
+            float turned = 0f, last = m.Pitch;
+            for (float t = 0; t < 8f && !backUpright; t += Dt)
+            {
+                m.Step(Dt, new Vector2(0, -1));
+                turned += Mathf.DeltaAngle(m.Pitch, last); // 숙인 만큼 쌓인다
+                last = m.Pitch;
+                inverted |= m.IsInverted;
+                backUpright = inverted && turned >= 355f;
+            }
+            Assert.IsTrue(inverted, "기수를 계속 숙여도 수직을 넘어 뒤집히지 않음");
+            Assert.IsTrue(backUpright, "아래로 한 바퀴를 다 돌지 못함");
+            Assert.IsFalse(m.IsInverted, "한 바퀴 돌고 나면 다시 똑바로");
+        }
+
+        // ───────── 코브라 기동 ─────────
+
+        static FlightModel NewAgile(float speed = 30f, float agility = 1.2f)
+        {
+            var m = new FlightModel(new FlightParams { agility = agility, allowHover = true });
+            m.Reset(new Vector3(0, 500f, 0), 0f, speed);
+            return m;
+        }
+
+        [Test]
+        public void Cobra_NeedsEnoughAgility()
+        {
+            Assert.IsFalse(NewAgile(agility: 1f).TryCobra(), "선회를 안 올렸으면 못 쓴다");
+            Assert.IsTrue(NewAgile(agility: 1.2f).TryCobra());
+        }
+
+        [Test]
+        public void Cobra_NeedsSpeedAndStamina()
+        {
+            Assert.IsFalse(NewAgile(speed: 10f).TryCobra(), "느리면 못 쓴다");
+            var tired = NewAgile();
+            tired.Stamina = 1f;
+            Assert.IsFalse(tired.TryCobra(), "스태미나가 없으면 못 쓴다");
+        }
+
+        [Test]
+        public void Cobra_RearsUp_BrakesHard_AndKeepsHeading()
+        {
+            var m = NewAgile(speed: 30f);
+            var p = m.Params;
+            float stamina = m.Stamina;
+            Assert.IsTrue(m.TryCobra());
+            Assert.AreEqual(stamina - p.cobraStaminaCost, m.Stamina, 1e-3f);
+            Assert.IsFalse(m.TryCobra(), "기동 중에는 다시 못 쓴다");
+
+            float y0 = m.Position.y, peak = 0f;
+            for (float t = 0; t < p.cobraDuration + 0.5f; t += Dt)
+            {
+                m.Step(Dt, Vector2.zero);
+                peak = Mathf.Max(peak, m.PoseAngle);
+            }
+            Assert.Greater(peak, p.cobraMaxAngle - 5f, "몸을 거의 수직 너머로 세운다");
+            Assert.IsFalse(m.InCobra);
+            Assert.AreEqual(0f, m.PoseAngle, 0.01f, "끝나면 몸을 다시 눕힌다");
+            Assert.Less(m.Speed, 30f * 0.6f, "크게 감속한다");
+            Assert.GreaterOrEqual(m.Speed, p.stallSpeed, "실속하지는 않는다");
+            Assert.AreEqual(0f, m.Yaw, 1e-3f, "가는 방향은 그대로");
+            Assert.AreEqual(0f, m.Pitch, 1e-3f);
+            Assert.Greater(m.Position.z, 5f, "앞으로 계속 나아간다");
+            Assert.Greater(m.Position.y, y0 - 3f, "기동 중에 푹 꺼지지 않는다");
+        }
+
+        [Test]
+        public void CobraShape_RisesHoldsAndFalls()
+        {
+            Assert.AreEqual(0f, FlightModel.CobraShape(0f), 1e-4f);
+            Assert.AreEqual(1f, FlightModel.CobraShape(0.45f), 1e-4f);
+            Assert.AreEqual(0f, FlightModel.CobraShape(1f), 1e-4f);
+            Assert.Greater(FlightModel.CobraShape(0.15f), 0f);
+        }
+
+        // ───────── 정지 비행 ─────────
+
+        [Test]
+        public void Hover_NeedsTheUpgrade()
+        {
+            var m = NewHatchling(speed: 25f);
+            m.WantHover = true;
+            Run(m, 0.5f, Vector2.zero);
+            Assert.IsFalse(m.Hovering);
+        }
+
+        [Test]
+        public void Hover_BrakesFasterWhenFaster_ButNotInstantly()
+        {
+            var m = NewAgile(speed: 40f);
+            m.WantHover = true;
+            m.Step(Dt, Vector2.zero);
+            Assert.IsTrue(m.Hovering);
+            Assert.Greater(m.Speed, 35f, "뚝 멈추지 않는다");
+            float lostFast = 40f - m.Speed;
+
+            var slow = NewAgile(speed: 10f);
+            slow.WantHover = true;
+            slow.Step(Dt, Vector2.zero);
+            Assert.Greater(lostFast, (10f - slow.Speed) * 2f, "빠를수록 세게 제동한다");
+
+            Run(m, 3f, Vector2.zero);
+            Assert.AreEqual(0f, m.Speed, 0.01f, "결국 멈춘다");
+            Assert.IsFalse(m.IsStalling, "정지 비행은 실속이 아니다");
+        }
+
+        [Test]
+        public void Hover_HoldsAltitude_AndDrainsStamina()
+        {
+            var m = NewAgile(speed: 20f);
+            m.WantHover = true;
+            Run(m, 2f, Vector2.zero);
+            float y = m.Position.y, stamina = m.Stamina;
+            Run(m, 1f, Vector2.zero);
+            Assert.AreEqual(y, m.Position.y, 0.05f, "제자리에 떠 있는다");
+            Assert.AreEqual(stamina - m.Params.hoverStaminaPerSecond, m.Stamina, 0.5f);
+        }
+
+        [Test]
+        public void Hover_StickTurnsAndAims()
+        {
+            var m = NewAgile(speed: 5f);
+            m.WantHover = true;
+            Run(m, 1f, new Vector2(1f, 0f));
+            Assert.AreEqual(m.Params.hoverTurnRate, m.Yaw, 3f, "스틱 좌우로 몸을 돌린다");
+            Run(m, 3f, new Vector2(0f, 1f));
+            Assert.AreEqual(m.Params.hoverMaxPitch, m.Pitch, 0.5f, "위로 겨누는 것은 한계까지만");
+        }
+
+        [Test]
+        public void Hover_EndsWhenStaminaRunsOut_OrReleased()
+        {
+            var m = NewAgile(speed: 20f);
+            m.WantHover = true;
+            Run(m, 1f, Vector2.zero);
+            m.WantHover = false;
+            m.Step(Dt, Vector2.zero);
+            Assert.IsFalse(m.Hovering);
+            Assert.GreaterOrEqual(m.Speed, m.Params.stallSpeed, "풀면 실속하지 않을 속도로 다시 나아간다");
+
+            var spent = NewAgile(speed: 20f);
+            spent.WantHover = true;
+            Run(spent, spent.Params.maxStamina / spent.Params.hoverStaminaPerSecond + 1f, Vector2.zero);
+            Assert.IsFalse(spent.Hovering, "스태미나가 바닥나면 풀린다");
+        }
+
+        // ───────── 입력 동작 ─────────
+
+        [Test]
+        public void DoubleTap_FiresOnSecondQuickPress_Only()
+        {
+            var d = new DoubleTap();
+            Assert.IsFalse(d.Feed(1f, 0f));
+            Assert.IsFalse(d.Feed(1f, 0.05f), "누르고 있는 것은 한 번");
+            Assert.IsFalse(d.Feed(0f, 0.1f));
+            Assert.IsTrue(d.Feed(1f, 0.2f), "빠르게 두 번");
+            Assert.IsFalse(d.Feed(0f, 0.25f));
+            Assert.IsFalse(d.Feed(1f, 0.3f), "터진 뒤에는 처음부터 다시 센다");
+
+            var slow = new DoubleTap();
+            slow.Feed(1f, 0f);
+            slow.Feed(0f, 0.1f);
+            Assert.IsFalse(slow.Feed(1f, 1f), "느리게 두 번은 아니다");
+        }
+
+        [Test]
+        public void MouseSteer_CenterIsNeutral_EdgesAreFullStick()
+        {
+            var screen = new Vector2(1920f, 1080f);
+            Assert.AreEqual(Vector2.zero, MouseSteer.Stick(screen * 0.5f, screen));
+            var right = MouseSteer.Stick(new Vector2(1920f, 540f), screen);
+            Assert.AreEqual(1f, right.x, 1e-4f);
+            Assert.AreEqual(0f, right.y, 1e-4f);
+            var up = MouseSteer.Stick(new Vector2(960f, 540f + 1080f * MouseSteer.RadiusFraction * 0.5f), screen);
+            Assert.Greater(up.y, 0.3f);
+            Assert.Less(up.y, 0.6f);
+            Assert.LessOrEqual(MouseSteer.Stick(Vector2.zero, screen).magnitude, 1f + 1e-4f);
         }
 
         [Test]

@@ -36,7 +36,7 @@ namespace DragonRecipe.UI
         RectTransform _boxLike;
         Page _settings, _controls, _graphics;
         readonly Stack<Page> _stack = new Stack<Page>();
-        Text _invertLabel, _qualityLabel, _viewLabel, _shakeLabel;
+        Text _invertLabel, _qualityLabel, _viewLabel, _shakeLabel, _vibrationLabel, _mouseLabel;
 
         /// <summary>설정을 다 빠져나옴 (부른 쪽이 자기 화면을 다시 보인다)</summary>
         public event Action Closed;
@@ -55,6 +55,9 @@ namespace DragonRecipe.UI
         public Button ViewLess { get; private set; }
         public Button ViewMore { get; private set; }
         public Button ShakeButton { get; private set; }
+        public Button VibrationButton { get; private set; }
+        /// <summary>마우스 조작 켜기/끄기 (모바일에는 없다)</summary>
+        public Button MouseButton { get; private set; }
 
         void OnEnable()
         {
@@ -159,6 +162,13 @@ namespace DragonRecipe.UI
             InvertButton = NewButton(Box(_controls), "InvertPitch", "", null);
             _invertLabel = InvertButton.GetComponentInChildren<Text>(true);
             StickButton = NewButton(Box(_controls), "StickSettingsButton", "조이스틱", null);
+            if (!Application.isMobilePlatform)
+            {
+                MouseButton = NewButton(Box(_controls), "MouseSteer", "", null);
+                _mouseLabel = MouseButton.GetComponentInChildren<Text>(true);
+            }
+            VibrationButton = NewButton(Box(_controls), "Vibration", "", null);
+            _vibrationLabel = VibrationButton.GetComponentInChildren<Text>(true);
             var controlsBack = NewButton(Box(_controls), "Back", "돌아가기", BackColor);
             _controls.first = InvertButton;
 
@@ -182,7 +192,7 @@ namespace DragonRecipe.UI
             StickPanel = JoystickSettingsPanel.Build(root, Box(_controls), _template);
 
             Layout(Box(_settings), ControlsButton, GraphicsButton, settingsBack);
-            Layout(Box(_controls), InvertButton, StickButton, controlsBack);
+            Layout(Box(_controls), InvertButton, StickButton, MouseButton, VibrationButton, controlsBack);
             Layout(Box(_graphics), quality, view, ShakeButton, reset, graphicsBack);
 
             ControlsButton.onClick.AddListener(() => Push(_controls, ControlsButton));
@@ -196,6 +206,17 @@ namespace DragonRecipe.UI
                 Refresh();
             });
             StickButton.onClick.AddListener(StickPanel.Open);
+            if (MouseButton)
+                MouseButton.onClick.AddListener(() =>
+                {
+                    DragonInput.MouseSteerSetting = !DragonInput.MouseSteerSetting;
+                    Refresh();
+                });
+            VibrationButton.onClick.AddListener(() =>
+            {
+                GameOptions.Vibration = !GameOptions.Vibration;
+                if (GameOptions.Vibration) Haptics.Pulse(0.5f); // 켜면 한 번 울려 확인
+            });
             qLess.onClick.AddListener(() => GameOptions.Quality--);
             qMore.onClick.AddListener(() => GameOptions.Quality++);
             vLess.onClick.AddListener(() => GameOptions.ViewDistance--);
@@ -300,6 +321,8 @@ namespace DragonRecipe.UI
             if (_viewLabel) _viewLabel.text = $"시야 거리: {GameOptions.ViewDistanceName}";
             if (ViewLess) ViewLess.interactable = GameOptions.ViewDistance > 0;
             if (ViewMore) ViewMore.interactable = GameOptions.ViewDistance < GameOptions.ViewDistanceLevels - 1;
+            if (_mouseLabel) _mouseLabel.text = DragonInput.MouseSteerSetting ? "마우스 조작: 켜짐" : "마우스 조작: 꺼짐";
+            if (_vibrationLabel) _vibrationLabel.text = GameOptions.Vibration ? "진동: 켜짐" : "진동: 꺼짐";
             if (_shakeLabel) _shakeLabel.text = GameOptions.CameraShake ? "화면 흔들림: 켜짐" : "화면 흔들림: 꺼짐";
         }
 

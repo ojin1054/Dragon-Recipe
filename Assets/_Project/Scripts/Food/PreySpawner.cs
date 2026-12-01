@@ -129,8 +129,27 @@ namespace DragonRecipe.Food
         /// <summary>길목 무리가 도망쳐도 벗어나지 않는 거리 (자리 반지름 배율)</summary>
         public const float RoamLeash = 3f;
 
+        /// <summary>
+        /// 씬을 만든 뒤에 추가된 먹이(GameConfig.foods에만 있는 것)를 목록 뒤에 붙인다. 씬을 다시 굽지 않아도 새 동물이 나온다
+        /// </summary>
+        void MergeConfigFoods()
+        {
+            var cfg = DragonRecipe.Care.DragonCare.Config;
+            if (cfg == null || cfg.foods == null) return;
+            var list = new List<FoodData>(foods ?? new FoodData[0]);
+            bool added = false;
+            foreach (var f in cfg.foods)
+            {
+                if (!f || list.Contains(f)) continue;
+                list.Add(f);
+                added = true;
+            }
+            if (added) foods = list.ToArray();
+        }
+
         void Start()
         {
+            MergeConfigFoods();
             if (foods == null || foods.Length == 0) return;
             int wild = WildCount;
             while (_prey.Count < wild)

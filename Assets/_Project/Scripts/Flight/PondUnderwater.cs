@@ -11,7 +11,8 @@ namespace DragonRecipe.Flight
     /// [임시 풍경] 연못 물속: 그릇 모양 바닥, 수면 안쪽, 흔들리는 수초, 바위, 산호, 물고기 떼, 바닥에서 오르는 거품.
     /// 바닥 모양은 <see cref="WaterRules.DepthAt"/>와 같아서, 드래곤이 헤엄치다 닿는 바닥이 곧 보이는 바닥이다.
     /// 프리미티브와 만든 메시만 쓰고 콜라이더가 없다. 연못이 있는 씬에 스스로 붙는다.
-    /// 카메라가 물속에 있을 때만 켜 둔다 (물 밖에서는 땅과 수면에 가려 보이지 않음).
+    /// 카메라가 물속에 있으면 그대로 보이고, 물 밖에서는 수면에서 <see cref="peekDepth"/> 깊이까지만
+    /// 수면 위로 비쳐 보인다 (WaterPeek 셰이더가 얇은 층으로 눌러 그린다. 바닥까지는 보이지 않는다).
     /// </summary>
     public class PondUnderwater : MonoBehaviour
     {
@@ -31,6 +32,23 @@ namespace DragonRecipe.Flight
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         static readonly int ColorId = Shader.PropertyToID("_Color");
         static Material _lit;
+
+        [Header("물 밖에서 들여다보기")]
+        [Tooltip("물 밖에서 내려다볼 때 수면에서 이 깊이까지만 비쳐 보인다 (m)")]
+        public float peekDepth = 3.5f;
+        [Tooltip("비쳐 보이는 진하기 (0 = 안 보임, 1 = 또렷함)")]
+        [Range(0f, 1f)] public float peekOpacity = 0.7f;
+        public Color peekWaterColor = new Color(0.25f, 0.5f, 0.85f);
+
+        Material _peek;
+        Renderer[] _renderers;
+        Material[] _originals;
+        /// <summary>지금 물 밖에서 들여다보는 모습으로 그리고 있는지</summary>
+        public bool Peeking { get; private set; }
+        bool _modeSet;
+        static readonly int WaterColorId = Shader.PropertyToID("_WaterColor");
+        static readonly int ViewDepthId = Shader.PropertyToID("_ViewDepth");
+        static readonly int OpacityId = Shader.PropertyToID("_Opacity");
 
         readonly List<PondArea> _ponds = new List<PondArea>();
         readonly List<Transform> _vents = new List<Transform>();
@@ -105,7 +123,43 @@ namespace DragonRecipe.Flight
             var rng = new System.Random(4242);
             for (int i = 0; i < _ponds.Count; i++)
                 BuildPond(_ponds[i], i, rng);
-            _content.gameObject.SetActive(false);
+
+            // 물 밖에서 들여다볼 때 쓸 재질. 셰이더가 없으면(빌드에서 빠짐 등) 예전처럼 물속에서만 보인다
+            _renderers = _content.GetComponentsInChildren<Renderer>(true);
+            _originals = new Material[_renderers.Length];
+            for (int i = 0; i < _renderers.Length; i++) _originals[i] = _renderers[i].sharedMaterial;
+            var shader = Shader.Find("DragonRecipe/WaterPeek");
+            if (shader && shader.isSupported)
+            {
+                _peek = new Material(shader) { name = "WaterPeek", hideFlags = HideFlags.HideAndDontSave };
+                _peek.SetColor(WaterColorId, peekWaterColor);
+                _peek.SetFloat(ViewDepthId, peekDepth);
+                _peek.SetFloat(OpacityId, peekOpacity);
+            }
+            _modeSet = false;
+            _content.gameObject.SetActive(_peek);
+        }
+
+        /// <summary>물속 모습 ↔ 물 밖에서 들여다보는 모습으로 재질을 바꾼다</summary>
+        void SetPeeking(bool peeking)
+        {
+            if (_modeSet && Peeking == peeking) return;
+            _modeSet = true;
+            Peeking = peeking;
+            if (_renderers == null) return;
+            for (int i = 0; i < _renderers.Length; i++)
+            {
+                var r = _renderers[i];
+                if (!r) continue;
+                // 아래에서 올려다본 수면은 물 밖에서는 필요 없다
+                if (r.name == "Underwater_Surface") { r.enabled = !peeking; continue; }
+                r.sharedMaterial = peeking ? _peek : _originals[i];
+            }
+        }
+
+        void OnDestroy()
+        {
+            if (_peek) Destroy(_peek);
         }
 
         void BuildPond(PondArea pond, int index, System.Random rng)
@@ -366,7 +420,13 @@ namespace DragonRecipe.Flight
         void Update()
         {
             bool show = CameraRig.UnderwaterView.CameraUnderwater;
-            if (_content && _content.gameObject.activeSelf != show) _content.gameObject.SetActive(show);
+            if (_peek)
+            {
+                // 물 밖: 일정 깊이까지만 비쳐 보이게, 물속: 원래 모습
+                if (_content && !_content.gameObject.activeSelf) _content.gameObject.SetActive(true);
+                SetPeeking(!show);
+            }
+            else if (_content && _content.gameObject.activeSelf != show) _content.gameObject.SetActive(show);
             if (!show || _vents.Count == 0 || Core.GamePause.IsPaused) return;
 
             _bubbleTimer -= Time.deltaTime;

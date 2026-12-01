@@ -85,6 +85,7 @@ namespace DragonRecipe.Farm
                 case BuffStat.Agility:
                     p.turnRate *= m;
                     p.bankResponse *= m;
+                    p.agility *= m;
                     break;
                 case BuffStat.CarryStrength: p.carryStrength *= m; break;
                 case BuffStat.MaxHealth: p.maxHealth *= m; break;

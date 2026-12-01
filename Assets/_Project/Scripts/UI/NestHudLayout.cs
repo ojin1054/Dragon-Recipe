@@ -51,6 +51,25 @@ namespace DragonRecipe.UI
         // 성장 관문: 성장 게이지 끝의 동그라미. 다음 단계를 여는 둥지 색으로, 그 둥지에서 잡아 온 만큼 둥글게 찬다
         Image _gateBack, _gateFill;
         Image _tribeDot;
+        /// <summary>목표 동물 고르기 창: 드래곤 옆 나무 펫말(WatchSigns)을 누르면 열린다 (HUD 버튼은 없다)</summary>
+        Popup _watchPopup;
+        public WatchPicker Watch { get; private set; }
+
+        /// <summary>slot번째 펫말의 목표 동물을 고르는 창을 연다</summary>
+        public void OpenWatch(int slot)
+        {
+            if (!Watch || _watchPopup == null) return;
+            Watch.OpenFor(slot);
+            if (_open != _watchPopup) Toggle(_watchPopup);
+        }
+
+        void CloseWatch()
+        {
+            if (_watchPopup != null && _open == _watchPopup) Toggle(_watchPopup);
+        }
+        /// <summary>펫 둥지: 펫 둥지 업그레이드를 배웠을 때만 버튼이 보인다</summary>
+        Image _petButton;
+        public PetPicker Pets { get; private set; }
         Image _farmButton;
         bool _farmWasOpen;
         // 물약: 따로 인벤토리가 없어 둥지에 개수를 늘 보여 준다. 다쳤고 물약이 있으면 칩이 두근거리고, 누르면 마신다
@@ -399,6 +418,19 @@ namespace DragonRecipe.UI
                 nestSite.SetParent(hud, false);
                 MoveRound(nestSite, 4);
             }
+
+            // 목표 동물: 드래곤 옆 나무 펫말을 누르면 이 창이 열린다 (과녁 버튼은 없앴다)
+            _watchPopup = NewPopup("WatchPopup", hud);
+            Watch = WatchPicker.Build(_watchPopup.group.transform, icons, _round);
+            Watch.Closed += CloseWatch;
+
+            // 펫 둥지: 하늘에서 데려온 펫을 고른다 (여섯 번째 버튼. 펫 둥지를 배우기 전에는 숨긴다)
+            var pets = NewPopup("PetPopup", hud);
+            Pets = PetPicker.Build(pets.group.transform, icons, _round, _font);
+            _petButton = MakeRound(hud, "PetButton", 5, icons ? icons.egg : null);
+            Bind(pets, _petButton);
+            _petButton.GetComponent<Button>().onClick.AddListener(CloseFarm);
+            _petButton.gameObject.SetActive(false);
         }
 
         /// <summary>흩어진 디버그 버튼을 팝업 하나로 모은다. 디버그 버튼이 하나도 없으면(정식 빌드) 아무것도 만들지 않는다</summary>
@@ -557,6 +589,11 @@ namespace DragonRecipe.UI
             UpdateGate(s, c);
             UpdatePreview(s, c);
             UpdatePotion(s);
+            if (_petButton)
+            {
+                bool canPet = DragonCare.Upgrades.petSlots > 0;
+                if (_petButton.gameObject.activeSelf != canPet) _petButton.gameObject.SetActive(canPet);
+            }
 
             if (_tribeDot)
             {
@@ -575,7 +612,7 @@ namespace DragonRecipe.UI
             float max = Mathf.Max(1f, c.maxHunger);
             float room = Mathf.Max(0f, c.maxHunger - s.hunger);
             float absorbed = Mathf.Min(room, satiety);
-            float xp = CareLogic.IsStarving(s) ? Mathf.Max(0f, absorbed - c.starvationRecovery) : absorbed;
+            float xp = (CareLogic.IsStarving(s) ? Mathf.Max(0f, absorbed - c.starvationRecovery) : absorbed) * Mathf.Max(0f, c.feedXpScale);
             _hungerGhost.anchorMax = new Vector2(absorbed > 0f ? Mathf.Clamp01((s.hunger + absorbed) / max) : 0f, 1f);
             _hungerGhostImage.color = satiety > room + 0.5f ? Waste : Ghost;
             _growthGhost.anchorMax = new Vector2(xp > 0f ? FarmPanel.ProgressAt(Mathf.Min(s.growthXp + xp, CareLogic.XpCap(s, c)), s.stage, c) : 0f, 1f);

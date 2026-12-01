@@ -13,6 +13,7 @@ namespace DragonRecipe.Tests
 
         static CareSettings Settings() => new CareSettings
         {
+            feedXpScale = 1f, // 먹어서 자라는 예전 규칙으로 성장 계산을 본다 (게임 기본값은 0: 비행 경험치로만 자란다)
             maxHunger = 100f, startingHunger = 50f, hungerDecayPerHour = 20f, offlineCapHours = 8f,
             xpToJuvenile = 150f, xpToAdult = 450f, starvationRecovery = 20f,
             starvingStaminaMultiplier = 0.6f, starvingFlapLiftMultiplier = 0.8f
@@ -41,6 +42,75 @@ namespace DragonRecipe.Tests
             var o = CareLogic.Feed(s, c, 30f, FoodTrait.Earth);
             Assert.IsTrue(o.stageChanged);
             Assert.IsFalse(s.injured, "자라면 다친 곳이 나아야 함");
+        }
+
+        [Test]
+        public void ByDefault_EatingGivesNoXp_FlightXpDoes()
+        {
+            var c = new CareSettings();
+            var s = DragonState.CreateNew(c, T0);
+            s.hunger = 0f;
+            var o = CareLogic.Feed(s, c, 60f, FoodTrait.Earth);
+            Assert.Greater(o.absorbed, 0f);
+            Assert.AreEqual(0f, s.growthXp, 1e-4f, "먹어서는 자라지 않는다");
+
+            GrowthGates.OpenAll(s);
+            var grow = new FeedOutcome { newStage = s.stage };
+            float gained = CareLogic.GainXp(s, c, c.xpToJuvenile + 5f, ref grow);
+            Assert.AreEqual(c.xpToJuvenile + 5f, gained, 1e-3f);
+            Assert.IsTrue(grow.stageChanged, "비행에서 번 경험치로 자란다");
+            Assert.AreEqual(GrowthStage.Juvenile, s.stage);
+        }
+
+        [Test]
+        public void FlightXp_StopsAtTheGate()
+        {
+            var c = new CareSettings();
+            var s = DragonState.CreateNew(c, T0);
+            var grow = new FeedOutcome { newStage = s.stage };
+            float gained = CareLogic.GainXp(s, c, 9999f, ref grow);
+            Assert.AreEqual(c.xpToJuvenile, gained, 1e-3f, "관문 둥지 사냥 전에는 문턱까지만");
+            Assert.IsFalse(grow.stageChanged);
+        }
+
+        [Test]
+        public void Injury_HealsAfterEnoughRealTime()
+        {
+            var c = Settings();
+            c.injuryHealHours = 3f;
+            var s = DragonState.CreateNew(c, T0);
+            s.injured = true;
+            CareLogic.ApplyElapsed(s, c, T0.AddHours(2));
+            Assert.IsTrue(s.injured, "아직 시간이 모자람");
+            CareLogic.ApplyElapsed(s, c, T0.AddHours(3.5));
+            Assert.IsFalse(s.injured, "시간이 차면 나아야 함");
+            Assert.AreEqual(0f, s.injuredHours);
+        }
+
+        [Test]
+        public void Injury_TimerRestartsForNewInjury()
+        {
+            var c = Settings();
+            c.injuryHealHours = 3f;
+            var s = DragonState.CreateNew(c, T0);
+            s.injured = true;
+            CareLogic.ApplyElapsed(s, c, T0.AddHours(2));
+            s.injured = false; // 물약으로 나음
+            CareLogic.ApplyElapsed(s, c, T0.AddHours(2.5));
+            s.injured = true;  // 다시 다침
+            CareLogic.ApplyElapsed(s, c, T0.AddHours(4.5));
+            Assert.IsTrue(s.injured, "새 부상은 처음부터 다시 센다");
+        }
+
+        [Test]
+        public void Injury_DoesNotHealByTimeWhenDisabled()
+        {
+            var c = Settings();
+            c.injuryHealHours = 0f;
+            var s = DragonState.CreateNew(c, T0);
+            s.injured = true;
+            CareLogic.ApplyElapsed(s, c, T0.AddHours(8));
+            Assert.IsTrue(s.injured);
         }
 
         [Test]

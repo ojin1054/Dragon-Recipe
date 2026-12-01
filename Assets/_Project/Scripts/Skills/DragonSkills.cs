@@ -35,6 +35,8 @@ namespace DragonRecipe.Skills
         public float breathTick = 0.15f;
         [Tooltip("앞보다 이만큼 아래로 뿜는다 (도) — 땅 위 먹이를 맞히기 쉽게")]
         public float breathDown = 14f;
+        [Tooltip("브레스 앞머리가 입에서 뻗어 나가는 속도 (m/s). 닿는 거리까지 이 속도로 빠르게 퍼진다")]
+        public float breathFrontSpeed = 160f;
         [Tooltip("익힘·흩어짐이 무리 쪽으로 퍼지는 배율")]
         public float scatterSpread = 2.5f;
 
@@ -57,6 +59,11 @@ namespace DragonRecipe.Skills
         float _tickTimer;
         float _puffTimer;
         float _ringTimer;
+        /// <summary>브레스를 뿜기 시작한 뒤 흐른 시간 (앞머리가 어디까지 뻗었는지)</summary>
+        float _breathTime;
+
+        /// <summary>브레스가 지금 닿아 있는 거리 (m). 뿜기 시작하면 0에서 빠르게 늘어 스킬 거리에서 멈춘다</summary>
+        public float BreathReachNow { get; private set; }
         readonly List<Transform> _hits = new List<Transform>();
         readonly List<Vector3> _aimPoints = new List<Vector3>();
 
@@ -208,6 +215,7 @@ namespace DragonRecipe.Skills
                     IsBreathing = true;
                     _tickTimer = 0f;
                     _ringTimer = 0f;
+                    _breathTime = 0f;
                     Used?.Invoke(Breath);
                 }
                 dragon.Model.Stamina -= SkillRules.BreathDrain(Breath, dt, dragon.Model.Stamina);
@@ -216,7 +224,11 @@ namespace DragonRecipe.Skills
             else StopBreath();
         }
 
-        void StopBreath() => IsBreathing = false;
+        void StopBreath()
+        {
+            IsBreathing = false;
+            BreathReachNow = 0f;
+        }
 
         // ───────── 위치 ─────────
 
@@ -256,9 +268,11 @@ namespace DragonRecipe.Skills
             foreach (var t in SkillTargets.All) t.CollectAimPoints(_aimPoints);
             int pick = SkillRules.PickAimTarget(from, fwd, _aimPoints, aimRange, aimAngle);
 
+            // 구체는 드래곤보다 항상 빠르다: 쏘는 순간의 드래곤 속도 위에 구체 속도를 얹는다
+            float speed = SkillRules.OrbSpeed(s.projectileSpeed, dragon.Model != null ? dragon.Model.Velocity.magnitude : 0f);
             Vector3 vel = pick >= 0
-                ? SkillRules.LaunchVelocity(from, _aimPoints[pick], s.projectileSpeed, s.gravity)
-                : DownTilted(freeAimDown) * s.projectileSpeed;
+                ? SkillRules.LaunchVelocity(from, _aimPoints[pick], speed, s.gravity)
+                : DownTilted(freeAimDown) * speed;
 
             var go = SkillFx.Shape(PrimitiveType.Sphere, "SkillOrb_" + s.id, null, from, Vector3.one * s.projectileSize, s.color);
             var trail = go.AddComponent<TrailRenderer>();
@@ -352,6 +366,10 @@ namespace DragonRecipe.Skills
             Vector3 origin = s.shape == SkillShape.Ring ? dragon.transform.position : Mouth;
             Vector3 dir = DownTilted(breathDown);
             Vector3 carry = dragon.Model.Velocity;
+            // 입에서 방사형으로 빠르게 뻗어 나간다: 앞머리가 닿은 데까지만 맞는다
+            _breathTime += dt;
+            float reach = SkillRules.BreathReach(s.range, _breathTime, breathFrontSpeed, dragon.Model.Speed);
+            BreathReachNow = reach;
 
             // 연출
             _puffTimer -= dt;
@@ -361,7 +379,7 @@ namespace DragonRecipe.Skills
                 if (_ringTimer <= 0f)
                 {
                     _ringTimer = 0.4f;
-                    SkillFx.Ring(origin, s.color, s.range);
+                    SkillFx.Ring(origin, s.color, s.range, Mathf.Clamp(s.range / Mathf.Max(1f, breathFrontSpeed) * 1.5f, 0.2f, 0.45f));
                 }
             }
             else
@@ -377,7 +395,7 @@ namespace DragonRecipe.Skills
             _tickTimer -= dt;
             if (_tickTimer > 0f) return;
             _tickTimer += breathTick;
-            var area = SkillArea.Of(s, origin, dir);
+            var area = SkillArea.Of(s, origin, dir).WithRange(reach);
             HitPrey(s, area, origin);
             HitEnemies(s, area, dir, breathTick);
         }
@@ -391,16 +409,18 @@ namespace DragonRecipe.Skills
             if (s.shape == SkillShape.Line)
             {
                 // 곧게 뻗는 물줄기
-                var v = dir * (s.range / 0.35f) + UnityEngine.Random.insideUnitSphere * 1.5f + carry;
-                SkillFx.Puff(at, v, 0.35f * Scale, s.width * 0.9f, 0.35f, c);
+                float life = Mathf.Clamp(s.range / Mathf.Max(1f, breathFrontSpeed), 0.18f, 0.35f);
+                var v = dir * (s.range / life) + UnityEngine.Random.insideUnitSphere * 1.5f + carry;
+                SkillFx.Puff(at, v, 0.35f * Scale, s.width * 0.9f, life, c);
             }
             else
             {
                 // 부채꼴로 퍼지는 입자
                 var spread = Quaternion.AngleAxis(UnityEngine.Random.Range(-s.width, s.width), dragon.transform.up)
                              * Quaternion.AngleAxis(UnityEngine.Random.Range(-s.width, s.width) * 0.6f, dragon.transform.right);
-                float life = 0.5f;
-                var v = spread * dir * (s.range / life * 1.3f) + carry;
+                // 앞머리 속도로 닿는 거리까지 쏘아져 나간다 (예전에는 0.5초에 걸쳐 느리게 퍼졌다)
+                float life = Mathf.Clamp(s.range / Mathf.Max(1f, breathFrontSpeed) * 1.15f, 0.2f, 0.5f);
+                var v = spread * dir * (s.range / life) + carry;
                 float end = s.range * Mathf.Tan(s.width * Mathf.Deg2Rad) * 0.6f;
                 SkillFx.Puff(at, v, 0.3f * Scale, Mathf.Max(0.8f, end), life, c);
             }

@@ -56,7 +56,7 @@ namespace DragonRecipe.Care
                 session.spawner.countScale = DragonCare.Upgrades.preyCount;
                 session.spawner.rareScale = DragonCare.Upgrades.preyRare;
             }
-            // 드래곤 피어: 동물·유닛이 겁에 질려 느려진다
+            // 드래곤 피어: 일정 시간마다 퍼지는 파동에 휩쓸린 동물·유닛이 겁에 질려 느려진다 (세기만 넘긴다)
             DragonFear.SpeedScale = Mathf.Clamp(DragonCare.Upgrades.fearSpeed, 0.2f, 1f);
             // 날개 돌풍 · 그림자 덮치기
             if (session && session.snatchZone)

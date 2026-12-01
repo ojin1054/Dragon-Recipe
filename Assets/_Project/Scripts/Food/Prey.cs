@@ -284,7 +284,10 @@ namespace DragonRecipe.Food
                 speed = Data.wanderSpeed;
             }
 
-            Vector3 next = transform.position + move * (speed * DragonRecipe.Core.DragonFear.SpeedScale * Time.deltaTime);
+            // 뭍짐승이 물에 들어가면 느려지고 헤엄친다
+            float wade = _waterDepth == null && _submerge <= 0f ? WadeDepthAt(transform.position) : 0f;
+            speed *= DragonRecipe.Flight.WaterRules.WadeSpeed(wade);
+            Vector3 next = transform.position + move * (speed * DragonRecipe.Core.DragonFear.ScaleAt(transform.position) * Time.deltaTime);
             if (_spawner) next = _spawner.ClampFor(this, next);
             next = AvoidObstacles(transform.position, next, ref move);
             // 물고기는 물 밖으로 못 나간다: 가장자리에서 멈추고 안쪽으로 방향을 튼다
@@ -301,10 +304,41 @@ namespace DragonRecipe.Food
                 _swimY = Mathf.MoveTowards(_swimY, SwimTargetY(next), 2f * Time.deltaTime);
                 next.y = _swimY;
             }
-            else next.y = RestY;
+            else
+            {
+                // 물속에서는 몸이 잠기고 헤엄치듯 까딱거린다. 지나간 자리에 물결이 인다
+                float drop = DragonRecipe.Flight.WaterRules.WadeDrop(wade, HalfHeight * 2f);
+                _wadeDrop = Mathf.MoveTowards(_wadeDrop, drop, 1.5f * Time.deltaTime);
+                IsSwimming = _wadeDrop > 0.02f;
+                float bob = IsSwimming ? Mathf.Sin(Time.time * 5f + _bobPhase) * 0.06f * Mathf.Clamp01(_wadeDrop * 4f) : 0f;
+                next.y = RestY - _wadeDrop + bob;
+                if (IsSwimming && speed > 0.05f && Time.time >= _nextWadeRipple)
+                {
+                    _nextWadeRipple = Time.time + 0.45f;
+                    DragonRecipe.Skills.SkillFx.Ring(new Vector3(next.x, _groundY + 0.12f, next.z), SwimRipple, Mathf.Max(0.8f, BodyRadius * 1.6f), 0.55f);
+                }
+            }
             transform.position = next;
             if (move.sqrMagnitude > 0.001f)
-                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(move), 8f * Time.deltaTime);
+            {
+                var look = Quaternion.LookRotation(move);
+                // 헤엄칠 때는 몸이 좌우로 살짝 흔들린다
+                if (IsSwimming) look *= Quaternion.Euler(0f, 0f, Mathf.Sin(Time.time * 5f + _bobPhase) * 7f);
+                transform.rotation = Quaternion.Slerp(transform.rotation, look, 8f * Time.deltaTime);
+            }
+        }
+
+        static readonly Color SwimRipple = new Color(0.7f, 0.88f, 1f);
+        float _wadeDrop;
+        float _nextWadeRipple;
+        /// <summary>뭍짐승이 지금 물에 들어가 헤엄치는 중</summary>
+        public bool IsSwimming { get; private set; }
+
+        /// <summary>이 자리의 물 깊이 (연못 밖이면 0)</summary>
+        float WadeDepthAt(Vector3 p)
+        {
+            var map = _spawner ? _spawner.Habitats : null;
+            return map != null ? DragonRecipe.Flight.WaterRules.DepthAt(map.ponds, p) : 0f;
         }
 
         /// <summary>

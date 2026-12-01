@@ -122,14 +122,14 @@ namespace DragonRecipe.UI
                     {
                         var grid = Section(element);
                         foreach (var f in foods)
-                            if (f && f.trait == element) FoodCard(grid, f, s);
+                            if (f && f.trait == element && !f.IsPlant) FoodCard(grid, f, s);
                     }
                     break;
                 case Tab.Plants:
                 {
                     var grid = Section(null);
                     foreach (var f in foods)
-                        if (f && IsPlant(f.trait)) FoodCard(grid, f, s);
+                        if (f && f.IsPlant) FoodCard(grid, f, s);
                     break;
                 }
                 case Tab.Dragons:
@@ -145,7 +145,7 @@ namespace DragonRecipe.UI
             {
                 if (!f) continue;
                 bool seen = (s.Codex(f.id)?.caught ?? 0) > 0;
-                if (IsPlant(f.trait)) { plants++; if (seen) plantsSeen++; }
+                if (f.IsPlant) { plants++; if (seen) plantsSeen++; }
                 else { animals++; if (seen) animalsSeen++; }
             }
             int forms = 0;
@@ -235,25 +235,10 @@ namespace DragonRecipe.UI
                 badge.rectTransform.anchorMin = badge.rectTransform.anchorMax = new Vector2(1f, 1f);
                 badge.rectTransform.anchoredPosition = new Vector2(-4f, -4f);
                 badge.rectTransform.sizeDelta = new Vector2(30f, 30f);
-                var t = NewImage("Icon", badge.rectTransform, icons.target, new Color(0.02f, 0.23f, 0.25f));
+                var t = NewImage("Icon", badge.rectTransform, icons.claw, new Color(0.02f, 0.23f, 0.25f));
                 Center(t.rectTransform, 22f);
             }
-
-            if (slots > 0)
-            {
-                card.raycastTarget = true;
-                var button = card.gameObject.AddComponent<Button>();
-                button.transition = Selectable.Transition.None;
-                string id = f.id;
-                button.onClick.AddListener(() =>
-                {
-                    UpgradeLogic.ToggleWatch(DragonCare.State.upgrades, id, slots);
-                    DragonCare.Save();
-                    float keep = _scroll ? _scroll.verticalNormalizedPosition : 1f;
-                    Rebuild();
-                    if (_scroll) _scroll.verticalNormalizedPosition = keep;
-                });
-            }
+            // 지켜볼 동물은 둥지의 천리안 버튼(WatchPicker)에서 고른다. 도감은 지정된 것만 보여 준다
         }
 
         void DragonPage(DragonState s)

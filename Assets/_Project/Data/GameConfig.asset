@@ -49,6 +49,17 @@ MonoBehaviour:
   - {fileID: 11400000, guid: d133e5ea85314cefb15806a0539cf824, type: 2}
   - {fileID: 11400000, guid: 8160bd0b324e434cbb0bfe2a7d52e73f, type: 2}
   - {fileID: 11400000, guid: f91bf2ebee09419cb4e276a5239f5275, type: 2}
+  - {fileID: 11400000, guid: da9a715abc7346f8bcf7fb96e5c3c083, type: 2}
+  - {fileID: 11400000, guid: e1ef7ac06ea24006b1ca6a4ff9d50856, type: 2}
+  - {fileID: 11400000, guid: 3cfc2904b67c41bb9bba1c4e07733d17, type: 2}
+  - {fileID: 11400000, guid: f2e35d3e56ca4f9b94d0157215e585de, type: 2}
+  - {fileID: 11400000, guid: 8f2e72ac980a46a4aeec20b941691e08, type: 2}
+  - {fileID: 11400000, guid: 0e22352d623e4b9687d754415df028dd, type: 2}
+  - {fileID: 11400000, guid: 7d7bb81b67ae481ead565ae8d14390ae, type: 2}
+  - {fileID: 11400000, guid: 4b80b3ac9a834411b8b9d237482b6184, type: 2}
+  - {fileID: 11400000, guid: 6d8fbf43acb34621b4a89cf719f5a56d, type: 2}
+  - {fileID: 11400000, guid: 5624cc003e65484e869dff98a1470ce2, type: 2}
+  - {fileID: 11400000, guid: ec11ea7be991440d967467fef22cc7ad, type: 2}
   farm:
     basePenCapacity: 2
     penUpgrades:
@@ -69,6 +80,18 @@ MonoBehaviour:
       growMinutes: 20
     - foodId: golden_melon
       growMinutes: 40
+    - foodId: fire_pepper
+      growMinutes: 30
+    - foodId: water_lotus
+      growMinutes: 30
+    - foodId: wind_reed
+      growMinutes: 25
+    - foodId: earth_root
+      growMinutes: 35
+    - foodId: sun_bloom
+      growMinutes: 45
+    - foodId: night_cap
+      growMinutes: 45
     gardenRareChance: 0.08
     gardenRareSatiety: 2
   combineTable: {fileID: 11400000, guid: 56beec9f8baa1a349ab50d8c75f5cf5c, type: 2}

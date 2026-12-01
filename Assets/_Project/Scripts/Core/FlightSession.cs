@@ -46,6 +46,8 @@ namespace DragonRecipe.Core
         public event Action<Prey> Snatched;
         /// <summary>힘이 넘쳐 몸이 휘청임 (세기 0~1)</summary>
         public event Action<float> Overloaded;
+        /// <summary>경험치를 얻음 (얻은 양, 크게 얻었는지: 아슬아슬한 사냥·스침·전투)</summary>
+        public event Action<float, bool> XpGained;
 
         /// <summary>지금 이어지고 있는 연속 사냥 (0 = 없음)</summary>
         public int CurrentCombo { get; private set; }
@@ -65,6 +67,14 @@ namespace DragonRecipe.Core
         public float OverloadAmount => HuntRules.Overload(CarriedStrength, DragonStrength, hunt);
 
         static readonly Color Info = new Color(0.85f, 0.95f, 1f);
+        static readonly Color XpColor = new Color(1f, 0.85f, 0.35f);
+
+        // 아슬아슬한 스침: 지형지물 가까이 들어왔다가 부딪히지 않고 빠져나가면 경험치
+        static readonly Collider[] _near = new Collider[24];
+        bool _nearInside;
+        float _nearClosest;
+        float _nearSpeed;
+        float _nearReadyAt;
 
         void OnEnable()
         {
@@ -73,6 +83,7 @@ namespace DragonRecipe.Core
                 dragon.Impacted += OnImpacted;
             }
             if (snatchZone) snatchZone.Snatched += OnSnatched;
+            DragonRecipe.Skills.SkillTargets.Defeated += OnEnemyDefeated;
         }
 
         void OnDisable()
@@ -82,6 +93,72 @@ namespace DragonRecipe.Core
                 dragon.Impacted -= OnImpacted;
             }
             if (snatchZone) snatchZone.Snatched -= OnSnatched;
+            DragonRecipe.Skills.SkillTargets.Defeated -= OnEnemyDefeated;
+        }
+
+        /// <summary>경험치를 번다. big = 크게 번 순간 (화면에 숫자가 잠깐 뜬다)</summary>
+        public void AddXp(float amount, bool big)
+        {
+            if (amount <= 0f || Current != State.Flying) return;
+            Result.xp += amount;
+            XpGained?.Invoke(amount, big);
+            if (big) Feedback?.Invoke($"+{amount:0}", XpColor);
+        }
+
+        void OnEnemyDefeated(Transform enemy)
+        {
+            if (Current != State.Flying) return;
+            Result.kills++;
+            AddXp(hunt.killXp, true);
+        }
+
+        /// <summary>
+        /// 지형지물(나무·바위·절벽·성벽)을 아슬아슬하게 스쳐 지나갔는지 본다.
+        /// 발밑의 땅과 움직이는 것(동물·유닛)은 치지 않는다.
+        /// </summary>
+        void UpdateNearMiss()
+        {
+            if (!dragon || !dragon.IsFlying || dragon.IsUnderwater) { _nearInside = false; return; }
+            Vector3 pos = dragon.Model.Position;
+            float body = dragon.collisionRadius * Mathf.Max(1f, dragon.transform.localScale.x);
+            float reach = body + hunt.nearMissDistance;
+            float closest = float.MaxValue;
+            int n = Physics.OverlapSphereNonAlloc(pos, reach, _near, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                var c = _near[i];
+                if (!c || c.attachedRigidbody || c.transform.IsChildOf(dragon.transform)) continue;
+                // ClosestPoint를 못 쓰는 것(지형, 볼록하지 않은 메시)은 대개 땅이다
+                if (c is TerrainCollider || (c is MeshCollider mc && !mc.convex)) continue;
+                if (c.GetComponentInParent<Prey>()) continue;
+                Vector3 d = c.ClosestPoint(pos) - pos;
+                float dist = d.magnitude;
+                if (dist < 0.05f) continue;              // 안에 들어와 있음 (부딪힘은 따로 처리된다)
+                if (d.y / dist < -0.6f) continue;        // 발밑: 땅이나 그 위를 넘어가는 중
+                closest = Mathf.Min(closest, Mathf.Max(0f, dist - body));
+            }
+
+            if (closest <= hunt.nearMissDistance)
+            {
+                if (!_nearInside)
+                {
+                    _nearInside = true;
+                    _nearClosest = closest;
+                    _nearSpeed = 0f;
+                }
+                _nearClosest = Mathf.Min(_nearClosest, closest);
+                _nearSpeed = Mathf.Max(_nearSpeed, dragon.Model.Velocity.magnitude);
+                return;
+            }
+            if (!_nearInside) return;
+            // 부딪히지 않고 빠져나왔다
+            _nearInside = false;
+            if (Time.time < _nearReadyAt) return;
+            float xp = HuntRules.NearMissXp(_nearClosest, _nearSpeed, hunt);
+            if (xp <= 0f) return;
+            _nearReadyAt = Time.time + hunt.nearMissCooldown;
+            Result.nearMisses++;
+            AddXp(xp, true);
         }
 
         void Start() => ResetFlight();
@@ -103,6 +180,7 @@ namespace DragonRecipe.Core
                     if (input && input.ConsumeEat()) EatInAir();
                     UpdateStruggle();
                     UpdateOverload();
+                    UpdateNearMiss();
                     break;
                 case State.Ended:
                     input?.ConsumeFlap();
@@ -115,6 +193,8 @@ namespace DragonRecipe.Core
         public void ResetFlight()
         {
             Result = new FlightResult();
+            _nearInside = false;
+            _nearReadyAt = 0f;
             CurrentCombo = 0;
             LastCatchTime = -999f;
             if (snatchZone) snatchZone.Armed = false;
@@ -185,11 +265,16 @@ namespace DragonRecipe.Core
             LastCatchTime = Time.time;
             Result.maxCombo = Mathf.Max(Result.maxCombo, CurrentCombo);
 
+            float satiety = prey.Data.satiety * (rare ? hunt.rareSatietyMultiplier : 1f)
+                            * (prey.IsCooked ? Prey.CookedSatietyMultiplier : 1f); // 불 스킬로 익힌 먹이
+            // 경험치: 잡으면 얻고, 제 최고 속도에 가깝게 날며 낚아채면 크게 얻는다
+            float catchXp = HuntRules.CatchXp(satiety, dragon.Model.Velocity.magnitude, dragon.Model.Params.maxSpeed, hunt, out bool daring);
+            if (daring) Result.daringCatches++;
+
             Result.caught.Add(new CaughtFood
             {
                 food = prey.Data,
-                satiety = prey.Data.satiety * (rare ? hunt.rareSatietyMultiplier : 1f)
-                          * (prey.IsCooked ? Prey.CookedSatietyMultiplier : 1f), // 불 스킬로 익힌 먹이
+                satiety = satiety,
                 rare = rare,
                 combo = CurrentCombo,
                 nestId = DragonRecipe.Nests.NestLogic.SiteAt(prey.transform.position)?.id
@@ -209,9 +294,12 @@ namespace DragonRecipe.Core
             _nextStruggle = Time.time + hunt.struggleInterval;
 
             Feedback?.Invoke($"{prey.Data.displayName} 낚아챔", Info);
+            AddXp(catchXp, daring);
 
             // 버둥거리는 먹이는 잡는 순간 걷어찬다. 공격력이 동물 힘 이상이면 제압해서 걷어차이지 않는다
-            if (prey.Data.struggles && HuntRules.Kicks(preyStrength, DragonAttack)) dragon.ApplyDamage(hunt.kickDamage);
+            // 드래곤이 힘으로 압도하면 걷어차여도 덜 아프고, 충분히 세면 아예 걷어차이지 않는다
+            if (prey.Data.struggles && HuntRules.Kicks(preyStrength, DragonAttack))
+                dragon.ApplyDamage(hunt.kickDamage * HuntRules.StruggleFactor(preyStrength, DragonStrength, hunt));
         }
 
         void OnImpacted(ImpactType type, Vector3 velocity)
@@ -280,13 +368,16 @@ namespace DragonRecipe.Core
         {
             float strugglers = 0f;
             float attack = DragonAttack;
+            float strength = DragonStrength;
             foreach (var c in Result.caught)
             {
                 if (!c.Carried || !c.food || !c.food.struggles) continue;
                 // 공격력으로 제압한 동물은 약하게 버둥거린다
-                strugglers += HuntRules.Kicks(HuntRules.CarryWeight(c, hunt), attack) ? 1f : hunt.subduedStruggle;
+                // 그리고 드래곤이 힘으로 압도할수록 발버둥이 약해지다가, 충분히 세면 아무 효과도 없다
+                float weight = HuntRules.CarryWeight(c, hunt);
+                strugglers += (HuntRules.Kicks(weight, attack) ? 1f : hunt.subduedStruggle) * HuntRules.StruggleFactor(weight, strength, hunt);
             }
-            if (strugglers <= 0f || Time.time < _nextStruggle) return;
+            if (strugglers <= 0.02f || Time.time < _nextStruggle) return;
 
             _nextStruggle = Time.time + hunt.struggleInterval * UnityEngine.Random.Range(0.7f, 1.3f);
             float side = UnityEngine.Random.value < 0.5f ? -1f : 1f;

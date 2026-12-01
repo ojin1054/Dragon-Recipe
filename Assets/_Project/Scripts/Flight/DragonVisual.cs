@@ -83,6 +83,7 @@ namespace DragonRecipe.Flight
         {
             if (!controller) return;
             controller.Flapped += OnFlapped;
+            controller.HoverBeat += OnHoverBeat;
             controller.Launched += OnLaunched;
             controller.Splashed += OnSplashed;
             controller.TouchedGround += OnTouchedGround;
@@ -92,6 +93,7 @@ namespace DragonRecipe.Flight
         {
             if (!controller) return;
             controller.Flapped -= OnFlapped;
+            controller.HoverBeat -= OnHoverBeat;
             controller.Launched -= OnLaunched;
             controller.Splashed -= OnSplashed;
             controller.TouchedGround -= OnTouchedGround;
@@ -125,6 +127,13 @@ namespace DragonRecipe.Flight
                 : plan.grade == LaunchGrade.Perfect ? 1.5f
                 : plan.grade == LaunchGrade.Stumble ? 0.4f
                 : Mathf.Lerp(0.8f, 1.3f, plan.height);
+        }
+
+        /// <summary>정지 비행: 제자리에서 쉬지 않고 날갯짓한다</summary>
+        void OnHoverBeat()
+        {
+            _flapT = 0f;
+            _flapStrength = 0.9f;
         }
 
         void OnFlapped(FlapOutcome outcome)

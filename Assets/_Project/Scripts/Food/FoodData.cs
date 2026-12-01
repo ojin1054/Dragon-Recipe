@@ -42,8 +42,13 @@ namespace DragonRecipe.Food
         public string displayName = "먹이";
         [Tooltip("허기를 채우는 양")]
         public int satiety = 10;
-        [Tooltip("원소. 식물(조합 재료)은 None")]
+        [Tooltip("원소. 원소 없는 식물(조합 재료)은 None")]
         public FoodTrait trait = FoodTrait.Earth;
+        [Tooltip("식물: 원소가 있어도 식물로 친다 (도감의 식물 칸, 텃밭에서 거둔다). 원소가 None이면 켜지 않아도 식물")]
+        public bool plant;
+
+        /// <summary>식물인지 (원소 없는 예전 식물 + 원소가 있는 식물)</summary>
+        public bool IsPlant => plant || !FoodElements.IsElement(trait);
 
         [Tooltip("결과 화면 등에 쓰는 아이콘")]
         public Sprite icon;

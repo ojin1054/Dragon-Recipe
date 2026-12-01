@@ -41,6 +41,12 @@ namespace DragonRecipe.Flight
         public event Action<Vector3, bool, float> Splashed;
 
         public event Action<FlapOutcome> Flapped;
+        /// <summary>정지 비행 중 날갯짓 한 번 (연출용. 스태미나는 정지 비행이 따로 깎는다)</summary>
+        public event Action HoverBeat;
+        /// <summary>코브라 기동을 시작함</summary>
+        public event Action CobraStarted;
+        /// <summary>날갯짓을 이만큼 누르고 있으면 정지 비행으로 넘어간다 (초). 짧게 누르면 보통 날갯짓</summary>
+        public const float HoverHoldTime = 0.3f;
         public event Action<LaunchPlan> Launched;
         /// <summary>비행 중 지면에 살짝 닿아 미끄러지기 시작함 (아직 끝난 게 아님). (닿은 점, 지면 법선, 충격 세기 0~1)</summary>
         public event Action<Vector3, Vector3, float> TouchedGround;
@@ -76,6 +82,11 @@ namespace DragonRecipe.Flight
 
         Rigidbody _rb;
         bool _flapRequested;
+        float _flapHeldFor;
+        /// <summary>스태미나가 바닥나 정지 비행이 풀렸다: 버튼을 뗐다가 다시 눌러야 한다</summary>
+        bool _hoverSpent;
+        float _hoverBeatAt;
+        readonly DoubleTap _cobraTap = new DoubleTap();
         Vector3 _runStart;
         Vector3 _parkPosition;
 
@@ -247,6 +258,9 @@ namespace DragonRecipe.Flight
             _waterMap ??= DragonRecipe.Food.HabitatMap.Scan(); // 연못 위치
             IsFlying = true;
             _eatUntil = -1f;
+            _flapHeldFor = 0f;
+            _hoverSpent = false;
+            _cobraTap.Reset();
             input?.ConsumeFlap();
             Launched?.Invoke(plan);
             return plan;
@@ -284,9 +298,31 @@ namespace DragonRecipe.Flight
             }
 
             float dt = Time.fixedDeltaTime;
+            Vector2 move = input && !eating ? input.Move : Vector2.zero;
+
+            // 날갯짓을 꾹 누르면 정지 비행 (업그레이드를 배웠을 때만 모델이 받아 준다)
+            bool held = input && !eating && input.FlapHeld;
+            _flapHeldFor = held ? _flapHeldFor + dt : 0f;
+            if (!held) _hoverSpent = false;
+            bool wasHovering = Model.Hovering;
+            Model.WantHover = held && !_hoverSpent && _flapHeldFor >= HoverHoldTime;
+
+            // 기수를 빠르게 두 번 당기면 코브라 기동
+            if (_cobraTap.Feed(move.y, Time.time) && Model.TryCobra()) CobraStarted?.Invoke();
+
             Vector3 from = Model.Position;
-            Model.Step(dt, input && !eating ? input.Move : Vector2.zero);
+            Model.Step(dt, move);
             Vector3 to = Model.Position;
+
+            if (Model.Hovering)
+            {
+                if (Time.time >= _hoverBeatAt)
+                {
+                    _hoverBeatAt = Time.time + Mathf.Max(0.2f, Model.Params.idealFlapInterval * 0.7f);
+                    HoverBeat?.Invoke();
+                }
+            }
+            else if (wasHovering && held) _hoverSpent = true;
 
             Vector3 delta = to - from;
             float dist = delta.magnitude;

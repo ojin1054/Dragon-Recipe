@@ -51,6 +51,26 @@ namespace DragonRecipe.Flight
         public static float DrownDamage(float breath, float maxHealth, float dt)
             => breath > 0f ? 0f : Mathf.Max(0f, maxHealth) * DrownDamageFraction * dt;
 
+        /// <summary>뭍짐승이 물에 들어갔을 때 움직임 속도 배율</summary>
+        public const float WadeSpeedScale = 0.45f;
+        /// <summary>뭍짐승이 헤엄칠 때 몸이 잠기는 비율 (몸 높이 대비. 머리와 등만 물 위로)</summary>
+        public const float WadeSink = 0.62f;
+        /// <summary>이 깊이부터 헤엄친다 (그보다 얕은 물가는 걸어서 지난다, m)</summary>
+        public const float WadeDepth = 0.5f;
+
+        /// <summary>
+        /// 헤엄치는 뭍짐승의 몸이 잠기는 깊이 (m). 물가에서 서서히 잠겨 WadeDepth의 세 배 깊이에서 다 잠긴다
+        /// </summary>
+        public static float WadeDrop(float waterDepth, float bodyHeight)
+        {
+            if (waterDepth < WadeDepth) return 0f;
+            float k = Mathf.Clamp01((waterDepth - WadeDepth) / (WadeDepth * 2f));
+            return Mathf.Max(0f, bodyHeight) * WadeSink * k;
+        }
+
+        /// <summary>물 깊이에 따른 뭍짐승 속도 배율 (얕은 물가는 그대로, 헤엄칠 깊이면 느려짐)</summary>
+        public static float WadeSpeed(float waterDepth) => waterDepth >= WadeDepth ? WadeSpeedScale : 1f;
+
         /// <summary>이 자리의 물 깊이 (연못 밖이면 0)</summary>
         public static float DepthAt(IReadOnlyList<PondArea> ponds, Vector3 p, float maxDepth = MaxDepth)
         {

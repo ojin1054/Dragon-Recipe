@@ -50,6 +50,23 @@ namespace DragonRecipe.Flight
         /// <summary>공중에서 몸을 함께 실어 나르는 바람 (m/s, 월드). 먼 둥지를 둘러싼 폭풍 장벽 등. 물속에서는 받지 않는다</summary>
         public Vector3 Wind;
 
+        /// <summary>
+        /// 몸만 드는 각도 (deg, + = 기수 위). 가는 방향(<see cref="Forward"/>)은 그대로 두고 보이는 자세만 세운다.
+        /// 코브라 기동과 정지 비행 제동에서 쓴다
+        /// </summary>
+        public float PoseAngle { get; private set; }
+        /// <summary>코브라 기동 중 (몸을 세워 급제동)</summary>
+        public bool InCobra => _cobraLeft > 0f;
+        /// <summary>정지 비행 중</summary>
+        public bool Hovering { get; private set; }
+        /// <summary>정지 비행을 원한다 (날갯짓을 꾹 누르고 있다). 조종 쪽이 매 걸음 넣어 준다</summary>
+        public bool WantHover;
+
+        float _cobraLeft;
+        float _cobraTarget;
+        float _cobraDecel;
+        const float PoseReturnRate = 240f;
+
         /// <summary>매단 무게 / 드는 힘 (0 = 빈 발톱)</summary>
         public float LoadFactor => Mathf.Max(0f, Payload) / Mathf.Max(0.01f, Params.carryStrength);
         public float LiftLoadMultiplier => 1f - Mathf.Min(0.8f, LoadFactor * Params.payloadLiftPenalty);
@@ -72,8 +89,8 @@ namespace DragonRecipe.Flight
 
         public Vector3 Forward => ForwardOf(Pitch, Yaw);
         public Vector3 Velocity => Forward * Speed + Vector3.up * VerticalSpeed;
-        public Quaternion Rotation => Quaternion.Euler(-Pitch, Yaw, -Bank);
-        public bool IsStalling => Speed < Params.stallSpeed;
+        public Quaternion Rotation => Quaternion.Euler(-(Pitch + PoseAngle), Yaw, -Bank);
+        public bool IsStalling => !Hovering && Speed < Params.stallSpeed;
         /// <summary>얼마나 깊이 하강 중인지 (0 = 수평 이상, 1 = 숙일 수 있는 한계 이상)</summary>
         public float DiveFactor
         {
@@ -226,15 +243,15 @@ namespace DragonRecipe.Flight
         }
 
         /// <summary>
-        /// 기수 각도 정리. 공중제비를 허용하면 (-180, 180]로 감기만 하고,
-        /// 똑바로 나는 중 아래로 숙이는 것만 maxPitchDown에서 막는다 (뒤집혀 내려오는 공중제비 후반은 통과).
-        /// 허용하지 않으면 예전처럼 위아래 한계에서 자른다.
+        /// 기수 각도 정리. 공중제비를 허용하면 (-180, 180]로 감기만 한다 (위로도 아래로도 한 바퀴).
+        /// 아래로 도는 공중제비만 끄면(allowDownLoops) 똑바로 나는 중 아래로 숙이는 것을 maxPitchDown에서 막는다
+        /// (뒤집혀 내려오는 공중제비 후반은 통과). 공중제비를 다 끄면 위아래 한계에서 자른다.
         /// </summary>
         static float ClampPitch(float before, float after, FlightParams p, bool rolledOver = false)
         {
             if (!p.allowLoops) return Mathf.Clamp(after, -p.maxPitchDown, p.maxPitchUp);
             // 옆으로 뒤집힌 채 당겨 내려가는 중(스플릿 S)은 막지 않는다
-            if (!rolledOver && after < before && before >= -p.maxPitchDown && before <= 90f && after < -p.maxPitchDown)
+            if (!p.allowDownLoops && !rolledOver && after < before && before >= -p.maxPitchDown && before <= 90f && after < -p.maxPitchDown)
                 after = -p.maxPitchDown;
             return Mathf.DeltaAngle(0f, after);
         }
@@ -260,6 +277,118 @@ namespace DragonRecipe.Flight
             PerfectLaunch = false;
             _lastFlapTime = float.NegativeInfinity;
             _rollRate = 0f;
+            PoseAngle = 0f;
+            _cobraLeft = 0f;
+            Hovering = false;
+            WantHover = false;
+        }
+
+        // ───────── 코브라 기동 ─────────
+
+        /// <summary>지금 코브라 기동을 쓸 수 있는지: 선회 배율이 충분하고, 똑바로 빠르게 나는 중이고, 스태미나가 있다</summary>
+        public bool CanCobra => !Submerged && !InCobra && !Hovering && !IsInverted && !IsRolledOver
+                                && Params.agility >= Params.cobraMinAgility - 1e-4f
+                                && Speed >= Params.cobraMinSpeed && Stamina >= Params.cobraStaminaCost;
+
+        /// <summary>
+        /// 코브라 기동: 가는 방향은 그대로 두고 몸만 확 세워 공기를 받아 급제동한다. 뒤쫓던 상대가 앞으로 지나쳐 간다.
+        /// 끝나면 몸을 다시 눕히고 줄어든 속도로 이어 난다 (실속하지 않을 만큼은 남긴다).
+        /// </summary>
+        public bool TryCobra()
+        {
+            if (!CanCobra) return false;
+            var p = Params;
+            Stamina -= p.cobraStaminaCost;
+            _cobraLeft = Mathf.Max(0.1f, p.cobraDuration);
+            _cobraTarget = Mathf.Min(Speed, Mathf.Max(p.stallSpeed * 1.15f, Speed * Mathf.Clamp01(p.cobraSpeedKeep)));
+            // 몸을 세우고 버티는 앞 60% 동안 다 줄인다
+            _cobraDecel = (Speed - _cobraTarget) / (_cobraLeft * CobraBrakePart);
+            return true;
+        }
+
+        const float CobraRisePart = 0.3f, CobraBrakePart = 0.6f;
+
+        /// <summary>기동 진행(0~1)에 따른 몸 세움 비율: 빠르게 세우고, 버티다가, 천천히 눕힌다</summary>
+        public static float CobraShape(float t)
+        {
+            t = Mathf.Clamp01(t);
+            float k = t < CobraRisePart ? t / CobraRisePart
+                : t < CobraBrakePart ? 1f
+                : 1f - (t - CobraBrakePart) / (1f - CobraBrakePart);
+            return Mathf.SmoothStep(0f, 1f, k);
+        }
+
+        /// <summary>코브라 한 걸음: 자세와 제동. 기동 중이면 true (양력을 잃지 않는다)</summary>
+        bool StepCobra(float dt)
+        {
+            if (_cobraLeft <= 0f)
+            {
+                PoseAngle = Mathf.MoveTowards(PoseAngle, 0f, PoseReturnRate * dt);
+                return false;
+            }
+            float duration = Mathf.Max(0.1f, Params.cobraDuration);
+            float t = 1f - _cobraLeft / duration;
+            PoseAngle = Params.cobraMaxAngle * CobraShape(t);
+            if (t < CobraBrakePart && Speed > _cobraTarget)
+                Speed = Mathf.Max(_cobraTarget, Speed - _cobraDecel * dt);
+            _cobraLeft = Mathf.Max(0f, _cobraLeft - dt);
+            return true;
+        }
+
+        // ───────── 정지 비행 ─────────
+
+        /// <summary>정지 비행을 시작할 수 있는 자세인지 (업그레이드를 배웠고, 물 밖에서 똑바로 나는 중)</summary>
+        public bool CanHover => Params.allowHover && !Submerged && !InCobra && !IsInverted && !IsRolledOver;
+
+        /// <summary>
+        /// 정지 비행 한 걸음. 제자리에서 날갯짓해 떠 있는다: 스태미나가 계속 닳고, 다 닳으면 풀린다.
+        /// - 들어갈 때 속도에 비례해 제동한다 (빠를수록 세게 줄지만 뚝 멈추지는 않는다). 제동하는 동안 몸을 세운다.
+        /// - 스틱 좌우는 몸을 돌리고, 위아래는 겨누는 각도를 바꾼다 (공격은 겨눈 쪽으로 나간다).
+        /// 정지 비행 중이 아니면 false를 돌려주고 보통 비행으로 넘긴다.
+        /// </summary>
+        bool StepHover(float dt, Vector2 stick)
+        {
+            var p = Params;
+            if (!Hovering)
+            {
+                if (!WantHover || !CanHover || Stamina < p.hoverMinStamina) return false;
+                Hovering = true;
+            }
+            else if (!WantHover || !p.allowHover || Stamina <= 0f)
+            {
+                EndHover();
+                return false;
+            }
+
+            Yaw += stick.x * p.hoverTurnRate * TurnLoadMultiplier * dt;
+            Pitch += stick.y * p.hoverPitchRate * dt;
+            // 한계를 넘은 자세(내리꽂다가 들어옴)는 한계로 부드럽게 돌아온다
+            float limit = Mathf.Max(1f, p.hoverMaxPitch);
+            if (Mathf.Abs(Pitch) > limit)
+                Pitch = Mathf.MoveTowards(Pitch, Mathf.Sign(Pitch) * limit, p.hoverPitchRate * 2f * dt);
+            Bank = Mathf.MoveTowards(Bank, 0f, 180f * dt);
+            _rollRate = 0f;
+
+            // 제동: 속도에 비례 (지수 감속) + 끝에서 완전히 멈추게 조금 더
+            Speed = Mathf.Max(0f, Speed - (p.hoverBrake * Speed + 2f) * dt);
+            VerticalSpeed = Mathf.MoveTowards(VerticalSpeed, 0f, 20f * dt);
+            float lean = p.hoverBrakeLean * Mathf.Clamp01(Speed / Mathf.Max(1f, p.maxSpeed * 0.5f));
+            PoseAngle = Mathf.MoveTowards(PoseAngle, lean, PoseReturnRate * dt);
+
+            Stamina = Mathf.Max(0f, Stamina - p.hoverStaminaPerSecond * dt);
+            _lastFlapTime = Time; // 날갯짓하는 중이라 회복하지 않는다
+            if (BoostTimeLeft > 0f) BoostTimeLeft = Mathf.Max(0f, BoostTimeLeft - dt);
+
+            Position += (Velocity + Wind) * dt;
+            Time += dt;
+            return true;
+        }
+
+        /// <summary>정지 비행을 푼다: 날개로 한 번 밀어 실속하지 않을 속도로 다시 나아간다</summary>
+        void EndHover()
+        {
+            Hovering = false;
+            Speed = Mathf.Max(Speed, Params.stallSpeed * 1.4f);
         }
 
         /// <summary>잠깐 속도를 붙인다: 바로 extraSpeed만큼 빨라지고, duration 동안은 최고 속도 제한도 그만큼 풀린다</summary>
@@ -419,9 +548,13 @@ namespace DragonRecipe.Flight
             stick = Vector2.ClampMagnitude(stick, 1f);
             if (Submerged)
             {
+                if (Hovering) EndHover();
+                PoseAngle = 0f;
+                _cobraLeft = 0f;
                 Swim(dt, stick);
                 return;
             }
+            if ((Hovering || WantHover) && StepHover(dt, stick)) return;
 
             // 기수: 스틱은 기수를 "돌리는" 입력. 손을 떼면 그 각도를 그대로 유지한다 (자동 수평 복귀 없음)
             // 몸 기준: 기울인 채 당기면 등 쪽으로 돈다 (왼쪽 90도 기울이고 당기면 왼쪽으로 꺾임)
@@ -474,9 +607,10 @@ namespace DragonRecipe.Flight
             {
                 Speed = Mathf.Max(Speed, p.minSpeed);
             }
+            bool cobra = StepCobra(dt);
 
-            // 수직: 양력이 모자란 만큼 가라앉는다
-            float lift = LiftFraction(Speed) * LiftLoadMultiplier;
+            // 수직: 양력이 모자란 만큼 가라앉는다 (코브라 기동 중에는 세운 몸이 공기를 받아 가라앉지 않는다)
+            float lift = cobra ? 1f : LiftFraction(Speed) * LiftLoadMultiplier;
             VerticalSpeed += -p.gravity * (1f - lift) * dt;
             VerticalSpeed -= VerticalSpeed * p.verticalDamping * dt;
             VerticalSpeed = Mathf.Clamp(VerticalSpeed, -p.maxSinkSpeed, p.maxRiseSpeed);

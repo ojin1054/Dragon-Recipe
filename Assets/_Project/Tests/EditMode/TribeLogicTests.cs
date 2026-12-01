@@ -321,5 +321,29 @@ namespace DragonRecipe.Tests
             Assert.IsTrue(TribeLogic.AfterFlight(st, s, Always(0f)).warStarted);
             Assert.IsTrue(st.war.Active);
         }
+
+        [Test]
+        public void NestRaid_OnlyHostileTribesCome_AndNotDuringAWar()
+        {
+            var s = new TribeSettings { nestRaidChance = 0.6f };
+            var st = TribeLogic.CreateNew(s);
+            TribeLogic.Add(st, Tribe.Orc, s.hostileAt - 5f, s);
+            var always = TribeLogic.NestRaiders(st, s, () => 0f);
+            Assert.AreEqual(1, always.Count, "적대인 종족만 온다");
+            Assert.AreEqual(Tribe.Orc, always[0]);
+            Assert.AreEqual(0, TribeLogic.NestRaiders(st, s, () => 0.99f).Count, "확률에 걸리지 않으면 오지 않는다");
+
+            st.war.status = WarStatus.Joined;
+            Assert.AreEqual(0, TribeLogic.NestRaiders(st, s, () => 0f).Count, "참전 중에는 오지 않는다");
+        }
+
+        [Test]
+        public void NestRaid_StealsOnlyWhatIsStored()
+        {
+            var s = new TribeSettings { nestRaidLootPerRaider = 1 };
+            Assert.AreEqual(3, TribeLogic.NestRaidLoot(3, 10, s));
+            Assert.AreEqual(2, TribeLogic.NestRaidLoot(5, 2, s), "창고에 있는 만큼만");
+            Assert.AreEqual(0, TribeLogic.NestRaidLoot(0, 10, s));
+        }
     }
 }

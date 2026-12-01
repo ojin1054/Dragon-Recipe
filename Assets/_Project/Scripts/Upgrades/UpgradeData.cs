@@ -55,9 +55,9 @@ namespace DragonRecipe.Upgrades
         OfferingInterval,
         /// <summary>드래곤 피어: 동물·유닛의 움직임 속도 배율</summary>
         Fear,
-        /// <summary>비행 맵 동서남북과 가운데에 속도 고리가 생긴다. value = 고리를 지날 때 붙는 추가 속도 (m/s, 여러 개면 더한다)</summary>
+        /// <summary>바람 고리: 배울 때마다(레벨마다) 비행 맵에 속도 고리가 하나씩 더 생긴다 (북 · 동 · 서 · 남 순서). value = 고리를 지날 때 붙는 추가 속도 (m/s, 더한다)</summary>
         SpeedRings,
-        /// <summary>천리안: 도감에서 지정할 수 있는 동물 수 (value만큼 늘어난다). 지정한 동물은 비행 중 멀리서도 보인다</summary>
+        /// <summary>천리안: 둥지에서 지정할 수 있는 동물 수 (value만큼 늘어난다). 지정한 동물은 비행 중 멀리서도 보인다</summary>
         Clairvoyance,
         /// <summary>천리안: 희귀 동물도 표시한다</summary>
         SeeRare,
@@ -78,7 +78,13 @@ namespace DragonRecipe.Upgrades
         /// <summary>비행 맵에 나오는 야생 동물 수 배율</summary>
         PreyCount,
         /// <summary>야생 동물이 희귀로 나올 확률 배율</summary>
-        PreyRare
+        PreyRare,
+        /// <summary>정지 비행: 날갯짓을 꾹 누르면 제자리에 떠 있는다</summary>
+        Hover,
+        /// <summary>둥지 높이 + value (m, 레벨마다 더한다). 더 높은 데서 날아오른다</summary>
+        NestHeight,
+        /// <summary>펫 둥지 칸 + value. 기절시킨 하늘 동물을 데려와 기른다</summary>
+        PetNest
     }
 
     [Serializable]
@@ -254,6 +260,9 @@ namespace DragonRecipe.Upgrades
                 .Levels(3).Cost(Wind, 2).Cost(Water, 1).Stat(BuffStat.Roll, 1.1f),
             N("f_roll2", "용오름", "옆으로 구르는 속도 +10%", UpgradeBranch.Flight, "wind", 0, 0, "f_roll1")
                 .Levels(3).Cost(Wind, 3).Cost(Water, 2).Rare(1).Stat(BuffStat.Roll, 1.1f),
+            // 정지 비행: 날갯짓을 꾹 누르면 스태미나를 쓰며 제자리에 떠서 둘러보고 공격한다
+            N("f_hover", "벌새의 날개", "꾹 누르는 날갯짓으로 공중에 멈춰 선다", UpgradeBranch.Flight, "wing", 0, 0, "f_stamina2")
+                .Stage(GrowthStage.Juvenile).Cost(Wind, 4).Cost(Earth, 3).Rare(1).Fx(UpgradeEffectKind.Hover, 1f),
             N("f_tough2", "흑요석 비늘", "땅에 닿을 때 피해 -7%", UpgradeBranch.Flight, "bandage", 0, 0, "f_tough")
                 .Levels(3).Cost(Earth, 3).Cost(Fire, 3).Stat(BuffStat.DamageTaken, 0.93f),
             N("f_thrift1", "깃털 날갯짓", "날갯짓 스태미나 소모 -4%", UpgradeBranch.Flight, "stamina", 0, 0, "f_regen")
@@ -261,9 +270,9 @@ namespace DragonRecipe.Upgrades
             N("f_thrift2", "바람의 호흡", "날갯짓 스태미나 소모 -4%", UpgradeBranch.Flight, "stamina", 0, 0, "f_thrift1")
                 .Levels(3).Cost(Wind, 3).Cost(Water, 2).Stat(BuffStat.StaminaCost, 0.96f),
             // 바람 고리: 비행 맵 동서남북과 한가운데에 지나가면 빨라지는 고리가 생긴다
-            N("f_rings1", "바람의 문", "맵 동서남북과 가운데에 속도를 올려 주는 고리가 생긴다", UpgradeBranch.Flight, "wind", 0, 0, "f_speed")
+            N("f_rings1", "바람의 문", "속도를 올려 주는 바람 고리가 하나 생긴다", UpgradeBranch.Flight, "wind", 0, 0, "f_speed")
                 .Cost(Fire, 3).Cost(Water, 2).Fx(UpgradeEffectKind.SpeedRings, 12f),
-            N("f_rings2", "폭풍의 문", "바람의 문이 더 세게 밀어 준다 (+2 m/s)", UpgradeBranch.Flight, "wing", 0, 0, "f_rings1")
+            N("f_rings2", "폭풍의 문", "바람 고리가 하나 더 생기고, 더 세게 밀어 준다 (+2 m/s)", UpgradeBranch.Flight, "wing", 0, 0, "f_rings1")
                 .Levels(3).Cost(Fire, 3).Cost(Wind, 2).Rare(1).Fx(UpgradeEffectKind.SpeedRings, 2f),
 
             // ───────── 스킬 ─────────
@@ -302,6 +311,12 @@ namespace DragonRecipe.Upgrades
                 .Levels(3).Cost(Fire, 2).Cost(Wind, 2).Fx(UpgradeEffectKind.CombineTime, 0.93f),
             N("n_combine_fast2", "대연금술사의 손", "조합이 9% 더 빨리 끝난다", UpgradeBranch.Nest, "clock", 320, 4, "n_combine_fast1")
                 .Levels(3).Cost(Fire, 3).Cost(Wind, 3).Rare(1).Fx(UpgradeEffectKind.CombineTime, 0.91f),
+            // 펫 둥지: 하늘 동물을 공격해 기절시킨 뒤 낚아채면 데려온다. 칸 수만큼 기르고, 한 마리를 데리고 난다
+            N("n_pet", "펫 둥지", "기절시킨 하늘 동물을 한 마리 더 데려와 기른다", UpgradeBranch.Nest, "egg", 200, 3, "n_pen1")
+                .Levels(3).Cost(Wind, 3).Cost(Earth, 2).Fx(UpgradeEffectKind.PetNest, 1f),
+            // 둥지 높이: 날아오르는 둥지(고향 절벽의 동굴, 먼 둥지의 바위산)가 그만큼 높아진다
+            N("n_height", "하늘 둥지", "둥지가 8m 높아진다", UpgradeBranch.Nest, "wing", 400, 2, "n_storage1")
+                .Levels(3).Cost(Earth, 3).Cost(Wind, 2).Fx(UpgradeEffectKind.NestHeight, 8f),
             N("n_hunger", "강철 위장", "배가 7% 천천히 꺼진다", UpgradeBranch.Nest, "meat", 400, 2, "n_storage2")
                 .Levels(3).Cost(Earth, 2).Cost(Water, 2).Fx(UpgradeEffectKind.HungerDecay, 0.93f),
             N("n_pen3", "끝없는 목장", "우리가 한 단계 넓어진다", UpgradeBranch.Nest, "fence", 140, 3, "n_pen2")
@@ -341,8 +356,8 @@ namespace DragonRecipe.Upgrades
                 .Levels(3).Cost(Fire, 2).Cost(Earth, 2).Fx(UpgradeEffectKind.Fear, 0.96f),
             N("h_fear2", "드래곤 피어", "동물·유닛의 움직임 -4%", UpgradeBranch.Hunt, "boom", 0, 0, "h_fear1")
                 .Levels(3).Cost(Fire, 3).Cost(Earth, 2).Rare(1).Fx(UpgradeEffectKind.Fear, 0.96f),
-            // 천리안: 도감에서 동물을 지정해 두면 비행 중 멀리서도(화면 밖이면 가장자리 화살표로) 보인다
-            N("h_eye1", "용의 눈", "도감에서 지정한 동물 1종이 멀리서도 보인다", UpgradeBranch.Hunt, "target", 0, 0, "h_quiet1")
+            // 천리안: 둥지에서 동물을 지정해 두면 비행 중 멀리서도 빛기둥과 동물 표시로 보인다 (화면 밖이면 가장자리 화살표)
+            N("h_eye1", "용의 눈", "둥지에서 지정한 동물 1종이 멀리서도 보인다", UpgradeBranch.Hunt, "target", 0, 0, "h_quiet1")
                 .Cost(Wind, 2).Cost(Water, 2).Fx(UpgradeEffectKind.Clairvoyance, 1f),
             N("h_eye2", "군주룡의 눈", "지정할 수 있는 동물 +1종", UpgradeBranch.Hunt, "target", 0, 0, "h_eye1")
                 .Cost(Wind, 3).Cost(Water, 2).Fx(UpgradeEffectKind.Clairvoyance, 1f),

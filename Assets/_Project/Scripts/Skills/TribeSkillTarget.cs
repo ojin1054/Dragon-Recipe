@@ -98,6 +98,7 @@ namespace DragonRecipe.Skills
             k.damage = 0f;
             k.burnUntil = -1f;
             world.Hit(m); // 쓰러뜨리고 호감도 반영
+            SkillTargets.RaiseDefeated(m.transform);
         }
 
         public bool ProjectileHit(Vector3 from, Vector3 to, float radius, out Vector3 point)

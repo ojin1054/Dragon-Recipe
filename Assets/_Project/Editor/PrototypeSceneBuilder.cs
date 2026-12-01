@@ -576,7 +576,40 @@ namespace DragonRecipe.EditorTools
                     wander: 0.9f, flees: false, flee: 0f, weight: 0f), strength: 28f, herdMin: 2, herdMax: 3, struggles: true),
                 Hunt(Food("moon_deer", "달사슴", 18, FoodTrait.Light, new Color(0.8f, 0.86f, 0.96f), new Vector3(0.6f, 1.05f, 1.4f),
                     wander: 1.3f, flees: true, flee: 10f, weight: 0f), strength: 12f, herdMin: 2, herdMax: 3),
+                // 원소별 야생 동물 (빛·어둠·불·땅 보강)
+                Hunt(Food("rock_tortoise", "바위거북", 18, FoodTrait.Earth, new Color(0.5f, 0.48f, 0.4f), new Vector3(1f, 0.6f, 1.3f),
+                    wander: 0.4f, flees: false, flee: 0f, weight: 1.2f), strength: 18f, herdMin: 1, herdMax: 2),
+                Hunt(Food("cinder_fox", "잿불여우", 10, FoodTrait.Fire, new Color(0.9f, 0.4f, 0.15f), new Vector3(0.4f, 0.45f, 1f),
+                    wander: 2.2f, flees: true, flee: 11f, weight: 1.2f), strength: 6f, herdMin: 1, herdMax: 2),
+                Hunt(Food("lumen_hare", "빛토끼", 7, FoodTrait.Light, new Color(1f, 0.95f, 0.7f), new Vector3(0.35f, 0.38f, 0.6f),
+                    wander: 2.6f, flees: true, flee: 11f, weight: 1.5f), strength: 3f, herdMin: 2, herdMax: 3),
+                Hunt(Food("sun_stag", "해뿔사슴", 17, FoodTrait.Light, new Color(0.95f, 0.8f, 0.45f), new Vector3(0.6f, 1.05f, 1.4f),
+                    wander: 1.2f, flees: true, flee: 10f, weight: 1f), strength: 13f, herdMin: 1, herdMax: 2, struggles: true),
+                Hunt(Food("shade_boar", "그림자멧돼지", 19, FoodTrait.Dark, new Color(0.22f, 0.18f, 0.28f), new Vector3(0.8f, 0.7f, 1.5f),
+                    wander: 1.5f, flees: true, flee: 7f, weight: 1.2f), strength: 16f, struggles: true),
+                // 원소 식물: 텃밭에서 거둔다 (weight 0). 먹이면 그 원소가 쌓인다
+                Plant(Hunt(Food("fire_pepper", "불고추", 5, FoodTrait.Fire, new Color(0.95f, 0.2f, 0.1f), new Vector3(0.4f, 0.6f, 0.4f),
+                    wander: 0f, flees: false, flee: 0f, weight: 0f), strength: 2f, herdMin: 2, herdMax: 4)),
+                Plant(Hunt(Food("water_lotus", "물연꽃", 6, FoodTrait.Water, new Color(0.6f, 0.8f, 1f), new Vector3(0.7f, 0.4f, 0.7f),
+                    wander: 0f, flees: false, flee: 0f, weight: 0f), strength: 2f, herdMin: 2, herdMax: 4)),
+                Plant(Hunt(Food("wind_reed", "바람갈대", 5, FoodTrait.Wind, new Color(0.75f, 0.9f, 0.6f), new Vector3(0.4f, 0.9f, 0.4f),
+                    wander: 0f, flees: false, flee: 0f, weight: 0f), strength: 2f, herdMin: 2, herdMax: 4)),
+                Plant(Hunt(Food("earth_root", "땅뿌리", 7, FoodTrait.Earth, new Color(0.6f, 0.45f, 0.3f), new Vector3(0.6f, 0.5f, 0.6f),
+                    wander: 0f, flees: false, flee: 0f, weight: 0f), strength: 3f, herdMin: 2, herdMax: 4)),
+                Plant(Hunt(Food("sun_bloom", "해꽃", 6, FoodTrait.Light, new Color(1f, 0.9f, 0.4f), new Vector3(0.6f, 0.7f, 0.6f),
+                    wander: 0f, flees: false, flee: 0f, weight: 0f), strength: 2f, herdMin: 2, herdMax: 4)),
+                Plant(Hunt(Food("night_cap", "밤버섯", 6, FoodTrait.Dark, new Color(0.35f, 0.25f, 0.5f), new Vector3(0.5f, 0.6f, 0.5f),
+                    wander: 0f, flees: false, flee: 0f, weight: 0f), strength: 2f, herdMin: 2, herdMax: 4)),
             };
+        }
+
+        /// <summary>원소가 있는 식물로 표시한다</summary>
+        static FoodData Plant(FoodData f)
+        {
+            if (f.plant) return f;
+            f.plant = true;
+            EditorUtility.SetDirty(f);
+            return f;
         }
 
         /// <summary>사냥 관련 값 (동물 힘 / 무리 / 버둥거림). 기존 에셋에는 한 번만 채운다</summary>

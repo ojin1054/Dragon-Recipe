@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using DragonRecipe.Core;
 using UnityEngine;
 
 namespace DragonRecipe.Tribes
@@ -321,7 +322,7 @@ namespace DragonRecipe.Tribes
                 face = aim;
                 speedScale = 0.35f;
             }
-            pos += to.normalized * RaidSpeed * speedScale * dt;
+            pos += to.normalized * RaidSpeed * speedScale * DragonFear.ScaleAt(pos) * dt;
             float bob = Mathf.Abs(Mathf.Sin(Time.time * 7f + m.phase)) * 0.12f;
             var rot = face.sqrMagnitude > 0.001f ? Quaternion.Slerp(m.transform.rotation, Quaternion.LookRotation(face), 6f * dt) : m.transform.rotation;
             SetPose(m, pos, rot, bob);

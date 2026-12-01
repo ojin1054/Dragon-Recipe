@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0aab56ee24598744da4a962e0513aa3c, type: 3}
+  m_Name: Food_shade_boar
+  m_EditorClassIdentifier: DragonRecipe.Runtime::DragonRecipe.Food.FoodData
+  schema: 3
+  id: shade_boar
+  displayName: "\uADF8\uB9BC\uC790\uBA67\uB3FC\uC9C0"
+  satiety: 19
+  trait: 5
+  plant: 0
+  icon: {fileID: 21300000, guid: 4fd0f8875e5bc5b488c0c3c4fcce9f43, type: 3}
+  color: {r: 0.22, g: 0.18, b: 0.28, a: 1}
+  bodySize: {x: 0.8, y: 0.7, z: 1.5}
+  wanderSpeed: 1.5
+  flees: 1
+  fleeSpeed: 7
+  fleeRadius: 25
+  herdMin: 1
+  herdMax: 1
+  scatterSpeed: 5
+  strength: 16
+  struggles: 1
+  spawnWeight: 1.2

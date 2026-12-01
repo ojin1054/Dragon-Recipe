@@ -51,5 +51,7 @@ namespace DragonRecipe.Tribes
         internal bool marcher;
         /// <summary>전쟁 맵: 점령한 라인 마을을 지키는 적 수비대</summary>
         internal bool garrison;
+        /// <summary>둥지 습격대: 드래곤 둥지 아래로 행군해 창고를 턴다 (전쟁과 상관없이)</summary>
+        internal bool nestRaider;
     }
 }

@@ -196,21 +196,21 @@ namespace DragonRecipe.Nests
             // 폭풍 맞바람: 해츨링 최고 속도 25 · 유체 45 · 성체 75 사이에 놓아 성장해야 뚫리게 한다.
             //   안개 숲 16 → 해츨링도 간신히 / 거울 호수 34 → 유체부터 / 불꽃 봉우리 52 → 성체부터 / 달빛 고원 64 → 성체 + 속도 업그레이드
             Remote("mist_forest", "안개 숲", NestBiome.MistForest, 1, new Vector3(-700f, 0f, 1100f), 30f,
-                new[] { F("rabbit", 2.5f), F("deer", 2f), F("boar", 2f), F("wolf", 1f), F("goblin", 1.5f), F("slime", 1.5f) },
+                new[] { F("rabbit", 2.5f), F("deer", 2f), F("boar", 2f), F("wolf", 1f), F("goblin", 1.5f), F("slime", 1.5f), F("shade_boar", 1.5f), F("lumen_hare", 1f) },
                 rare: 1.3f, griffins: 0, hunters: 1, damage: 1.1f, griffinSpeed: 1f,
                 storm: new Storm(width: 120f, wind: 16f, down: 1f, jolt: 2.5f, joltDamage: 0f), gate: GrowthStage.Juvenile),
             // 중간 둥지부터 그리핀이 산다
             Remote("mirror_lake", "거울 호수", NestBiome.MirrorLake, 2, new Vector3(500f, 0f, 2100f), 34f,
-                new[] { F("salmon", 2.5f), F("lizardman", 3f), F("crab", 1.5f), F("deer", 1.5f), F("boar", 1f) },
+                new[] { F("salmon", 2.5f), F("lizardman", 3f), F("crab", 1.5f), F("deer", 1.5f), F("boar", 1f), F("rock_tortoise", 1.5f) },
                 rare: 1.6f, griffins: 2, hunters: 1, damage: 1.2f, griffinSpeed: 1f,
                 storm: new Storm(width: 180f, wind: 34f, down: 3f, jolt: 1.8f, joltDamage: 0f), gate: GrowthStage.Adult),
             Remote("ember_peak", "불꽃 봉우리", NestBiome.EmberPeak, 3, new Vector3(-600f, 0f, 3100f), 40f,
-                new[] { F("ember_lizard", 2f), F("fire_goat", 3f), F("wolf", 2f), F("boar", 1.5f), F("goblin", 1f) },
+                new[] { F("ember_lizard", 2f), F("fire_goat", 3f), F("wolf", 2f), F("boar", 1.5f), F("goblin", 1f), F("cinder_fox", 2.5f), F("rock_tortoise", 1.5f) },
                 rare: 2f, griffins: 4, hunters: 2, damage: 1.35f, griffinSpeed: 1.05f,
                 storm: new Storm(width: 240f, wind: 52f, down: 4.5f, jolt: 1.4f, joltDamage: 3f)),
             // 가장 먼 둥지: 다른 데서는 못 보는 달사슴과 야생 들소
             Remote("moon_highland", "달빛 고원", NestBiome.MoonHighland, 4, new Vector3(300f, 0f, 4200f), 46f,
-                new[] { F("moon_deer", 2.5f), F("bison", 2f), F("wolf", 2f), F("deer", 1.5f), F("fire_goat", 1f) },
+                new[] { F("moon_deer", 2.5f), F("bison", 2f), F("wolf", 2f), F("deer", 1.5f), F("fire_goat", 1f), F("sun_stag", 2.5f), F("lumen_hare", 2f) },
                 rare: 2.6f, griffins: 6, hunters: 3, damage: 1.5f, griffinSpeed: 1.1f,
                 storm: new Storm(width: 300f, wind: 64f, down: 6f, jolt: 1.1f, joltDamage: 5f)),
         };

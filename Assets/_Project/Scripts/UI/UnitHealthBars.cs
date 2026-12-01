@@ -10,7 +10,7 @@ namespace DragonRecipe.UI
     /// <summary>
     /// 비행 씬에서 몬스터·사냥꾼·종족 주민/병사 머리 위에 체력바를 띄운다.
     /// 체력은 스킬 대상(SkillTargets)이 알려 주고, 바는 화면 위 오버레이(HUD 아래 층)에 그린다.
-    /// 쓰러진 대상은 바가 사라진다. 씬에 없으면 비행 씬이 열릴 때 스스로 생긴다.
+    /// 체력이 가득 찬 대상과 쓰러진 대상은 바가 없다. 씬에 없으면 비행 씬이 열릴 때 스스로 생긴다.
     /// </summary>
     public class UnitHealthBars : MonoBehaviour
     {
@@ -24,6 +24,9 @@ namespace DragonRecipe.UI
         public float headroom = 0.5f;
         [Tooltip("피해를 받으면 흰 잔상이 줄어드는 빠르기 (초당 비율)")]
         public float trailSpeed = 0.8f;
+
+        /// <summary>이 비율 이상이면 체력이 가득 찬 것으로 보고 바를 감춘다</summary>
+        public const float FullFraction = 0.999f;
 
         static readonly Color Back = new Color(0.05f, 0.05f, 0.08f, 0.75f);
         static readonly Color Full = new Color(0.4f, 0.9f, 0.35f);
@@ -144,6 +147,9 @@ namespace DragonRecipe.UI
                     tr.last = u.fraction;
                     tr.shown = tr.shown < u.fraction ? u.fraction : Mathf.MoveTowards(tr.shown, u.fraction, trailSpeed * dt);
                     tr.flash = Mathf.MoveTowards(tr.flash, 0f, dt * 4f);
+
+                    // 체력이 가득이면 바를 감춘다 (다친 대상만 눈에 띄게)
+                    if (u.fraction >= FullFraction) continue;
 
                     Vector3 head = u.unit.position + Vector3.up * (tr.top + headroom);
                     Vector3 sp = cam.WorldToScreenPoint(head);

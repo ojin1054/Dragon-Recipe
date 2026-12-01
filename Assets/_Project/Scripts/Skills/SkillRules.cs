@@ -30,6 +30,14 @@ namespace DragonRecipe.Skills
             width = s.width
         };
 
+        /// <summary>같은 모양에서 닿는 거리만 reach로 줄인 범위 (브레스가 뻗어 나가는 동안)</summary>
+        public SkillArea WithRange(float reach)
+        {
+            var a = this;
+            a.range = Mathf.Clamp(reach, 0f, range);
+            return a;
+        }
+
         /// <summary>이 범위를 감싸는 구의 가운데</summary>
         public Vector3 Center => shape == SkillShape.Ring ? origin : origin + dir * (range * 0.5f);
 
@@ -112,8 +120,17 @@ namespace DragonRecipe.Skills
 
         public static void Unregister(ISkillTarget t) => _all.Remove(t);
 
+        /// <summary>적·유닛 하나를 쓰러뜨림 (그 대상의 몸통). 전투 경험치 등에 쓴다</summary>
+        public static event System.Action<Transform> Defeated;
+
+        public static void RaiseDefeated(Transform unit) => Defeated?.Invoke(unit);
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => _all.Clear();
+        static void ResetStatics()
+        {
+            _all.Clear();
+            Defeated = null;
+        }
     }
 
     /// <summary>
@@ -255,6 +272,20 @@ namespace DragonRecipe.Skills
             }
             return best;
         }
+
+        /// <summary>
+        /// 브레스가 뿜기 시작한 뒤 elapsed초에 닿아 있는 거리: 입에서 frontSpeed로 뻗어 나가 range에서 멈춘다.
+        /// 드래곤이 앞으로 날고 있으면 그 속도만큼 더 빨리 뻗는다.
+        /// </summary>
+        public static float BreathReach(float range, float elapsed, float frontSpeed, float dragonSpeed = 0f)
+            => Mathf.Clamp(Mathf.Max(0f, elapsed) * (Mathf.Max(0f, frontSpeed) + Mathf.Max(0f, dragonSpeed)), 0f, Mathf.Max(0f, range));
+
+        /// <summary>
+        /// 구체가 날아가는 속력: 쏘는 순간의 드래곤 속력에 구체 속도를 더한다.
+        /// 그래야 빠르게 날며 쏴도 구체가 드래곤을 앞질러 나간다.
+        /// </summary>
+        public static float OrbSpeed(float projectileSpeed, float dragonSpeed)
+            => Mathf.Max(0f, projectileSpeed) + Mathf.Max(0f, dragonSpeed);
 
         /// <summary>
         /// 포물선으로 target에 닿게 쏘는 처음 속도 (속력 speed 고정, 낮은 탄도). 닿지 못하면 곧게 겨눈 방향.

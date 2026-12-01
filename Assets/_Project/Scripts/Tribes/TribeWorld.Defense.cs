@@ -32,7 +32,7 @@ namespace DragonRecipe.Tribes
         /// <summary>비행 한 번에 오는 적 무리 수 (전쟁 맵은 더 많다)</summary>
         int WaveCount => _warMap ? Settings.warWaves : Settings.raidWaves;
         /// <summary>침입자 행군 속도</summary>
-        float RaidSpeed => (_warMap ? Settings.warRaidSpeed : Settings.raidSpeed) * DragonFear.SpeedScale;
+        float RaidSpeed => _warMap ? Settings.warRaidSpeed : Settings.raidSpeed;
         /// <summary>쓰러지지 않은 침입자 수</summary>
         public int RaidersAlive
         {
@@ -48,8 +48,107 @@ namespace DragonRecipe.Tribes
         /// <summary>디버그: 다음 적 무리를 바로 부른다 (비행 중일 때)</summary>
         public void DebugCallWave() => _raidTimer = 0f;
 
+        // ───────── 둥지 습격 ─────────
+
+        readonly List<Tribe> _nestRaidPlan = new List<Tribe>();
+        float _nestRaidTimer;
+        bool _nestRaidSent;
+        /// <summary>이번 비행에서 둥지에 닿은 습격대 수</summary>
+        public int NestRaidersReached { get; private set; }
+        /// <summary>이번 비행에 습격하러 오는(올) 종족 수</summary>
+        public int NestRaidsPlanned => _nestRaidPlan.Count;
+
+        /// <summary>습격대가 향하는 곳: 고향 둥지 아래 땅 (절벽 앞)</summary>
+        Vector3 NestRaidTarget
+        {
+            get
+            {
+                var nest = _homeNest ? _homeNest : session ? session.nest : null;
+                var edge = _homeEdge ? _homeEdge : session ? session.launchEdge : null;
+                if (!nest) return Vector3.zero;
+                Vector3 p = edge ? edge.position + nest.forward * 8f : nest.position + nest.forward * 30f;
+                p.y = 0f;
+                return p;
+            }
+        }
+
+        void PlanNestRaid()
+        {
+            _nestRaidPlan.Clear();
+            _nestRaidSent = false;
+            NestRaidersReached = 0;
+            DragonCare.ClearNestRaid();
+            _nestRaidTimer = Settings.nestRaidDelay;
+            if (_warMap || State == null) return;
+            _nestRaidPlan.AddRange(TribeLogic.NestRaiders(State, Settings, () => Random.value));
+        }
+
+        /// <summary>이륙하고 조금 뒤, 적대 종족의 마을에서 습격대가 둥지로 떠난다</summary>
+        void UpdateNestRaid(float dt, bool flying)
+        {
+            if (_nestRaidSent || _nestRaidPlan.Count == 0 || !flying) return;
+            _nestRaidTimer -= dt;
+            if (_nestRaidTimer > 0f) return;
+            _nestRaidSent = true;
+            Vector3 target = NestRaidTarget;
+            foreach (var tribe in _nestRaidPlan)
+            {
+                var v = _villages[(int)tribe];
+                if (v == null) continue;
+                Vector3 dir = target - v.center;
+                dir.y = 0f;
+                dir = dir.sqrMagnitude > 0.01f ? dir.normalized : Vector3.forward;
+                Vector3 side = Vector3.Cross(Vector3.up, dir);
+                Vector3 from = v.center + dir * (v.radius + 6f);
+                int n = Mathf.Max(1, Settings.nestRaidSize);
+                for (int i = 0; i < n; i++)
+                {
+                    float lateral = (i - (n - 1) * 0.5f) * 2.2f + Random.Range(-0.5f, 0.5f);
+                    var m = Spawn(v, from + side * lateral - dir * Random.Range(0f, 3f), true, false);
+                    if (!m) continue;
+                    MakeRaider(m, target);
+                    m.nestRaider = true;
+                }
+            }
+        }
+
+        /// <summary>둥지 습격대 한 명: 둥지 아래로 행군하며 드래곤이 가까우면 쏜다. 닿으면 창고를 턴다</summary>
+        void UpdateNestRaider(TribeMember m, float dt, Vector3 pos, bool flying, Vector3 target, Vector3 targetVel)
+        {
+            var s = Settings;
+            Vector3 to = m.home - pos;
+            to.y = 0f;
+            if (to.magnitude <= s.nestRaidReach)
+            {
+                m.pendingBreach = true;
+                return;
+            }
+            var combat = s.Combat(m.Tribe);
+            Vector3 toTarget = target - pos;
+            Vector3 face = to;
+            float speedScale = 1f;
+            if (flying && toTarget.sqrMagnitude <= combat.range * combat.range)
+            {
+                m.aimOffset = toTarget;
+                AimAndFire(m, dt, target, targetVel, true);
+                if (m.aim > 0f)
+                {
+                    face = new Vector3(toTarget.x, 0f, toTarget.z);
+                    speedScale = 0.35f;
+                }
+            }
+            else m.aim = 0f;
+
+            pos += to.normalized * RaidSpeed * speedScale * DragonFear.ScaleAt(pos) * dt;
+            float bob = Mathf.Abs(Mathf.Sin(Time.time * 7f + m.phase)) * 0.12f;
+            var rot = face.sqrMagnitude > 0.001f ? Quaternion.Slerp(m.transform.rotation, Quaternion.LookRotation(face), 6f * dt) : m.transform.rotation;
+            SetPose(m, pos, rot, bob);
+            AnimateWeapon(m, dt);
+        }
+
         void ResetDefense()
         {
+            PlanNestRaid();
             _wave = 0;
             _raidTimer = _warMap ? Settings.warFirstDelay : Settings.raidFirstDelay;
             DefenseLeft = Settings.villageDefense;
@@ -172,7 +271,13 @@ namespace DragonRecipe.Tribes
                 }
                 else if (m.pendingBreach)
                 {
-                    if (joined) RaiderReached(war.joined);
+                    if (m.nestRaider)
+                    {
+                        // 둥지에 닿음: 창고를 털어 간다 (비행이 끝날 때 반영)
+                        NestRaidersReached++;
+                        DragonCare.ReportNestRaid(m.Tribe);
+                    }
+                    else if (joined) RaiderReached(war.joined);
                     Destroy(m.gameObject);
                     _members.RemoveAt(i);
                 }
@@ -183,6 +288,7 @@ namespace DragonRecipe.Tribes
                 }
             }
 
+            UpdateNestRaid(dt, flying);
             if (!joined || !flying) return;
             if (_wave >= WaveCount) return;
             _raidTimer -= dt;
@@ -221,6 +327,11 @@ namespace DragonRecipe.Tribes
 
         void UpdateRaider(TribeMember m, float dt, Vector3 pos, bool flying, Vector3 target, Vector3 targetVel)
         {
+            if (m.nestRaider)
+            {
+                UpdateNestRaider(m, dt, pos, flying, target, targetVel);
+                return;
+            }
             var s = Settings;
             var st = State;
             Vector3 to = m.home - pos;
@@ -271,7 +382,7 @@ namespace DragonRecipe.Tribes
                 m.aim = 0f;
             }
 
-            pos += to.normalized * RaidSpeed * speedScale * dt;
+            pos += to.normalized * RaidSpeed * speedScale * DragonFear.ScaleAt(pos) * dt;
             float bob = Mathf.Abs(Mathf.Sin(Time.time * 7f + m.phase)) * 0.12f;
             var rot = face.sqrMagnitude > 0.001f ? Quaternion.Slerp(m.transform.rotation, Quaternion.LookRotation(face), 6f * dt) : m.transform.rotation;
             SetPose(m, pos, rot, bob);

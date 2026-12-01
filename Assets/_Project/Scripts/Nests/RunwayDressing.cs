@@ -15,7 +15,7 @@ namespace DragonRecipe.Nests
     /// </summary>
     public static class RunwayDressing
     {
-        const string RootName = "RunwayDressing";
+        public const string RootName = "RunwayDressing";
         const string RegionPrefix = "NestRegion_";
 
         struct Palette

@@ -73,6 +73,38 @@ namespace DragonRecipe.CameraRig
         float _kick;
         float _punch;
         float _seed;
+        // 바람 고리 등으로 확 빨라진 순간: 한동안 연출 세기를 끌어올리고 시야각을 넓게 유지한다
+        float _surge;
+        float _surgeLeft;
+        float _surgeTime = 1f;
+
+        [Header("가속 연출 (바람 고리 등)")]
+        [Tooltip("가속 연출 동안 넓게 유지하는 시야각 (deg)")]
+        public float surgeFov = 9f;
+        [Tooltip("가속 연출이 끝날 때 풀리는 시간 (초)")]
+        public float surgeFade = 0.6f;
+
+        /// <summary>지금 가속 연출 세기 0~1 (끝나갈수록 줄어든다)</summary>
+        public float SurgeLevel => _surgeLeft <= 0f ? 0f : _surge * Mathf.Clamp01(_surgeLeft / Mathf.Max(0.01f, surgeFade));
+        /// <summary>지금까지 가속 연출이 터진 횟수 (테스트용)</summary>
+        public int Surges { get; private set; }
+
+        /// <summary>
+        /// 확 빨라진 순간의 연출: 시야각이 '펑' 넓어지고 카메라가 툭 튀고 바람 줄기가 쏟아진 뒤,
+        /// duration 동안 속도와 상관없이 연출 세기(바람 줄기·떨림·비행운)를 strength 이상으로 유지한다.
+        /// </summary>
+        public void Surge(float strength, float duration)
+        {
+            strength = Mathf.Clamp01(strength);
+            if (strength <= 0f || duration <= 0f) return;
+            Surges++;
+            _surge = Mathf.Max(SurgeLevel, strength);
+            _surgeLeft = Mathf.Max(_surgeLeft, duration);
+            _surgeTime = duration;
+            _kick = Mathf.Max(_kick, tierKickShake * strength);
+            _punch = Mathf.Max(_punch, tierFovPunch * strength);
+            if (_streaks) _streaks.Emit(Mathf.RoundToInt(tierBurst * 1.5f * strength));
+        }
         static Material _mat;
 
         void Awake()
@@ -96,7 +128,16 @@ namespace DragonRecipe.CameraRig
             // 올라갈 때는 빠르게, 내려갈 때는 천천히 풀린다
             float rate = goal > Intensity ? 6f : 2.5f;
             Intensity = Mathf.MoveTowards(Intensity, goal, rate * dt);
-            if (!flying) Intensity = 0f;
+            if (!flying)
+            {
+                Intensity = 0f;
+                _surgeLeft = 0f;
+            }
+            else if (_surgeLeft > 0f)
+            {
+                _surgeLeft = Mathf.Max(0f, _surgeLeft - dt);
+                Intensity = Mathf.Max(Intensity, SurgeLevel);
+            }
 
             UpdateTiers(speed, top, flying);
             UpdateStreaks();
@@ -159,7 +200,7 @@ namespace DragonRecipe.CameraRig
             float amp = maxShake * Intensity * Intensity + _kick;
             _follow.ShakeOffset = new Vector3(n1, n2, 0f) * amp;
             _follow.ShakeRoll = n3 * (maxShakeRoll * Intensity * Intensity + _kick * 4f);
-            _follow.ExtraFov = _punch;
+            _follow.ExtraFov = _punch + surgeFov * SurgeLevel;
 
             _kick = Mathf.MoveTowards(_kick, 0f, dt * 1.5f);
             _punch = Mathf.Lerp(_punch, 0f, 1f - Mathf.Exp(-punchDecay * dt));

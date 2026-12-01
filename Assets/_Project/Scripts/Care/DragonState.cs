@@ -75,8 +75,10 @@ namespace DragonRecipe.Care
         public GrowthStage stage = GrowthStage.Hatchling;
         /// <summary>마지막으로 시간 경과를 반영한 시각 (UTC ticks)</summary>
         public long lastTickUtc;
-        /// <summary>추락으로 다친 상태. 치료는 상점 단계에서 연결</summary>
+        /// <summary>추락으로 다친 상태. 물약, 성장, 시간 경과(injuryHealHours)로 낫는다</summary>
         public bool injured;
+        /// <summary>다친 채로 지난 실제 시간 (시간 단위). 다치지 않았으면 0</summary>
+        public float injuredHours;
         public int totalFlights;
         public List<TraitAmount> traits = new List<TraitAmount>();
 
@@ -103,6 +105,9 @@ namespace DragonRecipe.Care
 
         /// <summary>찾은 둥지와 날아오를 둥지. 새 알을 부화시켜도 이어진다</summary>
         public DragonRecipe.Nests.NestState nests = new DragonRecipe.Nests.NestState();
+
+        /// <summary>펫 둥지 (하늘에서 데려온 펫들). 새 알을 부화시켜도 이어진다</summary>
+        public PetState pets = new PetState();
 
         public static DragonState CreateNew(CareSettings s, DateTime nowUtc) => new DragonState
         {

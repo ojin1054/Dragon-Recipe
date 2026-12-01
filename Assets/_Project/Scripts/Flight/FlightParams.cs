@@ -82,7 +82,9 @@ namespace DragonRecipe.Flight
         [Tooltip("공중제비 허용: 켜면 기수를 계속 당겨 세로로 한 바퀴 돌 수 있다 (maxPitchUp은 카메라가 따라 돌기 시작하는 각도로만 쓰임)")]
         public bool allowLoops = true;
         public float maxPitchUp = 35f;
-        [Tooltip("똑바로 나는 중 기수를 숙일 수 있는 한계 (공중제비로 뒤집혀 있을 때는 제한 없음)")]
+        [Tooltip("아래로 도는 공중제비 허용: 켜면 기수를 계속 숙여 아래로도 한 바퀴 돌 수 있다 (끄면 maxPitchDown에서 멈춤)")]
+        public bool allowDownLoops = true;
+        [Tooltip("최대로 숙인 것으로 치는 각도 (하강 가속·최고 속도가 여기서 최대). allowDownLoops를 끄면 숙일 수 있는 한계이기도 하다")]
         public float maxPitchDown = 70f;
         [Tooltip("스틱을 끝까지 밀었을 때 기수가 돌아가는 속도 (deg/s). 손을 떼면 그 각도를 유지")]
         public float pitchResponse = 60f;
@@ -98,6 +100,37 @@ namespace DragonRecipe.Flight
         public float rollAcceleration = 300f;
         [Tooltip("스틱을 끝까지 밀었을 때 몸이 기울어지는 속도 (deg/s). 손을 떼면 그 기울기를 유지")]
         public float bankResponse = 90f;
+
+        [Header("코브라 기동 (기수를 빠르게 두 번 당기면 몸을 세워 급제동)")]
+        [Tooltip("선회 버프·업그레이드가 쌓인 배율 (1 = 없음). 코브라 기동을 쓸 수 있는지 가른다")]
+        public float agility = 1f;
+        [Tooltip("선회 배율이 이 이상이어야 코브라 기동을 쓸 수 있다")]
+        public float cobraMinAgility = 1.15f;
+        [Tooltip("이 속도 이상에서만 코브라 기동이 나온다 (m/s)")]
+        public float cobraMinSpeed = 16f;
+        [Tooltip("몸을 세웠다가 다시 눕히기까지 (초)")]
+        public float cobraDuration = 0.9f;
+        [Tooltip("몸을 세우는 각도 (deg). 가는 방향은 그대로다")]
+        public float cobraMaxAngle = 95f;
+        [Tooltip("기동이 끝났을 때 남는 속도 비율")]
+        [Range(0.1f, 1f)] public float cobraSpeedKeep = 0.45f;
+        public float cobraStaminaCost = 18f;
+
+        [Header("정지 비행 (날갯짓을 꾹 누름, 업그레이드로 열림)")]
+        public bool allowHover;
+        [Tooltip("정지 비행에 들어가면 초당 속도의 이 배만큼 줄어든다 (빠를수록 세게 제동, 뚝 멈추지 않는다)")]
+        public float hoverBrake = 2.2f;
+        public float hoverStaminaPerSecond = 14f;
+        [Tooltip("스태미나가 이만큼은 있어야 정지 비행을 시작한다")]
+        public float hoverMinStamina = 10f;
+        [Tooltip("정지 비행 중 스틱 좌우로 몸을 돌리는 속도 (deg/s)")]
+        public float hoverTurnRate = 110f;
+        [Tooltip("정지 비행 중 스틱 위아래로 겨누는 속도 (deg/s)")]
+        public float hoverPitchRate = 60f;
+        [Tooltip("정지 비행 중 위아래로 겨눌 수 있는 한계 (deg)")]
+        public float hoverMaxPitch = 60f;
+        [Tooltip("제동하는 동안 몸을 세우는 각도 (deg). 멈추면 다시 겨눈 쪽을 본다")]
+        public float hoverBrakeLean = 40f;
 
         [Header("날갯짓")]
         [Tooltip("이 단계는 플레이어의 날갯짓 개입 없이는 고도를 유지할 수 없음 (UI 안내용)")]

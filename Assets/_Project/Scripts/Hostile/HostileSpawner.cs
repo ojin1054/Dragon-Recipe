@@ -237,7 +237,7 @@ namespace DragonRecipe.Hostile
 
             if (speed > 0f)
             {
-                pos += move * (speed * DragonFear.SpeedScale * dt);
+                pos += move * (speed * DragonFear.ScaleAt(pos) * dt);
                 if (area) pos = area.ClampToArea(pos);
                 pos.y = h.groundY;
                 h.root.position = pos;
@@ -385,7 +385,7 @@ namespace DragonRecipe.Hostile
             }
 
             m.forward = HostileRules.Steer(m.forward, desired, turnRate * dt);
-            pos += m.forward * (speed * DragonFear.SpeedScale * dt);
+            pos += m.forward * (speed * DragonFear.ScaleAt(pos) * dt);
             // 땅 속으로 파고들지 않게
             if (Physics.Raycast(pos + Vector3.up * 50f, Vector3.down, out var ground, 100f, ~0, QueryTriggerInteraction.Ignore))
                 pos.y = Mathf.Max(pos.y, ground.point.y + 1.5f);

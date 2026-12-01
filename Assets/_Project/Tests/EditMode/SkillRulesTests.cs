@@ -174,6 +174,57 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void BreathReach_ShootsOutFast_ThenStopsAtRange()
+        {
+            Assert.AreEqual(0f, SkillRules.BreathReach(45f, 0f, 160f), 1e-4f);
+            Assert.AreEqual(16f, SkillRules.BreathReach(45f, 0.1f, 160f), 1e-3f);
+            Assert.AreEqual(45f, SkillRules.BreathReach(45f, 1f, 160f), 1e-4f, "닿는 거리에서 멈춘다");
+            Assert.Greater(SkillRules.BreathReach(45f, 0.1f, 160f, 40f), 16f, "앞으로 날고 있으면 더 빨리 뻗는다");
+        }
+
+        [Test]
+        public void SkillArea_WithRange_OnlyReachesTheFront()
+        {
+            var spec = new SkillSpec { shape = SkillShape.Cone, range = 40f, width = 30f };
+            var full = SkillArea.Of(spec, Vector3.zero, Vector3.forward);
+            Assert.IsTrue(full.Contains(new Vector3(0, 0, 30f)));
+            Assert.IsFalse(full.WithRange(10f).Contains(new Vector3(0, 0, 30f)), "앞머리가 아직 안 닿은 곳");
+            Assert.IsTrue(full.WithRange(10f).Contains(new Vector3(0, 0, 8f)));
+            Assert.AreEqual(40f, full.WithRange(999f).range, 1e-4f);
+        }
+
+        [Test]
+        public void DragonFear_SlowsOnlyInsideThePulse_WhileItLasts()
+        {
+            float saved = DragonRecipe.Core.DragonFear.SpeedScale;
+            try
+            {
+                DragonRecipe.Core.DragonFear.SpeedScale = 0.8f;
+                DragonRecipe.Core.DragonFear.Begin(Vector3.zero, 60f, 10f);
+                Assert.AreEqual(0.64f, DragonRecipe.Core.DragonFear.ScaleAt(new Vector3(30f, 5f, 0f), 5f), 1e-4f, "파동 안: 배운 세기를 두 번");
+                Assert.AreEqual(1f, DragonRecipe.Core.DragonFear.ScaleAt(new Vector3(100f, 0f, 0f), 5f), 1e-4f, "파동 밖");
+                Assert.AreEqual(1f, DragonRecipe.Core.DragonFear.ScaleAt(new Vector3(30f, 0f, 0f), 11f), 1e-4f, "시간이 지나면 풀린다");
+
+                DragonRecipe.Core.DragonFear.SpeedScale = 1f;
+                Assert.AreEqual(1f, DragonRecipe.Core.DragonFear.ScaleAt(Vector3.zero, 5f), 1e-4f, "안 배웠으면 효과 없음");
+            }
+            finally
+            {
+                DragonRecipe.Core.DragonFear.SpeedScale = saved;
+                DragonRecipe.Core.DragonFear.Clear();
+            }
+        }
+
+        [Test]
+        public void OrbSpeed_AlwaysOutrunsTheDragon()
+        {
+            Assert.AreEqual(36f, SkillRules.OrbSpeed(36f, 0f), 1e-4f);
+            // 소닉붐 속도(61 m/s)로 날며 쏴도 구체가 앞질러 나간다
+            Assert.Greater(SkillRules.OrbSpeed(36f, 61f), 61f);
+            Assert.AreEqual(97f, SkillRules.OrbSpeed(36f, 61f), 1e-4f);
+        }
+
+        [Test]
         public void LaunchVelocity_ReachesTargetUnderGravity()
         {
             var from = new Vector3(0, 20, 0);

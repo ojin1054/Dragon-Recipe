@@ -176,6 +176,7 @@ namespace DragonRecipe.Hostile
             {
                 s.down = true;
                 s.burnUntil = -1f;
+                SkillTargets.RaiseDefeated(null);
             }
         }
 

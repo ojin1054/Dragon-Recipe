@@ -52,6 +52,23 @@ namespace DragonRecipe.Tribes
 
         public static Standing StandingOf(TribeState state, Tribe t, TribeSettings s) => StandingOf(Reputation(state, t), s);
 
+        /// <summary>
+        /// 이번 비행에 둥지를 습격하러 올 종족들. 적대인 종족마다 roll()(0~1)이 nestRaidChance보다 작으면 온다.
+        /// 참전 중(방어전)에는 오지 않는다
+        /// </summary>
+        public static List<Tribe> NestRaiders(TribeState state, TribeSettings s, System.Func<float> roll)
+        {
+            var list = new List<Tribe>();
+            if (state == null || s == null || state.war.status == WarStatus.Joined) return list;
+            foreach (var t in All)
+                if (StandingOf(state, t, s) == Standing.Hostile && roll() < s.nestRaidChance) list.Add(t);
+            return list;
+        }
+
+        /// <summary>습격대가 턴 만큼 창고에서 사라질 먹이 수 (창고에 있는 만큼만)</summary>
+        public static int NestRaidLoot(int raidersReached, int stored, TribeSettings s)
+            => Mathf.Clamp(raidersReached * Mathf.Max(0, s.nestRaidLootPerRaider), 0, Mathf.Max(0, stored));
+
         /// <summary>호감도 바 (0~1): 최저 = 0, 최고 = 1</summary>
         public static float Normalized(float rep, TribeSettings s)
             => Mathf.InverseLerp(s.minReputation, s.maxReputation, rep);

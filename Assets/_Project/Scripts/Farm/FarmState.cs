@@ -41,7 +41,14 @@ namespace DragonRecipe.Farm
         public List<GardenPlant> gardenPlants = new List<GardenPlant>
         {
             new GardenPlant { foodId = "mushroom", growMinutes = 20f },
-            new GardenPlant { foodId = "golden_melon", growMinutes = 40f }
+            new GardenPlant { foodId = "golden_melon", growMinutes = 40f },
+            // 원소 식물: 먹이면 그 원소가 쌓여 성체 모습에 영향을 준다 (텃밭 칸을 늘리면 차례로 자란다)
+            new GardenPlant { foodId = "fire_pepper", growMinutes = 30f },
+            new GardenPlant { foodId = "water_lotus", growMinutes = 30f },
+            new GardenPlant { foodId = "wind_reed", growMinutes = 25f },
+            new GardenPlant { foodId = "earth_root", growMinutes = 35f },
+            new GardenPlant { foodId = "sun_bloom", growMinutes = 45f },
+            new GardenPlant { foodId = "night_cap", growMinutes = 45f }
         };
         [Tooltip("거둘 때 희귀(황금빛)로 열릴 확률")]
         [Range(0f, 1f)] public float gardenRareChance = 0.08f;

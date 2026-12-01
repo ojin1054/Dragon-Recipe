@@ -44,7 +44,9 @@ namespace DragonRecipe.Upgrades
         public float fearSpeed = 1f;
         /// <summary>속도 고리를 지날 때 붙는 추가 속도 (m/s). 0이면 고리가 없다</summary>
         public float ringBoost;
-        /// <summary>천리안: 도감에서 지정할 수 있는 동물 수 (0 = 천리안 없음)</summary>
+        /// <summary>세워지는 바람 고리 수: 바람 고리 업그레이드를 배운 횟수(레벨 합)만큼, 많아야 네 개 (동서남북)</summary>
+        public int ringCount;
+        /// <summary>천리안: 둥지에서 지정할 수 있는 동물 수 (0 = 천리안 없음)</summary>
         public int watchSlots;
         /// <summary>천리안: 희귀 동물 표시</summary>
         public bool seeRare;
@@ -66,6 +68,12 @@ namespace DragonRecipe.Upgrades
         public float preyCount = 1f;
         /// <summary>야생 동물이 희귀로 나올 확률 배율</summary>
         public float preyRare = 1f;
+        /// <summary>정지 비행을 배웠다</summary>
+        public bool hover;
+        /// <summary>둥지가 높아진 만큼 (m)</summary>
+        public float nestLift;
+        /// <summary>펫 둥지 칸 수 (0 = 펫을 못 기른다)</summary>
+        public int petSlots;
         /// <summary>종족별 정기 제물 주기 (시간, 0 = 없음). Tribe 순서</summary>
         public readonly float[] offeringHours = new float[3];
 
@@ -347,7 +355,7 @@ namespace DragonRecipe.Upgrades
                         case UpgradeEffectKind.HungerDecay: b.hungerDecay *= e.value; break;
                         case UpgradeEffectKind.PreyAwareness: b.preyAwareness *= e.value; break;
                         case UpgradeEffectKind.Fear: b.fearSpeed *= e.value; break;
-                        case UpgradeEffectKind.SpeedRings: b.ringBoost += e.value; break;
+                        case UpgradeEffectKind.SpeedRings: b.ringBoost += e.value; b.ringCount++; break;
                         case UpgradeEffectKind.HealOnReturn: b.healChance += e.value; break;
                         case UpgradeEffectKind.GardenGrowth: b.gardenGrowth *= e.value; break;
                         case UpgradeEffectKind.GardenRare: b.gardenRare += e.value; break;
@@ -356,6 +364,9 @@ namespace DragonRecipe.Upgrades
                         case UpgradeEffectKind.ShadowFreeze: b.shadowFreeze = Mathf.Clamp01(b.shadowFreeze + e.value); break;
                         case UpgradeEffectKind.PreyCount: b.preyCount *= e.value; break;
                         case UpgradeEffectKind.PreyRare: b.preyRare *= e.value; break;
+                        case UpgradeEffectKind.Hover: b.hover = true; break;
+                        case UpgradeEffectKind.NestHeight: b.nestLift += e.value; break;
+                        case UpgradeEffectKind.PetNest: b.petSlots += Mathf.RoundToInt(e.value); break;
                         case UpgradeEffectKind.Clairvoyance: b.watchSlots += Mathf.RoundToInt(e.value); break;
                         case UpgradeEffectKind.SeeRare: b.seeRare = true; break;
                         case UpgradeEffectKind.SeeRaiders: b.seeRaiders = true; break;
@@ -385,6 +396,34 @@ namespace DragonRecipe.Upgrades
             if (slots <= 0) return false;
             while (u.watched.Count >= slots) u.watched.RemoveAt(0);
             u.watched.Add(foodId);
+            return true;
+        }
+
+        /// <summary>slot번째 칸(펫말)에 지정된 먹이 id (없으면 빈 문자열)</summary>
+        public static string WatchAt(UpgradeState u, int slot)
+        {
+            if (u?.watched == null || slot < 0 || slot >= u.watched.Count) return "";
+            return u.watched[slot] ?? "";
+        }
+
+        /// <summary>
+        /// slot번째 칸(펫말)에 목표 동물을 정한다. foodId가 비었거나 이미 그 칸의 동물이면 그 칸을 비운다.
+        /// 같은 동물이 다른 칸에 있었으면 그 칸은 비워진다 (한 동물은 한 칸에만). 이제 그 칸에 지정되어 있으면 true
+        /// </summary>
+        public static bool SetWatch(UpgradeState u, int slot, string foodId, int slots)
+        {
+            if (u == null || slot < 0 || slot >= slots) return false;
+            u.watched ??= new List<string>();
+            while (u.watched.Count < slots) u.watched.Add("");
+            foodId ??= "";
+            if (foodId.Length == 0 || u.watched[slot] == foodId)
+            {
+                u.watched[slot] = "";
+                return false;
+            }
+            for (int i = 0; i < u.watched.Count; i++)
+                if (u.watched[i] == foodId) u.watched[i] = "";
+            u.watched[slot] = foodId;
             return true;
         }
 

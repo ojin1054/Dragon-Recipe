@@ -23,6 +23,9 @@ namespace DragonRecipe.Care
         [Tooltip("드레이크 → 드래곤에 필요한 누적 경험치")]
         public float xpToAdult = 450f;
 
+        [Tooltip("먹이를 먹을 때 흡수한 포만도 1당 얻는 경험치. 0 = 먹어서는 자라지 않는다 (사냥·전투·아슬아슬한 비행으로 번 경험치로만 자란다)")]
+        public float feedXpScale = 0f;
+
         [Header("굶주림 패널티")]
         [Tooltip("굶주린 상태에서 먹으면, 처음 이만큼의 포만도는 회복에만 쓰이고 경험치가 되지 않는다")]
         public float starvationRecovery = 20f;
@@ -34,6 +37,9 @@ namespace DragonRecipe.Care
         [Range(0.1f, 1f)] public float injuredRunMultiplier = 0.6f;
         [Tooltip("다친 채 비행하면 나는 속도 배율 (도약 속도·최고 속도·날갯짓 추진력)")]
         [Range(0.1f, 1f)] public float injuredSpeedMultiplier = 0.75f;
+
+        [Tooltip("다친 뒤 실제 시간으로 이만큼 지나면 저절로 낫는다 (0 이하면 시간으로는 낫지 않는다)")]
+        public float injuryHealHours = 3f;
 
         [Header("먹이 창고")]
         [Tooltip("창고에 둘 수 있는 먹이 수. 넘치면 버려진다")]

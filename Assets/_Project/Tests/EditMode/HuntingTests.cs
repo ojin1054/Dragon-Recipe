@@ -17,6 +17,7 @@ namespace DragonRecipe.Tests
 
         static CareSettings Care() => new CareSettings
         {
+            feedXpScale = 1f, // 먹어서 자라는 예전 규칙으로 성장 계산을 본다 (게임 기본값은 0: 비행 경험치로만 자란다)
             maxHunger = 100f, startingHunger = 50f, xpToJuvenile = 150f, xpToAdult = 450f,
             starvationRecovery = 20f, storageCapacity = 3, formDominance = 0.4f
         };
@@ -266,6 +267,41 @@ namespace DragonRecipe.Tests
             Assert.AreEqual(12, egg.totalFlights);
             Assert.IsTrue(egg.HasForm(DragonForm.Grove));
             Assert.AreEqual(1, egg.Codex("golden_melon").caught);
+        }
+
+        [Test]
+        public void CatchXp_FastSnatchIsWorthMuchMore()
+        {
+            var h = new HuntSettings();
+            float slow = HuntRules.CatchXp(10f, 15f, 40f, h, out bool daringSlow);
+            float fast = HuntRules.CatchXp(10f, 35f, 40f, h, out bool daringFast);
+            Assert.IsFalse(daringSlow);
+            Assert.IsTrue(daringFast);
+            Assert.AreEqual(10f, slow, 1e-4f);
+            Assert.AreEqual(10f * h.daringXpMultiplier, fast, 1e-4f, "아슬아슬하게 잡으면 대폭 증가");
+        }
+
+        [Test]
+        public void NearMissXp_NeedsSpeedAndCloseness()
+        {
+            var h = new HuntSettings();
+            Assert.AreEqual(0f, HuntRules.NearMissXp(1f, 5f, h), "느리게 지나가면 없다");
+            Assert.AreEqual(0f, HuntRules.NearMissXp(h.nearMissDistance + 1f, 30f, h), "멀면 없다");
+            Assert.AreEqual(h.nearMissXp, HuntRules.NearMissXp(0f, 30f, h), 1e-4f);
+            Assert.Greater(HuntRules.NearMissXp(0.5f, 30f, h), HuntRules.NearMissXp(2.5f, 30f, h), "가까울수록 많이");
+        }
+
+        [Test]
+        public void Struggle_WeakensWithDragonStrength_AndStopsWhenFarStronger()
+        {
+            var h = new HuntSettings { struggleWeakenFrom = 1.5f, struggleImmuneAt = 3.5f };
+            Assert.AreEqual(1f, HuntRules.StruggleFactor(16f, 20f, h), 1e-4f, "해츨링(힘 20)에게 멧돼지(16)는 그대로 버둥거린다");
+            float juvenile = HuntRules.StruggleFactor(16f, 35f, h);
+            Assert.Greater(juvenile, 0f);
+            Assert.Less(juvenile, 1f, "드레이크(35)는 발버둥이 약해진다");
+            Assert.AreEqual(0f, HuntRules.StruggleFactor(16f, 60f, h), 1e-4f, "드래곤(60)에게는 아무 효과가 없다");
+            Assert.Greater(HuntRules.StruggleFactor(28f, 60f, h), 0f, "힘센 들소(28)는 드래곤에게도 조금 먹힌다");
+            Assert.Greater(HuntRules.StruggleFactor(16f, 30f, h), HuntRules.StruggleFactor(16f, 45f, h), "힘이 셀수록 더 약해진다");
         }
     }
 }

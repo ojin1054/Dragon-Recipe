@@ -6,13 +6,20 @@ using UnityEngine.UI;
 
 namespace DragonRecipe.UI
 {
-    /// <summary>비행 중 정보 표시: 고도, 속도, 스태미나, 잡은 먹이, 피드백 문구.</summary>
+    /// <summary>
+    /// 비행 중 정보 표시.
+    /// - 왼쪽 위: 고도·속도 두 줄, 그 아래 포만도 게이지 (얼굴 아이콘 + 바, 글자 없음)
+    /// - 위 가운데: 스태미나·체력·숨 바 (이름표 대신 왼쪽 끝 아이콘)
+    /// - 가운데: 피드백 문구
+    /// </summary>
     public class FlightHUD : MonoBehaviour
     {
         public FlightSession session;
         public DragonFlightController dragon;
 
         public Text statsText;
+        [Tooltip("바 아이콘·포만도 얼굴에 쓰는 아이콘. 비우면 씬의 다른 HUD에서 찾는다")]
+        public UIIconSet icons;
         public Image staminaFill;
         [Tooltip("스태미나 바 이름표. 이륙 전에는 '달리기 파워' / '웅크리기'로 바뀐다 (비우면 바 안에서 찾음)")]
         public Text staminaLabel;
@@ -44,6 +51,21 @@ namespace DragonRecipe.UI
         static readonly Color HurtColor = new Color(1f, 0.2f, 0.15f);
         static readonly Color BreathOk = new Color(0.75f, 0.95f, 1f);
 
+        static readonly Color HungerOk = new Color(1f, 0.8f, 0.5f);
+        static readonly Color HungerLow = new Color(1f, 0.5f, 0.2f);
+
+        /// <summary>고도·속도 글자 크기 (1920x1080 기준)</summary>
+        public const int StatsFontSize = 28;
+        /// <summary>스태미나·체력·숨 바 사이 간격 (이름표가 없어 촘촘히 붙인다)</summary>
+        public const float BarStep = 44f;
+
+        /// <summary>포만도 게이지 (왼쪽 위, 고도·속도 아래)</summary>
+        public GameObject HungerGauge { get; private set; }
+        public Image HungerFill { get; private set; }
+        Image _hungerFace;
+        CareIcons.Mood _mood = CareIcons.Mood.Happy;
+        Image _staminaIcon;
+
         float _feedbackTimer;
         /// <summary>고도·속도 글자를 다시 쓸 시각. 매 프레임 쓰면 글자 메시와 HUD 캔버스를 매번 다시 만든다</summary>
         float _statsNext;
@@ -66,26 +88,27 @@ namespace DragonRecipe.UI
             if (!staminaLabel && staminaFill && staminaFill.transform.parent)
                 staminaLabel = staminaFill.transform.parent.Find("Label")?.GetComponent<Text>();
 
+            if (!icons) icons = FindIcons();
+            if (statsText) statsText.fontSize = StatsFontSize;
+
             if (!healthFill && staminaFill && staminaFill.transform.parent is RectTransform staminaBar)
             {
                 // 체력 바: 스태미나 바를 복제해 바로 아래에 둔다 (번뜩임 덮개를 붙이기 전에 복제)
                 var clone = Instantiate(staminaBar.gameObject, staminaBar.parent);
                 clone.name = "HealthBar";
                 var rt = (RectTransform)clone.transform;
-                rt.anchoredPosition = staminaBar.anchoredPosition + new Vector2(0f, -80f);
+                rt.anchoredPosition = staminaBar.anchoredPosition + new Vector2(0f, -BarStep);
                 healthFill = clone.transform.Find(staminaFill.name)?.GetComponent<Image>();
-                var label = clone.transform.Find("Label")?.GetComponent<Text>();
-                if (label) label.text = "체력";
+                Label(rt, "체력", icons ? icons.heart : null);
             }
             if (staminaFill && staminaFill.transform.parent is RectTransform sBar)
             {
                 // 숨 바: 체력 바 아래. 물속에서 숨이 모자랄 때만 켠다
                 var clone = Instantiate(sBar.gameObject, sBar.parent);
                 clone.name = "BreathBar";
-                ((RectTransform)clone.transform).anchoredPosition = sBar.anchoredPosition + new Vector2(0f, -160f);
+                ((RectTransform)clone.transform).anchoredPosition = sBar.anchoredPosition + new Vector2(0f, -BarStep * 2f);
                 _breathFill = clone.transform.Find(staminaFill.name)?.GetComponent<Image>();
-                var label = clone.transform.Find("Label")?.GetComponent<Text>();
-                if (label) label.text = "숨";
+                Label((RectTransform)clone.transform, "숨", icons ? icons.water : null);
                 _breathBar = clone;
                 clone.SetActive(false);
             }
@@ -112,7 +135,142 @@ namespace DragonRecipe.UI
                 _flashOverlay.sprite = staminaFill.sprite;
                 _flashOverlay.raycastTarget = false;
                 _flashOverlay.color = new Color(1f, 1f, 1f, 0f);
+
+                // 스태미나 바 아이콘은 복제가 끝난 뒤에 붙인다 (체력·숨 바에 딸려 가지 않게)
+                if (_bar && icons && icons.stamina)
+                {
+                    _staminaIcon = BarIcon(_bar, icons.stamina);
+                    if (staminaLabel) staminaLabel.gameObject.SetActive(false);
+                }
             }
+            BuildHungerGauge();
+        }
+
+        static UIIconSet FindIcons()
+        {
+            var carry = FindAnyObjectByType<CarryHUD>();
+            if (carry && carry.icons) return carry.icons;
+            var all = Resources.FindObjectsOfTypeAll<UIIconSet>();
+            return all.Length > 0 ? all[0] : null;
+        }
+
+        /// <summary>바 이름표: 아이콘이 있으면 왼쪽 끝 아이콘으로, 없으면 예전처럼 글자로</summary>
+        static void Label(RectTransform bar, string text, Sprite icon)
+        {
+            var label = bar.Find("Label")?.GetComponent<Text>();
+            if (icon)
+            {
+                if (label) label.gameObject.SetActive(false);
+                BarIcon(bar, icon);
+            }
+            else if (label) label.text = text;
+        }
+
+        static Image BarIcon(RectTransform bar, Sprite sprite)
+        {
+            var go = new GameObject("Icon", typeof(RectTransform), typeof(Image));
+            var rt = (RectTransform)go.transform;
+            rt.SetParent(bar, false);
+            rt.anchorMin = rt.anchorMax = new Vector2(0f, 0.5f);
+            rt.pivot = new Vector2(1f, 0.5f);
+            rt.anchoredPosition = new Vector2(-10f, 0f);
+            rt.sizeDelta = new Vector2(36f, 36f);
+            var img = go.GetComponent<Image>();
+            img.sprite = sprite;
+            img.preserveAspect = true;
+            img.raycastTarget = false;
+            return img;
+        }
+
+        /// <summary>포만도 게이지: 고도·속도 두 줄 바로 아래. 얼굴 아이콘 + 작은 바</summary>
+        void BuildHungerGauge()
+        {
+            if (!statsText || HungerGauge) return;
+            var stats = statsText.rectTransform;
+            var root = new GameObject("HungerGauge", typeof(RectTransform));
+            var rt = (RectTransform)root.transform;
+            rt.SetParent(stats.parent, false);
+            rt.anchorMin = rt.anchorMax = stats.anchorMin;
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = stats.anchoredPosition + new Vector2(0f, -(StatsFontSize * 2.4f + 14f));
+            rt.sizeDelta = new Vector2(210f, 36f);
+            HungerGauge = root;
+
+            float x = 0f;
+            if (icons && icons.faceHappy)
+            {
+                _hungerFace = BarIcon(rt, icons.faceHappy);
+                var face = _hungerFace.rectTransform;
+                face.pivot = new Vector2(0f, 0.5f);
+                face.anchoredPosition = Vector2.zero;
+                x = 46f;
+            }
+
+            var back = new GameObject("Back", typeof(RectTransform), typeof(Image));
+            var brt = (RectTransform)back.transform;
+            brt.SetParent(rt, false);
+            brt.anchorMin = brt.anchorMax = new Vector2(0f, 0.5f);
+            brt.pivot = new Vector2(0f, 0.5f);
+            brt.anchoredPosition = new Vector2(x, 0f);
+            brt.sizeDelta = new Vector2(160f, 16f);
+            var backImage = back.GetComponent<Image>();
+            backImage.color = new Color(0f, 0f, 0f, 0.45f);
+            backImage.raycastTarget = false;
+
+            var fill = new GameObject("Fill", typeof(RectTransform), typeof(Image));
+            var frt = (RectTransform)fill.transform;
+            frt.SetParent(brt, false);
+            frt.anchorMin = Vector2.zero;
+            frt.anchorMax = Vector2.one;
+            frt.offsetMin = new Vector2(3f, 3f);
+            frt.offsetMax = new Vector2(-3f, -3f);
+            HungerFill = fill.GetComponent<Image>();
+            HungerFill.sprite = staminaFill ? staminaFill.sprite : null;
+            HungerFill.type = Image.Type.Filled;
+            HungerFill.fillMethod = Image.FillMethod.Horizontal;
+            HungerFill.color = HungerOk;
+            HungerFill.raycastTarget = false;
+            root.SetActive(false);
+        }
+
+        /// <summary>포만도 값과 얼굴을 맞춘다 (고도·속도 글자와 같은 간격으로)</summary>
+        void RefreshHunger()
+        {
+            if (!HungerGauge) return;
+            bool on = DragonCare.IsLoaded;
+            if (HungerGauge.activeSelf != on) HungerGauge.SetActive(on);
+            if (!on) return;
+            DragonCare.Tick();
+            var s = DragonCare.State;
+            var c = DragonCare.Config.care;
+            HungerFill.fillAmount = c.maxHunger > 0f ? Mathf.Clamp01(s.hunger / c.maxHunger) : 0f;
+            _mood = CareIcons.MoodOf(s, c);
+            if (_hungerFace && icons)
+            {
+                var face = _mood switch
+                {
+                    CareIcons.Mood.Starving => icons.faceStarving,
+                    CareIcons.Mood.Hungry => icons.faceHungry,
+                    CareIcons.Mood.Full => icons.faceFull,
+                    _ => icons.faceHappy
+                };
+                if (face) _hungerFace.sprite = face;
+            }
+        }
+
+        /// <summary>배고프면 짙은 주황, 굶주리면 빨강에 얼굴이 깜빡인다 (글자 대신 색으로)</summary>
+        void UpdateHungerColor()
+        {
+            if (!HungerGauge || !HungerGauge.activeSelf) return;
+            float blink = Mathf.PingPong(Time.unscaledTime * 3f, 1f);
+            HungerFill.color = _mood switch
+            {
+                CareIcons.Mood.Starving => HealthLow,
+                CareIcons.Mood.Hungry => HungerLow,
+                _ => HungerOk
+            };
+            if (_hungerFace)
+                _hungerFace.color = _mood == CareIcons.Mood.Starving ? Color.Lerp(Color.white, HurtColor, blink) : Color.white;
         }
 
         void OnEnable()
@@ -205,17 +363,6 @@ namespace DragonRecipe.UI
             _feedbackTimer = feedbackDuration;
         }
 
-        static string CareLine()
-        {
-            if (!DragonCare.IsLoaded) return "";
-            DragonCare.Tick();
-            var s = DragonCare.State;
-            var c = DragonCare.Config.care;
-            string status = CareLogic.IsStarving(s) ? "  <color=#ff7766>굶주림! 힘이 없어요</color>"
-                : CareLogic.IsHungry(s, c) ? "  <color=#ffcc55>배고픔</color>" : "";
-            return $"\n{CareLogic.StageName(s.stage)} · 포만도 {s.hunger / c.maxHunger * 100f:0}%{status}";
-        }
-
         void Update()
         {
             if (!session || !dragon) return;
@@ -225,13 +372,11 @@ namespace DragonRecipe.UI
             {
                 _statsNext = Time.unscaledTime + StatsInterval;
                 float speed = dragon.IsFlying ? m.Velocity.magnitude : dragon.RunUp?.RunSpeed ?? 0f;
-                statsText.text =
-                    $"고도 {dragon.Altitude:0} m\n" +
-                    $"속도 {speed * 3.6f:0} km/h\n" +
-                    $"체공 {session.Result.airtime:0.0} s\n" +
-                    $"먹이 {session.Result.caught.Count}" +
-                    CareLine();
+                // 체공 시간과 먹이 수는 결과 화면에서 보여 준다
+                statsText.text = $"고도 {dragon.Altitude:0} m\n속도 {speed * 3.6f:0} km/h";
+                RefreshHunger();
             }
+            UpdateHungerColor();
 
             var run = dragon.IsFlying ? null : dragon.RunUp;
             var p = m.Params;
@@ -259,8 +404,13 @@ namespace DragonRecipe.UI
             UpdatePerfectFlash();
             UpdateHealth(m);
             UpdateBreath();
-            if (staminaLabel)
-                staminaLabel.text = run == null ? "스태미나" : ""; // 이륙 전에는 글자 없이 바 색으로만 구분한다 (달리기 = 주황, 웅크리기 = 노랑)
+            // 이륙 전에는 이름표 없이 바 색으로만 구분한다 (달리기 = 주황, 웅크리기 = 노랑)
+            if (_staminaIcon)
+            {
+                if (_staminaIcon.enabled != (run == null)) _staminaIcon.enabled = run == null;
+            }
+            else if (staminaLabel)
+                staminaLabel.text = run == null ? "스태미나" : "";
 
             if (promptText)
             {

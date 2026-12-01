@@ -190,11 +190,26 @@ namespace DragonRecipe.Tests
             var none = UpgradeLogic.BonusOf(s, _ts);
             Assert.AreEqual(1f, none.fearSpeed, 1e-4f);
             Assert.AreEqual(0f, none.ringBoost, 1e-4f, "바람 고리를 안 배웠으면 고리가 없다");
+            Assert.IsFalse(none.hover, "정지 비행은 배워야 열린다");
+            var hover = NewState();
+            Own(hover, "f_hover");
+            Assert.IsTrue(UpgradeLogic.BonusOf(hover, _ts).hover);
+            Assert.AreEqual(0f, none.nestLift, 1e-4f);
+            var high = NewState();
+            Own(high, "n_storage1", "n_height");
+            Assert.AreEqual(24f, UpgradeLogic.BonusOf(high, _ts).nestLift, 1e-3f, "둥지 높이는 레벨마다 8m씩");
 
             Own(s, "h_fear1", "h_fear2", "f_rings1", "f_rings2", "f_thrift1", "f_agility", "f_agility2");
             var b = UpgradeLogic.BonusOf(s, _ts);
             Assert.AreEqual(Pow(0.96f, 6), b.fearSpeed, 1e-3f, "드래곤 피어는 곱해진다");
             Assert.AreEqual(18f, b.ringBoost, 1e-3f, "거센 고리는 바람 고리에 더해진다");
+            Assert.AreEqual(4, b.ringCount, "다 배우면 고리 네 개");
+            Assert.AreEqual(0, none.ringCount);
+            var one = NewState();
+            Own(one, "f_rings1");
+            Assert.AreEqual(1, UpgradeLogic.BonusOf(one, _ts).ringCount, "한 번 배우면 고리 하나");
+            one.upgrades.owned.Add("f_rings2");
+            Assert.AreEqual(2, UpgradeLogic.BonusOf(one, _ts).ringCount, "배울 때마다 하나씩 더");
 
             var basic = new FlightParams();
             var p = FarmBuffs.Apply(basic, new[] { b.AsBuff() });
@@ -682,6 +697,42 @@ namespace DragonRecipe.Tests
             u.owned.Remove("f_glide");
             UpgradeLogic.MigrateLevels(u);
             Assert.AreEqual(2, u.Level("f_glide"), "옮긴 뒤로는 레벨을 건드리지 않는다");
+        }
+
+        [Test]
+        public void WindRings_StandOneByOne_NorthFirst_UpToFour()
+        {
+            var half = new UnityEngine.Vector2(90f, 100f);
+            Assert.AreEqual(0, DragonRecipe.Core.SpeedRings.Offsets(0, half).Count);
+            var first = DragonRecipe.Core.SpeedRings.Offsets(1, half);
+            Assert.AreEqual(1, first.Count, "한 번 배우면 하나만");
+            Assert.AreEqual(100f, first[0].z, 1e-4f, "첫 고리는 북쪽");
+            Assert.AreEqual(0f, first[0].x, 1e-4f);
+            Assert.AreEqual(3, DragonRecipe.Core.SpeedRings.Offsets(3, half).Count);
+            Assert.AreEqual(4, DragonRecipe.Core.SpeedRings.Offsets(9, half).Count, "많아야 동서남북 네 개");
+        }
+
+        [Test]
+        public void WatchSigns_EachSlotHoldsItsOwnTarget()
+        {
+            var u = new UpgradeState();
+            Assert.IsFalse(UpgradeLogic.SetWatch(u, 0, "rabbit", 0), "펫말이 없으면 못 정한다");
+            Assert.IsTrue(UpgradeLogic.SetWatch(u, 0, "rabbit", 2));
+            Assert.IsTrue(UpgradeLogic.SetWatch(u, 1, "deer", 2));
+            Assert.AreEqual("rabbit", UpgradeLogic.WatchAt(u, 0));
+            Assert.AreEqual("deer", UpgradeLogic.WatchAt(u, 1));
+            Assert.IsTrue(UpgradeLogic.IsWatched(u, "rabbit", 2));
+            Assert.IsTrue(UpgradeLogic.IsWatched(u, "deer", 2));
+
+            Assert.IsTrue(UpgradeLogic.SetWatch(u, 1, "rabbit", 2), "다른 펫말로 옮기면");
+            Assert.AreEqual("", UpgradeLogic.WatchAt(u, 0), "원래 펫말은 비워진다");
+            Assert.AreEqual("rabbit", UpgradeLogic.WatchAt(u, 1));
+            Assert.IsFalse(UpgradeLogic.IsWatched(u, "deer", 2));
+
+            Assert.IsFalse(UpgradeLogic.SetWatch(u, 1, "rabbit", 2), "같은 동물을 다시 고르면 비운다");
+            Assert.AreEqual("", UpgradeLogic.WatchAt(u, 1));
+            Assert.IsFalse(UpgradeLogic.IsWatched(u, "", 2), "빈 펫말은 아무것도 지켜보지 않는다");
+            Assert.AreEqual("", UpgradeLogic.WatchAt(u, 5));
         }
     }
 }

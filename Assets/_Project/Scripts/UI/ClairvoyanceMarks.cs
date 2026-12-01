@@ -11,10 +11,10 @@ using UnityEngine.UI;
 namespace DragonRecipe.UI
 {
     /// <summary>
-    /// 천리안: 도감에서 지정한 동물 (그리고 배웠으면 희귀 동물·침입자)을 비행 중 멀리서도 보여 준다.
-    /// - 화면 안: 대상 위에 과녁 고리 + 그 동물 아이콘이 떠서 천천히 맥박친다.
+    /// 천리안: 둥지에서 지정한 동물 (그리고 배웠으면 희귀 동물·침입자)을 비행 중 멀리서도 보여 준다.
+    /// - 대상이 있는 자리에 하늘로 솟는 빛기둥이 서고, 그 위에 그 동물 아이콘이 뜬다.
     /// - 화면 밖·등 뒤: 화면 가장자리에 아이콘이 붙고, 대상 쪽을 가리키는 화살표가 붙는다.
-    /// - 가까이 오면 (경계 표시가 뜰 거리) 흐려져 사라진다.
+    /// - 가까이 가면 빛기둥과 표시가 흐려지다 꺼진다 (이제 눈으로 보이는 거리).
     /// 글자는 쓰지 않는다. 비행 씬이 열리면 스스로 생긴다.
     /// </summary>
     public class ClairvoyanceMarks : MonoBehaviour
@@ -22,9 +22,9 @@ namespace DragonRecipe.UI
         [Tooltip("이보다 먼 대상은 표시하지 않는다 (m)")]
         public float maxRange = 260f;
         [Tooltip("이 거리 안으로 들어오면 표시가 흐려지기 시작한다 (m)")]
-        public float fadeFar = 24f;
+        public float fadeFar = 45f;
         [Tooltip("이 거리 안에서는 표시가 완전히 사라진다 (m)")]
-        public float fadeNear = 10f;
+        public float fadeNear = 25f;
         [Tooltip("지정한 동물 한 종마다 가장 가까운 몇 마리까지 표시할지")]
         public int perKind = 2;
         public int maxRare = 2;
@@ -33,6 +33,12 @@ namespace DragonRecipe.UI
         public float edgeMargin = 70f;
         public float ringSize = 78f;
         public float iconSize = 46f;
+        [Tooltip("빛기둥 높이 (m)")]
+        public float beamHeight = 70f;
+        [Tooltip("빛기둥 굵기 (m). 멀수록 조금 굵게 보이게 한다")]
+        public float beamWidth = 1.6f;
+        [Tooltip("아이콘을 대상 위 이만큼 띄운다 (m)")]
+        public float iconLift = 9f;
 
         public static readonly Color WatchColor = new Color(0.45f, 0.95f, 1f);
         public static readonly Color RareColor = new Color(1f, 0.85f, 0.3f);
@@ -69,6 +75,18 @@ namespace DragonRecipe.UI
         FlightSession _session;
         UIIconSet _icons;
         readonly List<Mark> _marks = new List<Mark>();
+        readonly List<Renderer> _beams = new List<Renderer>();
+        Material _beamMat;
+        MaterialPropertyBlock _block;
+        static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+        static readonly int ColorId = Shader.PropertyToID("_Color");
+
+        /// <summary>지금 켜져 있는 빛기둥 수 (테스트용)</summary>
+        public int ActiveBeams { get; private set; }
+
+        /// <summary>거리별 표시 진하기: fadeNear 안은 0(꺼짐), fadeFar 밖은 1</summary>
+        public static float FadeFor(float distance, float near, float far) => Mathf.InverseLerp(near, far, distance);
+
         readonly List<Target> _found = new List<Target>();
         readonly List<Target> _kind = new List<Target>();
 
@@ -139,7 +157,7 @@ namespace DragonRecipe.UI
 
         void LateUpdate()
         {
-            int used = 0;
+            int used = 0, beams = 0;
             if (!_session) _session = FindAnyObjectByType<FlightSession>();
             var dragon = _session ? _session.dragon : null;
             var cam = Camera.main;
@@ -149,10 +167,73 @@ namespace DragonRecipe.UI
                 Collect(dragon.transform.position, icons);
                 Vector2 screen = _rect.rect.size;
                 float scale = _canvas.scaleFactor > 0f ? _canvas.scaleFactor : 1f;
-                foreach (var t in _found) Draw(t, cam, screen, scale, icons, ref used);
+                foreach (var t in _found)
+                {
+                    Draw(t, cam, screen, scale, icons, ref used);
+                    Beam(t, cam, ref beams);
+                }
             }
             for (int i = used; i < _marks.Count; i++)
                 if (_marks[i].root.gameObject.activeSelf) _marks[i].root.gameObject.SetActive(false);
+            for (int i = beams; i < _beams.Count; i++)
+                if (_beams[i] && _beams[i].gameObject.activeSelf) _beams[i].gameObject.SetActive(false);
+            ActiveBeams = beams;
+        }
+
+        static Color Tint(Kind kind) => kind == Kind.Rare ? RareColor : kind == Kind.Raider ? RaiderColor : WatchColor;
+
+        /// <summary>대상 자리에 서는 빛기둥. 카메라 쪽을 보는 길쭉한 판 두 장 대신 가는 기둥 하나를 세운다</summary>
+        void Beam(Target t, Camera cam, ref int used)
+        {
+            float alpha = FadeFor(t.dist, fadeNear, fadeFar);
+            if (alpha <= 0.01f) return;
+            var r = used < _beams.Count ? _beams[used] : MakeBeam();
+            if (!r) return;
+            used++;
+            if (!r.gameObject.activeSelf) r.gameObject.SetActive(true);
+
+            // 멀수록 굵게: 화면에서 너무 가늘어지지 않게
+            float width = beamWidth * Mathf.Lerp(1f, 3.2f, Mathf.InverseLerp(40f, maxRange, t.dist));
+            float pulse = 1f + Mathf.Sin(Time.time * 3f + t.tr.GetInstanceID()) * 0.12f;
+            var tr = r.transform;
+            tr.position = t.tr.position + Vector3.up * (beamHeight * 0.5f);
+            tr.localScale = new Vector3(width * pulse, beamHeight * 0.5f, width * pulse); // 원기둥은 높이 2
+            var c = Tint(t.kind);
+            c.a = 0.42f * alpha;
+            _block ??= new MaterialPropertyBlock();
+            _block.SetColor(BaseColor, c);
+            _block.SetColor(ColorId, c);
+            r.SetPropertyBlock(_block);
+        }
+
+        Renderer MakeBeam()
+        {
+            if (!_beamMat)
+            {
+                var shader = Shader.Find("Sprites/Default");
+                if (!shader) shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+                if (!shader) shader = Shader.Find("Universal Render Pipeline/Unlit");
+                if (!shader) return null;
+                _beamMat = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+            }
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            go.name = "ClairvoyanceBeam";
+            var col = go.GetComponent<Collider>();
+            if (col) Destroy(col);
+            go.transform.SetParent(null, false);
+            var r = go.GetComponent<Renderer>();
+            r.sharedMaterial = _beamMat;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            _beams.Add(r);
+            return r;
+        }
+
+        void OnDestroy()
+        {
+            foreach (var b in _beams)
+                if (b) Destroy(b.gameObject);
+            if (_beamMat) Destroy(_beamMat);
         }
 
         void Collect(Vector3 d, UIIconSet icons)
@@ -226,10 +307,11 @@ namespace DragonRecipe.UI
 
         void Draw(Target t, Camera cam, Vector2 screen, float scale, UIIconSet icons, ref int used)
         {
-            float alpha = Mathf.InverseLerp(fadeNear, fadeFar, t.dist);
+            float alpha = FadeFor(t.dist, fadeNear, fadeFar);
             if (alpha <= 0.01f) return;
 
-            Vector3 sp = cam.WorldToScreenPoint(t.tr.position + Vector3.up * 1.5f);
+            // 아이콘은 빛기둥 중간쯤에 띄운다 (대상 몸을 가리지 않게)
+            Vector3 sp = cam.WorldToScreenPoint(t.tr.position + Vector3.up * iconLift);
             sp.x /= scale;
             sp.y /= scale;
             var pos = EdgePlace(sp, screen, edgeMargin, out bool onScreen, out float angle);
@@ -238,7 +320,7 @@ namespace DragonRecipe.UI
             used++;
             if (!mark.root.gameObject.activeSelf) mark.root.gameObject.SetActive(true);
 
-            Color tint = t.kind == Kind.Rare ? RareColor : t.kind == Kind.Raider ? RaiderColor : WatchColor;
+            Color tint = Tint(t.kind);
             float time = Time.unscaledTime;
             float pulse = 1f + Mathf.Sin(time * 4f + t.tr.GetInstanceID()) * 0.08f;
             // 멀수록 조금 작게 (그래도 알아볼 만큼)
@@ -247,9 +329,12 @@ namespace DragonRecipe.UI
             mark.root.anchoredPosition = pos;
             mark.root.localScale = Vector3.one * size;
             mark.group.alpha = alpha * (onScreen ? 0.9f : 1f);
+            // 화면 안에서는 빛기둥이 자리를 알려 주므로 과녁 고리는 화면 밖(가장자리)에서만 쓴다
+            mark.ring.enabled = !onScreen;
             mark.ring.color = new Color(tint.r, tint.g, tint.b, 0.9f);
             mark.ring.rectTransform.localScale = Vector3.one * pulse;
             mark.ring.rectTransform.localEulerAngles = new Vector3(0f, 0f, time * 30f);
+            mark.icon.rectTransform.localScale = Vector3.one * (onScreen ? pulse : 1f);
             mark.icon.sprite = t.icon;
             mark.icon.color = t.unknown ? Unknown : Color.white;
 

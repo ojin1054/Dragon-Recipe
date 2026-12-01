@@ -57,6 +57,8 @@ namespace DragonRecipe.Tribes
             public Renderer flag;
             public float flash;
             public float shownRep;
+            /// <summary>마을 테두리(울타리)까지의 거리 (m)</summary>
+            public float radius = 22f;
         }
 
         class Projectile
@@ -78,6 +80,14 @@ namespace DragonRecipe.Tribes
         static readonly Color TipIdle = new Color(0.55f, 0.55f, 0.6f);
         static readonly Color TipAim = new Color(1f, 0.12f, 0.08f);
         static Material _mat, _trailMat;
+
+        [Header("마을 규모")]
+        [Tooltip("대표 마을의 바깥 고리에 더 짓는 집 수 (안쪽 고리 6채는 그대로). 0이면 예전 크기")]
+        public int outerHouses = 8;
+        [Tooltip("커진 마을에 더 사는 주민 수")]
+        public int extraResidents = 5;
+        /// <summary>바깥 고리 집이 서는 거리 (마을 가운데에서, m)</summary>
+        public const float OuterRingMin = 25f, OuterRingMax = 33f;
 
         readonly Village[] _villages = new Village[3];
         readonly List<TribeMember> _members = new List<TribeMember>();
@@ -431,7 +441,7 @@ namespace DragonRecipe.Tribes
                 }
             }
 
-            if (speed > 0f) pos += move * (speed * DragonFear.SpeedScale * dt);
+            if (speed > 0f) pos += move * (speed * DragonFear.ScaleAt(pos) * dt);
             if (area) pos = area.ClampToArea(pos);
             var rot = face.sqrMagnitude > 0.001f
                 ? Quaternion.Slerp(tr.rotation, Quaternion.LookRotation(face), 6f * dt)
@@ -627,7 +637,9 @@ namespace DragonRecipe.Tribes
             {
                 if (v == null) continue;
                 int soldiers = TribeLogic.SoldierCount(st, v.tribe, s);
-                for (int i = 0; i < residentsPerVillage; i++) Spawn(v, Around(v.center, 9f), false, false);
+                // 마을이 커진 만큼 주민도 늘고 넓게 퍼져 산다
+                int residents = residentsPerVillage + (v.radius > 22f ? Mathf.Max(0, extraResidents) : 0);
+                for (int i = 0; i < residents; i++) Spawn(v, Around(v.center, i < residentsPerVillage ? 9f : v.radius - 6f), false, false);
                 for (int i = 0; i < soldiers; i++) Spawn(v, Around(v.center, 14f), true, false);
             }
             if (_warMap) PopulateLanes(); // 성채에서 뻗은 세 라인의 마을
@@ -703,10 +715,14 @@ namespace DragonRecipe.Tribes
 
             var rng = new System.Random(100 + (int)tribe);
             float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
-            for (int i = 0; i < 6; i++)
+            // 안쪽 고리 6채 + (대표 마을만) 바깥 고리. 전쟁 맵의 라인 마을은 작게 둔다
+            int outer = register ? Mathf.Max(0, outerHouses) : 0;
+            v.radius = outer > 0 ? OuterRingMax + 6f : 22f;
+            for (int i = 0; i < 6 + outer; i++)
             {
-                float ang = i / 6f * Mathf.PI * 2f + R(-0.3f, 0.3f);
-                float dist = R(11f, 17f);
+                bool inner = i < 6;
+                float ang = inner ? i / 6f * Mathf.PI * 2f + R(-0.3f, 0.3f) : (i - 6 + 0.5f) / outer * Mathf.PI * 2f + R(-0.15f, 0.15f);
+                float dist = inner ? R(11f, 17f) : R(OuterRingMin, OuterRingMax);
                 var at = new Vector3(Mathf.Cos(ang) * dist, 0, Mathf.Sin(ang) * dist);
                 var yaw = Quaternion.Euler(0, -ang * Mathf.Rad2Deg + 90f, 0);
                 var house = new GameObject($"House_{i}").transform;
@@ -726,11 +742,12 @@ namespace DragonRecipe.Tribes
 
             if (tribe == Tribe.Human)
             {
-                // 울타리
-                for (int i = 0; i < 16; i++)
+                // 울타리 (마을이 커진 만큼 넓게, 말뚝도 더 촘촘히)
+                int posts = outer > 0 ? 30 : 16;
+                for (int i = 0; i < posts; i++)
                 {
-                    float ang = i / 16f * Mathf.PI * 2f;
-                    Part(PrimitiveType.Cube, "Fence", root, new Vector3(Mathf.Cos(ang) * 22f, 0.5f, Mathf.Sin(ang) * 22f),
+                    float ang = i / (float)posts * Mathf.PI * 2f;
+                    Part(PrimitiveType.Cube, "Fence", root, new Vector3(Mathf.Cos(ang) * v.radius, 0.5f, Mathf.Sin(ang) * v.radius),
                         new Vector3(0.2f, 1f, 0.2f), new Color(0.55f, 0.4f, 0.25f));
                 }
             }
@@ -747,7 +764,7 @@ namespace DragonRecipe.Tribes
                 for (int i = 0; i < 10; i++)
                 {
                     float ang = R(0f, Mathf.PI * 2f);
-                    float dist = R(24f, 40f);
+                    float dist = R(v.radius + 2f, v.radius + 18f);
                     var t = new GameObject("ForestTree").transform;
                     t.SetParent(root, false);
                     t.localPosition = new Vector3(Mathf.Cos(ang) * dist, 0, Mathf.Sin(ang) * dist);

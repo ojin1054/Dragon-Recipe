@@ -135,6 +135,18 @@ namespace DragonRecipe.Tribes
         [Tooltip("적이 마을까지 뚫고 들어오면 편든 쪽이 잃는 호감도 (지켜 주지 못함)")]
         public float breachRepLoss = 2f;
 
+        [Header("둥지 습격 (적대인 종족이 둥지를 털러 온다)")]
+        [Tooltip("적대인 종족이 비행 한 번마다 둥지를 습격하러 올 확률")]
+        [Range(0f, 1f)] public float nestRaidChance = 0.6f;
+        [Tooltip("이륙 뒤 습격대가 마을을 떠날 때까지 (초)")]
+        public float nestRaidDelay = 15f;
+        [Tooltip("습격대 인원")]
+        public int nestRaidSize = 4;
+        [Tooltip("둥지 아래에서 이 반경 안에 닿으면 창고를 턴다")]
+        public float nestRaidReach = 12f;
+        [Tooltip("습격대 한 명이 둥지에 닿을 때마다 잃는 창고 먹이 수")]
+        public int nestRaidLootPerRaider = 1;
+
         [Header("방어전 (참전 중 비행)")]
         [Tooltip("비행 한 번에 몰려오는 적 무리 수")]
         public int raidWaves = 3;

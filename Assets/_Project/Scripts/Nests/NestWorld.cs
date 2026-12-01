@@ -77,20 +77,70 @@ namespace DragonRecipe.Nests
 
         // ───────── 세우기 ─────────
 
+        /// <summary>둥지 높이 업그레이드로 지금 출발 둥지가 올라간 높이 (m)</summary>
+        public static float Lift { get; private set; }
+
+        /// <summary>둥지 바닥: 출발 둥지는 높이 업그레이드만큼 올라가 있다</summary>
+        static Vector3 FloorOf(NestSite site) => site.nestFloor + (site == Site ? Vector3.up * Lift : Vector3.zero);
+
+        /// <summary>
+        /// 고향 둥지를 높인다: 절벽 벽을 높인 자리에 다시 세우고(동굴·발판이 그만큼 올라간다),
+        /// 둥지 자리·도약 구간 표시·출발 지점을 같이 올린다. 정적 배칭으로 묶이기 전에 한다
+        /// </summary>
+        void LiftHome(Transform world)
+        {
+            if (Lift <= 0f || !_session.nest || !_session.launchEdge) return;
+            var cliff = world.Find(CliffWall.RootName);
+            var ring = world.Find("NestRing");
+            if (!cliff || !ring) return;
+            Material MatOf(string name)
+            {
+                var t = cliff.Find(name);
+                var r = t ? t.GetComponent<Renderer>() : null;
+                return r ? r.sharedMaterial : null;
+            }
+            var rock = MatOf("WallBelow") ?? _base;
+            var cave = MatOf("CaveFloor") ?? rock;
+            var up = Vector3.up * Lift;
+            var floor = new Vector3(ring.position.x, ring.position.y - 0.15f, ring.position.z) + up;
+            float edgeZ = _session.launchEdge.position.z;
+
+            cliff.name = CliffWall.RootName + "_Low";
+            cliff.gameObject.SetActive(false);
+            Destroy(cliff.gameObject);
+            CliffWall.Build(world, floor, edgeZ, rock, cave);
+
+            foreach (var name in new[] { "NestRing", "JumpZone", "JumpLine", RunwayDressing.RootName })
+            {
+                var t = world.Find(name);
+                if (t) t.position += up;
+            }
+            _session.nest.position += up;
+            _session.launchEdge.position += up;
+            if (_session.dragon) _session.dragon.transform.position += up;
+        }
+
         void Setup(FlightSession session)
         {
             _session = session;
             Site = DragonCare.IsLoaded ? DragonCare.CurrentNest : NestCatalog.Home;
+            Lift = DragonCare.IsLoaded ? Mathf.Max(0f, DragonCare.Upgrades.nestLift) : 0f;
 
             var worldGo = GameObject.Find(WorldBatcher.RootName);
             var world = worldGo ? worldGo.transform : transform;
             GrabMaterials(world);
             WidenGround(world);
+            if (Site.IsHome) LiftHome(world);
 
+            NestSite previous = NestCatalog.Home;
             foreach (var site in NestCatalog.All)
             {
                 if (site.IsHome) continue;
                 BuildRegion(site, world);
+                // 둥지가 멀어질수록 길이 험해진다: 앞 둥지에서 오는 길에 언덕과 지그재그 협곡
+                var look = LookOf(site.biome);
+                NestTerrain.Build(world, previous, site, Tint(look.crag), Tint(look.ground));
+                previous = site;
                 _landmarks.Add(NestLandmark.Build(site, transform, _base));
             }
             Routes = gameObject.AddComponent<NestRoutes>();
@@ -114,7 +164,7 @@ namespace DragonRecipe.Nests
             var rot = Quaternion.Euler(0f, site.yaw, 0f);
             var nest = new GameObject("Nest_" + site.id).transform;
             nest.SetParent(transform, false);
-            nest.SetPositionAndRotation(site.nestFloor + Vector3.up * StandHeight, rot);
+            nest.SetPositionAndRotation(FloorOf(site) + Vector3.up * StandHeight, rot);
             var edge = new GameObject("LaunchEdge_" + site.id).transform;
             edge.SetParent(transform, false);
             edge.SetPositionAndRotation(nest.position + fwd * RunUpLength, rot);
@@ -227,7 +277,7 @@ namespace DragonRecipe.Nests
             var fwd = site.Forward;
             var right = new Vector3(fwd.z, 0f, -fwd.x);
             var rot = Quaternion.Euler(0f, site.yaw, 0f);
-            var floor = site.nestFloor;
+            var floor = FloorOf(site);
             var foot = new Vector3(floor.x, 0f, floor.z);
 
             // 땅 색: 구역과 바위산을 덮는 판 (Plane이라 물속에서 올려다보면 보이지 않는다)

@@ -26,7 +26,7 @@ namespace DragonRecipe.Care
         public static bool IsHungry(DragonState s, CareSettings c)
             => s.hunger < c.maxHunger * c.hungryThreshold;
 
-        /// <summary>마지막 기록 이후 흐른 실제 시간만큼 허기를 줄인다 (offlineCapHours 상한).</summary>
+        /// <summary>마지막 기록 이후 흐른 실제 시간만큼 허기를 줄이고 다친 곳이 낫는다 (offlineCapHours 상한).</summary>
         public static void ApplyElapsed(DragonState s, CareSettings c, DateTime nowUtc)
         {
             long now = nowUtc.Ticks;
@@ -40,7 +40,24 @@ namespace DragonRecipe.Care
             double hours = TimeSpan.FromTicks(now - s.lastTickUtc).TotalHours;
             hours = Math.Min(hours, c.offlineCapHours);
             s.hunger = Mathf.Max(0f, s.hunger - (float)(hours * c.hungerDecayPerHour));
+            HealOverTime(s, c, hours);
             s.lastTickUtc = now;
+        }
+
+        /// <summary>다친 채로 injuryHealHours가 지나면 저절로 낫는다. 나았으면 true</summary>
+        public static bool HealOverTime(DragonState s, CareSettings c, double hours)
+        {
+            if (!s.injured)
+            {
+                s.injuredHours = 0f;
+                return false;
+            }
+            if (c.injuryHealHours <= 0f) return false;
+            s.injuredHours += (float)Math.Max(0.0, hours);
+            if (s.injuredHours < c.injuryHealHours) return false;
+            s.injured = false;
+            s.injuredHours = 0f;
+            return true;
         }
 
         public static FeedOutcome Feed(DragonState s, CareSettings c, float satiety, FoodTrait trait)
@@ -54,9 +71,10 @@ namespace DragonRecipe.Care
             o.wasted = satiety - o.absorbed;
             s.hunger += o.absorbed;
 
-            // 굶주린 상태였다면 처음 일부는 회복에만 쓰임
+            // 먹어서 얻는 경험치 (feedXpScale이 0이면 없다). 굶주린 상태였다면 처음 일부는 회복에만 쓰임
             float xp = o.absorbed;
             if (wasStarving) xp = Mathf.Max(0f, xp - c.starvationRecovery);
+            xp *= Mathf.Max(0f, c.feedXpScale);
             // 성장 관문: 관문 둥지에서 사냥해 오기 전에는 그 단계 문턱에서 경험치가 멈춘다
             xp = Mathf.Min(xp, Mathf.Max(0f, XpCap(s, c) - s.growthXp));
             o.xpGained = xp;
@@ -65,6 +83,19 @@ namespace DragonRecipe.Care
 
             TryGrow(s, c, ref o);
             return o;
+        }
+
+        /// <summary>
+        /// 비행에서 번 경험치를 더한다 (사냥·전투·아슬아슬한 비행). 성장 관문에 막혀 있으면 문턱까지만 들어간다.
+        /// 실제로 들어간 양을 돌려준다. 자랐는지는 o에 담긴다
+        /// </summary>
+        public static float GainXp(DragonState s, CareSettings c, float xp, ref FeedOutcome o)
+        {
+            xp = Mathf.Min(Mathf.Max(0f, xp), Mathf.Max(0f, XpCap(s, c) - s.growthXp));
+            s.growthXp += xp;
+            o.xpGained += xp;
+            TryGrow(s, c, ref o);
+            return xp;
         }
 
         static float ThresholdOf(GrowthStage stage, CareSettings c) => stage switch
@@ -250,6 +281,7 @@ namespace DragonRecipe.Care
             s.upgrades = old.upgrades ?? new DragonRecipe.Upgrades.UpgradeState(); // 이전 드래곤이 이어 자란다
             s.nests = old.nests ?? new DragonRecipe.Nests.NestState(); // 찾은 둥지도 이어진다
             s.nests.hunts?.Clear(); // 성장 관문 사냥은 새 드래곤이 다시 한다
+            s.pets = old.pets ?? new PetState(); // 펫 둥지의 펫도 이어진다
             return s;
         }
 

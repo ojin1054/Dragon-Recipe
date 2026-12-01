@@ -48,6 +48,16 @@ namespace DragonRecipe.Core
         public float maxSpeed;
         /// <summary>가장 길게 이어 간 연속 사냥</summary>
         public int maxCombo;
+        /// <summary>이번 비행에서 번 성장 경험치 (사냥 + 전투 + 아슬아슬한 순간)</summary>
+        public float xp;
+        /// <summary>아슬아슬하게(빠르게) 낚아챈 횟수</summary>
+        public int daringCatches;
+        /// <summary>지형지물을 아슬아슬하게 스쳐 지나간 횟수</summary>
+        public int nearMisses;
+        /// <summary>쓰러뜨린 적 수</summary>
+        public int kills;
+        /// <summary>기절시켜 낚아챈 하늘 동물 (종 id). 둥지로 돌아오면 펫이 된다</summary>
+        public List<string> capturedPets = new List<string>();
 
         public bool Injured => reason != FlightEndReason.Landed;
 
@@ -88,6 +98,24 @@ namespace DragonRecipe.Core
         [UnityEngine.Tooltip("추가 속도가 붙어 있는 시간 (초)")]
         public float comboBoostTime = 1.5f;
 
+        [UnityEngine.Header("경험치 (드래곤은 먹어서가 아니라 사냥·전투·아슬아슬한 비행으로 자란다)")]
+        [UnityEngine.Tooltip("먹이를 잡으면 포만도 1당 얻는 경험치")]
+        public float xpPerSatiety = 1f;
+        [UnityEngine.Tooltip("제 최고 속도의 이 비율 이상으로 날며 낚아채면 아슬아슬한 사냥")]
+        [UnityEngine.Range(0f, 1f)] public float daringSpeedFraction = 0.75f;
+        [UnityEngine.Tooltip("아슬아슬한 사냥의 경험치 배율")]
+        public float daringXpMultiplier = 3f;
+        [UnityEngine.Tooltip("적 하나를 쓰러뜨리면 얻는 경험치")]
+        public float killXp = 15f;
+        [UnityEngine.Tooltip("지형지물을 아슬아슬하게 스쳐 지나가면 얻는 경험치 (가장 가깝게 스쳤을 때. 덜 가까우면 절반까지 줄어든다)")]
+        public float nearMissXp = 12f;
+        [UnityEngine.Tooltip("몸에서 이 거리 안으로 스쳐야 아슬아슬한 것으로 친다 (m)")]
+        public float nearMissDistance = 3f;
+        [UnityEngine.Tooltip("이 속도 이상으로 스쳐야 한다 (m/s)")]
+        public float nearMissMinSpeed = 18f;
+        [UnityEngine.Tooltip("아슬아슬한 스침을 다시 쳐 주기까지 (초)")]
+        public float nearMissCooldown = 1.2f;
+
         [UnityEngine.Header("공중에서 먹기")]
         [UnityEngine.Tooltip("먹는 동안 조종이 굳는 시간 (초)")]
         public float eatFreezeTime = 0.7f;
@@ -106,6 +134,10 @@ namespace DragonRecipe.Core
         public float strugglePitch = 5f;
         [UnityEngine.Tooltip("버둥거릴 때마다 줄어드는 스태미나")]
         public float struggleStamina = 3f;
+        [UnityEngine.Tooltip("드래곤 힘이 동물 힘의 이 배수를 넘으면 발버둥이 약해지기 시작한다")]
+        public float struggleWeakenFrom = 1.5f;
+        [UnityEngine.Tooltip("드래곤 힘이 동물 힘의 이 배수 이상이면 발버둥이 아무 효과도 없다 (흔들림·스태미나 손실·걷어차임 없음)")]
+        public float struggleImmuneAt = 3.5f;
         [UnityEngine.Tooltip("버둥거리는 동물을 제압하지 못하고 잡으면 걷어차여 받는 피해")]
         public float kickDamage = 12f;
 
@@ -133,6 +165,26 @@ namespace DragonRecipe.Core
     /// <summary>사냥 계산 (순수 함수 → 테스트 가능)</summary>
     public static class HuntRules
     {
+        /// <summary>
+        /// 먹이를 잡아 얻는 경험치. 제 최고 속도에 가깝게 날며 낚아채면(daring) 크게 불어난다.
+        /// </summary>
+        public static float CatchXp(float satiety, float speed, float topSpeed, HuntSettings h, out bool daring)
+        {
+            daring = topSpeed > 0f && speed >= topSpeed * h.daringSpeedFraction;
+            return UnityEngine.Mathf.Max(0f, satiety) * h.xpPerSatiety * (daring ? UnityEngine.Mathf.Max(1f, h.daringXpMultiplier) : 1f);
+        }
+
+        /// <summary>
+        /// 지형지물을 스쳐 지나가 얻는 경험치. closest = 스치는 동안 가장 가까웠던 거리 (몸 겉에서, m).
+        /// 느리게 지나갔거나 충분히 가깝지 않았으면 0. 가까울수록 많이 (한계 거리에서 절반).
+        /// </summary>
+        public static float NearMissXp(float closest, float speed, HuntSettings h)
+        {
+            if (speed < h.nearMissMinSpeed || closest > h.nearMissDistance || h.nearMissDistance <= 0f) return 0f;
+            float k = 1f - UnityEngine.Mathf.Clamp01(closest / h.nearMissDistance);
+            return h.nearMissXp * UnityEngine.Mathf.Lerp(0.5f, 1f, k);
+        }
+
         /// <summary>연속 사냥으로 돌려받는 스태미나 (단독 사냥은 0)</summary>
         /// <param name="combo">1 = 단독, 2 = 두 번째 연속 …</param>
         public static float ComboStamina(int combo, HuntSettings h)
@@ -169,6 +221,20 @@ namespace DragonRecipe.Core
             float str = UnityEngine.Mathf.Max(0.01f, dragonStrength);
             if (payload <= str) return 0f;
             return UnityEngine.Mathf.Clamp01((payload / str - 1f) / UnityEngine.Mathf.Max(0.01f, h.maxOverload - 1f));
+        }
+
+        /// <summary>
+        /// 드래곤의 힘에 따라 동물의 발버둥이 얼마나 먹히는지 (1 = 그대로, 0 = 아무 효과 없음).
+        /// 드래곤 힘이 동물 힘의 struggleWeakenFrom배 이하면 그대로, 그보다 셀수록 줄어 struggleImmuneAt배 이상이면 0.
+        /// </summary>
+        public static float StruggleFactor(float preyStrength, float dragonStrength, HuntSettings h)
+        {
+            if (preyStrength <= 0f) return 0f;
+            if (dragonStrength <= 0f) return 1f;
+            float ratio = dragonStrength / preyStrength;
+            float from = UnityEngine.Mathf.Max(0.01f, h.struggleWeakenFrom);
+            float to = UnityEngine.Mathf.Max(from + 0.01f, h.struggleImmuneAt);
+            return 1f - UnityEngine.Mathf.Clamp01((ratio - from) / (to - from));
         }
 
         /// <summary>공격력이 동물 힘보다 낮으면 버둥거리는 동물에게 걷어차인다</summary>

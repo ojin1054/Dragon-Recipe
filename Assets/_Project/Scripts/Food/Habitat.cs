@@ -204,12 +204,15 @@ namespace DragonRecipe.Food
                 case "cow":
                 case "bison":
                 case "wolf":
+                case "lumen_hare":
                     return Habitat.Meadow;
                 case "boar":
                 case "deer":
                 case "moon_deer":
                 case "mushroom":
                 case "slime":
+                case "sun_stag":
+                case "shade_boar":
                     return Habitat.Forest;
                 case "salmon":
                     return Habitat.Water;
@@ -219,6 +222,8 @@ namespace DragonRecipe.Food
                 case "ember_lizard":
                 case "fire_goat":
                 case "goblin":
+                case "rock_tortoise":
+                case "cinder_fox":
                     return Habitat.Rocky;
                 default:
                     return trait == FoodTrait.Water ? Habitat.Water : Habitat.Anywhere;

@@ -32,6 +32,15 @@ namespace DragonRecipe.Care
         public float absorbed;
         public float wasted;
         public float xpGained;
+        /// <summary>이번 비행에서 사냥·전투·아슬아슬한 비행으로 번 경험치 (xpGained에 들어 있다)</summary>
+        public float flightXp;
+        public int daringCatches;
+        public int nearMisses;
+        public int kills;
+        /// <summary>둥지 습격대가 창고에서 털어 간 먹이</summary>
+        public List<FoodData> raided = new List<FoodData>();
+        /// <summary>이번 비행에서 데려와 펫 둥지에 들인 펫</summary>
+        public List<Pet> newPets = new List<Pet>();
         public bool injured;
         public bool grew;
         public GrowthStage newStage;
@@ -151,7 +160,11 @@ namespace DragonRecipe.Care
             p = FarmBuffs.Apply(p, State.farm.buffs);
             p = FarmBuffs.Apply(p, new[] { PenLessons.Buff(State.farm, Config.combineTable) }); // 우리 동물을 지켜보며 배운 것
             p = FarmBuffs.Apply(p, new[] { Upgrades.AsBuff() }); // 배운 업그레이드
-            return FarmBuffs.Apply(p, TribeLogic.Blessings(State.tribes, TribeSettings));
+            p = FarmBuffs.Apply(p, TribeLogic.Blessings(State.tribes, TribeSettings));
+            // 데리고 나온 펫 (화물·유틸 펫의 효과. 공격 펫은 따로 공격한다)
+            p = FarmBuffs.Apply(p, new[] { PetLogic.Buff(PetLogic.Active(State.pets, Upgrades.petSlots)) });
+            p.allowHover = Upgrades.hover; // 정지 비행 업그레이드
+            return p;
         }
 
         /// <summary>
@@ -206,8 +219,33 @@ namespace DragonRecipe.Care
                 }
             }
 
-            // 경험치가 문턱에서 기다리고 있었다면, 관문 둥지에서 잡아 온 것만으로 자란다
+            // 펫: 기절시켜 낚아챈 하늘 동물을 펫 둥지에 들인다 (효과는 이때 무작위로 정해진다)
+            State.pets ??= new PetState();
+            foreach (var species in result.capturedPets)
+            {
+                var pet = PetLogic.Roll(species, _petRng);
+                if (PetLogic.Add(State.pets, pet, Upgrades.petSlots)) report.newPets.Add(pet);
+            }
+
+            // 둥지 습격: 비행하는 동안 습격대가 둥지에 닿았으면 창고를 털렸다
+            ApplyNestRaid(report);
+
+            // 성장 경험치: 먹어서가 아니라 비행에서 번 만큼 자란다
             var grow = new FeedOutcome { newStage = State.stage };
+            report.flightXp = CareLogic.GainXp(State, Config.care, result.xp, ref grow);
+            report.xpGained += report.flightXp;
+            report.daringCatches = result.daringCatches;
+            report.nearMisses = result.nearMisses;
+            report.kills = result.kills;
+            if (grow.stageChanged)
+            {
+                report.grew = true;
+                report.newStage = grow.newStage;
+                if (grow.newForm != DragonForm.None) report.newForm = grow.newForm;
+            }
+
+            // 경험치가 문턱에서 기다리고 있었다면, 관문 둥지에서 잡아 온 것만으로 자란다
+            grow = new FeedOutcome { newStage = State.stage };
             if (CareLogic.TryGrow(State, Config.care, ref grow))
             {
                 report.grew = true;
@@ -216,7 +254,11 @@ namespace DragonRecipe.Care
             }
 
             // 생명의 둥지: 돌아오면 확률로 낫는다. 이번 비행에서 먹고 자랐으면 꼭 낫는다
-            if (result.Injured) State.injured = !report.grew && UnityEngine.Random.value >= Upgrades.healChance;
+            if (result.Injured)
+            {
+                State.injured = !report.grew && UnityEngine.Random.value >= Upgrades.healChance;
+                State.injuredHours = 0f; // 새로 다쳤으면 낫는 시간을 처음부터 센다
+            }
             State.totalFlights++;
             // 버프는 비행 횟수로 유지된다: 한 번 날고 오면 1씩 줄어든다
             if (State.farm.buffs.Count > 0)
@@ -621,6 +663,38 @@ namespace DragonRecipe.Care
             if (!IsLoaded) return;
             TribeLogic.RegisterAttack(State.tribes, TribeSettings, target, repScale, contribution);
             TribesChanged?.Invoke();
+        }
+
+        static int _nestRaidReached;
+        static readonly System.Random _petRng = new System.Random();
+
+        /// <summary>둥지 습격대 한 명이 둥지에 닿음. 비행이 끝날 때 창고에서 먹이가 사라진다</summary>
+        public static void ReportNestRaid(Tribe tribe)
+        {
+            if (IsLoaded) _nestRaidReached++;
+        }
+
+        /// <summary>새 비행을 시작할 때: 지난 비행에서 반영하지 못한 습격은 버린다</summary>
+        public static void ClearNestRaid() => _nestRaidReached = 0;
+
+        /// <summary>이번 비행에서 둥지에 닿은 습격대 수 (아직 반영 전)</summary>
+        public static int PendingNestRaid => _nestRaidReached;
+
+        /// <summary>습격대가 턴 만큼 창고에서 먹이를 뺀다 (오래된 것부터). 사라진 먹이를 into에 담는다</summary>
+        static void ApplyNestRaid(FlightCareReport report)
+        {
+            int loot = TribeLogic.NestRaidLoot(_nestRaidReached, State.storage.Count, TribeSettings);
+            _nestRaidReached = 0;
+            for (int i = 0; i < loot && State.storage.Count > 0; i++)
+            {
+                var stolen = State.storage[0];
+                State.storage.RemoveAt(0);
+                FoodData data = null;
+                if (Config != null && Config.foods != null)
+                    foreach (var f in Config.foods)
+                        if (f && f.id == stolen.id) { data = f; break; }
+                if (data) report.raided.Add(data);
+            }
         }
 
         /// <summary>방어전: 적이 편든 쪽 마을까지 뚫고 들어옴</summary>

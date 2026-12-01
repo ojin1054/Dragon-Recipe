@@ -24,6 +24,7 @@ namespace DragonRecipe.Tests
 
         static CareSettings Settings() => new CareSettings
         {
+            feedXpScale = 1f, // 먹어서 자라는 예전 규칙으로 성장 계산을 본다 (게임 기본값은 0: 비행 경험치로만 자란다)
             maxHunger = 100f, startingHunger = 0.5f, xpToJuvenile = 150f, xpToAdult = 450f, starvationRecovery = 20f
         };
 

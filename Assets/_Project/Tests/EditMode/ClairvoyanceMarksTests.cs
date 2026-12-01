@@ -48,5 +48,13 @@ namespace DragonRecipe.Tests
             Assert.AreEqual(Margin, p.y, 0.01f);
             Assert.AreEqual(-90f, angle, 0.01f);
         }
+
+        [Test]
+        public void Fade_TurnsOffWhenClose()
+        {
+            Assert.AreEqual(0f, ClairvoyanceMarks.FadeFor(10f, 25f, 45f), 1e-4f, "가까이 가면 꺼진다");
+            Assert.AreEqual(1f, ClairvoyanceMarks.FadeFor(120f, 25f, 45f), 1e-4f);
+            Assert.AreEqual(0.5f, ClairvoyanceMarks.FadeFor(35f, 25f, 45f), 1e-4f);
+        }
     }
 }

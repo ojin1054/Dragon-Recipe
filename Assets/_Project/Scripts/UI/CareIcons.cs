@@ -42,11 +42,7 @@ namespace DragonRecipe.UI
                 if (r.eaten.Count > 0)
                 {
                     var gain = flow.AddRow().Icon(set.wing).Icon(set.meat).Text($"+{r.absorbed:0}");
-                    if (!simple)
-                    {
-                        gain.Gap().Icon(set.sprout).Text($"+{r.xpGained:0}");
-                        if (r.wasted > 0.5f) gain.Gap().Icon(set.trash).Text($"{r.wasted:0}", Bad);
-                    }
+                    if (!simple && r.wasted > 0.5f) gain.Gap().Icon(set.trash).Text($"{r.wasted:0}", Bad);
                 }
                 // 둥지까지 들고 옴 → 창고
                 if (r.stored.Count > 0) Foods(flow.AddRow().Icon(set.basket).Text($"+{r.stored.Count}").Gap(16f), set, r.stored);
@@ -63,11 +59,27 @@ namespace DragonRecipe.UI
                 }
             }
 
+            // 성장 경험치: 사냥으로 번 것 + 아슬아슬한 사냥(발톱) · 아슬아슬한 스침(바람) · 쓰러뜨린 적(쾅) 횟수
+            if (r.xpGained > 0.5f)
+            {
+                var xp = flow.AddRow().Icon(set.sprout).Text($"+{r.xpGained:0}", Good);
+                if (!simple)
+                {
+                    if (r.daringCatches > 0) xp.Gap().Icon(set.claw).Text($"x{r.daringCatches}");
+                    if (r.nearMisses > 0) xp.Gap().Icon(set.wind).Text($"x{r.nearMisses}");
+                    if (r.kills > 0) xp.Gap().Icon(set.boom).Text($"x{r.kills}");
+                }
+            }
+
             if (r.grew)
             {
                 var row = flow.AddRow().Icon(set.star).Icon(set.sprout, 1.3f).Icon(set.star); // 성장했어요
                 if (r.newForm != DragonForm.None) row.Gap().Icon(set.dragon, 1.4f, DragonLook.FormColor(r.newForm)); // 성체 모습
             }
+            // 새로 데려온 펫: 알(펫 둥지) + 날개 x 마릿수
+            if (r.newPets.Count > 0) flow.AddRow().Icon(set.egg).Icon(set.wing).Text($"+{r.newPets.Count}", Good);
+            // 둥지 습격: 습격대가 창고에서 털어 간 먹이
+            if (r.raided.Count > 0) Foods(flow.AddRow().Icon(set.boom).Icon(set.basket).Icon(set.arrowDown).Gap(16f), set, r.raided, tint: Faded);
             if (r.injured) flow.AddRow().Icon(set.boom).Icon(set.arrowRight).Icon(set.bandage); // 추락해서 다쳤어요
         }
 
