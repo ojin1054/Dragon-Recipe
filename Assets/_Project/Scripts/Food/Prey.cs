@@ -40,6 +40,7 @@ namespace DragonRecipe.Food
         Transform _threat;
         PreySpawner _spawner;
         Renderer[] _parts;
+        bool _hasCoatPalette;
         GameObject _sparkle;
         Renderer _ownerMark;
         Vector3 _wanderDir;
@@ -70,12 +71,13 @@ namespace DragonRecipe.Food
         /// <summary>물 위로 튀어 오른 중</summary>
         public bool IsJumping => _jumping;
 
-        public void Init(FoodData data, PreySpawner spawner, Transform threat, Renderer[] parts = null, GameObject sparkle = null)
+        public void Init(FoodData data, PreySpawner spawner, Transform threat, Renderer[] parts = null, GameObject sparkle = null, bool hasCoatPalette = false)
         {
             Data = data;
             _spawner = spawner;
             _threat = threat;
             _parts = parts;
+            _hasCoatPalette = hasCoatPalette;
             _sparkle = sparkle;
         }
 
@@ -190,7 +192,8 @@ namespace DragonRecipe.Food
         {
             if (_sparkle) _sparkle.SetActive(IsRare);
             if (_parts == null || Data == null) return;
-            var c = IsRare ? Color.Lerp(Data.color, RareColor, 0.7f) : Data.color;
+            var c = _hasCoatPalette ? Color.white : Data.color;
+            if (IsRare) c = Color.Lerp(c, RareColor, 0.7f);
             if (IsCooked) c = Color.Lerp(c, CookedColor, 0.6f);
             // 색별 공유 머티리얼 (PropertyBlock은 SRP Batcher를 끊는다)
             foreach (var r in _parts)

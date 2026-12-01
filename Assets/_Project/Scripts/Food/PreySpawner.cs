@@ -433,8 +433,9 @@ namespace DragonRecipe.Food
             col.size = food.bodySize + Vector3.one * 0.4f;
 
             var parts = new List<Renderer>();
-            // 몬스터(슬라임·고블린·리자드맨·늑대)는 제 모양, 나머지는 몸통 상자 + 머리 상자
-            if (!PreyShapes.TryBuild(food, root.transform, parts, AddPart))
+            var model = FaunaArt.Spawn(food.id, root.transform, food.bodySize);
+            if (model) parts.Add(model);
+            else if (!PreyShapes.TryBuild(food, root.transform, parts, AddPart))
             {
                 parts.Add(AddPart(root.transform, PrimitiveType.Cube, Vector3.zero, food.bodySize));
                 float headSize = Mathf.Min(food.bodySize.x, food.bodySize.y) * 0.7f;
@@ -454,7 +455,7 @@ namespace DragonRecipe.Food
             sparkle.SetActive(false);
 
             // 물고기: 등지느러미와 꼬리지느러미. 수면 바로 아래 헤엄칠 때 등지느러미가 물 위로 나온다
-            if (HabitatRules.Resolve(food) == Habitat.Water)
+            if (!model && HabitatRules.Resolve(food) == Habitat.Water)
             {
                 var b = food.bodySize;
                 var fin = AddPart(root.transform, PrimitiveType.Cube, new Vector3(0f, b.y * 0.5f, -b.z * 0.05f),
@@ -470,7 +471,7 @@ namespace DragonRecipe.Food
             }
 
             var prey = root.AddComponent<Prey>();
-            prey.Init(food, this, threat, parts.ToArray(), sparkle);
+            prey.Init(food, this, threat, parts.ToArray(), sparkle, model != null);
             _prey.Add(prey);
             return prey;
         }

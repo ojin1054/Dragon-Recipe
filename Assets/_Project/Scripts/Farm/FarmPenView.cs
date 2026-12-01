@@ -238,9 +238,17 @@ namespace DragonRecipe.Farm
 
             var body = new GameObject("Body").transform;
             body.SetParent(root, false);
-            Part(body, Vector3.zero, size, bodyColor);
-            float head = Mathf.Min(size.x, size.y) * 0.7f;
-            Part(body, new Vector3(0, size.y * 0.35f, size.z * 0.5f + head * 0.3f), Vector3.one * head, headColor);
+            var model = FaunaArt.Spawn(a.id, body, size);
+            if (model)
+            {
+                if (a.rare) DragonRecipe.Core.TintCache.Apply(model, Color.Lerp(Color.white, RareColor, 0.7f));
+            }
+            else
+            {
+                Part(body, Vector3.zero, size, bodyColor);
+                float head = Mathf.Min(size.x, size.y) * 0.7f;
+                Part(body, new Vector3(0, size.y * 0.35f, size.z * 0.5f + head * 0.3f), Vector3.one * head, headColor);
+            }
 
             Transform sparkle = null;
             if (a.hybrid || a.rare)
