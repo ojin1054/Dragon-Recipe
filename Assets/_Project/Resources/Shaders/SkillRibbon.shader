@@ -34,7 +34,15 @@ Shader "DragonRecipe/SkillRibbon"
                 half4 c = input.color;
                 if (_BreathStyle > 5.5)
                 {
-                    half radius = length(input.uv * 2 - 1);
+                    half2 p = input.uv * 2 - 1;
+                    half radius = length(p);
+                    if (_BreathStyle > 6.5)
+                    {
+                        // Break the circular spray billboard into overlapping wisps.
+                        half drift = sin(7*p.y + 3*p.x);
+                        radius = length(half2(p.x + .17*drift, p.y)) + .08*sin(9*p.x - 5*p.y);
+                        c.a *= .68 + .22*drift;
+                    }
                     c.a *= 1 - smoothstep(.12h, 1.h, radius);
                     return c;
                 }

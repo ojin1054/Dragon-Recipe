@@ -12,8 +12,8 @@ Shader "DragonRecipe/TorrentWater"
             #pragma vertex vert
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            struct A { float4 p:POSITION; float3 n:NORMAL; float2 uv:TEXCOORD0; };
-            struct V { float4 p:SV_POSITION; float3 n:TEXCOORD0; float3 pos:TEXCOORD1; float2 uv:TEXCOORD2; };
+            struct A { float4 p:POSITION; float3 n:NORMAL; float3 uv:TEXCOORD0; };
+            struct V { float4 p:SV_POSITION; float3 n:TEXCOORD0; float3 pos:TEXCOORD1; float3 uv:TEXCOORD2; };
             V vert(A i) {
                 V o;
                 o.pos=TransformObjectToWorld(i.p.xyz); o.p=TransformWorldToHClip(o.pos);
@@ -31,7 +31,12 @@ Shader "DragonRecipe/TorrentWater"
                 float foam=smoothstep(.10,.78,roll)*smoothstep(.24,.86,ripple+.36*lace);
                 float glint=pow(saturate(dot(n,normalize(normalize(GetWorldSpaceViewDir(i.pos))+normalize(float3(-.35,.8,.45))))),32);
                 water=lerp(water,half3(.88,1,1),saturate(.58*rim+.91*foam+.85*glint));
-                return half4(water,.77+.18*rim);
+                // The near stream breaks into irregular patches before the spray takes over.
+                float breakup = smoothstep(.08,.70,i.uv.z);
+                float patches = smoothstep(.12,.86,.48+.25*roll+.19*ripple+.12*lace);
+                float alpha = (.84+.1*rim) * (1-smoothstep(.16,.79,i.uv.z))
+                    * lerp(1,patches,breakup) * (1-.8*rim*breakup);
+                return half4(water,alpha);
             }
             ENDHLSL
         }

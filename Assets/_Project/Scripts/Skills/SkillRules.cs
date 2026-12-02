@@ -273,6 +273,12 @@ namespace DragonRecipe.Skills
             return best;
         }
 
+        public static float WaterRadius(float width, float fraction) =>
+            Mathf.Lerp(Mathf.Min(.3f, width), width * 3.6f, Mathf.Clamp01(fraction));
+
+        public static float WaterStrength(float fraction) =>
+            Mathf.Lerp(1f, .25f, Mathf.SmoothStep(0f, 1f, fraction));
+
         /// <summary>
         /// 브레스가 뿜기 시작한 뒤 elapsed초에 닿아 있는 거리: 입에서 frontSpeed로 뻗어 나가 range에서 멈춘다.
         /// 드래곤이 앞으로 날고 있으면 그 속도만큼 더 빨리 뻗는다.

@@ -381,7 +381,7 @@ namespace DragonRecipe.Skills
             for (int i = 0; i < count; i++)
                 if (!_rayHits[i].transform.IsChildOf(dragon.transform))
                     visibleRange = Mathf.Min(visibleRange, _rayHits[i].distance);
-            _water.Emit(origin, dir, speed, visibleRange, s.width * visibleRange / Mathf.Max(.01f, s.range), s.color, dt);
+            _water.Emit(origin, dir, speed, visibleRange, s.range, s.width, s.color, dt);
 
             _tickTimer -= dt;
             float interval = Mathf.Max(.03f, breathTick);
@@ -400,17 +400,22 @@ namespace DragonRecipe.Skills
                 var pulse = _pulses[i];
                 float step = Mathf.Min(pulse.remaining, pulse.speed * dt);
                 Vector3 next = pulse.position + pulse.direction * step;
-                if (StreamCollides(pulse.position, next, pulse.spec.width, out Vector3 contact))
+                float traveled = pulse.spec.range - pulse.remaining;
+                float radius = SkillRules.WaterRadius(pulse.spec.width, (traveled + step * .5f) / pulse.spec.range);
+                if (StreamCollides(pulse.position, next, radius, out Vector3 contact))
                 {
-                    var area = SkillArea.Sphere(contact, pulse.spec.width);
-                    HitPrey(pulse.spec, area, contact);
-                    HitEnemies(pulse.spec, area, pulse.direction, pulse.hitScale);
+                    float along = Mathf.Clamp(Vector3.Dot(contact - pulse.position, pulse.direction), 0f, step);
+                    float strength = SkillRules.WaterStrength((traveled + along) / pulse.spec.range);
+                    var area = SkillArea.Sphere(contact, radius);
+                    HitPrey(pulse.spec, area, contact, strength);
+                    HitEnemies(pulse.spec, area, pulse.direction, pulse.hitScale, strength);
                     _water.Splash(contact, pulse.direction, pulse.spec.color);
                     _pulses.RemoveAt(i);
                     continue;
                 }
                 // The swept interval also reaches effects without a solid collider (e.g. arrows).
                 var swept = SkillArea.Of(pulse.spec, pulse.position, pulse.direction).WithRange(step);
+                swept.width = radius;
                 if ((pulse.spec.enemyEffects & SkillEffect.ClearArrows) != 0)
                 {
                     var arrowsOnly = new SkillHit { clearArrows = true };
@@ -429,11 +434,11 @@ namespace DragonRecipe.Skills
 
         // ───────── 효과 적용 ─────────
 
-        void HitPrey(SkillSpec s, SkillArea area, Vector3 from)
+        void HitPrey(SkillSpec s, SkillArea area, Vector3 from, float strength = 1f)
         {
             if (!Spawner) return;
             var e = s.preyEffects;
-            float hold = SkillRules.PreyHold(s);
+            float hold = SkillRules.PreyHold(s) * strength;
             bool scatter = (e & SkillEffect.Scatter) != 0;
             // 흩어짐은 범위보다 넓게 (무리 전체가 놀라 달아난다)
             var wide = SkillArea.Sphere(area.Center, area.Radius * scatterSpread);
@@ -460,9 +465,10 @@ namespace DragonRecipe.Skills
         static SkillEffect HoldMark(SkillEffect e) =>
             (e & SkillEffect.Sleep) != 0 ? SkillEffect.Sleep : (e & SkillEffect.Bind) != 0 ? SkillEffect.Bind : SkillEffect.Stun;
 
-        void HitEnemies(SkillSpec s, SkillArea area, Vector3 pushDir, float scale)
+        void HitEnemies(SkillSpec s, SkillArea area, Vector3 pushDir, float scale, float strength = 1f)
         {
-            var hit = SkillRules.EnemyHit(s, pushDir, scale);
+            var hit = SkillRules.EnemyHit(s, pushDir, scale * strength);
+            hit.push *= strength;
             foreach (var t in SkillTargets.All)
             {
                 _hits.Clear();

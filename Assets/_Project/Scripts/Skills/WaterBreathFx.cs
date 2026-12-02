@@ -4,7 +4,7 @@ namespace DragonRecipe.Skills
 {
     internal sealed class WaterBreathFx
     {
-        const float DropsPerSecond = 170f;
+        const float DropsPerSecond = 760f;
         readonly ParticleSystem _water;
         readonly TorrentSurface _surface;
         float _remainder;
@@ -25,7 +25,14 @@ namespace DragonRecipe.Skills
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.scalingMode = ParticleSystemScalingMode.Shape;
             main.playOnAwake = false;
-            main.maxParticles = 768;
+            main.maxParticles = 1024;
+            var fade = _water.colorOverLifetime;
+            fade.enabled = true;
+            var opacity = new Gradient();
+            opacity.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(.85f, .32f),
+                    new GradientAlphaKey(.48f, .76f), new GradientAlphaKey(0f, 1f) });
+            fade.color = opacity;
             var emission = _water.emission;
             emission.enabled = false;
             var shape = _water.shape;
@@ -36,7 +43,7 @@ namespace DragonRecipe.Skills
             render.velocityScale = .002f;
             render.lengthScale = 1.1f;
             var style = new MaterialPropertyBlock();
-            style.SetFloat("_BreathStyle", 6f);
+            style.SetFloat("_BreathStyle", 7f);
             render.SetPropertyBlock(style);
         }
 
@@ -49,11 +56,11 @@ namespace DragonRecipe.Skills
             _remainder = 0f;
         }
 
-        public void Emit(Vector3 origin, Vector3 direction, float speed, float range, float width, Color color, float dt)
+        public void Emit(Vector3 origin, Vector3 direction, float speed, float range, float fullRange, float width, Color color, float dt)
         {
             if (dt <= 0f) return;
             if (range <= 0f) { Stop(); return; }
-            _surface.Feed(origin, direction, speed, range, width);
+            _surface.Feed(origin, direction, speed, range, fullRange, width);
             if (!_emitting)
             {
                 _water.Play(false);
@@ -71,14 +78,19 @@ namespace DragonRecipe.Skills
                 float radius = Mathf.Repeat(_sequence++ * .618034f, 1f);
                 Vector3 forward = Vector3.Slerp(_previousDirection, direction, fraction);
                 Vector3 side = Quaternion.LookRotation(forward) * new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
-                Vector3 velocity = speed * (forward + side * (width / range * (.72f + .56f * radius)));
+                bool mist = (_sequence % 3) == 0;
+                float spread = Mathf.Sqrt(radius) * SkillRules.WaterRadius(width, 1f) / fullRange;
+                Vector3 velocity = speed * (forward + side * spread);
+                float variation = Mathf.Repeat(_sequence * .7548777f, 1f);
+                Color tint = Color.Lerp(color, Color.white, .15f + .65f * variation);
+                tint.a = mist ? .29f : .86f;
                 float life = range / speed - age;
                 if (life <= 0f) continue;
                 var drop = new ParticleSystem.EmitParams {
                     position = Vector3.Lerp(_previousOrigin, origin, fraction) + velocity * age,
                     velocity = velocity, startLifetime = life,
-                    startColor = Color.Lerp(color, Color.white, radius * .75f),
-                    startSize = Mathf.Lerp(.34f, .09f, radius)
+                    startColor = tint,
+                    startSize = mist ? Mathf.Lerp(1.1f, 2.2f, variation) : Mathf.Lerp(.16f, .63f, variation)
                 };
                 _water.Emit(drop, 1);
             }

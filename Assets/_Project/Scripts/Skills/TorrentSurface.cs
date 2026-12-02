@@ -13,14 +13,14 @@ namespace DragonRecipe.Skills
         struct Section
         {
             public Vector3 origin, direction;
-            public float birth, speed, range, width;
+            public float birth, speed, range, fullRange, width;
             public int cast;
         }
 
         readonly List<Section> _sections = new List<Section>(128);
         readonly List<Vector3> _vertices = new List<Vector3>(2048);
         readonly List<Vector3> _normals = new List<Vector3>(2048);
-        readonly List<Vector2> _uv = new List<Vector2>(2048);
+        readonly List<Vector3> _uv = new List<Vector3>(2048);
         readonly List<int> _indices = new List<int>(12288);
         Mesh _mesh;
         Material _material;
@@ -43,11 +43,11 @@ namespace DragonRecipe.Skills
 
         public void EndCast() => _feeding = false;
 
-        public void Feed(Vector3 origin, Vector3 direction, float speed, float range, float width)
+        public void Feed(Vector3 origin, Vector3 direction, float speed, float range, float fullRange, float width)
         {
             float now = Time.time;
             var next = new Section { origin = origin, direction = direction, speed = speed,
-                range = range, width = width, birth = now, cast = _cast };
+                range = range, fullRange = fullRange, width = width, birth = now, cast = _cast };
             if (!_feeding)
             {
                 _feeding = true;
@@ -100,7 +100,8 @@ namespace DragonRecipe.Skills
         void AddRing(Section s, float distance, Matrix4x4 local, bool join)
         {
             float spread = 1f - Mathf.Exp(-distance * .09f);
-            float width = Mathf.Lerp(Mathf.Min(.27f, s.width), s.width * .86f, spread);
+            float fraction = Mathf.Clamp01(distance / s.fullRange);
+            float width = SkillRules.WaterRadius(s.width, fraction) * Mathf.Lerp(.96f, .34f, spread);
             float phase = s.birth * 31f - distance * .15f;
             Vector3 center = s.origin + s.direction * distance;
             var rotation = Quaternion.LookRotation(s.direction);
@@ -114,7 +115,7 @@ namespace DragonRecipe.Skills
                 Vector3 radial = rotation * new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
                 _vertices.Add(local.MultiplyPoint3x4(center + radial * (width * (1f + spread * swell))));
                 _normals.Add(local.MultiplyVector(radial).normalized);
-                _uv.Add(new Vector2(phase, v));
+                _uv.Add(new Vector3(phase, v, fraction));
                 if (!join || j == 0) continue;
                 int b = start + j, p = b - Sides - 1;
                 _indices.Add(p-1); _indices.Add(b-1); _indices.Add(b);
