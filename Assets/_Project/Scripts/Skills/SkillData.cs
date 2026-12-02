@@ -140,7 +140,7 @@ namespace DragonRecipe.Skills
         {
             id = "breath_water", kind = SkillKind.Breath, shape = SkillShape.Line, color = new Color(0.35f, 0.72f, 1f),
             preyEffects = SkillEffect.Stun, enemyEffects = SkillEffect.Push | SkillEffect.ClearArrows,
-            range = 75f, width = 3f, damage = 1.2f, effectDuration = 1.5f, pushForce = 30f, staminaPerSecond = 20f
+            range = 110f, width = 3f, damage = 1.2f, effectDuration = 1.5f, pushForce = 30f, staminaPerSecond = 20f
         };
 
         public SkillSpec pollenMist = new SkillSpec

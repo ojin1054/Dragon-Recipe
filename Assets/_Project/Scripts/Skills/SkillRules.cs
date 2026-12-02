@@ -274,7 +274,7 @@ namespace DragonRecipe.Skills
         }
 
         public static float WaterRadius(float width, float fraction) =>
-            Mathf.Lerp(Mathf.Min(.3f, width), width * 3.6f, Mathf.Clamp01(fraction));
+            Mathf.Lerp(Mathf.Min(.3f, width), width * 7.5f, Mathf.Clamp01(fraction));
 
         public static float WaterStrength(float fraction) =>
             Mathf.Lerp(1f, .25f, Mathf.SmoothStep(0f, 1f, fraction));
