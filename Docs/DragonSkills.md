@@ -44,6 +44,7 @@
 - `Scripts/Skills/SkillRules.cs`: 순수 규칙 (스킬 고르기, 충전, 범위 판정, 조준) + `ISkillTarget` 등록부
 - `Scripts/Skills/DragonSkills.cs`: 입력·발사·브레스 (비행 씬 드래곤에 스스로 붙음)
 - `Scripts/Skills/SkillHUD.cs`: 버튼·게이지 (비행 HUD 캔버스에 스스로 생김)
-- `Scripts/Skills/SkillFx.cs`: 임시 도형 연출
+- `Scripts/Skills/SkillFx.cs`: 볼트 몸체·궤적·명중 효과 및 상태 표시
+- `Scripts/Skills/BreathRibbons.cs`: 브레스의 현재 도달 거리에 맞춰 속성별 줄기와 포효 고리를 그린다.
 - 맞는 쪽: `Hostile/HostileSpawner.Skills.cs` (몬스터·사냥꾼 체력·상태), `Skills/TribeSkillTarget.cs` (종족 주민·병사 → `TribeWorld.Hit/Stun/Knockback`), `Food/Prey.cs` (`Hold`, `Cook`)
 - 테스트: `Tests/EditMode/SkillRulesTests.cs`

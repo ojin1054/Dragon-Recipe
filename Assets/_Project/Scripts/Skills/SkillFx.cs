@@ -5,8 +5,7 @@ using UnityEngine;
 namespace DragonRecipe.Skills
 {
     /// <summary>
-    /// [임시] 스킬 연출: 도형으로 만든 브레스 입자, 터지는 구, 포효 고리, 맞은 대상 머리 위 표시.
-    /// 나중에 파티클·VFX로 바꿀 자리.
+    /// 볼트와 충돌 섬광, 범위 고리, 대상 상태 표시를 그린다.
     /// </summary>
     public static class SkillFx
     {
@@ -26,6 +25,45 @@ namespace DragonRecipe.Skills
                 _mat = new Material(shader) { name = "SkillFxTemp" };
                 return _mat;
             }
+        }
+
+        static Material _ribbon;
+        internal static Material RibbonMaterial => _ribbon ? _ribbon :
+            (_ribbon = new Material(Resources.Load<Shader>("Shaders/SkillRibbon")) { name = "Skill ribbons" });
+
+        public static GameObject Bolt(Vector3 at, Vector3 velocity, SkillSpec spec, SkillBook book)
+        {
+            var bolt = new GameObject("SkillOrb_" + spec.id);
+            var root = bolt.transform;
+            root.position = at;
+            if (velocity.sqrMagnitude > 0.001f) root.rotation = Quaternion.LookRotation(velocity);
+            root.localScale = Vector3.one * spec.projectileSize;
+            bool rock = spec.id == book.rockOrb.id;
+            bool seed = spec.id == book.seedOrb.id;
+            bool fire = spec.id == book.fireOrb.id;
+            Color highlight = Color.Lerp(spec.color, Color.white, 0.65f);
+            var body = Shape(rock ? PrimitiveType.Cube : PrimitiveType.Sphere, "Core", root,
+                Vector3.zero, new Vector3(0.85f, 0.83f, rock ? 1f : 1.5f), spec.color);
+            if (rock) body.transform.localRotation = Quaternion.Euler(22f, 34f, 28f);
+            for (int i = 0; i < 3; i++)
+            {
+                var twist = Quaternion.AngleAxis(i * 120f, Vector3.forward);
+                var fin = Shape(rock ? PrimitiveType.Cube : PrimitiveType.Sphere, "Facet", root,
+                    twist * new Vector3(0f, 0.32f, seed ? -0.48f : -0.18f),
+                    new Vector3(seed ? 0.36f : 0.18f, 0.22f, fire || seed ? 1.1f : 0.63f),
+                    seed ? Color.Lerp(spec.color, Color.yellow, 0.35f) : highlight);
+                fin.transform.localRotation = twist * Quaternion.Euler(seed ? 34f : 17f, 0f, 0f);
+            }
+            var trail = bolt.AddComponent<TrailRenderer>();
+            trail.sharedMaterial = RibbonMaterial;
+            trail.time = rock ? 0.12f : 0.22f;
+            trail.minVertexDistance = 0.12f;
+            trail.widthCurve = AnimationCurve.Linear(0f, 1f, 1f, 0f);
+            trail.widthMultiplier = spec.projectileSize * 1.3f;
+            trail.startColor = highlight;
+            trail.endColor = new Color(spec.color.r, spec.color.g, spec.color.b, 0f);
+            trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return bolt;
         }
 
         public static GameObject Shape(PrimitiveType type, string name, Transform parent, Vector3 pos, Vector3 scale, Color c)
@@ -69,6 +107,25 @@ namespace DragonRecipe.Skills
             p.startSize = startSize;
             p.endSize = endSize;
             p.life = life;
+        }
+
+        public static void BoltImpact(Vector3 at, Vector3 travel, SkillSpec spec, SkillBook book)
+        {
+            bool rock = spec.id == book.rockOrb.id;
+            bool seed = spec.id == book.seedOrb.id;
+            bool fire = spec.id == book.fireOrb.id;
+            var type = rock || seed ? PrimitiveType.Cube : PrimitiveType.Sphere;
+            float radius = spec.burstRadius;
+            Color flash = Color.Lerp(spec.color, Color.white, 0.72f);
+            Puff(at, Vector3.zero, radius * 0.28f, radius * 0.94f, 0.17f, flash);
+            for (int i = 0; i < 10; i++)
+            {
+                Vector3 scatter = Random.onUnitSphere;
+                Vector3 motion = (scatter - travel.normalized * 0.25f) * radius * 3.5f;
+                motion.y = Mathf.Abs(motion.y) + (fire ? 4f : 1f);
+                Color tint = Color.Lerp(spec.color, flash, Random.value);
+                Puff(at, motion, rock ? 0.55f : 0.34f, 0.08f, fire ? 0.52f : 0.36f, tint, type);
+            }
         }
 
         /// <summary>구체가 터질 때: 커지는 구 + 튀는 조각</summary>

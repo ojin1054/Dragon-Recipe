@@ -57,8 +57,7 @@ namespace DragonRecipe.Skills
         InputAction _breathAction;
         bool _pressed;
         float _tickTimer;
-        float _puffTimer;
-        float _ringTimer;
+        BreathRibbons _ribbons;
         /// <summary>브레스를 뿜기 시작한 뒤 흐른 시간 (앞머리가 어디까지 뻗었는지)</summary>
         float _breathTime;
 
@@ -214,7 +213,6 @@ namespace DragonRecipe.Skills
                 {
                     IsBreathing = true;
                     _tickTimer = 0f;
-                    _ringTimer = 0f;
                     _breathTime = 0f;
                     Used?.Invoke(Breath);
                 }
@@ -226,6 +224,7 @@ namespace DragonRecipe.Skills
 
         void StopBreath()
         {
+            if (IsBreathing) _ribbons?.Hide();
             IsBreathing = false;
             BreathReachNow = 0f;
         }
@@ -274,14 +273,7 @@ namespace DragonRecipe.Skills
                 ? SkillRules.LaunchVelocity(from, _aimPoints[pick], speed, s.gravity)
                 : DownTilted(freeAimDown) * speed;
 
-            var go = SkillFx.Shape(PrimitiveType.Sphere, "SkillOrb_" + s.id, null, from, Vector3.one * s.projectileSize, s.color);
-            var trail = go.AddComponent<TrailRenderer>();
-            trail.sharedMaterial = SkillFx.Mat;
-            trail.time = 0.2f;
-            trail.widthMultiplier = s.projectileSize * 0.7f;
-            trail.startColor = s.color;
-            trail.endColor = new Color(s.color.r, s.color.g, s.color.b, 0f);
-            trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var go = SkillFx.Bolt(from, vel, s, book);
             var orb = go.AddComponent<SkillOrb>();
             orb.Init(this, s, vel);
 
@@ -356,7 +348,7 @@ namespace DragonRecipe.Skills
             var area = SkillArea.Sphere(at, s.burstRadius);
             HitPrey(s, area, at);
             HitEnemies(s, area, travelDir, 1f);
-            SkillFx.Burst(at, s.color, s.burstRadius);
+            SkillFx.BoltImpact(at, travelDir, s, book);
         }
 
         // ───────── 브레스 ─────────
@@ -365,31 +357,14 @@ namespace DragonRecipe.Skills
         {
             Vector3 origin = s.shape == SkillShape.Ring ? dragon.transform.position : Mouth;
             Vector3 dir = DownTilted(breathDown);
-            Vector3 carry = dragon.Model.Velocity;
             // 입에서 방사형으로 빠르게 뻗어 나간다: 앞머리가 닿은 데까지만 맞는다
             _breathTime += dt;
             float reach = SkillRules.BreathReach(s.range, _breathTime, breathFrontSpeed, dragon.Model.Speed);
             BreathReachNow = reach;
 
             // 연출
-            _puffTimer -= dt;
-            if (s.shape == SkillShape.Ring)
-            {
-                _ringTimer -= dt;
-                if (_ringTimer <= 0f)
-                {
-                    _ringTimer = 0.4f;
-                    SkillFx.Ring(origin, s.color, s.range, Mathf.Clamp(s.range / Mathf.Max(1f, breathFrontSpeed) * 1.5f, 0.2f, 0.45f));
-                }
-            }
-            else
-            {
-                while (_puffTimer <= 0f)
-                {
-                    _puffTimer += s.shape == SkillShape.Line ? 0.015f : 0.025f;
-                    EmitPuff(s, dir, carry);
-                }
-            }
+            _ribbons ??= new BreathRibbons(transform);
+            _ribbons.Draw(s, book, origin, dir, reach, _breathTime);
 
             // 판정
             _tickTimer -= dt;
@@ -398,32 +373,6 @@ namespace DragonRecipe.Skills
             var area = SkillArea.Of(s, origin, dir).WithRange(reach);
             HitPrey(s, area, origin);
             HitEnemies(s, area, dir, breathTick);
-        }
-
-        void EmitPuff(SkillSpec s, Vector3 dir, Vector3 carry)
-        {
-            Vector3 at = Mouth;
-            Color c = s.id == book.rainbowBreath.id
-                ? Color.HSVToRGB(Mathf.Repeat(Time.time * 0.8f + UnityEngine.Random.value * 0.2f, 1f), 0.6f, 1f)
-                : SkillFx.Vary(s.color);
-            if (s.shape == SkillShape.Line)
-            {
-                // 곧게 뻗는 물줄기
-                float life = Mathf.Clamp(s.range / Mathf.Max(1f, breathFrontSpeed), 0.18f, 0.35f);
-                var v = dir * (s.range / life) + UnityEngine.Random.insideUnitSphere * 1.5f + carry;
-                SkillFx.Puff(at, v, 0.35f * Scale, s.width * 0.9f, life, c);
-            }
-            else
-            {
-                // 부채꼴로 퍼지는 입자
-                var spread = Quaternion.AngleAxis(UnityEngine.Random.Range(-s.width, s.width), dragon.transform.up)
-                             * Quaternion.AngleAxis(UnityEngine.Random.Range(-s.width, s.width) * 0.6f, dragon.transform.right);
-                // 앞머리 속도로 닿는 거리까지 쏘아져 나간다 (예전에는 0.5초에 걸쳐 느리게 퍼졌다)
-                float life = Mathf.Clamp(s.range / Mathf.Max(1f, breathFrontSpeed) * 1.15f, 0.2f, 0.5f);
-                var v = spread * dir * (s.range / life) + carry;
-                float end = s.range * Mathf.Tan(s.width * Mathf.Deg2Rad) * 0.6f;
-                SkillFx.Puff(at, v, 0.3f * Scale, Mathf.Max(0.8f, end), life, c);
-            }
         }
 
         // ───────── 효과 적용 ─────────
@@ -520,7 +469,7 @@ namespace DragonRecipe.Skills
                 return;
             }
             transform.position = to;
-            transform.Rotate(360f * dt, 540f * dt, 0f, Space.Self);
+            if (_vel.sqrMagnitude > 0.001f) transform.rotation = Quaternion.LookRotation(_vel);
         }
     }
 }
