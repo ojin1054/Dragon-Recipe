@@ -4,7 +4,7 @@ using UnityEngine;
 namespace DragonRecipe.Flight
 {
     /// <summary>
-    /// 두 쌍의 날개 업그레이드: 앞날개(WingL·WingR)를 본떠 등 뒤쪽에 같은 크기의 뒷날개 한 쌍(WingL2·WingR2)을 단다.
+    /// 두 쌍의 날개 업그레이드: 앞날개(WingL·WingR)를 본떠 같은 줄 바로 아래에 같은 크기의 둘째 쌍(WingL2·WingR2)을 단다.
     /// 두 쌍 모두 날개를 얇고 끝이 뾰족하게 뒤로 젖힌 모양으로 바꾸고(R-322), 날 때는 앞뒤 쌍이 엇갈려 X자로 교차하며 친다.
     /// 앞날개 메시를 그대로 복제하므로 모습(성장 단계 · 원소 날개)이 바뀌면 다시 복제한다.
     /// 뼈와 휘기는 DragonSoftBody가 앞날개와 같은 방식으로 붙이고, 날갯짓 각도는 DragonVisual이 넘겨준다.
@@ -26,10 +26,12 @@ namespace DragonRecipe.Flight
 
         /// <summary>앞날개에 대한 크기 (두 쌍이 같다)</summary>
         public const float Scale = 1f;
-        /// <summary>날개 뿌리에서 꼬리 뿌리까지 중 뒷날개 뿌리가 놓이는 자리 (0 = 앞날개 자리, 1 = 꼬리 뿌리)</summary>
-        public const float Along = 0.62f;
-        /// <summary>앞날개 뿌리보다 몸 가운데로 들어오는 비율 (몸이 뒤로 갈수록 가늘다)</summary>
-        public const float Inset = 0.8f;
+        /// <summary>
+        /// 둘째 쌍은 첫 쌍과 같은 줄(앞뒤 · 좌우 자리 같음)에서 높이만 이만큼 아래 (날개 뿌리 ~ 꼬리 뿌리 거리에 대한 비율, R-323)
+        /// </summary>
+        public static float Drop = 0.26f;
+        /// <summary>활공할 때 두 쌍을 위아래로 살짝 벌리는 각도 (첫 쌍은 위로, 둘째 쌍은 아래로)</summary>
+        public const float GlideSpread = 5f;
 
         const float CheckInterval = 0.5f;
 
@@ -94,6 +96,7 @@ namespace DragonRecipe.Flight
                     // 앞쌍과 정반대: 활공 각도를 축으로 뒤집는다 (앞이 위로 가면 뒤는 아래로)
                     target = rest - (shoulder - rest);
                 }
+                target -= GlideSpread; // 둘째 쌍은 조금 아래로 벌린다 (활공할 때도 두 쌍이 겹쳐 보이지 않게)
             }
             else _history.Clear();
             _shoulder = _hasShoulder && dt > 0f ? Mathf.Lerp(_shoulder, target, 1f - Mathf.Exp(-24f * dt)) : target;
@@ -130,10 +133,8 @@ namespace DragonRecipe.Flight
             var parent = front.parent;
             var root = front.localPosition;
             var back = tail && parent ? parent.InverseTransformPoint(tail.position) : root + Vector3.back * 0.8f;
-            var p = Vector3.Lerp(root, back, Along);
-            p.x = root.x * Inset;
-            p.y = Mathf.Lerp(root.y, back.y, Along * 0.6f);
-            rear.localPosition = p;
+            // 같은 줄에서 높이만 다르게: 첫 쌍 바로 아래
+            rear.localPosition = root + Vector3.down * (Drop * Vector3.Distance(root, back));
             rear.localRotation = rotation;
             rear.localScale = front.localScale * Scale;
         }
