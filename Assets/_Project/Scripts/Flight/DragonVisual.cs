@@ -32,7 +32,10 @@ namespace DragonRecipe.Flight
         float _flapT = 1f;
         float _flapStrength = 1f;
         float _current;
-        float _restSweep;
+        float _wingSweep;
+        internal static bool HasAdultForm => DragonRecipe.Care.DragonCare.IsLoaded
+            && DragonRecipe.Care.DragonCare.State.stage == GrowthStage.Adult
+            && DragonRecipe.Care.DragonCare.State.form != DragonRecipe.Care.DragonForm.None;
         Vector3 _bodyBase;
         float _crouch;
         float _chew;
@@ -172,6 +175,7 @@ namespace DragonRecipe.Flight
             _running = false;
             _runPower = 0f;
             bool sitting = false;
+            bool openGlide = false;
             if (run != null && p != null && run.IsCrouching)
             {
                 // 웅크릴수록 몸을 낮추고 날개를 치켜든다. 끝까지 웅크리면 부르르 떨림
@@ -225,7 +229,8 @@ namespace DragonRecipe.Flight
             }
             else
             {
-                target = glideAngle + Mathf.Sin(Time.time * 3f) * 3f; // 활공 중 살짝 흔들림
+                openGlide = HasAdultForm;
+                target = openGlide ? Mathf.Sin(Time.time * 3f) : glideAngle + Mathf.Sin(Time.time * 3f) * 3f; // 활공 중 살짝 흔들림
             }
 
             // 공중에서 먹는 중: 날개를 펴고 고개를 숙였다 들었다 (와구와구)
@@ -247,18 +252,18 @@ namespace DragonRecipe.Flight
                 body.localRotation = eating ? Quaternion.Euler(12f + Mathf.Sin(_chew) * 10f, 0f, 0f)
                     : Quaternion.Slerp(body.localRotation, swimPose, 10f * Time.deltaTime);
             }
-            bool broadAdult = sitting && DragonRecipe.Care.DragonCare.IsLoaded
-                && DragonRecipe.Care.DragonCare.State.stage == GrowthStage.Adult
-                && DragonRecipe.Care.DragonCare.State.form != DragonRecipe.Care.DragonForm.None;
-            _restSweep = Mathf.Lerp(_restSweep, broadAdult ? 30f : 0f, 1f - Mathf.Exp(-10f * Time.deltaTime));
+            bool broadAdult = sitting && HasAdultForm;
+            float sweep = broadAdult ? 30f : openGlide && !eating ? -22f : 0f;
+            _wingSweep = Mathf.Lerp(_wingSweep, sweep, 1f - Mathf.Exp(-10f * Time.deltaTime));
+            float restLift = Mathf.Max(0f, _wingSweep) * .27f;
             if (_soft)
             {
                 _soft.wingFold = sitting ? (broadAdult ? .18f : 1f) : 0f;
                 _soft.flapVelocity = Time.deltaTime > 0f ? (_current - _prevWing) / Time.deltaTime : 0f;
             }
             _prevWing = _current;
-            if (leftWing) leftWing.localRotation = Quaternion.Euler(0, -_restSweep, _current - _restSweep * .27f);
-            if (rightWing) rightWing.localRotation = Quaternion.Euler(0, _restSweep, -_current + _restSweep * .27f);
+            if (leftWing) leftWing.localRotation = Quaternion.Euler(0, -_wingSweep, _current - restLift);
+            if (rightWing) rightWing.localRotation = Quaternion.Euler(0, _wingSweep, -_current + restLift);
             if (tail)
             {
                 // 물속에서는 꼬리를 크게 흔들어 나아간다

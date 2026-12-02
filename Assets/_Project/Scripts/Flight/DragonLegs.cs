@@ -263,10 +263,13 @@ namespace DragonRecipe.Flight
                     ground = 0f;
                     float air = LegGait.Tuck(leg.front, boost) + Mathf.Sin(Time.time * 2.4f + (leg.front ? 0f : 1.3f) + (leg.left ? 0f : 0.5f)) * 4f;
                     if (_push > 0f) air = Mathf.Lerp(air, LegGait.Push(leg.front), _push);
+                    bool adult = DragonVisual.HasAdultForm;
+                    // Keep feet behind and below the belly, including the launch kick.
+                    if (adult) air = Mathf.Max(air, leg.front ? -29f - 5f * boost : -38f - 6f * boost);
                     swing = Mathf.Lerp(air, LegGait.Reach(leg.front), reach);
                     if (swim > 0f)
                         swing = Mathf.Lerp(swing, LegGait.Paddle(visual.SwimPhase, leg.front, leg.left, visual.Kick), swim);
-                    height = length * 0.12f * (1f - reach);
+                    height = adult ? 0f : length * 0.12f * (1f - reach);
                     rate = swim > 0.5f ? 20f : 10f;
                 }
                 // 착지 충격·웅크림으로 몸이 내려가면 다리를 벌려 받아 낸다

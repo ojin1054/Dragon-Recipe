@@ -11,7 +11,7 @@ OUT = ROOT / "Assets/_Project/Art/WindAdults"
 PROFILES = {
     "GaleSwallow": [(-1.26,.07,.10,.12),(-1.02,.19,.34,.30),(-.74,.19,.38,.35),
                     (-.34,.20,.24,.20),(.02,.16,.27,.24),(.44,.14,.37,.43),(.83,.23,.30,.38),(1.03,.32,.20,.20)],
-    "StormFalcon": [(-1.13,.06,.17,.20),(-.87,.10,.36,.36),(-.48,.15,.32,.30),
+    "StormFalcon": [(-1.13,.088,.159,.15),(-.87,.102,.251,.235),(-.48,.15,.345,.313),
                     (-.12,.19,.40,.38),(.25,.26,.54,.53),(.60,.32,.61,.62),(.85,.42,.49,.53),(1.02,.50,.30,.34)],
     "CloudCurrent": [(-1.56,.19,.11,.12),(-1.23,.24,.25,.23),(-.80,.18,.29,.23),
                      (-.33,.04,.28,.22),(.12,-.03,.26,.22),(.54,-.02,.29,.27),(.94,.09,.28,.30),(1.23,.22,.20,.23)],
@@ -219,8 +219,16 @@ def generate(name):
     tail=part("TailPivot/Tail",(0,.01,-1.55))
     z,y=body[0][:2]
     tipz=z-(2.12 if cloud else 1.61)
-    loft(tail,[(tipz,.31,.036,.035),(tipz+.37,.18,.075,.065),(z-.69,.045,.12,.115),
-               (z-.24,.10,.16,.14),(z+.24,y+.01,.19,.18)],"skin","cream")
+    if falcon:
+        # Continue the haunch contour through the moving joint. Bury the front
+        # cap inside the pelvis so the tail can bend without exposing its rim.
+        loft(tail,[(tipz,.31,.036,.035),(-2.45,.23,.057,.052),(-2.12,.147,.079,.074),
+                   (-1.78,.101,.099,.092),(-1.48,.083,.125,.117),(-1.29,.082,.148,.137),
+                   (-1.13,.088,.17,.157),(-1.00,.095,.192,.179),(-.84,.105,.21,.195)],
+             "skin","cream",24)
+    else:
+        loft(tail,[(tipz,.31,.036,.035),(tipz+.37,.18,.075,.065),(z-.69,.045,.12,.115),
+                   (z-.24,.10,.16,.14),(z+.24,y+.01,.19,.18)],"skin","cream")
     fan=part("TailPivot/TailTip",(0,.31,tipz))
     for s in (-1,1):
         edge=.83 if cloud else .55 if falcon else .31
@@ -231,6 +239,11 @@ def generate(name):
     colors=dict(skin=skin,wing=wing,cream=cream,jade=jade,accent=accent,ivory="e9d6b1",vein=jade,ink="182c32",amber="f5bd53")
     data=dict(palette=[dict(key=k,hex=v) for k,v in colors.items()],parts=[])
     for path,(anchor,mesh) in parts.items():
+        if falcon and path.startswith(("Claw", "HindClaw")):
+            # Attach on the lower flank while keeping planted toes at ground level.
+            mesh.vertices = np.asarray(mesh.vertices)
+            mesh.vertices[:,1] = -.70 + .77*(mesh.vertices[:,1]+.70)
+            anchor[1] = -.70 + .77*(anchor[1]+.70)
         if falcon and path.startswith("Wing"):
             side = -1 if path.startswith("WingL") else 1
             anchor = adult_wing(anchor, side)

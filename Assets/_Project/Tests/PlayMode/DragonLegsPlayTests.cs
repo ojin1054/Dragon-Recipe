@@ -64,6 +64,21 @@ namespace DragonRecipe.Tests
             typeof(DragonFlightController).GetProperty("IsFlying").SetValue(dragon, true);
             yield return new WaitForSeconds(0.6f);
             Assert.IsTrue(dragon.IsFlying);
+            if (DragonRecipe.Care.DragonCare.IsLoaded && DragonRecipe.Care.DragonCare.State.stage == GrowthStage.Adult
+                && DragonRecipe.Care.DragonCare.State.form != DragonRecipe.Care.DragonForm.None)
+            {
+                var model = dragon.transform.Find("Model");
+                foreach (string name in new[] { "ClawL", "ClawR", "HindClawL", "HindClawR" })
+                {
+                    var toe = System.Array.Find(model.Find(name).GetComponentsInChildren<MeshFilter>(),
+                        f => f.sharedMesh.name.EndsWith("_ivory") && f.GetComponent<MeshRenderer>().enabled);
+                    Assert.IsNotNull(toe, name);
+                    Assert.Less(legs.SwingOf(name), -15f);
+                    foreach (var v in toe.sharedMesh.vertices)
+                        Assert.Less(model.InverseTransformPoint(toe.transform.TransformPoint(v)).y, 0f, name);
+                }
+                yield break;
+            }
             Assert.Less(legs.SwingOf("ClawL"), -35f, "날 때 앞발을 접지 않음");
             if (legs.LegCount >= 4) Assert.Less(legs.SwingOf("HindClawL"), -55f, "날 때 뒷발을 뒤로 뻗지 않음");
         }
