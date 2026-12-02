@@ -3,7 +3,7 @@ import json
 import math
 from pathlib import Path
 import numpy as np
-from build_element_dragons import file_meta, ROOT, SOURCE, adult_tail, adult_wing, GUARDIAN_HEAD_OFFSET
+from build_element_dragons import file_meta, ROOT, SOURCE, adult_wing, GUARDIAN_HEAD_OFFSET
 from build_fauna import Sculpt
 
 OUT = ROOT / "Assets/_Project/Art/WindAdults"
@@ -386,9 +386,6 @@ def generate(name):
             anchor = adult_wing(anchor, side)
             if mesh.vertices:
                 mesh.vertices = adult_wing(mesh.vertices, side)
-        if falcon and path in ("TailPivot/Tail","TailPivot/TailTip"):
-            # Bend the resting centreline distally; the animated root remains centred.
-            mesh.vertices=adult_tail(mesh.vertices)
         groups=[]
         for c in dict.fromkeys(mesh.colors):
             faces=[f for f,shade in zip(mesh.faces,mesh.colors) if shade==c]

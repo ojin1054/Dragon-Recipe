@@ -26,7 +26,8 @@ namespace DragonRecipe.Flight
         [Tooltip("꼬리 뼈 수. 많을수록 부드럽게 휜다 (메시도 그만큼 잘게 나눈다)")]
         public int tailBones = 12;
         /// <summary>꼬리 물결이 뿌리에서 끝까지 가는 동안 밀리는 박자 (rad): 클수록 S자</summary>
-        public const float TailWaveLength = 2.6f;
+        // Let the tip follow the base within a quarter cycle, forming a single broad arc.
+        public const float TailWaveLength = 0.95f;
         [Tooltip("꼬리를 활처럼 휘는 각도 (x = 위아래, y = 좌우, 끝 마디 기준 deg). 마디마다 조금씩 나눠 꺾는다. DragonVisual이 정한다")]
         public Vector2 tailCurl;
         [Tooltip("꼬리 물결: 뿌리에서 끝으로 흘러가는 흔들림의 박자 (rad). DragonVisual이 정한다")]
