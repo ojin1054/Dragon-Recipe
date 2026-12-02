@@ -4,8 +4,9 @@ namespace DragonRecipe.Skills
 {
     internal sealed class WaterBreathFx
     {
-        const float DropsPerSecond = 420f;
+        const float DropsPerSecond = 170f;
         readonly ParticleSystem _water;
+        readonly TorrentSurface _surface;
         float _remainder;
         int _sequence;
         Vector3 _previousOrigin, _previousDirection;
@@ -15,6 +16,9 @@ namespace DragonRecipe.Skills
         {
             var go = new GameObject("Water breath");
             go.transform.SetParent(owner, false);
+            var skin = new GameObject("Torrent surface");
+            skin.transform.SetParent(go.transform, false);
+            _surface = skin.AddComponent<TorrentSurface>();
             _water = go.AddComponent<ParticleSystem>();
             _water.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = _water.main;
@@ -29,8 +33,8 @@ namespace DragonRecipe.Skills
             var render = go.GetComponent<ParticleSystemRenderer>();
             render.sharedMaterial = SkillFx.RibbonMaterial;
             render.renderMode = ParticleSystemRenderMode.Stretch;
-            render.velocityScale = .014f;
-            render.lengthScale = 1.4f;
+            render.velocityScale = .002f;
+            render.lengthScale = 1.1f;
             var style = new MaterialPropertyBlock();
             style.SetFloat("_BreathStyle", 6f);
             render.SetPropertyBlock(style);
@@ -39,6 +43,7 @@ namespace DragonRecipe.Skills
         public void Stop()
         {
             if (!_emitting) return;
+            _surface.EndCast();
             _water.Stop(false, ParticleSystemStopBehavior.StopEmitting);
             _emitting = false;
             _remainder = 0f;
@@ -46,7 +51,9 @@ namespace DragonRecipe.Skills
 
         public void Emit(Vector3 origin, Vector3 direction, float speed, float range, float width, Color color, float dt)
         {
-            if (dt <= 0f || range <= 0f) return;
+            if (dt <= 0f) return;
+            if (range <= 0f) { Stop(); return; }
+            _surface.Feed(origin, direction, speed, range, width);
             if (!_emitting)
             {
                 _water.Play(false);
@@ -64,14 +71,14 @@ namespace DragonRecipe.Skills
                 float radius = Mathf.Repeat(_sequence++ * .618034f, 1f);
                 Vector3 forward = Vector3.Slerp(_previousDirection, direction, fraction);
                 Vector3 side = Quaternion.LookRotation(forward) * new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
-                Vector3 velocity = speed * (forward + side * (width / range * radius));
+                Vector3 velocity = speed * (forward + side * (width / range * (.72f + .56f * radius)));
                 float life = range / speed - age;
                 if (life <= 0f) continue;
                 var drop = new ParticleSystem.EmitParams {
                     position = Vector3.Lerp(_previousOrigin, origin, fraction) + velocity * age,
                     velocity = velocity, startLifetime = life,
                     startColor = Color.Lerp(color, Color.white, radius * .75f),
-                    startSize = Mathf.Lerp(.52f, .12f, radius)
+                    startSize = Mathf.Lerp(.34f, .09f, radius)
                 };
                 _water.Emit(drop, 1);
             }
@@ -83,13 +90,13 @@ namespace DragonRecipe.Skills
         public void Splash(Vector3 at, Vector3 direction, Color color)
         {
             Quaternion basis = Quaternion.LookRotation(direction);
-            for (int i = 0; i < 12; i++)
+            for (int i = 0; i < 30; i++)
             {
                 float a = i * 2.39996f;
-                var velocity = basis * new Vector3(Mathf.Cos(a), Mathf.Sin(a), -.5f) * (4f + i % 4);
+                var velocity = basis * new Vector3(Mathf.Cos(a), Mathf.Sin(a), -.45f) * (5f + i % 7);
                 _water.Emit(new ParticleSystem.EmitParams {
                     position = at, velocity = velocity, startLifetime = .18f + .01f * i,
-                    startColor = Color.Lerp(color, Color.white, .65f), startSize = .14f
+                    startColor = Color.Lerp(color, Color.white, .8f), startSize = .16f + .055f * (i % 5)
                 }, 1);
             }
         }
