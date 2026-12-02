@@ -29,6 +29,8 @@ namespace DragonRecipe.Tribes
             public bool fallen;
             /// <summary>점령된 마을에 닿은 편든 쪽 병사 수 (warVillageHits가 되면 되찾는다)</summary>
             public int retake;
+            /// <summary>라인 마을 앞 편든 쪽 탑, 적 진영 앞 적 탑 (비행마다 새로 선다)</summary>
+            public WarTower allyTower, enemyTower;
         }
 
         readonly List<Lane> _lanes = new List<Lane>();
@@ -161,6 +163,14 @@ namespace DragonRecipe.Tribes
                 if (v.flag) Tint(v.flag, TribeLook.Skin(v.tribe)); // 점령됐던 마을도 다시 편든 쪽으로
                 for (int i = 0; i < 3; i++) Spawn(v, Around(v.center, 9f), false, false);
                 for (int i = 0; i < s.warLaneSoldiers; i++) Spawn(v, Around(v.center, 12f), true, false);
+
+                // 라인 탑: 길 옆에 편든 쪽 탑(마을 앞)과 적 탑(적 진영 앞)이 서로를 바라본다
+                var st = State;
+                if (st == null || st.war.status != WarStatus.Joined) continue;
+                Vector3 dir = FlatDir(v.center, l.start);
+                Vector3 side = Vector3.Cross(Vector3.up, dir) * 6f;
+                l.allyTower = BuildTower(v.tribe, Vector3.Lerp(v.center, l.start, s.warAllyTowerAt) + side, dir);
+                l.enemyTower = BuildTower(st.war.Enemy(v.tribe), Vector3.Lerp(v.center, l.start, s.warEnemyTowerAt) + side, -dir);
             }
         }
 
@@ -299,7 +309,10 @@ namespace DragonRecipe.Tribes
             }
         }
 
-        /// <summary>행군하는 편든 쪽 병사: 라인 마을로 가며 침입자·수비대를 쏜다</summary>
+        /// <summary>
+        /// 행군하는 편든 쪽 병사: 라인 마을로 간 뒤(점령됐으면 되찾고) 적 진영으로 쳐들어간다.
+        /// 침입자·수비대가 사거리 안이면 쏘고, 적 탑 앞에 닿으면 무너질 때까지 친다
+        /// </summary>
         void UpdateMarcher(TribeMember m, float dt, Vector3 pos)
         {
             var st = State;
@@ -322,6 +335,12 @@ namespace DragonRecipe.Tribes
                 face = aim;
                 speedScale = 0.35f;
             }
+            else if (SiegeTarget(m, pos) is WarTower tower)
+            {
+                // 적 탑 앞: 멈춰서 친다
+                face = Siege(m, dt, pos, tower);
+                speedScale = 0f;
+            }
             pos += to.normalized * RaidSpeed * speedScale * DragonFear.ScaleAt(pos) * dt;
             float bob = Mathf.Abs(Mathf.Sin(Time.time * 7f + m.phase)) * 0.12f;
             var rot = face.sqrMagnitude > 0.001f ? Quaternion.Slerp(m.transform.rotation, Quaternion.LookRotation(face), 6f * dt) : m.transform.rotation;
@@ -329,21 +348,35 @@ namespace DragonRecipe.Tribes
             AnimateWeapon(m, dt);
         }
 
-        /// <summary>라인 마을에 닿음: 점령돼 있으면 치고 사라진다(되찾기), 아니면 그 마을 병사가 되어 지킨다</summary>
+        /// <summary>
+        /// 행군 목표에 닿음. 라인 마을: 점령돼 있으면 치고 사라진다(되찾기), 아니면 지나서 적 진영으로 향한다.
+        /// 적 진영: 쳐들어가 사라진다 (역습, warPushesPerGain명마다 승률이 오른다)
+        /// </summary>
         void MarcherArrive(TribeMember m, Vector3 pos)
         {
-            m.marcher = false;
-            if (m.lane < 0 || m.lane >= _lanes.Count) return;
+            if (m.lane < 0 || m.lane >= _lanes.Count)
+            {
+                m.marcher = false;
+                return;
+            }
             var lane = _lanes[m.lane];
+            if (m.pastVillage)
+            {
+                m.pendingVanish = true;
+                var st = State;
+                if (st != null && st.war.status == WarStatus.Joined) PushReached(st.war.Enemy(st.war.joined));
+                return;
+            }
             if (lane.fallen)
             {
                 m.pendingVanish = true;
                 if (++lane.retake >= Mathf.Max(1, Settings.warVillageHits)) RetakeVillage(lane);
                 return;
             }
-            m.home = pos;
-            m.wanderTarget = pos;
-            m.villageCenter = lane.village.center;
+            // 마을을 지나 적 진영으로 (가는 길의 적 탑부터 부순다)
+            m.pastVillage = true;
+            Vector3 side = Vector3.Cross(Vector3.up, FlatDir(lane.village.center, lane.start));
+            m.home = lane.start + side * Random.Range(-4f, 4f);
         }
 
         /// <summary>점령된 라인 마을을 되찾음: 깃발이 편든 쪽 색으로 돌아오고, 수비대가 쓰러지고, 적 무리는 다시 적 진영에서 나온다</summary>

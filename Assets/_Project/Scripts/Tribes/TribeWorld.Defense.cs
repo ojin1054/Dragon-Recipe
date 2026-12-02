@@ -153,6 +153,7 @@ namespace DragonRecipe.Tribes
             _raidTimer = _warMap ? Settings.warFirstDelay : Settings.raidFirstDelay;
             DefenseLeft = Settings.villageDefense;
             _reachedSinceBreach = 0;
+            _pushReached = 0;
         }
 
         // ───────── 출발 자리 ─────────
@@ -354,7 +355,23 @@ namespace DragonRecipe.Tribes
             Vector3 toTarget = target - pos;
             Vector3 face = to;
             float speedScale = 1f;
-            if (flying && toTarget.sqrMagnitude <= combat.range * combat.range)
+            bool dragonNear = flying && toTarget.sqrMagnitude <= combat.range * combat.range;
+            if (_warMap && SiegeTarget(m, pos) is WarTower tower)
+            {
+                // 라인의 편든 쪽 탑 앞: 멈춰서 탑을 친다 (드래곤이 가까우면 드래곤을 쏜다)
+                if (dragonNear)
+                {
+                    m.aimOffset = toTarget;
+                    AimAndFire(m, dt, target, targetVel, true);
+                    face = new Vector3(toTarget.x, 0f, toTarget.z);
+                }
+                else face = Siege(m, dt, pos, tower);
+                var stand = face.sqrMagnitude > 0.001f ? Quaternion.Slerp(m.transform.rotation, Quaternion.LookRotation(face), 6f * dt) : m.transform.rotation;
+                SetPose(m, pos, stand, 0f);
+                AnimateWeapon(m, dt);
+                return;
+            }
+            if (dragonNear)
             {
                 // 행군하며 쏜다 (시위를 당길 때는 느려짐)
                 m.aimOffset = toTarget;

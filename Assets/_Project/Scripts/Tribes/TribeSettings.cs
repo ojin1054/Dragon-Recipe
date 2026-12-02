@@ -125,6 +125,20 @@ namespace DragonRecipe.Tribes
         public float declineLoss = 5f;
         [Tooltip("참전하는 순간 적 편이 잃는 호감도")]
         public float joinEnemyLoss = 10f;
+
+        [Header("수호신 동맹")]
+        [Tooltip("호감도가 이 아래로 떨어지면 동맹을 거둔다 (숭배 60 → 이 값까지는 버틴다)")]
+        public float allianceBreakAt = 40f;
+        [Tooltip("청을 거절하면 다시 청하러 오기까지의 비행 횟수")]
+        public int pleaRetryFlights = 10;
+        [Tooltip("동맹을 맺으면 맞수 종족(사람↔오크)이 잃는 호감도")]
+        public float rivalAllianceLoss = 15f;
+        [Tooltip("동맹 종족을 공격하면 (배신) 공격 피해에 더해 잃는 호감도")]
+        public float betrayalLoss = 30f;
+        [Tooltip("배신한 뒤 다시 청하러 오기까지의 비행 횟수")]
+        public int betrayalCooldown = 20;
+        [Tooltip("동맹 종족이 비행마다 제물을 하나 더 보낼 확률 (엘프는 엘프 제물 배율이 곱해진다)")]
+        [Range(0f, 1f)] public float allyExtraOfferingChance = 0.5f;
         [Range(0f, 1f)] public float baseWinChance = 0.5f;
         [Tooltip("참전 중 적 편을 한 번 공격할 때마다 오르는 승률")]
         public float winChancePerAttack = 0.04f;
@@ -202,6 +216,41 @@ namespace DragonRecipe.Tribes
         public int warRaidersPerBreach = 5;
         [Tooltip("적 진영 가운데에서 이만큼 앞(편든 쪽으로)에서 출발한다")]
         public float warSpawnAhead = 25f;
+        [Tooltip("편든 쪽 병사가 적 진영에 이만큼 닿을 때마다 역습 한 번 (승률이 오른다)")]
+        public int warPushesPerGain = 5;
+        [Tooltip("역습 한 번이 승률에 주는 몫 (드래곤이 적 편을 한 번 공격한 것의 몇 배)")]
+        public float warPushGain = 1f;
+
+        [Header("포탑 (라인·마을을 지키는 탑)")]
+        [Tooltip("탑 체력. 병사 한 번 공격 = 1")]
+        public float towerHp = 30f;
+        [Tooltip("드래곤 스킬 피해가 탑에 들어갈 때의 배율 (병사는 스킬 피해 1에 쓰러진다)")]
+        public float towerSkillScale = 4f;
+        [Tooltip("탑이 쏘는 거리 (m)")]
+        public float towerRange = 42f;
+        [Tooltip("탑이 한 번 쏘고 다시 쏘기까지 (s)")]
+        public float towerReload = 2.6f;
+        [Tooltip("탑이 쏘는 쇠뇌 화살 속도 (m/s)")]
+        public float towerBoltSpeed = 60f;
+        [Tooltip("탑 화살이 드래곤에 주는 피해")]
+        public float towerDamage = 10f;
+        [Tooltip("병사가 탑을 치려고 멈추는 거리 (탑 가운데에서, m)")]
+        public float towerSiegeRange = 9f;
+        [Tooltip("탑을 무너뜨리면 승률에 주는 몫 (드래곤이 적 편을 한 번 공격한 것의 몇 배)")]
+        public float towerRazeGain = 2f;
+        [Tooltip("전쟁 맵: 탑이 서는 자리 (라인 마을에서 적 진영까지의 비율). 편든 쪽 탑 / 적 쪽 탑")]
+        [Range(0f, 1f)] public float warAllyTowerAt = 0.3f;
+        [Range(0f, 1f)] public float warEnemyTowerAt = 0.78f;
+        [Tooltip("평소 비행 맵: 싸우는 두 마을이 적 마을 쪽에 세우는 탑 수")]
+        public int villageWarTowers = 2;
+
+        [Header("전쟁터 진군 (평소 비행 맵)")]
+        [Tooltip("두 군대가 전쟁터 가운데에서 이만큼 떨어진 곳에서 출발해 서로를 향해 진군한다 (m)")]
+        public float warMarchStart = 45f;
+        [Tooltip("진군 속도 (m/s)")]
+        public float warMarchSpeed = 2.4f;
+        [Tooltip("근접전·화살에 쓰러진 병사가 다시 일어나지 못할 확률 (전사)")]
+        [Range(0f, 1f)] public float warFallChance = 0.35f;
         [Tooltip("이기면 편든 쪽이 오르는 호감도")]
         public float winGain = 25f;
         [Tooltip("지면 편든 쪽이 잃는 호감도")]

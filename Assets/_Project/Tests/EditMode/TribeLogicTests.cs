@@ -293,6 +293,40 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void WarGain_RaisesWinChance_WithoutMovingReputation()
+        {
+            var s = Settings();
+            var st = JoinedHumanVsOrc(s);
+            float chance = TribeLogic.WinChance(st.war, s);
+            float human = Rep(st, Tribe.Human), orc = Rep(st, Tribe.Orc);
+            TribeLogic.RegisterWarGain(st, s.towerRazeGain);
+            Assert.AreEqual(chance + s.towerRazeGain * s.winChancePerAttack, TribeLogic.WinChance(st.war, s), 1e-4f, "적 탑을 무너뜨리면 승률이 오른다");
+            Assert.AreEqual(human, Rep(st, Tribe.Human), 1e-4f);
+            Assert.AreEqual(orc, Rep(st, Tribe.Orc), 1e-4f);
+        }
+
+        [Test]
+        public void WarGain_DoesNothing_WhenNotJoined()
+        {
+            var s = Settings();
+            var st = TribeLogic.CreateNew(s);
+            TribeLogic.RegisterWarGain(st, 5f);
+            Assert.AreEqual(0f, st.war.contribution, 1e-4f);
+        }
+
+        [Test]
+        public void PushGains_CountEveryFewSoldiersReachingTheEnemyCamp()
+        {
+            var s = Settings();
+            s.warPushesPerGain = 5;
+            Assert.AreEqual(0, TribeLogic.PushGains(4, s));
+            Assert.AreEqual(1, TribeLogic.PushGains(5, s));
+            Assert.AreEqual(2, TribeLogic.PushGains(12, s));
+            s.warPushesPerGain = 0; // 0이면 한 명마다
+            Assert.AreEqual(3, TribeLogic.PushGains(3, s));
+        }
+
+        [Test]
         public void RaidWaves_GrowEachTime()
         {
             var s = Settings();
@@ -378,6 +412,154 @@ namespace DragonRecipe.Tests
             Assert.AreEqual(3, TribeLogic.NestRaidLoot(3, 10, s));
             Assert.AreEqual(2, TribeLogic.NestRaidLoot(5, 2, s), "창고에 있는 만큼만");
             Assert.AreEqual(0, TribeLogic.NestRaidLoot(0, 10, s));
+        }
+
+        // ───────────── 수호신 동맹 ─────────────
+
+        static void SetRep(TribeState st, Tribe t, float rep) => st.Get(t).reputation = rep;
+        static readonly Func<float> NoLuck = () => 0.99f; // 제물·전쟁이 끼어들지 않게
+
+        [Test]
+        public void ReachingRevered_SendsOneEnvoy_AtATime()
+        {
+            var s = Settings();
+            var st = TribeLogic.CreateNew(s);
+            SetRep(st, Tribe.Human, 70f);
+            SetRep(st, Tribe.Elf, 70f);
+            var r = TribeLogic.AfterFlight(st, s, NoLuck);
+            CollectionAssert.AreEqual(new[] { Tribe.Human }, r.pleas);
+            Assert.IsTrue(TribeLogic.PendingPlea(st, out var t));
+            Assert.AreEqual(Tribe.Human, t);
+            Assert.IsFalse(st.Get(Tribe.Elf).pleaPending, "한 번에 한 종족만 찾아온다");
+
+            r = TribeLogic.AfterFlight(st, s, NoLuck);
+            Assert.IsEmpty(r.pleas, "답을 기다리는 동안 다른 사절은 오지 않는다");
+        }
+
+        [Test]
+        public void BelowRevered_NoEnvoy()
+        {
+            var s = Settings();
+            var st = TribeLogic.CreateNew(s);
+            SetRep(st, Tribe.Orc, s.reveredAt - 1f);
+            Assert.IsEmpty(TribeLogic.AfterFlight(st, s, NoLuck).pleas);
+        }
+
+        [Test]
+        public void Accept_MakesAlly_RivalLosesAndCannotPlea()
+        {
+            var s = Settings();
+            var st = TribeLogic.CreateNew(s);
+            SetRep(st, Tribe.Human, 70f);
+            TribeLogic.AfterFlight(st, s, NoLuck);
+            Assert.IsTrue(TribeLogic.AcceptAlliance(st, s, Tribe.Human));
+            Assert.IsTrue(TribeLogic.IsAllied(st, Tribe.Human));
+            Assert.IsFalse(st.Get(Tribe.Human).pleaPending);
+            Assert.AreEqual(-s.rivalAllianceLoss, Rep(st, Tribe.Orc), 1e-4f, "맞수 오크가 서운해한다");
+            Assert.AreEqual(0f, Rep(st, Tribe.Elf), 1e-4f, "엘프는 상관없다");
+
+            SetRep(st, Tribe.Orc, 90f);
+            Assert.IsFalse(TribeLogic.CanPlea(st, Tribe.Orc, s, 90f), "사람의 수호신에게 오크는 청하지 않는다");
+            Assert.IsTrue(TribeLogic.CanPlea(st, Tribe.Elf, s, 90f), "엘프는 함께 모실 수 있다");
+            Assert.IsFalse(TribeLogic.AcceptAlliance(st, s, Tribe.Orc), "청이 없으면 동맹도 없다");
+        }
+
+        [Test]
+        public void Decline_Saddens_AndEnvoyReturnsAfterRetryFlights()
+        {
+            var s = Settings();
+            s.decayPerFlight = 0f;
+            var st = TribeLogic.CreateNew(s);
+            SetRep(st, Tribe.Elf, 80f);
+            TribeLogic.AfterFlight(st, s, NoLuck);
+            Assert.IsTrue(TribeLogic.DeclineAlliance(st, s, Tribe.Elf));
+            Assert.AreEqual(80f - s.declineLoss, Rep(st, Tribe.Elf), 1e-4f);
+            Assert.IsFalse(TribeLogic.IsAllied(st, Tribe.Elf));
+            for (int i = 0; i < s.pleaRetryFlights - 1; i++)
+                Assert.IsEmpty(TribeLogic.AfterFlight(st, s, NoLuck).pleas, $"{i + 1}번째 비행: 아직 다시 오지 않는다");
+            CollectionAssert.AreEqual(new[] { Tribe.Elf }, TribeLogic.AfterFlight(st, s, NoLuck).pleas, "한참 뒤 다시 청하러 온다");
+        }
+
+        [Test]
+        public void Ally_SettlesAtRevered_InsteadOfFadingAway()
+        {
+            var s = Settings();
+            var st = TribeLogic.CreateNew(s);
+            SetRep(st, Tribe.Human, 70f);
+            TribeLogic.AfterFlight(st, s, NoLuck);
+            TribeLogic.AcceptAlliance(st, s, Tribe.Human);
+            for (int i = 0; i < 30; i++) TribeLogic.AfterFlight(st, s, NoLuck);
+            Assert.AreEqual(s.reveredAt, Rep(st, Tribe.Human), 1e-4f, "해치지 않으면 숭배 선에 머문다");
+            Assert.IsTrue(TribeLogic.IsAllied(st, Tribe.Human));
+
+            SetRep(st, Tribe.Human, 50f);
+            TribeLogic.AfterFlight(st, s, NoLuck);
+            Assert.IsTrue(TribeLogic.IsAllied(st, Tribe.Human), "동맹을 거둘 선(40) 위면 이어진다");
+            Assert.Greater(Rep(st, Tribe.Human), 50f, "숭배 선으로 돌아간다");
+        }
+
+        [Test]
+        public void Ally_FallingBelowBreakLine_EndsAlliance()
+        {
+            var s = Settings();
+            var st = TribeLogic.CreateNew(s);
+            SetRep(st, Tribe.Elf, 70f);
+            TribeLogic.AfterFlight(st, s, NoLuck);
+            TribeLogic.AcceptAlliance(st, s, Tribe.Elf);
+            SetRep(st, Tribe.Elf, s.allianceBreakAt - 1f);
+            var r = TribeLogic.AfterFlight(st, s, NoLuck);
+            Assert.IsFalse(TribeLogic.IsAllied(st, Tribe.Elf));
+            CollectionAssert.AreEqual(new[] { Tribe.Elf }, r.alliancesBroken);
+        }
+
+        [Test]
+        public void AttackingAnAlly_IsBetrayal()
+        {
+            var s = Settings();
+            var st = TribeLogic.CreateNew(s);
+            SetRep(st, Tribe.Orc, 70f);
+            TribeLogic.AfterFlight(st, s, NoLuck);
+            TribeLogic.AcceptAlliance(st, s, Tribe.Orc);
+            float before = Rep(st, Tribe.Orc);
+            TribeLogic.RegisterAttack(st, s, Tribe.Orc);
+            Assert.IsFalse(TribeLogic.IsAllied(st, Tribe.Orc), "동맹이 바로 깨진다");
+            Assert.AreEqual(before - s.attackedLoss - s.betrayalLoss, Rep(st, Tribe.Orc), 1e-4f);
+            Assert.AreEqual(s.betrayalCooldown, st.Get(Tribe.Orc).pleaCooldown);
+        }
+
+        [Test]
+        public void Ally_AsksForHelpInWar_EvenWhenNotFriendly()
+        {
+            var s = Settings();
+            var st = TribeLogic.CreateNew(s);
+            st.Get(Tribe.Elf).allied = true;
+            SetRep(st, Tribe.Elf, s.friendlyAt - 5f);
+            TribeLogic.StartWar(st, s, (Tribe.Human, Tribe.Elf));
+            Assert.IsTrue(st.war.requestB, "수호신에게는 도움을 청한다");
+            Assert.IsFalse(st.war.requestA);
+        }
+
+        [Test]
+        public void Ally_SendsExtraOffering()
+        {
+            var s = Settings();
+            var st = TribeLogic.CreateNew(s);
+            SetRep(st, Tribe.Human, 0f);
+            st.Get(Tribe.Human).allied = true;
+            var r = TribeLogic.AfterFlight(st, s, () => 0f);
+            Assert.AreEqual(1, r.offerings.FindAll(o => o.from == Tribe.Human).Count, "중립이어도 동맹은 제물을 보낸다");
+        }
+
+        [Test]
+        public void EnemyOfJoinedWar_CannotPlea()
+        {
+            var s = Settings();
+            var st = TribeLogic.CreateNew(s);
+            st.war.status = WarStatus.Joined;
+            st.war.sideA = Tribe.Human;
+            st.war.sideB = Tribe.Elf;
+            st.war.joined = Tribe.Human;
+            Assert.IsFalse(TribeLogic.CanPlea(st, Tribe.Elf, s, 90f));
         }
     }
 }

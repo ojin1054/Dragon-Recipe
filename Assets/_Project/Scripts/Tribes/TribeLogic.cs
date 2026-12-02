@@ -113,6 +113,14 @@ namespace DragonRecipe.Tribes
                     break;
             }
 
+            // 수호신으로 모신 드래곤이 자기들을 공격함: 배신. 동맹이 바로 깨지고 오래 원망한다
+            if (rec != null && rec.allied && k > 0f)
+            {
+                rec.allied = false;
+                rec.pleaCooldown = Mathf.Max(rec.pleaCooldown, s.betrayalCooldown);
+                Add(state, target, -s.betrayalLoss, s);
+            }
+
             var war = state.war;
             if (war.status == WarStatus.Joined)
             {
@@ -185,10 +193,11 @@ namespace DragonRecipe.Tribes
             var report = new TribeReport();
             foreach (var t in All) report.repBefore[(int)t] = Reputation(state, t);
 
-            // 시간이 지나면 처음 마음으로 돌아간다. 엘프의 원한은 오래간다
+            // 시간이 지나면 처음 마음으로 돌아간다. 엘프의 원한은 오래간다.
+            // 수호신으로 모신 종족(동맹)은 숭배 선으로 돌아간다: 해치지 않는 한 동맹이 이어진다
             foreach (var r in state.tribes)
             {
-                float home = s.StartReputation(r.tribe);
+                float home = r.allied ? Mathf.Max(s.StartReputation(r.tribe), s.reveredAt) : s.StartReputation(r.tribe);
                 float step = r.tribe == Tribe.Elf && r.reputation < home ? s.elfGrudgeDecay : s.decayPerFlight;
                 r.reputation = Mathf.MoveTowards(r.reputation, home, step);
                 if (r.weakenedFlights > 0) r.weakenedFlights--;
@@ -212,6 +221,8 @@ namespace DragonRecipe.Tribes
                 {
                     count++;
                 }
+                // 수호신께 드리는 제물: 동맹은 하나를 더 보낼 수 있다
+                if (IsAllied(state, t) && rand() < s.allyExtraOfferingChance * scale) count++;
                 for (int i = 0; i < count && state.altar.Count < s.altarCapacity; i++)
                 {
                     var o = new Offering { from = t, foodId = s.OfferingFood(t), rare = rareChance && rand() < s.reveredRareChance };
@@ -220,10 +231,99 @@ namespace DragonRecipe.Tribes
                 }
             }
 
+            StepAlliances(state, s, report);
             StepWar(state, s, rand, report);
 
             foreach (var t in All) report.repAfter[(int)t] = Reputation(state, t);
             return report;
+        }
+
+        // ───────────── 수호신 동맹 ─────────────
+
+        /// <summary>맞수 종족 (사람 ↔ 오크): 한쪽을 수호하면 다른 쪽은 청하러 오지 않는다</summary>
+        public static bool Rivals(Tribe a, Tribe b) => (a == Tribe.Human && b == Tribe.Orc) || (a == Tribe.Orc && b == Tribe.Human);
+
+        public static bool IsAllied(TribeState state, Tribe t) => state.Get(t)?.allied ?? false;
+
+        /// <summary>둥지 앞에서 답을 기다리는 사절의 종족 (한 번에 한 종족만 온다)</summary>
+        public static bool PendingPlea(TribeState state, out Tribe tribe)
+        {
+            foreach (var t in All)
+                if (state.Get(t)?.pleaPending ?? false) { tribe = t; return true; }
+            tribe = default;
+            return false;
+        }
+
+        /// <summary>
+        /// 이 종족이 수호신이 되어 달라고 청하러 올 수 있는지: 숭배 단계이고, 아직 동맹이 아니고,
+        /// 거절·배신 뒤 기다리는 중이 아니고, 맞수 종족과 동맹이 아니고, 참전한 전쟁의 적 편이 아니다
+        /// </summary>
+        public static bool CanPlea(TribeState state, Tribe t, TribeSettings s, float reputation)
+        {
+            var r = state.Get(t);
+            if (r == null || r.allied || r.pleaPending || r.pleaCooldown > 0) return false;
+            if (StandingOf(reputation, s) != Standing.Revered) return false;
+            foreach (var o in All)
+                if (Rivals(t, o) && IsAllied(state, o)) return false;
+            var war = state.war;
+            return !(war.status == WarStatus.Joined && war.Enemy(war.joined) == t);
+        }
+
+        /// <summary>
+        /// 비행 한 번 뒤 동맹 쪽: 기다림이 줄고, 호감도가 동맹을 거둘 선 아래면 동맹(과 기다리던 청)이 풀리고,
+        /// 숭배에 닿은 종족이 사절을 보낸다 (단계는 감쇠 전 호감도로: 제물과 같다)
+        /// </summary>
+        static void StepAlliances(TribeState state, TribeSettings s, TribeReport report)
+        {
+            foreach (var r in state.tribes)
+            {
+                if (r.pleaCooldown > 0) r.pleaCooldown--;
+                // 감쇠(동맹은 숭배 선으로 되돌아감)가 끌어올리기 전 값으로도 본다: 이번 비행에 크게 해쳤으면 풀린다
+                if (Mathf.Min(r.reputation, report.repBefore[(int)r.tribe]) >= s.allianceBreakAt) continue;
+                if (r.allied)
+                {
+                    r.allied = false;
+                    r.pleaCooldown = Mathf.Max(r.pleaCooldown, s.pleaRetryFlights);
+                    report.alliancesBroken.Add(r.tribe);
+                }
+                r.pleaPending = false;
+            }
+            if (PendingPlea(state, out _)) return;
+            foreach (var t in All)
+            {
+                if (!CanPlea(state, t, s, report.repBefore[(int)t])) continue;
+                state.Get(t).pleaPending = true;
+                report.pleas.Add(t);
+                return;
+            }
+        }
+
+        /// <summary>사절의 청을 받아들인다: 동맹이 되고, 맞수 종족은 서운해하며 청을 거둔다</summary>
+        public static bool AcceptAlliance(TribeState state, TribeSettings s, Tribe t)
+        {
+            var r = state.Get(t);
+            if (r == null || !r.pleaPending) return false;
+            r.pleaPending = false;
+            r.allied = true;
+            foreach (var o in All)
+            {
+                if (!Rivals(t, o)) continue;
+                Add(state, o, -s.rivalAllianceLoss, s);
+                var rival = state.Get(o);
+                if (rival != null) rival.pleaPending = false;
+            }
+            return true;
+        }
+
+        /// <summary>사절의 청을 거절한다: 조금 서운해하고, 한참 뒤에 다시 청하러 온다</summary>
+        public static bool DeclineAlliance(TribeState state, TribeSettings s, Tribe t)
+        {
+            var r = state.Get(t);
+            if (r == null || !r.pleaPending) return false;
+            r.pleaPending = false;
+            r.pleaCooldown = Mathf.Max(r.pleaCooldown, s.pleaRetryFlights);
+            Add(state, t, -s.declineLoss, s);
+            return true;
         }
 
         // ───────────── 전쟁 ─────────────
@@ -272,8 +372,9 @@ namespace DragonRecipe.Tribes
             war.sideA = sides.a;
             war.sideB = sides.b;
             war.scale = scale;
-            war.requestA = StandingOf(state, sides.a, s) >= s.requestFrom;
-            war.requestB = StandingOf(state, sides.b, s) >= s.requestFrom;
+            // 수호신으로 모신 종족은 단계와 상관없이 도움을 청한다
+            war.requestA = StandingOf(state, sides.a, s) >= s.requestFrom || IsAllied(state, sides.a);
+            war.requestB = StandingOf(state, sides.b, s) >= s.requestFrom || IsAllied(state, sides.b);
             war.status = war.requestA || war.requestB ? WarStatus.Requested : WarStatus.Bystander;
             war.flightsLeft = Mathf.Max(1, s.warDuration);
             war.contribution = 0f;
@@ -314,6 +415,20 @@ namespace DragonRecipe.Tribes
             war.breaches++;
             Add(state, war.joined, -s.breachRepLoss, s);
         }
+
+        /// <summary>
+        /// 참전한 전쟁에서 공을 세움 (적 탑을 무너뜨림, 편든 쪽 병사가 적 진영까지 역습): 승률만 오르고 호감도는 그대로.
+        /// 참전 중이 아니면 아무 일 없다
+        /// </summary>
+        public static void RegisterWarGain(TribeState state, float amount)
+        {
+            var war = state.war;
+            if (war.status != WarStatus.Joined || amount <= 0f) return;
+            war.contribution += amount;
+        }
+
+        /// <summary>적 진영에 닿은 편든 쪽 병사 수로 역습 횟수 (pushesPerGain명마다 한 번)</summary>
+        public static int PushGains(int reached, TribeSettings s) => reached / Mathf.Max(1, s.warPushesPerGain);
 
         /// <summary>방어전 무리 크기 (0 = 첫 무리)</summary>
         public static int RaidSize(int wave, TribeSettings s) => Mathf.Max(1, s.raidBaseSize + wave * s.raidGrowth);

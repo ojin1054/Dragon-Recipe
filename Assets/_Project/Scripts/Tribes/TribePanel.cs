@@ -20,6 +20,8 @@ namespace DragonRecipe.Tribes
         {
             public Tribe tribe;
             public Image face;
+            /// <summary>수호신 동맹: 얼굴 뒤 금빛 후광</summary>
+            public Image ally;
             public Image fill;
             public Image flash;
             public Text delta;
@@ -189,6 +191,12 @@ namespace DragonRecipe.Tribes
             var cell = Box(_root, $"Tribe_{t}", new Vector2(0.5f, 1), new Vector2(x, top), new Vector2(barW, faceSize + barH + 50f));
             cell.pivot = new Vector2(0.5f, 1);
 
+            float halo = faceSize * 0.16f;
+            g.ally = Img(cell, "AllyHalo", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, halo * 0.5f), new Vector2(faceSize + halo, faceSize + halo), Gold);
+            g.ally.sprite = NestEnvoys.RoundSprite();
+            g.ally.rectTransform.pivot = new Vector2(0.5f, 1);
+            g.ally.raycastTarget = false;
+            g.ally.enabled = false;
             g.face = Img(cell, "Face", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, 0), new Vector2(faceSize, faceSize), Color.white);
             g.face.sprite = TribeLook.Face(t);
             g.face.rectTransform.pivot = new Vector2(0.5f, 1);
@@ -268,6 +276,15 @@ namespace DragonRecipe.Tribes
                 // 숭배: 얼굴이 금빛으로 은은하게, 적대: 붉게
                 g.face.color = standing == Standing.Revered ? Color.Lerp(Color.white, Gold, 0.35f + 0.25f * Mathf.Sin(Time.unscaledTime * 3f))
                     : standing == Standing.Hostile ? new Color(1f, 0.7f, 0.7f) : Color.white;
+                // 수호신으로 모신 종족: 얼굴 뒤에 금빛 후광이 천천히 숨 쉰다
+                bool allied = TribeLogic.IsAllied(st, g.tribe);
+                g.ally.enabled = allied;
+                if (allied)
+                {
+                    float breathe = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 2f + (int)g.tribe);
+                    g.ally.color = new Color(Gold.r, Gold.g, Gold.b, 0.65f + 0.35f * breathe);
+                    g.ally.rectTransform.localScale = Vector3.one * (1f + 0.04f * breathe);
+                }
                 if (g.flashT > 0f)
                 {
                     g.flashT = Mathf.Max(0f, g.flashT - dt * 2.5f);

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using DragonRecipe.Care;
 using DragonRecipe.Core;
 using DragonRecipe.Tribes;
 using UnityEngine;
@@ -86,7 +87,27 @@ namespace DragonRecipe.Skills
                 hits?.Add(m.transform);
                 n++;
             }
+            n += ApplyToTowers(area, hit, hits);
             if (hit.clearArrows) world.ClearProjectilesIn(area.Center, area.Radius);
+            return n;
+        }
+
+        /// <summary>전쟁 포탑도 스킬에 맞는다: 몸통 어디든 범위에 들면 (스킬 피해 + 불) × towerSkillScale</summary>
+        int ApplyToTowers(SkillArea area, SkillHit hit, List<Transform> hits)
+        {
+            int n = 0;
+            float scale = DragonCare.TribeSettings != null ? DragonCare.TribeSettings.towerSkillScale : 4f;
+            foreach (var t in world.Towers)
+            {
+                if (t == null || t.IsDown || !t.root) continue;
+                Vector3 mid = (t.position + t.Top) * 0.5f;
+                if (!area.Contains(t.Top, 2.2f) && !area.Contains(mid, 2.2f) && !area.Contains(t.position + Vector3.up, 2.2f)) continue;
+                float dmg = (hit.damage + hit.burn * burnDamagePerSecond) * scale;
+                if (dmg <= 0f) continue;
+                world.DamageTower(t, dmg, true);
+                hits?.Add(t.root);
+                n++;
+            }
             return n;
         }
 
@@ -118,7 +139,28 @@ namespace DragonRecipe.Skills
                     point = b;
                 }
             }
+            foreach (var t in world.Towers)
+            {
+                if (t == null || t.IsDown) continue;
+                Vector3 bottom = t.position + Vector3.up, top = t.Top;
+                // 몸통 기둥(아래~머리)과 구체 경로가 가까우면 맞음
+                Vector3 c = ClosestOnSegment(bottom, top, (from + to) * 0.5f);
+                if (SkillRules.SegmentDistance(from, to, c) > radius + 2.2f) continue;
+                float d = (c - from).sqrMagnitude;
+                if (d < best)
+                {
+                    best = d;
+                    point = c;
+                }
+            }
             return best < float.MaxValue;
+        }
+
+        static Vector3 ClosestOnSegment(Vector3 a, Vector3 b, Vector3 p)
+        {
+            Vector3 ab = b - a;
+            float t = Mathf.Clamp01(Vector3.Dot(p - a, ab) / Mathf.Max(1e-4f, ab.sqrMagnitude));
+            return a + ab * t;
         }
 
         public void CollectAimPoints(List<Vector3> points)
@@ -127,6 +169,9 @@ namespace DragonRecipe.Skills
             // 자동 조준은 병사만 (주민을 겨누면 호감도가 의도치 않게 바뀐다)
             foreach (var m in world.Members)
                 if (m && !m.IsDown && m.IsSoldier) points.Add(BodyOf(m));
+            // 드래곤을 쏘는 적 탑도 자동 조준한다
+            foreach (var t in world.Towers)
+                if (t != null && !t.IsDown && world.TowerShootsDragon(t)) points.Add(t.position + Vector3.up * 5f);
         }
 
         public void CollectHealth(List<UnitHealth> into)
@@ -139,6 +184,8 @@ namespace DragonRecipe.Skills
                 float dmg = _marks.TryGetValue(m, out var k) ? k.damage : 0f;
                 into.Add(new UnitHealth(m.transform, 1f - dmg / max));
             }
+            foreach (var t in world.Towers)
+                if (t != null && !t.IsDown && t.root && t.hp < t.maxHp) into.Add(new UnitHealth(t.root, t.hp / Mathf.Max(0.01f, t.maxHp)));
         }
 
         void Update()

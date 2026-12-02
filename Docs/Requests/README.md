@@ -7,19 +7,19 @@
 
 ## 영역별 현황
 
-마지막 갱신: 2026-12-02 · 전체 285건
+마지막 갱신: 2026-12-02 · 전체 289건
 
 | 영역 | 문서 | 항목 | 완료 | 완료했지만 남은 일 | 열린 항목 |
 |---|---|---|---|---|---|
 | 비행 | [Flight.md](Flight.md) | 36 | 30 | 15 | – |
-| 둥지 | [Nests.md](Nests.md) | 23 | 22 | 21 | 💬 1 |
+| 둥지 | [Nests.md](Nests.md) | 24 | 23 | 22 | 💬 1 |
 | 돌보기(허기·성장·부상) | [Care.md](Care.md) | 16 | 14 | 7 | – |
 | 사냥·먹이·도감 | [Food.md](Food.md) | 20 | 17 | 8 | 💬 1 |
 | 동물 농장 | [Farm.md](Farm.md) | 19 | 16 | 7 | – |
 | 적(사냥꾼·몬스터) | [Hostile.md](Hostile.md) | 7 | 6 | 4 | – |
-| 종족·전쟁 | [Tribes.md](Tribes.md) | 22 | 19 | 11 | – |
+| 종족·전쟁 | [Tribes.md](Tribes.md) | 24 | 21 | 13 | – |
 | 드래곤 스킬·원소 | [Skills.md](Skills.md) | 12 | 10 | 6 | 💬 1 |
-| 업그레이드 | [Upgrades.md](Upgrades.md) | 22 | 18 | 10 | – |
+| 업그레이드 | [Upgrades.md](Upgrades.md) | 23 | 19 | 11 | – |
 | UI·HUD·메뉴 | [UI.md](UI.md) | 46 | 41 | 21 | – |
 | 카메라 | [Camera.md](Camera.md) | 3 | 3 | 0 | – |
 | 빌드·성능 | [Build.md](Build.md) | 11 | 8 | 4 | 🔧 1 |

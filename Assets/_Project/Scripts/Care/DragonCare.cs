@@ -697,6 +697,14 @@ namespace DragonRecipe.Care
             }
         }
 
+        /// <summary>참전한 전쟁에서 공을 세움 (적 탑을 무너뜨림·역습): 승률만 오른다</summary>
+        public static void ReportWarGain(float amount)
+        {
+            if (!IsLoaded) return;
+            TribeLogic.RegisterWarGain(State.tribes, amount);
+            TribesChanged?.Invoke();
+        }
+
         /// <summary>방어전: 적이 편든 쪽 마을까지 뚫고 들어옴</summary>
         public static void ReportWarBreach()
         {
@@ -774,6 +782,24 @@ namespace DragonRecipe.Care
             if (!IsLoaded) return;
             Save();
             TribesChanged?.Invoke();
+        }
+
+        /// <summary>둥지 앞 사절의 청을 받아들여 그 종족의 수호신(동맹)이 된다</summary>
+        public static bool AcceptAlliance(Tribe tribe)
+        {
+            if (!IsLoaded || !TribeLogic.AcceptAlliance(State.tribes, TribeSettings, tribe)) return false;
+            Save();
+            TribesChanged?.Invoke();
+            return true;
+        }
+
+        /// <summary>둥지 앞 사절의 청을 거절한다</summary>
+        public static bool DeclineAlliance(Tribe tribe)
+        {
+            if (!IsLoaded || !TribeLogic.DeclineAlliance(State.tribes, TribeSettings, tribe)) return false;
+            Save();
+            TribesChanged?.Invoke();
+            return true;
         }
 
         /// <summary>전쟁 참여 요청을 거절한다</summary>

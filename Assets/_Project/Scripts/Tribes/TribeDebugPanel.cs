@@ -170,6 +170,15 @@ namespace DragonRecipe.Tribes
             MakeButton(_panel, "ResetTribes", "종족 초기화", new Vector2(0.5f, 0.5f), new Vector2(140f, y), new Vector2(260f, 66f), 26, ResetTribes);
             MakeButton(_panel, "Close", "닫기", new Vector2(0.5f, 0.5f), new Vector2(420f, y), new Vector2(200f, 66f), 26, Toggle);
 
+            // 수호신 청: 그 종족 사절을 둥지 앞에 바로 부른다 / 동맹을 모두 푼다
+            y -= 86f;
+            for (int i = 0; i < TribeLogic.All.Length; i++)
+            {
+                var t = TribeLogic.All[i];
+                MakeButton(_panel, "Plea", $"수호 청: {TribeLook.Name(t)}", new Vector2(0.5f, 0.5f), new Vector2(-400f + i * 240f, y), new Vector2(225f, 66f), 24, () => ForcePlea(t));
+            }
+            MakeButton(_panel, "EndAlliances", "동맹 모두 풀기", new Vector2(0.5f, 0.5f), new Vector2(360f, y), new Vector2(260f, 66f), 24, EndAlliances);
+
             _status = MakeLabel(_panel, "", new Vector2(0f, -340f), new Vector2(1040f, 90f), 26);
             _status.alignment = TextAnchor.MiddleCenter;
 
@@ -251,6 +260,28 @@ namespace DragonRecipe.Tribes
             Changed();
         }
 
+        /// <summary>그 종족을 숭배로 올리고 사절을 둥지 앞에 바로 보낸다 (다른 종족의 청은 거둔다)</summary>
+        static void ForcePlea(Tribe t)
+        {
+            var st = State;
+            if (st == null) return;
+            foreach (var r in st.tribes) r.pleaPending = false;
+            var rec = st.Get(t);
+            rec.reputation = Mathf.Max(rec.reputation, Settings.reveredAt + 10f);
+            rec.allied = false;
+            rec.pleaCooldown = 0;
+            rec.pleaPending = true;
+            Changed();
+        }
+
+        static void EndAlliances()
+        {
+            var st = State;
+            if (st == null) return;
+            foreach (var r in st.tribes) { r.allied = false; r.pleaPending = false; r.pleaCooldown = 0; }
+            Changed();
+        }
+
         /// <summary>모든 종족이 숭배일 때처럼 제물을 한 번 받는다 (호감도는 그대로)</summary>
         static void ForceOfferings()
         {
@@ -285,7 +316,8 @@ namespace DragonRecipe.Tribes
 
             var w = st.war;
             string rep = "";
-            foreach (var t in TribeLogic.All) rep += $"{TribeLook.Name(t)} {TribeLogic.Reputation(st, t):0}   ";
+            foreach (var t in TribeLogic.All)
+                rep += $"{TribeLook.Name(t)} {TribeLogic.Reputation(st, t):0}{(TribeLogic.IsAllied(st, t) ? "(동맹)" : st.Get(t).pleaPending ? "(청)" : "")}   ";
             string war = !w.Active
                 ? $"전쟁 없음 (쿨다운 {w.cooldown})"
                 : $"{TribeLook.Name(w.sideA)}{(w.requestA ? "(요청)" : "")} vs {TribeLook.Name(w.sideB)}{(w.requestB ? "(요청)" : "")} · {w.status}" +

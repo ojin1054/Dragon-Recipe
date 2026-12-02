@@ -36,6 +36,12 @@ namespace DragonRecipe.Tribes
         public int weakenedFlights;
         /// <summary>드래곤에게 공격받은 총 횟수</summary>
         public int attacksReceived;
+        /// <summary>드래곤을 수호신으로 모신 동맹 (사절의 청을 받아들임)</summary>
+        public bool allied;
+        /// <summary>수호신이 되어 달라는 사절이 둥지 앞에서 답을 기다림</summary>
+        public bool pleaPending;
+        /// <summary>다시 청하러 오기까지 남은 비행 횟수 (거절·배신 뒤)</summary>
+        public int pleaCooldown;
     }
 
     /// <summary>제단에 놓인 제물 (창고가 가득 차 아직 못 옮긴 것)</summary>
@@ -133,6 +139,10 @@ namespace DragonRecipe.Tribes
         public bool warWon;
         public Tribe warWinner;
         public Tribe warLoser;
+        /// <summary>이번에 수호신이 되어 달라고 사절을 보낸 종족</summary>
+        public readonly List<Tribe> pleas = new List<Tribe>();
+        /// <summary>호감도가 떨어져 동맹을 거둔 종족</summary>
+        public readonly List<Tribe> alliancesBroken = new List<Tribe>();
 
         public float Delta(Tribe t) => repAfter[(int)t] - repBefore[(int)t];
     }

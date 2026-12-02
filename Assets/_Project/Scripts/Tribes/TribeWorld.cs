@@ -51,6 +51,8 @@ namespace DragonRecipe.Tribes
             public Vector3 center;
             public Transform root;
             public Renderer flag;
+            /// <summary>드래곤을 수호신으로 모신 마을에 서는 드래곤 석상 (동맹일 때만 보인다)</summary>
+            public GameObject shrine;
             public float flash;
             public float shownRep;
             /// <summary>마을 테두리(울타리)까지의 거리 (m)</summary>
@@ -71,6 +73,9 @@ namespace DragonRecipe.Tribes
             /// <summary>전쟁 맵: 이 종족의 주민·병사를 맞히면 쓰러뜨린다 (침입자가 쏜 화살)</summary>
             public bool hitsAllies;
             public Tribe allyTribe;
+            /// <summary>평소 비행 맵 전쟁: 이 종족의 전쟁터 병사를 맞히면 쓰러뜨린다 (탑·전쟁터 병사가 쏜 화살)</summary>
+            public bool hitsFoe;
+            public Tribe foeTribe;
         }
 
         static readonly Color TipIdle = new Color(0.55f, 0.55f, 0.6f);
@@ -209,6 +214,7 @@ namespace DragonRecipe.Tribes
                 float rep = TribeLogic.Reputation(st, v.tribe);
                 if (!Mathf.Approximately(rep, v.shownRep)) v.flash = 1f;
                 v.shownRep = rep;
+                if (v.shrine) v.shrine.SetActive(TribeLogic.IsAllied(st, v.tribe)); // 배신하면 석상이 사라진다
             }
         }
 
@@ -352,6 +358,7 @@ namespace DragonRecipe.Tribes
             foreach (var m in _members)
                 if (m) UpdateMember(m, dt, st, flying, target, targetVel);
             UpdateDefense(dt, st, flying);
+            UpdateTowers(dt, flying, target, targetVel);
             UpdateProjectiles(dt, flying, dragon, target, hitRadius);
             UpdateFlags(dt, st);
         }
@@ -443,11 +450,8 @@ namespace DragonRecipe.Tribes
                     }
                     else
                     {
-                        // 전쟁터 뒷줄: 마주 본 적 편을 향해 쏜다 (드래곤은 다치지 않는 화살)
-                        face = m.warFacing;
-                        hop = Mathf.Abs(Mathf.Sin(Time.time * 6f + m.phase)) * 0.15f;
-                        m.aimOffset = m.warFacing * 30f + Vector3.up * 1.2f;
-                        if (m.IsSoldier) AimAndFire(m, dt, pos + m.aimOffset, Vector3.zero, false);
+                        // 전쟁터 뒷줄: 진군하다 사거리 안에 적 병사가 있으면 멈춰 쏜다 (드래곤은 다치지 않는 화살)
+                        Volley(m, dt, pos, ref move, ref speed, ref face, ref hop);
                     }
                 }
                 else
@@ -526,15 +530,8 @@ namespace DragonRecipe.Tribes
             }
             if (!foe)
             {
-                Vector3 back = m.home - pos;
-                back.y = 0f;
-                if (back.magnitude > 0.6f)
-                {
-                    move = back.normalized;
-                    speed = meleeSpeed * 0.6f;
-                    face = move;
-                }
-                else face = m.warFacing;
+                // 맞붙을 적이 없으면 적 마을 쪽으로 진군한다 (가는 길의 탑부터 부순다)
+                March(m, dt, pos, ref move, ref speed, ref face, ref hop);
                 return;
             }
             Vector3 to = foe.transform.position - pos;
@@ -555,7 +552,7 @@ namespace DragonRecipe.Tribes
                 m.lungeUntil = Time.time + 0.2f;
                 m.aim = 0.3f; // 무기를 앞으로 내지르고 끝이 빨개진다
                 Knockback(foe, dir * Random.Range(3.5f, 6f));
-                if (Random.value < meleeDownChance) foe.downUntil = Time.time + meleeDownTime;
+                if (Random.value < meleeDownChance) Fell(foe); // 가끔은 다시 일어나지 못한다 (전사)
                 DragonRecipe.Skills.SkillFx.Burst(foe.transform.position + Vector3.up * 1.2f, new Color(1f, 0.95f, 0.8f), 0.7f);
             }
             if (Time.time < m.lungeUntil)
@@ -612,14 +609,14 @@ namespace DragonRecipe.Tribes
 
         /// <param name="raiderTribe">방어전: 이 종족의 침입자를 맞히는 화살 (편든 쪽 병사)</param>
         /// <param name="allyTribe">전쟁 맵: 이 종족의 주민·병사를 맞히는 화살 (침입자)</param>
-        void AimAndFire(TribeMember m, float dt, Vector3 target, Vector3 targetVel, bool atDragon, Tribe? raiderTribe = null, Tribe? allyTribe = null)
+        void AimAndFire(TribeMember m, float dt, Vector3 target, Vector3 targetVel, bool atDragon, Tribe? raiderTribe = null, Tribe? allyTribe = null, Tribe? foeTribe = null)
         {
             var combat = Settings.Combat(m.Tribe);
             if (m.aim > 0f)
             {
                 m.aim -= dt;
                 if (m.aim > 0f) return;
-                Fire(m, combat, target, targetVel, atDragon, raiderTribe, allyTribe);
+                Fire(m, combat, target, targetVel, atDragon, raiderTribe, allyTribe, foeTribe);
                 float scale = atDragon || allyTribe.HasValue ? 1f : raiderTribe.HasValue ? Settings.allyReloadScale : 1.5f;
                 m.reload = Random.Range(combat.reloadMin, combat.reloadMax) * scale;
                 return;
@@ -628,7 +625,7 @@ namespace DragonRecipe.Tribes
             if (m.reload <= 0f) m.aim = combat.aimTime;
         }
 
-        void Fire(TribeMember m, TribeCombat combat, Vector3 target, Vector3 targetVel, bool atDragon, Tribe? raiderTribe = null, Tribe? allyTribe = null)
+        void Fire(TribeMember m, TribeCombat combat, Vector3 target, Vector3 targetVel, bool atDragon, Tribe? raiderTribe = null, Tribe? allyTribe = null, Tribe? foeTribe = null)
         {
             Vector3 from = m.tip ? m.tip.transform.position : m.transform.position + Vector3.up * 1.4f;
             HostileRules.LeadDirection(from, target, targetVel, combat.projectileSpeed, out var dir);
@@ -653,7 +650,8 @@ namespace DragonRecipe.Tribes
             {
                 t = go.transform, velocity = dir * combat.projectileSpeed, damage = combat.damage, hurtsDragon = atDragon,
                 hitsRaiders = raiderTribe.HasValue, raiderTribe = raiderTribe ?? Tribe.Human,
-                hitsAllies = allyTribe.HasValue, allyTribe = allyTribe ?? Tribe.Human
+                hitsAllies = allyTribe.HasValue, allyTribe = allyTribe ?? Tribe.Human,
+                hitsFoe = foeTribe.HasValue, foeTribe = foeTribe ?? Tribe.Human
             });
         }
 
@@ -678,7 +676,8 @@ namespace DragonRecipe.Tribes
 
                 Vector3 from = p.t.position;
                 Vector3 to = from + p.velocity * dt;
-                if ((p.hitsRaiders && HitRaider(from, to, p.raiderTribe)) || (p.hitsAllies && HitAlly(from, to, p.allyTribe)))
+                if ((p.hitsRaiders && HitRaider(from, to, p.raiderTribe)) || (p.hitsAllies && HitAlly(from, to, p.allyTribe))
+                    || (p.hitsFoe && HitFoe(from, to, p.foeTribe)))
                 {
                     Destroy(p.t.gameObject);
                     _projectiles.RemoveAt(i);
@@ -755,6 +754,7 @@ namespace DragonRecipe.Tribes
             _members.Clear();
             _membersRoot = new GameObject("Members").transform;
             _membersRoot.SetParent(transform, false);
+            ClearTowers(); // 탑은 비행마다 새로 선다 (무너진 탑도 다시)
 
             var s = Settings;
             foreach (var v in _villages)
@@ -766,9 +766,9 @@ namespace DragonRecipe.Tribes
                 for (int i = 0; i < residents; i++) Spawn(v, Around(v.center, i < residentsPerVillage ? 9f : v.radius - 6f), false, false);
                 for (int i = 0; i < soldiers; i++) Spawn(v, Around(v.center, 14f), true, false);
             }
-            if (_warMap) PopulateLanes(); // 성채에서 뻗은 세 라인의 마을
+            if (_warMap) PopulateLanes(); // 성채에서 뻗은 세 라인의 마을과 탑
 
-            // 전쟁터: 두 마을 사이 한가운데서 마주 본다 (전쟁 맵은 라인 마을이 대신한다)
+            // 전쟁터: 두 군대가 제 마을 쪽에서 출발해 서로를 향해 진군한다 (전쟁 맵은 라인이 대신한다)
             var war = st.war;
             if (war.Active && !_warMap)
             {
@@ -776,6 +776,7 @@ namespace DragonRecipe.Tribes
                 var b = _villages[(int)war.sideB];
                 if (a != null && b != null)
                 {
+                    BuildVillageTowers(war); // 두 마을이 적 마을 쪽에 탑을 세운다
                     // 전쟁터는 두 마을 사이, 물에서 떨어진 마른 땅에 잡는다
                     Vector3 mid = DryNear((a.center + b.center) * 0.5f, 40f);
                     Vector3 axis = b.center - a.center;
@@ -795,7 +796,7 @@ namespace DragonRecipe.Tribes
                         int line = k / WarRow, col = k % WarRow;
                         int inLine = Mathf.Min(WarRow, group - line * WarRow);
                         float lateral = (col - (inLine - 1) * 0.5f) * 2.6f;
-                        float back = melee ? 5f + line * 2.6f : 5f + meleeRows * 2.6f + 5f + line * 2.6f;
+                        float back = (melee ? 5f + line * 2.6f : 5f + meleeRows * 2.6f + 5f + line * 2.6f) + s.warMarchStart;
                         var ma = Spawn(a, mid - axis * back + side * lateral, true, true);
                         if (ma) { ma.warFacing = axis; ma.melee = melee; }
                         var mb = Spawn(b, mid + axis * back + side * lateral, true, true);
@@ -888,6 +889,19 @@ namespace DragonRecipe.Tribes
                 new Vector3(4f, 0f, 3f), Quaternion.identity, Vector3.one);
             if (landmark)
                 DragonRecipe.Food.PreyObstacles.AddCircle(landmark.gameObject, landmark.position, 1.4f);
+            if (register)
+            {
+                // 수호신 석상: 깃대 맞은편, 마을 한가운데를 바라본다. 동맹이 맺어지고 풀릴 때 켜고 끈다
+                var shrineAt = new Vector3(-5.5f, 0f, -4.5f);
+                var shrine = DragonRecipe.Nests.LandscapeArt.Place("GuardianShrine", root, shrineAt,
+                    Quaternion.LookRotation(-shrineAt), Vector3.one * 1.15f);
+                if (shrine)
+                {
+                    v.shrine = shrine.gameObject;
+                    DragonRecipe.Food.PreyObstacles.AddCircle(v.shrine, shrine.position, 2.6f);
+                    v.shrine.SetActive(State != null && TribeLogic.IsAllied(State, tribe));
+                }
+            }
             if (tribe == Tribe.Elf)
             {
                 // 엘프 숲: 마을 둘레 큰 나무들
