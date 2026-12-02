@@ -421,7 +421,7 @@ namespace DragonRecipe.Flight
             if (body && leftWing && rightWing && Application.isPlaying)
             {
                 _rear ??= new RearWings(body);
-                _rear.Update(leftWing, rightWing, tail, _wingSweep, shoulder, Time.deltaTime);
+                _rear.Update(leftWing, rightWing, tail, _wingSweep, shoulder, GlideRest, flying && !swimming, Time.deltaTime);
             }
             if (tail)
             {
