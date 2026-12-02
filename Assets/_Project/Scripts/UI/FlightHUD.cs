@@ -1,4 +1,3 @@
-using DragonRecipe.Care;
 using DragonRecipe.Core;
 using DragonRecipe.Flight;
 using UnityEngine;
@@ -8,7 +7,7 @@ namespace DragonRecipe.UI
 {
     /// <summary>
     /// 비행 중 정보 표시.
-    /// - 왼쪽 위: 고도·속도 두 줄, 그 아래 포만도 게이지 (얼굴 아이콘 + 바, 글자 없음)
+    /// - 왼쪽 위: 고도·속도 두 줄 (포만도는 둥지 화면에서만 보여 준다)
     /// - 위 가운데: 스태미나·체력·숨 바 (이름표 대신 왼쪽 끝 아이콘)
     /// - 가운데: 피드백 문구
     /// </summary>
@@ -18,7 +17,7 @@ namespace DragonRecipe.UI
         public DragonFlightController dragon;
 
         public Text statsText;
-        [Tooltip("바 아이콘·포만도 얼굴에 쓰는 아이콘. 비우면 씬의 다른 HUD에서 찾는다")]
+        [Tooltip("바 아이콘. 비우면 씬의 다른 HUD에서 찾는다")]
         public UIIconSet icons;
         public Image staminaFill;
         [Tooltip("스태미나 바 이름표. 이륙 전에는 '달리기 파워' / '웅크리기'로 바뀐다 (비우면 바 안에서 찾음)")]
@@ -51,18 +50,11 @@ namespace DragonRecipe.UI
         static readonly Color HurtColor = new Color(1f, 0.2f, 0.15f);
         static readonly Color BreathOk = new Color(0.75f, 0.95f, 1f);
 
-        static readonly Color HungerOk = new Color(1f, 0.8f, 0.5f);
-        static readonly Color HungerLow = new Color(1f, 0.5f, 0.2f);
-
         /// <summary>고도·속도 글자 크기 (1920x1080 기준)</summary>
         public const int StatsFontSize = 28;
         /// <summary>스태미나·체력·숨 바 사이 간격 (이름표가 없어 촘촘히 붙인다)</summary>
         public const float BarStep = 44f;
 
-        /// <summary>포만도 게이지 (왼쪽 위, 고도·속도 아래)</summary>
-        public GameObject HungerGauge { get; private set; }
-        public Image HungerFill { get; private set; }
-        CareIcons.Mood _mood = CareIcons.Mood.Happy;
         Image _staminaIcon;
 
         float _feedbackTimer;
@@ -147,7 +139,6 @@ namespace DragonRecipe.UI
                     if (staminaLabel) staminaLabel.gameObject.SetActive(false);
                 }
             }
-            BuildHungerGauge();
         }
 
         static Sprite _square;
@@ -200,74 +191,6 @@ namespace DragonRecipe.UI
             img.preserveAspect = true;
             img.raycastTarget = false;
             return img;
-        }
-
-        /// <summary>포만도 게이지: 고도·속도 두 줄 바로 아래의 작은 바 (아이콘 없이 바만)</summary>
-        void BuildHungerGauge()
-        {
-            if (!statsText || HungerGauge) return;
-            var stats = statsText.rectTransform;
-            var root = new GameObject("HungerGauge", typeof(RectTransform));
-            var rt = (RectTransform)root.transform;
-            rt.SetParent(stats.parent, false);
-            rt.anchorMin = rt.anchorMax = stats.anchorMin;
-            rt.pivot = new Vector2(0f, 1f);
-            rt.anchoredPosition = stats.anchoredPosition + new Vector2(0f, -(StatsFontSize * 2.4f + 14f));
-            rt.sizeDelta = new Vector2(210f, 36f);
-            HungerGauge = root;
-
-            var back = new GameObject("Back", typeof(RectTransform), typeof(Image));
-            var brt = (RectTransform)back.transform;
-            brt.SetParent(rt, false);
-            brt.anchorMin = brt.anchorMax = new Vector2(0f, 0.5f);
-            brt.pivot = new Vector2(0f, 0.5f);
-            brt.anchoredPosition = Vector2.zero;
-            brt.sizeDelta = new Vector2(160f, 16f);
-            var backImage = back.GetComponent<Image>();
-            backImage.color = new Color(0f, 0f, 0f, 0.45f);
-            backImage.raycastTarget = false;
-
-            var fill = new GameObject("Fill", typeof(RectTransform), typeof(Image));
-            var frt = (RectTransform)fill.transform;
-            frt.SetParent(brt, false);
-            frt.anchorMin = Vector2.zero;
-            frt.anchorMax = Vector2.one;
-            frt.offsetMin = new Vector2(3f, 3f);
-            frt.offsetMax = new Vector2(-3f, -3f);
-            HungerFill = fill.GetComponent<Image>();
-            HungerFill.sprite = SquareSprite(); // 다른 바처럼 끝이 또렷한 네모
-            HungerFill.type = Image.Type.Filled;
-            HungerFill.fillMethod = Image.FillMethod.Horizontal;
-            HungerFill.color = HungerOk;
-            HungerFill.raycastTarget = false;
-            root.SetActive(false);
-        }
-
-        /// <summary>포만도 값을 맞춘다</summary>
-        void RefreshHunger()
-        {
-            if (!HungerGauge) return;
-            bool on = DragonCare.IsLoaded;
-            if (HungerGauge.activeSelf != on) HungerGauge.SetActive(on);
-            if (!on) return;
-            DragonCare.Tick();
-            var s = DragonCare.State;
-            var c = DragonCare.Config.care;
-            HungerFill.fillAmount = c.maxHunger > 0f ? Mathf.Clamp01(s.hunger / c.maxHunger) : 0f;
-            _mood = CareIcons.MoodOf(s, c);
-        }
-
-        /// <summary>배고프면 짙은 주황, 굶주리면 빨강으로 바가 깜빡인다 (글자 대신 색으로)</summary>
-        void UpdateHungerColor()
-        {
-            if (!HungerGauge || !HungerGauge.activeSelf) return;
-            float blink = Mathf.PingPong(Time.unscaledTime * 3f, 1f);
-            HungerFill.color = _mood switch
-            {
-                CareIcons.Mood.Starving => Color.Lerp(HealthLow, HurtColor, blink),
-                CareIcons.Mood.Hungry => HungerLow,
-                _ => HungerOk
-            };
         }
 
         void OnEnable()
@@ -371,9 +294,7 @@ namespace DragonRecipe.UI
                 float speed = dragon.IsFlying ? m.Velocity.magnitude : dragon.RunUp?.RunSpeed ?? 0f;
                 // 체공 시간과 먹이 수는 결과 화면에서 보여 준다
                 statsText.text = $"고도 {dragon.Altitude:0} m\n속도 {speed * 3.6f:0} km/h";
-                RefreshHunger();
             }
-            UpdateHungerColor();
 
             var run = dragon.IsFlying ? null : dragon.RunUp;
             var p = m.Params;

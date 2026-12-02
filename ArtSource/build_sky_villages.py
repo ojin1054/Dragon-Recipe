@@ -249,8 +249,7 @@ if __name__=="__main__":
     for tribe,label in zip(TRIBES,["인간","오크","엘프"]):
         for suffix,model,title in [("Landmark",landmark(tribe),"마을"),("Resident",person(tribe,False),"주민"),("Soldier",person(tribe,True),"병사")]:
             write(tribe+suffix,model)
-            if suffix=="Resident":
-                portrait(tribe, bust(model, {"Human":1.22,"Orc":1.44,"Elf":1.36}[tribe]))
+            # 종족 얼굴은 2D로 따로 그린다: draw_tribe_portraits.py
             cards.append((label+" "+title,model))
     page=Image.new("RGB",(1040,900),"#f3eddf")
     draw=ImageDraw.Draw(page)
