@@ -30,6 +30,7 @@ namespace DragonRecipe.Flight
         public const float TailWaveLength = 0.95f;
         [Tooltip("꼬리를 활처럼 휘는 각도 (x = 위아래, y = 좌우, 끝 마디 기준 deg). 마디마다 조금씩 나눠 꺾는다. DragonVisual이 정한다")]
         public Vector2 tailCurl;
+        internal float restingTail;
         [Tooltip("꼬리 물결: 뿌리에서 끝으로 흘러가는 흔들림의 박자 (rad). DragonVisual이 정한다")]
         public float tailSwayPhase;
         [Tooltip("꼬리 물결 폭 (x = 위아래, y = 좌우, 끝 마디 기준 deg)")]
@@ -239,7 +240,13 @@ namespace DragonRecipe.Flight
                     float weight = Mathf.SmoothStep(0f, 1f, tt);
                     float yaw = weight * (c.curl[i].y + tailSway.y * Mathf.Sin(tailSwayPhase - TailWaveLength * tt));
                     float pitch = weight * (c.curl[i].x + tailSway.x * Mathf.Sin(tailSwayPhase * 0.7f - TailWaveLength * tt + 1f));
-                    if (Mathf.Abs(yaw) + Mathf.Abs(pitch) > 1e-3f) q = Quaternion.Euler(pitch, yaw, 0f) * q;
+                    // Turn around the haunch early, run along the flank, then hook the tip towards the paw.
+                    float aroundHip = 1f - Mathf.Exp(-6.3f * tt);
+                    float restYaw = -182f * aroundHip - 22f * tt * tt * tt;
+                    float restPitch = -41f * aroundHip * (1f - weight);
+                    yaw = Mathf.Lerp(yaw, restYaw + .27f * yaw, restingTail);
+                    pitch = Mathf.Lerp(pitch, restPitch + .25f * pitch, restingTail);
+                    q = Quaternion.Euler(pitch, yaw, 0f);
                 }
                 c.segRot[i] = q;
                 var seg = c.part.TransformVector(q * (c.restLocal[i] - c.restLocal[p]));

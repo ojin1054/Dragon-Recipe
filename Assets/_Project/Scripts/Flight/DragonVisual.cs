@@ -259,6 +259,9 @@ namespace DragonRecipe.Flight
             float restLift = Mathf.Max(0f, _wingSweep) * .27f;
             if (_soft)
             {
+                float restTarget = sitting ? 1f : 0f;
+                _soft.restingTail = Mathf.MoveTowards(_soft.restingTail, restTarget,
+                    (sitting ? .85f : 2.5f) * Time.deltaTime);
                 _soft.wingFold = sitting ? (broadAdult ? .18f : 1f) : 0f;
                 _soft.flapVelocity = Time.deltaTime > 0f ? (_current - _prevWing) / Time.deltaTime : 0f;
             }

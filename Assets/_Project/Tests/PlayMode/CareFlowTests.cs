@@ -35,6 +35,34 @@ namespace DragonRecipe.Tests
         }
 
         [UnityTest]
+        public IEnumerator RestingAdultTailReachesTheFrontPaw()
+        {
+            yield return SceneManager.LoadSceneAsync("Nest");
+            yield return null;
+            var look = UnityEngine.Object.FindFirstObjectByType<DragonLook>();
+            var state = DragonCare.State;
+            state.stage = GrowthStage.Adult;
+            foreach (DragonForm form in Enum.GetValues(typeof(DragonForm)))
+            {
+                if (form == DragonForm.None) continue;
+                state.form = form;
+                look.Refresh(state, DragonCare.Config.care);
+                yield return new WaitForSeconds(1.6f);
+                var model = look.model;
+                var bones = model.GetComponent<DragonSoftBody>().BonesOf("TailPivot");
+                var tipBone = bones[bones.Length - 1];
+                // Bone origins mark the beginning of each equally spaced segment.
+                float segment = Vector3.Distance(tipBone.position, bones[bones.Length - 2].position);
+                var tip = model.InverseTransformPoint(tipBone.position - tipBone.forward * segment);
+                var hip = model.Find("TailPivot").localPosition;
+                var paw = model.Find("ClawR").localPosition;
+                Assert.Greater(tip.z, Mathf.Lerp(hip.z, paw.z, .78f), form + " tail reach");
+                Assert.Less(tip.y, paw.y, form + " tail height");
+                Assert.Less(Mathf.Abs(tip.x - paw.x), .55f, form + " paw clearance");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator AdultNeckStaysOnChestWhenHeadTurns()
         {
             yield return SceneManager.LoadSceneAsync("Nest");
