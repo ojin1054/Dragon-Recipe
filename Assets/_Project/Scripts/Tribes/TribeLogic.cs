@@ -30,6 +30,15 @@ namespace DragonRecipe.Tribes
             foreach (var t in All)
                 if (state.Get(t) == null)
                     state.tribes.Add(new TribeRecord { tribe = t, reputation = s.StartReputation(t) });
+            // 수호신은 한 종족만: 예전 저장에 동맹이 여럿이면 앞 종족 하나만 남기고, 동맹이 있으면 다른 청은 거둔다
+            var guardian = Guardian(state, out var g) ? g : (Tribe?)null;
+            if (guardian == null) return;
+            foreach (var r in state.tribes)
+            {
+                if (r.tribe == guardian.Value) continue;
+                r.allied = false;
+                r.pleaPending = false;
+            }
         }
 
         public static TribeState CreateNew(TribeSettings s)
@@ -245,6 +254,15 @@ namespace DragonRecipe.Tribes
 
         public static bool IsAllied(TribeState state, Tribe t) => state.Get(t)?.allied ?? false;
 
+        /// <summary>드래곤을 수호신으로 모신 종족 (수호신은 한 종족만 모실 수 있다)</summary>
+        public static bool Guardian(TribeState state, out Tribe tribe)
+        {
+            foreach (var t in All)
+                if (IsAllied(state, t)) { tribe = t; return true; }
+            tribe = default;
+            return false;
+        }
+
         /// <summary>둥지 앞에서 답을 기다리는 사절의 종족 (한 번에 한 종족만 온다)</summary>
         public static bool PendingPlea(TribeState state, out Tribe tribe)
         {
@@ -255,16 +273,15 @@ namespace DragonRecipe.Tribes
         }
 
         /// <summary>
-        /// 이 종족이 수호신이 되어 달라고 청하러 올 수 있는지: 숭배 단계이고, 아직 동맹이 아니고,
-        /// 거절·배신 뒤 기다리는 중이 아니고, 맞수 종족과 동맹이 아니고, 참전한 전쟁의 적 편이 아니다
+        /// 이 종족이 수호신이 되어 달라고 청하러 올 수 있는지: 숭배 단계이고, 드래곤이 아직 어느 종족의 수호신도 아니고,
+        /// 거절·배신 뒤 기다리는 중이 아니고, 참전한 전쟁의 적 편이 아니다
         /// </summary>
         public static bool CanPlea(TribeState state, Tribe t, TribeSettings s, float reputation)
         {
             var r = state.Get(t);
             if (r == null || r.allied || r.pleaPending || r.pleaCooldown > 0) return false;
             if (StandingOf(reputation, s) != Standing.Revered) return false;
-            foreach (var o in All)
-                if (Rivals(t, o) && IsAllied(state, o)) return false;
+            if (Guardian(state, out _)) return false; // 수호신은 한 곳에서만
             var war = state.war;
             return !(war.status == WarStatus.Joined && war.Enemy(war.joined) == t);
         }
@@ -304,13 +321,14 @@ namespace DragonRecipe.Tribes
             var r = state.Get(t);
             if (r == null || !r.pleaPending) return false;
             r.pleaPending = false;
+            if (Guardian(state, out _)) return false; // 이미 다른 종족의 수호신: 청은 거둬진다
             r.allied = true;
             foreach (var o in All)
             {
-                if (!Rivals(t, o)) continue;
-                Add(state, o, -s.rivalAllianceLoss, s);
-                var rival = state.Get(o);
-                if (rival != null) rival.pleaPending = false;
+                if (o == t) continue;
+                var other = state.Get(o);
+                if (other != null) other.pleaPending = false;
+                if (Rivals(t, o)) Add(state, o, -s.rivalAllianceLoss, s);
             }
             return true;
         }

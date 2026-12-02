@@ -460,8 +460,11 @@ namespace DragonRecipe.Tests
 
             SetRep(st, Tribe.Orc, 90f);
             Assert.IsFalse(TribeLogic.CanPlea(st, Tribe.Orc, s, 90f), "사람의 수호신에게 오크는 청하지 않는다");
-            Assert.IsTrue(TribeLogic.CanPlea(st, Tribe.Elf, s, 90f), "엘프는 함께 모실 수 있다");
+            SetRep(st, Tribe.Elf, 90f);
+            Assert.IsFalse(TribeLogic.CanPlea(st, Tribe.Elf, s, 90f), "수호신은 한 곳에서만: 엘프도 청하지 않는다");
             Assert.IsFalse(TribeLogic.AcceptAlliance(st, s, Tribe.Orc), "청이 없으면 동맹도 없다");
+            Assert.IsTrue(TribeLogic.Guardian(st, out var g));
+            Assert.AreEqual(Tribe.Human, g);
         }
 
         [Test]
@@ -560,6 +563,60 @@ namespace DragonRecipe.Tests
             st.war.sideB = Tribe.Elf;
             st.war.joined = Tribe.Human;
             Assert.IsFalse(TribeLogic.CanPlea(st, Tribe.Elf, s, 90f));
+        }
+
+
+        [Test]
+        public void Guardian_OnlyOneTribe_NoEnvoyWhileAllied()
+        {
+            var s = Settings();
+            var st = TribeLogic.CreateNew(s);
+            SetRep(st, Tribe.Elf, 70f);
+            TribeLogic.AfterFlight(st, s, NoLuck);
+            Assert.IsTrue(TribeLogic.AcceptAlliance(st, s, Tribe.Elf));
+
+            SetRep(st, Tribe.Human, 90f);
+            SetRep(st, Tribe.Orc, 90f);
+            for (int i = 0; i < 5; i++)
+                Assert.IsEmpty(TribeLogic.AfterFlight(st, s, NoLuck).pleas, "엘프의 수호신에게 다른 종족은 청하러 오지 않는다");
+            Assert.IsFalse(TribeLogic.IsAllied(st, Tribe.Human));
+            Assert.IsFalse(TribeLogic.IsAllied(st, Tribe.Orc));
+        }
+
+        [Test]
+        public void Accept_WhileGuardianElsewhere_Fails_AndClearsThePlea()
+        {
+            var s = Settings();
+            var st = TribeLogic.CreateNew(s);
+            st.Get(Tribe.Elf).allied = true;
+            st.Get(Tribe.Human).pleaPending = true;
+            Assert.IsFalse(TribeLogic.AcceptAlliance(st, s, Tribe.Human));
+            Assert.IsFalse(TribeLogic.IsAllied(st, Tribe.Human));
+            Assert.IsFalse(st.Get(Tribe.Human).pleaPending);
+        }
+
+        [Test]
+        public void Accept_WithdrawsOtherPendingPleas()
+        {
+            var s = Settings();
+            var st = TribeLogic.CreateNew(s);
+            st.Get(Tribe.Human).pleaPending = true;
+            st.Get(Tribe.Elf).pleaPending = true;
+            Assert.IsTrue(TribeLogic.AcceptAlliance(st, s, Tribe.Human));
+            Assert.IsFalse(st.Get(Tribe.Elf).pleaPending);
+        }
+
+        [Test]
+        public void Ensure_OldSaveWithSeveralAllies_KeepsOnlyOneGuardian()
+        {
+            var s = Settings();
+            var st = TribeLogic.CreateNew(s);
+            st.Get(Tribe.Orc).allied = true;
+            st.Get(Tribe.Elf).allied = true;
+            TribeLogic.Ensure(st, s);
+            Assert.IsTrue(TribeLogic.Guardian(st, out var g));
+            Assert.AreEqual(Tribe.Orc, g);
+            Assert.IsFalse(TribeLogic.IsAllied(st, Tribe.Elf));
         }
     }
 }

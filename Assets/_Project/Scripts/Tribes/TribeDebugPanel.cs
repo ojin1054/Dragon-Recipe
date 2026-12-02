@@ -265,10 +265,10 @@ namespace DragonRecipe.Tribes
         {
             var st = State;
             if (st == null) return;
-            foreach (var r in st.tribes) r.pleaPending = false;
+            // 수호신은 한 종족만: 다른 종족과의 동맹을 풀어야 이 청을 받아들일 수 있다
+            foreach (var r in st.tribes) { r.pleaPending = false; r.allied = false; }
             var rec = st.Get(t);
             rec.reputation = Mathf.Max(rec.reputation, Settings.reveredAt + 10f);
-            rec.allied = false;
             rec.pleaCooldown = 0;
             rec.pleaPending = true;
             Changed();
