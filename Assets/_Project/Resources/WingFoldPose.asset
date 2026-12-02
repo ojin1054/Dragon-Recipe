@@ -45,6 +45,6 @@ MonoBehaviour:
   flapBend: 45
   flapBendSpeed: 510
   upstrokeFlex: 0.42
-  flapBendFollow: 14
+  flapBendFollow: 26
   preview: 1
   previewFold: 0.993

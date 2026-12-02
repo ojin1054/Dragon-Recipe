@@ -171,12 +171,19 @@ namespace DragonRecipe.Tests
             Assert.Greater(BirdWing.FlapBend(-700f, 700f, 30f), 0f, "내려칠 때 끝은 위로 처짐");
             Assert.AreEqual(30f, BirdWing.FlapBend(-5000f, 700f, 30f), 1e-4f, "가장 크게 휘어도 정한 각도까지");
             Assert.AreEqual(0f, BirdWing.FlapBend(0f, 700f, 30f), 1e-6f, "가만히 있으면 곧게");
-            // 관절마다 꺾여 이어지므로 뿌리 → 끝으로 갈수록 더 휜다
-            float Tilt(int i) => Quaternion.Angle(Quaternion.identity, BirdWing.FlapPose(i, -1, 30f, 30f, 30f, 0f));
-            Assert.AreEqual(0f, Tilt(BirdWing.RootBack), 1e-4f, "몸에 붙은 뿌리는 그대로");
-            Assert.Less(Tilt(BirdWing.Elbow), Tilt(BirdWing.Wrist));
-            Assert.Less(Tilt(BirdWing.Wrist), Tilt(BirdWing.LeadMid));
-            Assert.Less(Tilt(BirdWing.LeadMid), Tilt(BirdWing.Tip));
+            Assert.AreEqual(0f, Quaternion.Angle(Quaternion.identity, BirdWing.FlapPose(BirdWing.RootBack, -1, 30f, 30f, 30f, 0f)), 1e-4f,
+                "몸에 붙은 뿌리는 그대로");
+            // 손목에서 꺾여 내려칠 때는 역ㅅ자(V), 올릴 때는 ㅅ자(Λ)
+            foreach (int side in new[] { -1, 1 })
+            {
+                float Up(int i, float bend) => (BirdWing.FlapPose(i, side, bend, bend, bend, 0f) * (Vector3.right * side)).y;
+                Assert.Less(Up(BirdWing.Elbow, 30f), 0f, "내려칠 때 위팔은 앞서 아래로");
+                Assert.Greater(Up(BirdWing.LeadMid, 30f), 0f, "내려칠 때 손은 늦게 따라와 위로");
+                Assert.Greater(Up(BirdWing.Tip, 30f), Up(BirdWing.LeadMid, 30f), "끝으로 갈수록 더 꺾인다");
+                Assert.Greater(Up(BirdWing.Elbow, -30f), 0f, "올릴 때 위팔은 앞서 위로");
+                Assert.Less(Up(BirdWing.LeadMid, -30f), 0f, "올릴 때 손은 아래로 처진다");
+                Assert.Less(Up(BirdWing.Tip, -30f), Up(BirdWing.LeadMid, -30f));
+            }
             // 올릴 때만 손목을 접는다
             Assert.Greater(BirdWing.UpstrokeFlex(700f, 700f, 0.3f), 0.29f);
             Assert.AreEqual(0f, BirdWing.UpstrokeFlex(-700f, 700f, 0.3f));

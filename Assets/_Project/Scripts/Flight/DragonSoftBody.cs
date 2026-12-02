@@ -187,8 +187,8 @@ namespace DragonRecipe.Flight
                 float k = 1f - Mathf.Exp(-pose.flapBendFollow * Mathf.Max(dt, 0f));
                 _bend = Mathf.Lerp(_bend, BirdWing.FlapBend(v, pose.flapBendSpeed, pose.flapBend), k);
                 // 팔꿈치 → 손목 → 날개 끝으로 한 박자씩 늦게 전해진다 (뿌리에서 끝으로 흐르는 물결)
-                _wristBend = Mathf.Lerp(_wristBend, _bend, 1f - Mathf.Exp(-22f * Mathf.Max(dt, 0f)));
-                _tipBend = Mathf.Lerp(_tipBend, _wristBend, 1f - Mathf.Exp(-16f * Mathf.Max(dt, 0f)));
+                _wristBend = Mathf.Lerp(_wristBend, _bend, 1f - Mathf.Exp(-32f * Mathf.Max(dt, 0f)));
+                _tipBend = Mathf.Lerp(_tipBend, _wristBend, 1f - Mathf.Exp(-26f * Mathf.Max(dt, 0f)));
                 _flex = Mathf.Lerp(_flex, BirdWing.UpstrokeFlex(v, pose.flapBendSpeed, pose.upstrokeFlex), k);
             }
 

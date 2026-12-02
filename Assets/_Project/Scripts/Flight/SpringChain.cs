@@ -437,17 +437,18 @@ namespace DragonRecipe.Flight
 
         /// <summary>
         /// 날갯짓할 때 마디 하나가 받는 회전 (부위 공간, 접은 자세 위에 더한다). 관절마다 따로 꺾어 이어 붙인다:
-        /// 어깨 → 위팔, 팔꿈치 → 아래팔, 손목 → 손(첫째 깃), 손가락 → 날개 끝. 자식 마디는 부모 관절의 꺾임을 물려받아
-        /// 뿌리에서 끝으로 갈수록 활처럼 휜다.
-        /// <paramref name="elbowBend"/>/<paramref name="wristBend"/>/<paramref name="tipBend"/>: 그 관절까지 전해진 휘는 각도(도).
+        /// 어깨 → 위팔, 팔꿈치 → 아래팔, 손목 → 손(첫째 깃), 손가락 → 날개 끝. 자식 마디는 부모 관절의 꺾임을 물려받는다.
+        /// 위팔은 날갯짓 방향으로 앞서 가고 손은 반대쪽으로 늦게 따라와 손목에서 꺾인다:
+        /// 내려칠 때(휘기 +)는 팔이 아래·손이 위로 꺾인 역ㅅ자(V), 올릴 때(휘기 −)는 팔이 위·손이 아래로 꺾인 ㅅ자(Λ).
+        /// <paramref name="elbowBend"/>/<paramref name="wristBend"/>/<paramref name="tipBend"/>: 그 관절까지 전해진 휘는 각도(도, + = 끝이 위로).
         /// 끝 쪽일수록 늦게 전해 받아 날갯짓이 뿌리에서 끝으로 물결처럼 흘러간다.
         /// <paramref name="flex"/>(0~1): 올릴 때 관절을 접는 정도. 위팔은 뒤로, 아래팔은 앞으로, 손은 뒤로 접혀 날개 폭이 줄어든다
         /// (내려칠 때는 다시 활짝 편다).
         /// </summary>
         public static Quaternion FlapPose(int i, int side, float elbowBend, float wristBend, float tipBend, float flex)
         {
-            // 관절마다 꺾는 비율 (위아래, 앞뒤 축 둘레)
-            float zs = 0.1f * elbowBend, ze = 0.35f * elbowBend, zw = 0.45f * wristBend, zh = 0.55f * tipBend;
+            // 관절마다 꺾는 비율 (위아래, 앞뒤 축 둘레, + = 위로). 위팔은 앞서 가고(−), 손목 너머는 늦게 따라와(+) 손목이 꼭짓점이 된다
+            float zs = -0.4f * elbowBend, ze = 0.15f * elbowBend, zw = 1f * wristBend, zh = 0.5f * tipBend;
             // 관절마다 접는 각도 (+ = 뒤로, 위 축 둘레). 위팔 뒤로 → 아래팔 앞으로 → 손 뒤로 (Z자의 일부)
             float ys = 25f * flex, ye = -80f * flex, yw = 130f * flex;
             float z, y;

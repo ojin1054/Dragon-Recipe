@@ -48,7 +48,7 @@ namespace DragonRecipe.Flight
         [Tooltip("날개를 올릴 때 팔꿈치·손목을 접는 정도 (0 = 안 접음, 1 = 위팔 25°·아래팔 -80°·손 130°까지 꺾음)")]
         [Range(0f, 1f)] public float upstrokeFlex = 0.3f;
         [Tooltip("휘었다가 펴지는 빠르기 (1/s). 클수록 날갯짓을 바로 따라감")]
-        [Range(1f, 40f)] public float flapBendFollow = 14f;
+        [Range(1f, 40f)] public float flapBendFollow = 26f;
 
         [Header("미리보기")]
         [Tooltip("켜면 아래 값만큼 접어 보여 준다 (자세를 고칠 때). 편집 모드에서는 늘, 플레이 중에는 앉아 있을 때만. 날면 원래대로 편다")]
