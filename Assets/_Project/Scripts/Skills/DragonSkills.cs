@@ -298,12 +298,14 @@ namespace DragonRecipe.Skills
 
         internal bool OrbCollides(SkillSpec s, Vector3 from, Vector3 to, out Vector3 point)
         {
-            return StreamCollides(from, to, s.projectileSize * .5f, out point);
+            return StreamCollides(from, to, s.projectileSize * .5f, out point, out _);
         }
 
-        bool StreamCollides(Vector3 from, Vector3 to, float r, out Vector3 point)
+        bool StreamCollides(Vector3 from, Vector3 to, float r, out Vector3 point, out Vector3 normal)
         {
             point = to;
+            // Targets without collision geometry supply a hit position only.
+            normal = (from - to).normalized;
             float best = float.MaxValue;
             bool hit = false;
 
@@ -346,10 +348,11 @@ namespace DragonRecipe.Skills
                     var h = _rayHits[i];
                     if (dragon && h.transform.IsChildOf(dragon.transform)) continue;
                     float d = (h.point - from).sqrMagnitude;
-                    if (d < best)
+                    if (d <= best)
                     {
                         best = d;
                         point = h.point;
+                        normal = h.normal;
                         hit = true;
                     }
                 }
@@ -402,14 +405,14 @@ namespace DragonRecipe.Skills
                 Vector3 next = pulse.position + pulse.direction * step;
                 float traveled = pulse.spec.range - pulse.remaining;
                 float radius = SkillRules.WaterRadius(pulse.spec.width, (traveled + step * .5f) / pulse.spec.range);
-                if (StreamCollides(pulse.position, next, radius, out Vector3 contact))
+                if (StreamCollides(pulse.position, next, radius, out Vector3 contact, out Vector3 normal))
                 {
                     float along = Mathf.Clamp(Vector3.Dot(contact - pulse.position, pulse.direction), 0f, step);
                     float strength = SkillRules.WaterStrength((traveled + along) / pulse.spec.range);
                     var area = SkillArea.Sphere(contact, radius);
                     HitPrey(pulse.spec, area, contact, strength);
                     HitEnemies(pulse.spec, area, pulse.direction, pulse.hitScale, strength);
-                    _water.Splash(contact, pulse.direction, pulse.spec.color);
+                    _water.Splash(contact, normal, pulse.direction, radius, strength, pulse.spec.color);
                     _pulses.RemoveAt(i);
                     continue;
                 }

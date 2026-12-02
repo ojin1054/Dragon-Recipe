@@ -37,6 +37,18 @@ namespace DragonRecipe.Skills
             emission.enabled = false;
             var shape = _water.shape;
             shape.enabled = false;
+            // Off-axis spray can clip a rock even while the centre of the jet clears it.
+            var collision = _water.collision;
+            collision.enabled = true;
+            collision.type = ParticleSystemCollisionType.World;
+            collision.mode = ParticleSystemCollisionMode.Collision3D;
+            collision.quality = ParticleSystemCollisionQuality.Medium;
+            collision.collidesWith = Physics.DefaultRaycastLayers;
+            collision.enableDynamicColliders = true;
+            collision.radiusScale = .2f;
+            collision.bounce = .12f;
+            collision.dampen = .35f;
+            collision.lifetimeLoss = .25f;
             var render = go.GetComponent<ParticleSystemRenderer>();
             render.sharedMaterial = SkillFx.RibbonMaterial;
             render.renderMode = ParticleSystemRenderMode.Stretch;
@@ -99,16 +111,26 @@ namespace DragonRecipe.Skills
             _previousDirection = direction;
         }
 
-        public void Splash(Vector3 at, Vector3 direction, Color color)
+        public void Splash(Vector3 at, Vector3 normal, Vector3 incoming, float radius, float strength, Color color)
         {
-            Quaternion basis = Quaternion.LookRotation(direction);
-            for (int i = 0; i < 30; i++)
+            Vector3 along = Vector3.ProjectOnPlane(incoming, normal);
+            Vector3 tangent = along.sqrMagnitude > .001f ? along.normalized :
+                Vector3.Cross(normal, Mathf.Abs(normal.y) < .9f ? Vector3.up : Vector3.right).normalized;
+            Vector3 side = Vector3.Cross(normal, tangent);
+            float footprint = Mathf.Clamp(radius * .25f, .12f, .9f);
+            for (int i = 0; i < 60; i++)
             {
-                float a = i * 2.39996f;
-                var velocity = basis * new Vector3(Mathf.Cos(a), Mathf.Sin(a), -.45f) * (5f + i % 7);
+                float a = (i + _sequence) * 2.39996f;
+                Vector3 radial = tangent * Mathf.Cos(a) + side * Mathf.Sin(a);
+                bool foam = i % 3 == 0;
+                float speed = (foam ? 5f : 11f) + i % 7;
+                Vector3 velocity = (radial + .85f * along) * speed * Mathf.Lerp(.55f, 1f, strength);
+                velocity += normal * (foam ? .7f : 1.8f + i % 4);
                 _water.Emit(new ParticleSystem.EmitParams {
-                    position = at, velocity = velocity, startLifetime = .18f + .01f * i,
-                    startColor = Color.Lerp(color, Color.white, .8f), startSize = .16f + .055f * (i % 5)
+                    position = at + normal * .12f + radial * (footprint * (i % 5) / 5f),
+                    velocity = velocity, startLifetime = .24f + .03f * (i % 8),
+                    startColor = Color.Lerp(color, Color.white, foam ? .85f : .55f),
+                    startSize = foam ? .72f : .15f + .045f * (i % 5)
                 }, 1);
             }
         }
