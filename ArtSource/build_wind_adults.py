@@ -23,7 +23,7 @@ PALETTES = {
 }
 
 
-def loft(mesh, sections, coat, under=None, sides=14, first=0, last=None, cap_start=True, cap_end=True):
+def loft(mesh, sections, coat, under=None, sides=14, first=0, last=None, cap_start=True, cap_end=True, dorsal=False):
     """Elliptical sections across a curved spine, with a continuous pale ventral surface."""
     rings=[]
     last = len(sections)-1 if last is None else last
@@ -36,7 +36,15 @@ def loft(mesh, sections, coat, under=None, sides=14, first=0, last=None, cap_sta
         for k in range(sides):
             t=2*math.pi*k/sides
             ring.append(len(mesh.vertices))
-            mesh.vertices.append((w*math.cos(t),y+h*math.sin(t)*dz/length,z-h*math.sin(t)*dy/length))
+            rise,reach=dz/length,dy/length
+            if dorsal and math.sin(t)>0:
+                # At the inside of the shoulder bend, tangent-normal rings can
+                # double back through the previous row. Lift the dorsal arc
+                # vertically while retaining the tangent-aligned throat below.
+                blend=math.sin(t)**2
+                rise+=(1-rise)*blend
+                reach*=1-blend
+            mesh.vertices.append((w*math.cos(t),y+h*math.sin(t)*rise,z-h*math.sin(t)*reach))
         rings.append(ring)
     for a,b in zip(rings,rings[1:]):
         for i in range(sides):
@@ -69,8 +77,16 @@ def falcon_breast(body, neck):
         z,y,w,h=sections[seam+i]
         sections[seam+i]=(z+t*GUARDIAN_HEAD_OFFSET[2],y+t*GUARDIAN_HEAD_OFFSET[1],w,h)
 
-    loft(body,sections,"skin","cream",24,last=seam,cap_end=False)
-    loft(neck,sections,"skin","cream",24,first=seam,cap_start=False)
+    loft(body,sections,"skin","cream",24,last=seam,cap_end=False,dorsal=True)
+    loft(neck,sections,"skin","cream",24,first=seam,cap_start=False,dorsal=True)
+    # Recess a short collar inside the moving joint so subpixel differences
+    # between the GPU-skinned chest and CPU-posed neck cannot show sky.
+    lining=list(sections)
+    for i,scale in ((seam-1,.96),(seam,.96),(seam+1,.88)):
+        z,y,w,h=lining[i]
+        lining[i]=(z,y,w*scale,h*scale)
+    loft(body,lining,"skin","cream",24,first=seam-1,last=seam+1,
+         cap_start=False,dorsal=True)
     # Each circumferential row shares weights, even across separate palette surfaces.
     neck.blend=[pair for pair in [(0,0),(.23,0),(.55,.04),(.70,.18),(.48,.48),(.20,.80),(0,1)]
                 for _ in range(24)]
@@ -291,8 +307,8 @@ def generate(name):
                   ["wing","wing","accent","wing","wing","wing","vein","wing","wing","wing","wing","wing"])
         arm=part(w+"/Arm",(s*1.35,.3,.3))
         if falcon:
-            sweep(arm,s,[(.22,.43,.49,.09,.085),(.36,.49,.48,.169,.144),
-                         (.54,.535,.46,.149,.119),(.70,.53,.39,.107,.09),
+            sweep(arm,s,[(.16,.36,.48,.082,.066),(.32,.415,.48,.125,.088),
+                         (.48,.456,.465,.124,.088),(.61,.49,.43,.109,.084),(.70,.518,.395,.093,.078),
                          (.81,.56,.37,.076,.068),(.99,.775,.50,.063,.054),
                          (*wrist,.062,.053),(*tip,.012,.013)],"skin")
         else:
