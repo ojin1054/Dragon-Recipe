@@ -12,8 +12,8 @@ Shader "DragonRecipe/TorrentWater"
             #pragma vertex vert
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            struct A { float4 p:POSITION; float3 n:NORMAL; float3 uv:TEXCOORD0; };
-            struct V { float4 p:SV_POSITION; float3 n:TEXCOORD0; float3 pos:TEXCOORD1; float3 uv:TEXCOORD2; };
+            struct A { float4 p:POSITION; float3 n:NORMAL; float4 uv:TEXCOORD0; };
+            struct V { float4 p:SV_POSITION; float3 n:TEXCOORD0; float3 pos:TEXCOORD1; float4 uv:TEXCOORD2; };
             V vert(A i) {
                 V o;
                 o.pos=TransformObjectToWorld(i.p.xyz); o.p=TransformWorldToHClip(o.pos);
@@ -36,6 +36,7 @@ Shader "DragonRecipe/TorrentWater"
                 float patches = smoothstep(.12,.86,.48+.25*roll+.19*ripple+.12*lace);
                 float alpha = (.84+.1*rim) * (1-smoothstep(.16,.79,i.uv.z))
                     * lerp(1,patches,breakup) * (1-.8*rim*breakup);
+                alpha *= 1-smoothstep(.08+.32*patches,.57+.42*patches,i.uv.w);
                 return half4(water,alpha);
             }
             ENDHLSL

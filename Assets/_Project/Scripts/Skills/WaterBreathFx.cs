@@ -11,6 +11,7 @@ namespace DragonRecipe.Skills
         int _sequence;
         Vector3 _previousOrigin, _previousDirection;
         bool _emitting;
+        Color _tint;
 
         public WaterBreathFx(Transform owner)
         {
@@ -62,7 +63,7 @@ namespace DragonRecipe.Skills
         public void Stop()
         {
             if (!_emitting) return;
-            _surface.EndCast();
+            _surface.EndCast(_water, _tint);
             _water.Stop(false, ParticleSystemStopBehavior.StopEmitting);
             _emitting = false;
             _remainder = 0f;
@@ -72,6 +73,7 @@ namespace DragonRecipe.Skills
         {
             if (dt <= 0f) return;
             if (range <= 0f) { Stop(); return; }
+            _tint = color;
             _surface.Feed(origin, direction, speed, range, fullRange, width);
             if (!_emitting)
             {

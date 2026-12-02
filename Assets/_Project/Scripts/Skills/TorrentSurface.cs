@@ -15,12 +15,13 @@ namespace DragonRecipe.Skills
             public Vector3 origin, direction;
             public float birth, speed, range, fullRange, width;
             public int cast;
+            public float releaseWeight, releasedAt;
         }
 
         readonly List<Section> _sections = new List<Section>(128);
         readonly List<Vector3> _vertices = new List<Vector3>(2048);
         readonly List<Vector3> _normals = new List<Vector3>(2048);
-        readonly List<Vector3> _uv = new List<Vector3>(2048);
+        readonly List<Vector4> _uv = new List<Vector4>(2048);
         readonly List<int> _indices = new List<int>(12288);
         Mesh _mesh;
         Material _material;
@@ -41,7 +42,37 @@ namespace DragonRecipe.Skills
             renderer.receiveShadows = false;
         }
 
-        public void EndCast() => _feeding = false;
+        public void EndCast(ParticleSystem drops, Color tint)
+        {
+            if (!_feeding) return;
+            _feeding = false;
+            float now = Time.time;
+            for (int i = _sections.Count - 1; i >= 0; i--)
+            {
+                var s = _sections[i];
+                float offset = _mouth.birth - s.birth;
+                if (s.cast != _cast || offset >= .12f) break;
+                float distance = (now - s.birth) * s.speed;
+                if (distance >= s.range) continue;
+                s.releaseWeight = 1f - Mathf.SmoothStep(0f, 1f, offset / .12f);
+                s.releasedAt = now;
+                _sections[i] = s;
+                var frame = Quaternion.LookRotation(s.direction);
+                for (int j = 0; j < 5; j++)
+                {
+                    float angle = (i * 5 + j) * 2.39996f;
+                    Vector3 radial = frame * new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f);
+                    float speed = s.speed * (.68f + .075f * j);
+                    drops.Emit(new ParticleSystem.EmitParams {
+                        position = s.origin + s.direction * distance + radial * (s.width * (.1f + .07f * j)),
+                        velocity = s.direction * speed + radial * (1.5f + .8f * j),
+                        startLifetime = Mathf.Min(.18f + j * .042f, (s.range - distance) / speed),
+                        startSize = s.width * (.16f + j * .055f),
+                        startColor = Color.Lerp(tint, Color.white, .2f + .12f * j)
+                    }, 1);
+                }
+            }
+        }
 
         public void Feed(Vector3 origin, Vector3 direction, float speed, float range, float fullRange, float width)
         {
@@ -103,6 +134,8 @@ namespace DragonRecipe.Skills
             float fraction = Mathf.Clamp01(distance / s.fullRange);
             float width = SkillRules.WaterRadius(s.width, fraction) * Mathf.Lerp(.96f, .34f, spread);
             float phase = s.birth * 31f - distance * .15f;
+            float release = s.releaseWeight * Mathf.SmoothStep(0f, 1f, (Time.time - s.releasedAt) / .075f);
+            width *= 1f - .7f * release;
             Vector3 center = s.origin + s.direction * distance;
             var rotation = Quaternion.LookRotation(s.direction);
             int start = _vertices.Count;
@@ -115,7 +148,7 @@ namespace DragonRecipe.Skills
                 Vector3 radial = rotation * new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
                 _vertices.Add(local.MultiplyPoint3x4(center + radial * (width * (1f + spread * swell))));
                 _normals.Add(local.MultiplyVector(radial).normalized);
-                _uv.Add(new Vector3(phase, v, fraction));
+                _uv.Add(new Vector4(phase, v, fraction, release));
                 if (!join || j == 0) continue;
                 int b = start + j, p = b - Sides - 1;
                 _indices.Add(p-1); _indices.Add(b-1); _indices.Add(b);

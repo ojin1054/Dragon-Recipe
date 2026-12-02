@@ -248,6 +248,7 @@ namespace DragonRecipe.Skills
         {
             get
             {
+                if (_head) return _head.TransformPoint(new Vector3(0f, -.045f, .66f));
                 var t = dragon.transform;
                 return t.position + t.forward * (1.3f * Scale) + t.up * (0.2f * Scale);
             }
@@ -284,12 +285,11 @@ namespace DragonRecipe.Skills
                 ? SkillRules.LaunchVelocity(from, _aimPoints[pick], speed, s.gravity)
                 : DownTilted(freeAimDown) * speed;
 
+            SkillFx.MuzzleWave(from, vel, s);
             var go = SkillFx.Bolt(from, vel, s, book);
             var orb = go.AddComponent<SkillOrb>();
             orb.Init(this, s, vel);
 
-            // 입에서 터지는 작은 섬광
-            SkillFx.Puff(from, vel * 0.1f, s.projectileSize * 0.6f, s.projectileSize * 1.6f, 0.15f, Color.Lerp(s.color, Color.white, 0.5f));
         }
 
         /// <summary>날아가는 구체(from→to)가 먹이·적·땅에 닿았는지</summary>
@@ -373,7 +373,7 @@ namespace DragonRecipe.Skills
 
         void Breathe(SkillSpec s, float dt)
         {
-            Vector3 origin = _head ? _head.TransformPoint(new Vector3(0f, -.045f, .66f)) : Mouth;
+            Vector3 origin = Mouth;
             Vector3 dir = DownTilted(breathDown);
             float speed = Mathf.Max(1f, breathFrontSpeed + dragon.Model.Speed);
             _breathTime += dt;

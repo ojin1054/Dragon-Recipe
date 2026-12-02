@@ -42,28 +42,43 @@ namespace DragonRecipe.Skills
             bool seed = spec.id == book.seedOrb.id;
             bool fire = spec.id == book.fireOrb.id;
             Color highlight = Color.Lerp(spec.color, Color.white, 0.65f);
-            var body = Shape(rock ? PrimitiveType.Cube : PrimitiveType.Sphere, "Core", root,
-                Vector3.zero, new Vector3(0.85f, 0.83f, rock ? 1f : 1.5f), spec.color);
+            var shell = new GameObject("Spinning shell").transform;
+            shell.SetParent(root, false);
+            shell.gameObject.AddComponent<BoltSpin>().degreesPerSecond = rock ? 190f : seed ? 410f : 275f;
+            var body = Shape(rock ? PrimitiveType.Cube : PrimitiveType.Sphere, "Core", shell,
+                Vector3.zero, new Vector3(0.85f, 0.83f, rock ? 1f : 1.5f), fire ? Color.Lerp(Color.yellow, Color.white, .55f) : spec.color);
             if (rock) body.transform.localRotation = Quaternion.Euler(22f, 34f, 28f);
             for (int i = 0; i < 3; i++)
             {
                 var twist = Quaternion.AngleAxis(i * 120f, Vector3.forward);
-                var fin = Shape(rock ? PrimitiveType.Cube : PrimitiveType.Sphere, "Facet", root,
-                    twist * new Vector3(0f, 0.32f, seed ? -0.48f : -0.18f),
-                    new Vector3(seed ? 0.36f : 0.18f, 0.22f, fire || seed ? 1.1f : 0.63f),
-                    seed ? Color.Lerp(spec.color, Color.yellow, 0.35f) : highlight);
+                var fin = Shape(rock ? PrimitiveType.Cube : PrimitiveType.Sphere, "Facet", shell,
+                    twist * new Vector3(0f, rock ? .48f : .36f, -.38f - i * .09f),
+                    new Vector3(seed ? .42f : .23f, seed ? .11f : .22f, fire ? 1.64f - i*.19f : seed ? 1.24f : .77f),
+                    seed ? Color.Lerp(spec.color, Color.yellow, 0.35f) : fire ? spec.color : highlight);
                 fin.transform.localRotation = twist * Quaternion.Euler(seed ? 34f : 17f, 0f, 0f);
             }
             var trail = bolt.AddComponent<TrailRenderer>();
             trail.sharedMaterial = RibbonMaterial;
+            var style = new MaterialPropertyBlock();
+            style.SetFloat("_BreathStyle", fire ? 1f : seed ? 3f : rock ? 4f : 2f);
+            trail.SetPropertyBlock(style);
             trail.time = rock ? 0.12f : 0.22f;
             trail.minVertexDistance = 0.12f;
             trail.widthCurve = AnimationCurve.Linear(0f, 1f, 1f, 0f);
             trail.widthMultiplier = spec.projectileSize * 1.3f;
-            trail.startColor = highlight;
-            trail.endColor = new Color(spec.color.r, spec.color.g, spec.color.b, 0f);
+            var wake = new Gradient();
+            wake.SetKeys(new[] { new GradientColorKey(highlight, 0f), new GradientColorKey(spec.color, .32f) },
+                new[] { new GradientAlphaKey(.95f, 0f), new GradientAlphaKey(.55f, .45f), new GradientAlphaKey(0f, 1f) });
+            trail.colorGradient = wake;
             trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return bolt;
+        }
+
+        internal static void MuzzleWave(Vector3 at, Vector3 velocity, SkillSpec spec)
+        {
+            var wave = new GameObject("Bolt muzzle wave");
+            wave.transform.SetPositionAndRotation(at, Quaternion.LookRotation(velocity));
+            wave.AddComponent<BoltWave>().Init(spec.projectileSize, spec.color);
         }
 
         public static GameObject Shape(PrimitiveType type, string name, Transform parent, Vector3 pos, Vector3 scale, Color c)
@@ -161,6 +176,60 @@ namespace DragonRecipe.Skills
             var go = new GameObject("SkillMark_" + kind);
             var m = go.AddComponent<FxMarker>();
             m.Init(target, kind, duration);
+        }
+    }
+
+    internal sealed class BoltSpin : MonoBehaviour
+    {
+        public float degreesPerSecond;
+        void Update()
+        {
+            if (!GamePause.IsPaused) transform.Rotate(Vector3.forward, degreesPerSecond * Time.deltaTime);
+        }
+    }
+
+    internal sealed class BoltWave : MonoBehaviour
+    {
+        LineRenderer _ring;
+        Color _color;
+        float _age, _size;
+
+        public void Init(float size, Color color)
+        {
+            _size = size;
+            _color = color;
+            _ring = gameObject.AddComponent<LineRenderer>();
+            _ring.sharedMaterial = SkillFx.RibbonMaterial;
+            _ring.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _ring.useWorldSpace = false;
+            _ring.alignment = LineAlignment.TransformZ;
+            _ring.loop = true;
+            _ring.positionCount = 40;
+            for (int i = 0; i < _ring.positionCount; i++)
+            {
+                float a = 2f * Mathf.PI * i / _ring.positionCount;
+                _ring.SetPosition(i, new Vector3(Mathf.Cos(a), Mathf.Sin(a), .09f * Mathf.Sin(3f*a)));
+            }
+            Draw(0f);
+        }
+
+        void Update()
+        {
+            if (GamePause.IsPaused) return;
+            _age += Time.deltaTime;
+            float t = _age / .23f;
+            if (t >= 1f) { Destroy(gameObject); return; }
+            Draw(t);
+        }
+
+        void Draw(float t)
+        {
+            float remaining = 1f - t;
+            transform.localScale = Vector3.one * (_size * (.28f + 2.2f * (1f - remaining * remaining)));
+            _ring.widthMultiplier = _size * (.06f + .4f * remaining);
+            Color color = Color.Lerp(_color, Color.white, remaining * .83f);
+            color.a = remaining * remaining;
+            _ring.startColor = _ring.endColor = color;
         }
     }
 
