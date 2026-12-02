@@ -3,7 +3,7 @@ import json
 import math
 from pathlib import Path
 import numpy as np
-from build_element_dragons import file_meta, ROOT, SOURCE
+from build_element_dragons import file_meta, ROOT, SOURCE, WING_SHOULDER_OFFSET
 from build_fauna import Sculpt
 
 OUT = ROOT / "Assets/_Project/Art/WindAdults"
@@ -171,12 +171,24 @@ def generate(name):
             x=(.405 if falcon else .28) if not cloud else .23
             y=.12 if not cloud else .02
             r=(.225 if falcon and not hind else .16 if hind else .129) if not cloud else .102
-            leg=part(("HindClaw" if hind else "Claw")+side,(s*x,y,z))
-            sweep(leg,s,[(x,y+.11,z,r*.84,r*.87),(x+.055,y-.09,z+( .12 if hind else -.07),r,r),
-                         (x+.07,-.32,z+(.15 if hind else -.14),r*.65,r*.65),
-                         (x+.075,-.49,z+(-.06 if hind else -.10),r*.56,r*.56),
-                         (x+.08,-.68,z+(-.13 if hind else .025),r*.44,r*.43)],"skin")
-            foot=z+(-.13 if hind else .025)
+            if falcon and hind:
+                # Bury the proximal thigh in the flank, then turn the knee out and
+                # forward before the narrower hock sweeps back toward the foot.
+                leg=part("HindClaw"+side,(s*.24,.15,-.54))
+                sweep(leg,s,[(.21,.23,-.55,.145,.17),(.34,.14,-.53,.201,.215),
+                             (.465,-.045,-.41,.187,.193),(.52,-.20,-.30,.13,.133),
+                             (.554,-.31,-.43,.096,.105),(.58,-.41,-.61,.077,.08),
+                             (.59,-.49,-.66,.084,.073),(.585,-.665,-.61,.061,.064)],"skin")
+                x=.505
+                r=.16
+                foot=-.61
+            else:
+                leg=part(("HindClaw" if hind else "Claw")+side,(s*x,y,z))
+                sweep(leg,s,[(x,y+.11,z,r*.84,r*.87),(x+.055,y-.09,z+( .12 if hind else -.07),r,r),
+                             (x+.07,-.32,z+(.15 if hind else -.14),r*.65,r*.65),
+                             (x+.075,-.49,z+(-.06 if hind else -.10),r*.56,r*.56),
+                             (x+.08,-.68,z+(-.13 if hind else .025),r*.44,r*.43)],"skin")
+                foot=z+(-.13 if hind else .025)
             leg.egg(s*(x+.08),-.675,foot+.045,r*.81,.061,r*.99,"jade")
             for j in (-1,0,1):
                 sweep(leg,s,[(x+.08+j*r*.35,-.68,foot+.07,.028,.028),
@@ -229,6 +241,10 @@ def generate(name):
             if hasattr(mesh,"blend"):
                 group["neckBlend"]=[weight for i in used for weight in mesh.blend[i]]
             groups.append(group)
+        if falcon and path.startswith("Wing"):
+            # Anchors are absolute in the file, vertices local. Move the entire
+            # articulated wing and its pivots together onto the shoulder blades.
+            anchor=anchor+WING_SHOULDER_OFFSET
         data["parts"].append(dict(path=path,anchor=dict(zip("xyz",anchor.tolist())),groups=groups))
     path=OUT/(name+".hatchling")
     path.write_text(json.dumps(data,separators=(",",":")))

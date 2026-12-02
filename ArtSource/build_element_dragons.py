@@ -13,6 +13,8 @@ SOURCE = ROOT / "Assets/_Project/Art/Hatchling/Apricot.hatchling"
 FALCON = ROOT / "Assets/_Project/Art/WindAdults/StormFalcon.hatchling"
 OUT = ROOT / "Assets/_Project/Resources/DragonForms"
 
+WING_SHOULDER_OFFSET = np.array([0,.23,.20])
+
 # Skin, wing membrane, throat, ridges, accent, horns, iris.
 PALETTES = {
     "Ember":   "a94f3c df8046 f2cb87 623741 ffaf48 c29267 ffd677",
@@ -158,7 +160,10 @@ def generate(form):
         path=part["path"]
         old=np.array([part["anchor"][axis] for axis in "xyz"],dtype=float)
         new=proportions(old.reshape(1,3),form,path)[0]
-        append_motifs(part["groups"],motifs(form,path),old)
+        motif=motifs(form,path)
+        if path.startswith("Wing") and motif.vertices:
+            motif.vertices=np.asarray(motif.vertices)+WING_SHOULDER_OFFSET
+        append_motifs(part["groups"],motif,old)
         for group in part["groups"]:
             points=np.asarray(group["points"]).reshape(-1,3)+old
             group["points"]=(proportions(points,form,path)-new).round(5).flatten().tolist()
