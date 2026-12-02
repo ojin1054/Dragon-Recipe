@@ -45,7 +45,7 @@ namespace DragonRecipe.Flight
         [Range(0f, 60f)] public float flapBend = 30f;
         [Tooltip("이 빠르기(도/초)로 퍼덕이면 다 휜다. 작을수록 살살 퍼덕여도 많이 휜다")]
         [Range(100f, 3000f)] public float flapBendSpeed = 700f;
-        [Tooltip("날개를 올릴 때 손목을 접는 정도 (0 = 안 접음, 1 = 앉은 자세만큼)")]
+        [Tooltip("날개를 올릴 때 팔꿈치·손목을 접는 정도 (0 = 안 접음, 1 = 위팔 25°·아래팔 -80°·손 130°까지 꺾음)")]
         [Range(0f, 1f)] public float upstrokeFlex = 0.3f;
         [Tooltip("휘었다가 펴지는 빠르기 (1/s). 클수록 날갯짓을 바로 따라감")]
         [Range(1f, 40f)] public float flapBendFollow = 14f;

@@ -171,14 +171,41 @@ namespace DragonRecipe.Tests
             Assert.Greater(BirdWing.FlapBend(-700f, 700f, 30f), 0f, "내려칠 때 끝은 위로 처짐");
             Assert.AreEqual(30f, BirdWing.FlapBend(-5000f, 700f, 30f), 1e-4f, "가장 크게 휘어도 정한 각도까지");
             Assert.AreEqual(0f, BirdWing.FlapBend(0f, 700f, 30f), 1e-6f, "가만히 있으면 곧게");
-            // 뿌리 → 끝으로 갈수록 더 휜다
-            Assert.AreEqual(0f, BirdWing.FlapBendWeight(BirdWing.RootBack));
-            Assert.Less(BirdWing.FlapBendWeight(BirdWing.Elbow), BirdWing.FlapBendWeight(BirdWing.Wrist));
-            Assert.Less(BirdWing.FlapBendWeight(BirdWing.Wrist), BirdWing.FlapBendWeight(BirdWing.LeadMid));
-            Assert.Less(BirdWing.FlapBendWeight(BirdWing.LeadMid), BirdWing.FlapBendWeight(BirdWing.Tip));
+            // 관절마다 꺾여 이어지므로 뿌리 → 끝으로 갈수록 더 휜다
+            float Tilt(int i) => Quaternion.Angle(Quaternion.identity, BirdWing.FlapPose(i, -1, 30f, 30f, 30f, 0f));
+            Assert.AreEqual(0f, Tilt(BirdWing.RootBack), 1e-4f, "몸에 붙은 뿌리는 그대로");
+            Assert.Less(Tilt(BirdWing.Elbow), Tilt(BirdWing.Wrist));
+            Assert.Less(Tilt(BirdWing.Wrist), Tilt(BirdWing.LeadMid));
+            Assert.Less(Tilt(BirdWing.LeadMid), Tilt(BirdWing.Tip));
             // 올릴 때만 손목을 접는다
             Assert.Greater(BirdWing.UpstrokeFlex(700f, 700f, 0.3f), 0.29f);
             Assert.AreEqual(0f, BirdWing.UpstrokeFlex(-700f, 700f, 0.3f));
+        }
+
+        [Test]
+        public void Flap_UpstrokeFoldsTheJoints_AndNarrowsTheWing()
+        {
+            foreach (int side in new[] { -1, 1 })
+            {
+                var rest = BirdWing.Layout(side, 2f, 0.5f, -0.5f, -0.3f);
+                Vector3 Posed(float flex)
+                {
+                    // 마디마다 받은 회전으로 뿌리에서 끝까지 이어 붙인다
+                    var p = new Vector3[rest.Length];
+                    p[0] = rest[0];
+                    for (int i = 1; i < rest.Length; i++)
+                        p[i] = p[BirdWing.Parents[i]] + BirdWing.FlapPose(i, side, 0f, 0f, 0f, flex) * (rest[i] - rest[BirdWing.Parents[i]]);
+                    return p[BirdWing.Tip];
+                }
+                Vector3 open = Posed(0f), folded = Posed(0.42f);
+                Assert.AreEqual(rest[BirdWing.Tip].x, open.x, 1e-4f, "펴면 원래 자리");
+                Assert.Less(Mathf.Abs(folded.x), Mathf.Abs(open.x) - 0.1f, "올릴 때 날개 폭이 줄어든다");
+                Assert.Less(folded.z, open.z, "손은 뒤로 접힌다");
+                // 아래팔은 위팔보다 앞으로 (Z자)
+                var elbowDir = BirdWing.FlapPose(BirdWing.Elbow, side, 0f, 0f, 0f, 1f) * Vector3.right * side;
+                var forearmDir = BirdWing.FlapPose(BirdWing.Wrist, side, 0f, 0f, 0f, 1f) * Vector3.right * side;
+                Assert.Greater(forearmDir.z, elbowDir.z, "아래팔은 앞으로 꺾인다");
+            }
         }
 
         [Test]
