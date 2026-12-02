@@ -193,11 +193,11 @@ namespace DragonRecipe.Skills
             return book.Orb(trait);
         }
 
-        /// <summary>브레스 칸: 성체만. 모습에 맞는 브레스 (모습이 없으면 무지개)</summary>
+        /// <summary>브레스 칸: 성체만. 모든 모습에 같은 물 브레스</summary>
         public static SkillSpec PickBreath(SkillBook book, GrowthStage stage, DragonForm form)
         {
             if (book == null || stage != GrowthStage.Adult) return null;
-            return book.Breath(form == DragonForm.None ? DragonForm.Prism : form);
+            return book.Breath(form);
         }
 
         public static SkillSpec PickOrb(SkillBook book, DragonState s)

@@ -173,14 +173,7 @@ namespace DragonRecipe.Skills
             _ => seedOrb
         };
 
-        public SkillSpec Breath(DragonForm f) => f switch
-        {
-            DragonForm.Hunter => roar,
-            DragonForm.Tide => waterJet,
-            DragonForm.Ember => fireBreath,
-            DragonForm.Grove => pollenMist,
-            _ => rainbowBreath
-        };
+        public SkillSpec Breath(DragonForm f) => waterJet;
     }
 
     /// <summary>적에게 한 번 맞힐 때 넘기는 값 (브레스는 한 틱 분량)</summary>

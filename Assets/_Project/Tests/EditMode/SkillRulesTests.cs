@@ -36,15 +36,11 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
-        public void Adult_KeepsOrb_AndGainsBreathOfForm()
+        public void Adult_KeepsOrb_AndUsesCommonWaterBreath()
         {
             Assert.AreSame(_book.fireOrb, SkillRules.PickOrb(_book, GrowthStage.Adult, true, FoodTrait.Fire));
-            Assert.AreSame(_book.fireBreath, SkillRules.PickBreath(_book, GrowthStage.Adult, DragonForm.Ember));
-            Assert.AreSame(_book.waterJet, SkillRules.PickBreath(_book, GrowthStage.Adult, DragonForm.Tide));
-            Assert.AreSame(_book.pollenMist, SkillRules.PickBreath(_book, GrowthStage.Adult, DragonForm.Grove));
-            Assert.AreSame(_book.roar, SkillRules.PickBreath(_book, GrowthStage.Adult, DragonForm.Hunter));
-            Assert.AreSame(_book.rainbowBreath, SkillRules.PickBreath(_book, GrowthStage.Adult, DragonForm.Prism));
-            Assert.AreSame(_book.rainbowBreath, SkillRules.PickBreath(_book, GrowthStage.Adult, DragonForm.None));
+            foreach (DragonForm form in System.Enum.GetValues(typeof(DragonForm)))
+                Assert.AreSame(_book.waterJet, SkillRules.PickBreath(_book, GrowthStage.Adult, form));
         }
 
         [Test]

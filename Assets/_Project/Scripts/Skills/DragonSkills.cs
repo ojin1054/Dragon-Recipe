@@ -13,7 +13,7 @@ namespace DragonRecipe.Skills
     /// <summary>
     /// 드래곤 속성 스킬 두 칸.
     /// - 구체: 청소년부터. 가장 많이 먹은 성질의 구체를 한 발씩 (R / 패드 RB / 화면 버튼). 성체도 그대로 이어 받는다.
-    /// - 브레스: 성체만. 누르고 있는 동안 모습에 맞는 브레스 (F / 패드 LB / 화면 버튼).
+    /// - 브레스: 성체만. 누르고 있는 동안 공통 물 브레스 (F / 패드 LB / 화면 버튼).
     /// 둘 다 스태미나를 쓴다.
     /// 씬에 없으면 비행 씬이 열릴 때 드래곤에 스스로 붙는다.
     /// </summary>
@@ -57,7 +57,14 @@ namespace DragonRecipe.Skills
         InputAction _breathAction;
         bool _pressed;
         float _tickTimer;
-        BreathRibbons _ribbons;
+        WaterBreathFx _water;
+        struct WaterPulse
+        {
+            public SkillSpec spec;
+            public Vector3 position, direction;
+            public float remaining, speed, hitScale;
+        }
+        readonly List<WaterPulse> _pulses = new List<WaterPulse>(12);
         Transform _head;
         /// <summary>브레스를 뿜기 시작한 뒤 흐른 시간 (앞머리가 어디까지 뻗었는지)</summary>
         float _breathTime;
@@ -118,6 +125,7 @@ namespace DragonRecipe.Skills
             _orbAction.Disable();
             _breathAction.Disable();
             _pressed = false;
+            _pulses.Clear();
             DragonCare.StageChanged -= OnStageChanged;
             DragonCare.Fed -= OnFed;
             StopBreath();
@@ -144,7 +152,7 @@ namespace DragonRecipe.Skills
 
         void OnStateChanged(FlightSession.State s)
         {
-            if (s != FlightSession.State.Flying) StopBreath();
+            if (s != FlightSession.State.Flying) { StopBreath(); _pulses.Clear(); }
             if (s == FlightSession.State.Ready) Refresh(true);
         }
 
@@ -193,6 +201,7 @@ namespace DragonRecipe.Skills
             if (GamePause.IsPaused) return;
             float dt = Time.deltaTime;
             Charges?.Tick(dt);
+            AdvanceWater(dt);
 
             if (!CanAct)
             {
@@ -226,7 +235,7 @@ namespace DragonRecipe.Skills
 
         void StopBreath()
         {
-            if (IsBreathing) _ribbons?.Hide();
+            _water?.Stop();
             IsBreathing = false;
             BreathReachNow = 0f;
         }
@@ -289,7 +298,11 @@ namespace DragonRecipe.Skills
 
         internal bool OrbCollides(SkillSpec s, Vector3 from, Vector3 to, out Vector3 point)
         {
-            float r = s.projectileSize * 0.5f;
+            return StreamCollides(from, to, s.projectileSize * .5f, out point);
+        }
+
+        bool StreamCollides(Vector3 from, Vector3 to, float r, out Vector3 point)
+        {
             point = to;
             float best = float.MaxValue;
             bool hit = false;
@@ -357,38 +370,61 @@ namespace DragonRecipe.Skills
 
         void Breathe(SkillSpec s, float dt)
         {
-            Vector3 origin = s.shape == SkillShape.Ring ? dragon.transform.position :
-                _head ? _head.TransformPoint(new Vector3(0f, -.045f, .66f)) : Mouth;
+            Vector3 origin = _head ? _head.TransformPoint(new Vector3(0f, -.045f, .66f)) : Mouth;
             Vector3 dir = DownTilted(breathDown);
-            // 입에서 방사형으로 빠르게 뻗어 나간다: 앞머리가 닿은 데까지만 맞는다
+            float speed = Mathf.Max(1f, breathFrontSpeed + dragon.Model.Speed);
             _breathTime += dt;
-            float reach = SkillRules.BreathReach(s.range, _breathTime, breathFrontSpeed, dragon.Model.Speed);
-            BreathReachNow = reach;
+            BreathReachNow = Mathf.Min(s.range, speed * _breathTime);
+            _water ??= new WaterBreathFx(transform);
+            float visibleRange = s.range;
+            int count = Physics.RaycastNonAlloc(origin, dir, _rayHits, s.range, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+                if (!_rayHits[i].transform.IsChildOf(dragon.transform))
+                    visibleRange = Mathf.Min(visibleRange, _rayHits[i].distance);
+            _water.Emit(origin, dir, speed, visibleRange, s.width * visibleRange / Mathf.Max(.01f, s.range), s.color, dt);
 
-            // 연출
-            _ribbons ??= new BreathRibbons(transform);
-            float visibleReach = reach;
-            Vector3 normal = Vector3.zero;
-            if (s.shape != SkillShape.Ring)
-            {
-                int count = Physics.RaycastNonAlloc(origin, dir, _rayHits, reach, ~0, QueryTriggerInteraction.Ignore);
-                for (int i = 0; i < count; i++)
-                {
-                    var hit = _rayHits[i];
-                    if (hit.distance >= visibleReach || hit.transform.IsChildOf(dragon.transform)) continue;
-                    visibleReach = hit.distance;
-                    normal = hit.normal;
-                }
-            }
-            _ribbons.Draw(s, book, origin, dir, visibleReach, _breathTime, DragonCare.State.form, normal);
-
-            // 판정
             _tickTimer -= dt;
-            if (_tickTimer > 0f) return;
-            _tickTimer += breathTick;
-            var area = SkillArea.Of(s, origin, dir).WithRange(reach);
-            HitPrey(s, area, origin);
-            HitEnemies(s, area, dir, breathTick);
+            float interval = Mathf.Max(.03f, breathTick);
+            while (_tickTimer <= 0f)
+            {
+                _tickTimer += interval;
+                _pulses.Add(new WaterPulse { spec = s, position = origin, direction = dir,
+                    remaining = s.range, speed = speed, hitScale = interval });
+            }
+        }
+
+        void AdvanceWater(float dt)
+        {
+            for (int i = _pulses.Count - 1; i >= 0; i--)
+            {
+                var pulse = _pulses[i];
+                float step = Mathf.Min(pulse.remaining, pulse.speed * dt);
+                Vector3 next = pulse.position + pulse.direction * step;
+                if (StreamCollides(pulse.position, next, pulse.spec.width, out Vector3 contact))
+                {
+                    var area = SkillArea.Sphere(contact, pulse.spec.width);
+                    HitPrey(pulse.spec, area, contact);
+                    HitEnemies(pulse.spec, area, pulse.direction, pulse.hitScale);
+                    _water.Splash(contact, pulse.direction, pulse.spec.color);
+                    _pulses.RemoveAt(i);
+                    continue;
+                }
+                // The swept interval also reaches effects without a solid collider (e.g. arrows).
+                var swept = SkillArea.Of(pulse.spec, pulse.position, pulse.direction).WithRange(step);
+                if ((pulse.spec.enemyEffects & SkillEffect.ClearArrows) != 0)
+                {
+                    var arrowsOnly = new SkillHit { clearArrows = true };
+                    foreach (var target in SkillTargets.All)
+                    {
+                        _hits.Clear();
+                        target.ApplySkill(swept, arrowsOnly, _hits);
+                    }
+                }
+                pulse.remaining -= step;
+                pulse.position = next;
+                if (pulse.remaining <= 0f) _pulses.RemoveAt(i);
+                else _pulses[i] = pulse;
+            }
         }
 
         // ───────── 효과 적용 ─────────
