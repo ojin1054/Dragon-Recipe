@@ -22,6 +22,7 @@ namespace DragonRecipe.Skills
         public FlightSession session;
         public DragonFlightController dragon;
         public SkillBook book = new SkillBook();
+        [SerializeField] MuzzleStyle muzzleStyle = MuzzleStyle.DoublePulse;
 
         [Header("구체 자동 조준")]
         [Tooltip("이 각도(도) 안의 먹이·적을 겨눈다")]
@@ -285,7 +286,7 @@ namespace DragonRecipe.Skills
                 ? SkillRules.LaunchVelocity(from, _aimPoints[pick], speed, s.gravity)
                 : DownTilted(freeAimDown) * speed;
 
-            SkillFx.MuzzleWave(from, vel, s);
+            SkillFx.MuzzleWave(from, vel, s, muzzleStyle);
             var go = SkillFx.Bolt(from, vel, s, book);
             var orb = go.AddComponent<SkillOrb>();
             orb.Init(this, s, vel);
@@ -298,7 +299,7 @@ namespace DragonRecipe.Skills
 
         internal bool OrbCollides(SkillSpec s, Vector3 from, Vector3 to, out Vector3 point)
         {
-            return StreamCollides(from, to, s.projectileSize * .5f, out point, out _);
+            return StreamCollides(from, to, s.BoltDiameter * .5f, out point, out _);
         }
 
         bool StreamCollides(Vector3 from, Vector3 to, float r, out Vector3 point, out Vector3 normal)
@@ -525,7 +526,7 @@ namespace DragonRecipe.Skills
             if (_age >= _spec.lifetime)
             {
                 // 아무것도 못 맞히고 사그라든다
-                SkillFx.Puff(to, Vector3.zero, _spec.projectileSize, _spec.projectileSize * 1.5f, 0.2f, _spec.color);
+                SkillFx.Puff(to, Vector3.zero, _spec.BoltDiameter, _spec.BoltDiameter * 1.5f, 0.2f, _spec.color);
                 Destroy(gameObject);
                 return;
             }

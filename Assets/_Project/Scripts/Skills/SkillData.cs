@@ -74,6 +74,7 @@ namespace DragonRecipe.Skills
         public float gravity = 6f;
         [Tooltip("구체 크기 (시각 + 맞는 판정)")]
         public float projectileSize = 0.7f;
+        public float BoltDiameter => projectileSize * 1.75f;
         [Tooltip("터질 때 퍼지는 반경")]
         public float burstRadius = 3f;
         public float lifetime = 2.5f;
