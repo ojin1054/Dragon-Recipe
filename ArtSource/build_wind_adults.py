@@ -3,7 +3,7 @@ import json
 import math
 from pathlib import Path
 import numpy as np
-from build_element_dragons import file_meta, ROOT, SOURCE, adult_wing, GUARDIAN_HEAD_OFFSET
+from build_element_dragons import file_meta, ROOT, SOURCE, adult_tail, adult_wing, GUARDIAN_HEAD_OFFSET
 from build_fauna import Sculpt
 
 OUT = ROOT / "Assets/_Project/Art/WindAdults"
@@ -11,8 +11,8 @@ OUT = ROOT / "Assets/_Project/Art/WindAdults"
 PROFILES = {
     "GaleSwallow": [(-1.26,.07,.10,.12),(-1.02,.19,.34,.30),(-.74,.19,.38,.35),
                     (-.34,.20,.24,.20),(.02,.16,.27,.24),(.44,.14,.37,.43),(.83,.23,.30,.38),(1.03,.32,.20,.20)],
-    "StormFalcon": [(-1.37,.100,.285,.242),(-1.06,.132,.413,.327),(-.64,.185,.502,.39),
-                    (-.20,.232,.50,.415),(.25,.275,.605,.54),(.60,.32,.61,.62),(.85,.42,.49,.53),(1.02,.50,.30,.34)],
+    "StormFalcon": [(-1.37,.105,.278,.235),(-1.03,.165,.425,.335),(-.73,.201,.469,.37),
+                    (-.32,.217,.408,.345),(.22,.271,.569,.518),(.60,.32,.61,.62),(.85,.42,.49,.53),(1.02,.50,.30,.34)],
     "CloudCurrent": [(-1.56,.19,.11,.12),(-1.23,.24,.25,.23),(-.80,.18,.29,.23),
                      (-.33,.04,.28,.22),(.12,-.03,.26,.22),(.54,-.02,.29,.27),(.94,.09,.28,.30),(1.23,.22,.20,.23)],
 }
@@ -61,7 +61,10 @@ def falcon_breast(body, neck):
         (.81,.54,.483,.482),(.875,.69,.398,.403),(.92,.84,.333,.346),
         (.971,.98,.283,.291),(1.045,1.093,.25,.246),(1.155,1.17,.222,.202),
         (1.285,1.216,.20,.17),(1.39,1.235,.16,.139)]
-    seam=9
+    # Intermediate sections round the iliac crest and the hollow behind the ribs.
+    sections[3:3]=[(-.55,.208,.445,.358)]
+    sections[5:5]=[(-.08,.236,.441,.385)]
+    seam=11
     for i,t in enumerate((0,.09,.28,.53,.77,.93,1)):
         z,y,w,h=sections[seam+i]
         sections[seam+i]=(z+t*GUARDIAN_HEAD_OFFSET[2],y+t*GUARDIAN_HEAD_OFFSET[1],w,h)
@@ -274,6 +277,10 @@ def generate(name):
         tip=(span,.55,-.91 if racer else -.20 if falcon else -.65)
         rim=[root,(.83,.55,.57),wrist,tip,(span*.83,.43,-.64),(span*.75,.31,-1.15),
              (span*.62,.39,-.80),(span*.51,.24,-1.19),(span*.41,.34,-.68),(.84,.20,-.91),(.49,.24,-.51),(root[0]*.75,root[1]*.60,-.38)]
+        if falcon:
+            # Let the trailing membrane meet the flank just ahead of the pelvis.
+            rim[1]=(.81,.56,.37)
+            rim[-3:]=[(.80,.19,-1.05),(.30,.20,-.89),(-.20,.23,-.69)]
         hub=(wrist[0]-.10,wrist[1]-.045,wrist[2]-.19)
         membrane=part(w+"/Membrane",(s*1.35,.30,-.25))
         mirror=lambda pt:(s*pt[0],pt[1],pt[2])
@@ -283,7 +290,13 @@ def generate(name):
             panel(membrane,[mirror(p) for p in rim],mirror(hub),
                   ["wing","wing","accent","wing","wing","wing","vein","wing","wing","wing","wing","wing"])
         arm=part(w+"/Arm",(s*1.35,.3,.3))
-        sweep(arm,s,[(*root,.115,.101),(.83,.56,.57,.083,.070),(*wrist,.075,.063),(*tip,.012,.013)],"jade")
+        if falcon:
+            sweep(arm,s,[(.22,.43,.49,.09,.085),(.36,.49,.48,.169,.144),
+                         (.54,.535,.46,.149,.119),(.70,.53,.39,.107,.09),
+                         (.81,.56,.37,.076,.068),(.99,.775,.50,.063,.054),
+                         (*wrist,.062,.053),(*tip,.012,.013)],"skin")
+        else:
+            sweep(arm,s,[(*root,.115,.101),(.83,.56,.57,.083,.070),(*wrist,.075,.063),(*tip,.012,.013)],"jade")
         for idx in (5,7,9):
             end=np.array(rim[idx]); mid=np.array(wrist)*.5+end*.5
             sweep(arm,s,[(*wrist,.042,.036),(*mid,.032,.026),(*end,.009,.008)],"vein")
@@ -297,28 +310,25 @@ def generate(name):
     if falcon:
         # Continue the haunch contour through the moving joint. Bury the front
         # cap inside the pelvis so the tail can bend without exposing its rim.
-        tipz=-3.18
-        loft(tail,[(tipz,.31,.059,.052),(-2.99,.277,.084,.073),(-2.74,.204,.112,.096),
-                   (-2.46,.152,.147,.124),(-2.18,.111,.180,.151),(-1.90,.091,.214,.180),
+        tipz=-3.48
+        loft(tail,[(tipz,.22,.036,.031),(-3.16,.21,.063,.054),(-2.80,.175,.096,.081),
+                   (-2.46,.143,.139,.115),(-2.18,.114,.19,.154),(-1.90,.103,.231,.183),
                    (-1.63,.091,.250,.210),(-1.37,.100,.293,.246),(-1.20,.116,.34,.279),
                    (-.99,.145,.375,.302)],"skin","cream",24)
     else:
         loft(tail,[(tipz,.31,.036,.035),(tipz+.37,.18,.075,.065),(z-.69,.045,.12,.115),
                    (z-.24,.10,.16,.14),(z+.24,y+.01,.19,.18)],"skin","cream")
-    fan=part("TailPivot/TailTip",(0,.31,tipz))
-    for s in (-1,1):
-        edge=.83 if cloud else .55 if falcon else .31
-        if falcon:
-            for j in range(4):
-                x=.035+j*.039
-                sweep(fan,s,[(.012,.29,tipz+.27-j*.035,.041,.031),
-                             (x,.315,tipz+.065,.066,.044),(x*1.55,.34+j*.022,tipz-.13,.057,.033),
-                             (x*1.95,.39+j*.028,tipz-.36+j*.048,.024,.017),
-                             (x*2.12,.44+j*.025,tipz-.51+j*.068,.004,.005)],"scale" if j%2 else "wing")
-            continue
-        panel(fan,[(0,.25,tipz+.24),(s*edge*.7,.32,tipz+.03),(s*edge,.43,tipz-.28),
-                   (s*edge*.75,.40,tipz-.30),(s*edge*.48,.37,tipz-.24),(0,.30,tipz-.19 if cloud else tipz+.02)],
-              (s*edge*.29,.38,tipz-.01),["wing","accent","cream","wing"])
+    fan=part("TailPivot/TailTip",(0,.22 if falcon else .31,tipz))
+    if falcon:
+        loft(fan,[(tipz-.39,.255,.004,.005),(tipz-.26,.247,.014,.014),
+                  (tipz-.11,.227,.027,.024),(tipz,.22,.037,.032),
+                  (tipz+.12,.216,.043,.037)],"skin","cream",24)
+    else:
+        for s in (-1,1):
+            edge=.83 if cloud else .31
+            panel(fan,[(0,.25,tipz+.24),(s*edge*.7,.32,tipz+.03),(s*edge,.43,tipz-.28),
+                       (s*edge*.75,.40,tipz-.30),(s*edge*.48,.37,tipz-.24),(0,.30,tipz-.19 if cloud else tipz+.02)],
+                  (s*edge*.29,.38,tipz-.01),["wing","accent","cream","wing"])
     skin,wing,cream,jade,accent=PALETTES[name]
     colors=dict(skin=skin,wing=wing,cream=cream,jade=jade,accent=accent,ivory="e9d6b1",vein=jade,ink="182c32",amber="f5bd53")
     if falcon:
@@ -338,6 +348,9 @@ def generate(name):
             anchor = adult_wing(anchor, side)
             if mesh.vertices:
                 mesh.vertices = adult_wing(mesh.vertices, side)
+        if falcon and path in ("TailPivot/Tail","TailPivot/TailTip"):
+            # Bend the resting centreline distally; the animated root remains centred.
+            mesh.vertices=adult_tail(mesh.vertices)
         groups=[]
         for c in dict.fromkeys(mesh.colors):
             faces=[f for f,shade in zip(mesh.faces,mesh.colors) if shade==c]

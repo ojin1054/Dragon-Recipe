@@ -16,6 +16,13 @@ OUT = ROOT / "Assets/_Project/Resources/DragonForms"
 GUARDIAN_HEAD_OFFSET = np.array([0, -.12, .49])
 
 
+def adult_tail(points):
+    v=np.asarray(points,dtype=float).copy()
+    travel=np.clip((-v[:,2]-1.58)/2.3,0,1)
+    v[:,0]+=.24*np.sin(2*np.pi*travel)*np.sin(np.pi*travel)
+    return v
+
+
 def adult_wing(points, side):
     # Set the hinge in the outer shoulder, lift the wrist, and rake the long
     # outer fingers aft. Apply the same contour to ribs, membrane and ornaments.
@@ -167,7 +174,7 @@ def generate(form):
             motif.vertices=adult_wing(motif.vertices, -1 if path.startswith('WingL') else 1)
         if path=="TailPivot/TailTip" and len(motif.vertices):
             # Tail ornaments are sculpted around the original tip at z=-2.74.
-            motif.vertices=np.asarray(motif.vertices)+np.array([0,0,old[2]+2.74])
+            motif.vertices=adult_tail(np.asarray(motif.vertices)+old-np.array([0,.31,-2.74]))
         append_motifs(part["groups"],motif,old)
         for group in part["groups"]:
             points=np.asarray(group["points"]).reshape(-1,3)+old
