@@ -7,13 +7,13 @@ using UnityEngine;
 
 namespace DragonRecipe.EditorTools
 {
-    [ScriptedImporter(4, "hatchling")]
+    [ScriptedImporter(5, "hatchling")]
     public class HatchlingImporter : ScriptedImporter
     {
-        [Serializable] class ModelData { public Swatch[] palette; public Part[] parts; }
+        [Serializable] class ModelData { public Swatch[] palette; public Part[] parts; public bool wingTexture; }
         [Serializable] class Swatch { public string key, hex; }
         [Serializable] class Part { public string path; public Vector3 anchor; public Group[] groups; }
-        [Serializable] class Group { public string color; public float[] points; public int[] indices; public float[] neckBlend; }
+        [Serializable] class Group { public string color; public float[] points; public int[] indices; public float[] neckBlend; public float[] uv; }
 
         public override void OnImportAsset(AssetImportContext ctx)
         {
@@ -39,6 +39,13 @@ namespace DragonRecipe.EditorTools
                 if (!ColorUtility.TryParseHtmlString("#" + swatch.hex, out var color))
                     throw new InvalidDataException(swatch.hex);
                 mat.color = color;
+                if (data.wingTexture && swatch.key == "wing")
+                {
+                    const string veinPath = "Assets/_Project/Art/Materials/IvoryWingVeins.png";
+                    ctx.DependsOnSourceAsset(veinPath);
+                    mat.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(veinPath));
+                    mat.color = Color.white;
+                }
                 if (scales && (swatch.key == "skin" || swatch.key == "scale" || swatch.key == "cream"))
                     mat.SetTexture("_BaseMap", scales);
                 if (adultScales && swatch.key != "ink" && swatch.key != "amber")
@@ -81,6 +88,8 @@ namespace DragonRecipe.EditorTools
                         {
                             var p = part.anchor + vertices[i];
                             uv[i] = new Vector2(p.z + .34f*p.x, p.y + .65f*p.x) * 1.6f;
+                            if (group.uv != null && group.uv.Length == 2 * countOut)
+                                uv[i] = new Vector2(group.uv[2*i], group.uv[2*i+1]);
                         }
                         mesh.uv = uv;
                     }

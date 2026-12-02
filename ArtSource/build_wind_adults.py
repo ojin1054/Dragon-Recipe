@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 from build_element_dragons import file_meta, ROOT, SOURCE, adult_wing, GUARDIAN_HEAD_OFFSET
 from build_fauna import Sculpt
+from build_ivory_wings import apply_wings, texture
 
 OUT = ROOT / "Assets/_Project/Art/WindAdults"
 # Longitudinal sections (forward, height, half-width, half-depth), rump to chest.
@@ -397,6 +398,9 @@ def generate(name):
                 group["neckBlend"]=[weight for i in used for weight in mesh.blend[i]]
             groups.append(group)
         data["parts"].append(dict(path=path,anchor=dict(zip("xyz",anchor.tolist())),groups=groups))
+    if falcon:
+        apply_wings(data)
+        texture(ROOT/"Assets/_Project/Art/Materials/IvoryWingVeins.png")
     path=OUT/(name+".hatchling")
     path.write_text(json.dumps(data,separators=(",",":")))
     file_meta(path,Path(str(SOURCE)+".meta"))

@@ -115,13 +115,6 @@ def motifs(form,path):
                    (s*.69,1.47,.94),(s*.49,1.33,1.01),(s*.58,1.22,.95),(s*.24,1.24,1.22)]
             solid(m,bases+[(s*.36,1.37,1.24)],
                   [(i,(i+1)%7,7) for i in range(7)]+[(6,5,4,3,2,1,0)],"accent")
-    if path.endswith("/Membrane") and form in ("Hunter","Umbra"):
-        for j in range(5):
-            x=.63+.32*j
-            y=.59+.18*np.sin(j*.72)
-            endx=x+(.71 if form=="Umbra" else .43)
-            leaf(m,(side*x,y,.28),(side*endx,.34,-.83-.06*(j%2)),.22 if form=="Hunter" else .13,
-                 ("leaf" if form=="Hunter" else "accent") if j%2==0 else "wing")
     if path=="TailPivot/TailTip":
         for s in (-1,1):
             if form in ("Tide","Hunter"):
