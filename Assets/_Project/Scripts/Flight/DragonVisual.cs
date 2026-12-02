@@ -41,6 +41,8 @@ namespace DragonRecipe.Flight
         internal static bool HasAdultForm => DragonRecipe.Care.DragonCare.IsLoaded
             && DragonRecipe.Care.DragonCare.State.stage == GrowthStage.Adult
             && DragonRecipe.Care.DragonCare.State.form != DragonRecipe.Care.DragonForm.None;
+        internal static bool UsesOpenGlide => HasAdultForm || (DragonRecipe.Care.DragonCare.IsLoaded
+            && DragonRecipe.Care.DragonCare.State.stage == GrowthStage.Juvenile);
         Vector3 _bodyBase;
         float _crouch;
         float _chew;
@@ -193,7 +195,7 @@ namespace DragonRecipe.Flight
         float _springAngle, _springVel;
 
         /// <summary>활공할 때 쉬는 날개 각도 (성체는 수평)</summary>
-        float GlideRest => HasAdultForm ? 0f : glideAngle;
+        float GlideRest => UsesOpenGlide ? 0f : glideAngle;
 
         float SettleWingAngle(float t, float dt)
         {
@@ -323,7 +325,7 @@ namespace DragonRecipe.Flight
                 _flapT = Mathf.Min(1f, _flapT + Time.deltaTime / _beatDuration);
                 target = SettleWingAngle(_flapT, Time.deltaTime);
                 flapping = true;
-                openGlide = HasAdultForm;
+                openGlide = UsesOpenGlide;
                 // 지금 방식: 날갯짓이 다 끝나야 날개를 뒤로 젖힌다. 시안: 내려친 뒤부터 서서히 젖혀 활공으로 넘어간다
                 // 성체 날개는 젖히지 않으면(0°) 안쪽 막이 척추 너머까지 덮는다. 등 투과 시안은 퍼덕이는 동안에도 활공 때처럼 젖혀 둔다
                 glideBlend = DragonSoftBody.RootStyle != DragonSoftBody.WingRootStyle.Swing ? 1f
@@ -337,7 +339,7 @@ namespace DragonRecipe.Flight
             }
             else
             {
-                openGlide = HasAdultForm;
+                openGlide = UsesOpenGlide;
                 target = openGlide ? Mathf.Sin(Time.time * 3f) : glideAngle + Mathf.Sin(Time.time * 3f) * 3f; // 활공 중 살짝 흔들림
             }
 

@@ -125,6 +125,7 @@ namespace DragonRecipe.Flight
             public Vector2[] segFrom, segTo; // 날개 가중치용: 마디를 위에서 본 선분 (바깥 거리, z)
             public float length, soft, fold;
             public Vector3 shoulderOffset;
+            public bool drakeFold;
             public Quaternion[] segRot; // 이번 프레임 마디마다의 회전 (접기 + 날갯짓 휘기, 부위 공간)
             public Vector2[] curl;
             public SpringTree sim;
@@ -293,7 +294,7 @@ namespace DragonRecipe.Flight
                 bool previewing = pose.preview && (!Application.isPlaying || wingFold >= 0.5f);
                 f = Mathf.SmoothStep(0f, 1f, !previewing ? _fold : Application.isPlaying ? Mathf.Min(pose.previewFold, _fold) : pose.previewFold);
                 for (int i = 1; i < c.parent.Length; i++)
-                    c.foldFull[i] = pose.Rotation(i, c.side, c.restLocal[i] - c.restLocal[c.parent[i]]);
+                    c.foldFull[i] = c.drakeFold ? Quaternion.identity : pose.Rotation(i, c.side, c.restLocal[i] - c.restLocal[c.parent[i]]);
             }
             c.fold = f;
             if (c.IsWing)
@@ -483,6 +484,7 @@ namespace DragonRecipe.Flight
                 bool visible = s.src.enabled && s.src.gameObject.activeInHierarchy;
                 if (s.dst.enabled != visible) s.dst.enabled = visible;
                 if (!visible) continue;
+                if (c.drakeFold) s.dst.SetBlendShapeWeight(0, 100f * c.fold);
                 if (s.dst.sharedMaterial != s.src.sharedMaterial) s.dst.sharedMaterials = s.src.sharedMaterials;
                 s.src.GetPropertyBlock(_block);
                 s.dst.SetPropertyBlock(_block);
@@ -589,6 +591,8 @@ namespace DragonRecipe.Flight
             foreach (var v in all) length = Mathf.Max(length, Vector3.Dot(v, c.axis));
             c.length = length;
 
+            var look = GetComponentInParent<DragonRecipe.Care.DragonLook>();
+            c.drakeFold = c.IsWing && look && look.HasDrakeWings;
             if (c.IsWing) LayoutWing(c, all);
             else LayoutTail(c, all);
 
@@ -756,6 +760,48 @@ namespace DragonRecipe.Flight
             return new BoneWeight { boneIndex0 = i0, weight0 = w0, boneIndex1 = i1, weight1 = w1 };
         }
 
+        // All membrane panels and spars share this shoulder-space fold. Preserve their
+        // order across the chord while sweeping the span back along the flank.
+        static void AddDrakeFold(Mesh mesh, List<Vector3> vertices, Matrix4x4 toWing, int side, float span, float shoulderWidth)
+        {
+            var toMesh = toWing.inverse;
+            var tucked = new Vector3[vertices.Count];
+            var delta = new Vector3[vertices.Count];
+            var normals = mesh.normals;
+            for (int i = 0; i < vertices.Count; i++)
+            {
+                var p = toWing.MultiplyPoint3x4(vertices[i]);
+                float reach = side * p.x;
+                float spread = Mathf.Clamp01(reach / span);
+                float leadingEdge = Mathf.Lerp(0f, .11f, Mathf.Clamp01(spread / .38f)) - .92f * Mathf.Max(0f, spread - .38f);
+                float chord = Mathf.Clamp01((leadingEdge - p.z / span) / .74f);
+                // The leading edges meet above the spine. The scalloped trailing edges
+                // curve down over the ribs, away from the opposite membrane.
+                float arc = chord * 1.52f;
+                float taper = 1f - .43f * Mathf.SmoothStep(0f, 1f, spread);
+                float radius = span * .205f * taper;
+                // Rake the overlap toward the tail; lift only the overlapping lip.
+                float lip = 1f - Mathf.SmoothStep(0f, 1f, chord / .36f);
+                float sweep = Mathf.SmoothStep(0f, 1f, spread);
+                float seam = (.025f - .095f * sweep) * lip;
+                float layer = side > 0 ? .055f * lip : 0f;
+                float crest = .075f * Mathf.Sin(Mathf.PI * spread) * lip;
+                var folded = new Vector3(side * (radius * Mathf.Sin(arc) - shoulderWidth) + seam,
+                    span * (.21f * taper * Mathf.Cos(arc) - .018f) + .08f * p.y + crest + layer,
+                    .38f * p.z - .69f * reach - .16f * lip * sweep);
+                float blend = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, .18f * span, reach));
+                delta[i] = toMesh.MultiplyVector((folded - p) * blend);
+                tucked[i] = vertices[i] + delta[i];
+            }
+            mesh.vertices = tucked;
+            mesh.RecalculateNormals();
+            var normalDelta = mesh.normals;
+            for (int i = 0; i < normalDelta.Length; i++) normalDelta[i] -= normals[i];
+            mesh.SetVertices(vertices);
+            mesh.normals = normals;
+            mesh.AddBlendShapeFrame("DrakeFold", 100f, delta, normalDelta, null);
+        }
+
         Source MakeSkinned(Chain c, MeshRenderer r)
         {
             var src = r.GetComponent<MeshFilter>().sharedMesh;
@@ -800,6 +846,7 @@ namespace DragonRecipe.Flight
             if (uv.Count == pos.Count) mesh.SetUVs(0, uv);
             mesh.SetTriangles(tris, 0);
             if (nrm.Count != pos.Count) mesh.RecalculateNormals();
+            if (c.drakeFold) AddDrakeFold(mesh, pos, toPart, c.side, c.length, Mathf.Abs(c.part.localPosition.x));
             mesh.boneWeights = weights;
             mesh.bindposes = bind;
             mesh.RecalculateBounds();

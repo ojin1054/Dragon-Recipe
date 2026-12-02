@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace DragonRecipe.EditorTools
 {
-    [ScriptedImporter(6, "hatchling")]
+    [ScriptedImporter(7, "hatchling")]
     public class HatchlingImporter : ScriptedImporter
     {
         [Serializable] class ModelData { public Swatch[] palette; public Part[] parts; public bool wingTexture; public string wingTextureName; }
@@ -21,8 +21,9 @@ namespace DragonRecipe.EditorTools
             ctx.DependsOnSourceAsset(basePath);
             var template = AssetDatabase.LoadAssetAtPath<Material>(basePath);
             var data = JsonUtility.FromJson<ModelData>(File.ReadAllText(ctx.assetPath));
-            bool adultScales = Array.Exists(data.parts, p => p.path == "Neck" &&
+            bool weightedNeck = Array.Exists(data.parts, p => p.path == "Neck" &&
                 Array.Exists(p.groups, g => g.neckBlend != null && g.neckBlend.Length > 0));
+            bool adultScales = weightedNeck && Array.Exists(data.palette, swatch => swatch.key == "scale");
             Texture2D scales = null;
             if (adultScales)
             {
@@ -71,18 +72,18 @@ namespace DragonRecipe.EditorTools
                     var mesh = new Mesh { name = path.Replace('/', '_') + "_" + group.color };
                     // Adult sculpts share vertices across adjoining faces so light follows
                     // the contour, including when the live neck recalculates its normals.
-                    int countOut = adultScales ? group.points.Length / 3 : group.indices.Length;
+                    int countOut = weightedNeck ? group.points.Length / 3 : group.indices.Length;
                     var vertices = new Vector3[countOut];
-                    var triangles = adultScales ? group.indices : new int[countOut];
+                    var triangles = weightedNeck ? group.indices : new int[countOut];
                     for (int i = 0; i < countOut; i++)
                     {
-                        int p = (adultScales ? i : group.indices[i]) * 3;
+                        int p = (weightedNeck ? i : group.indices[i]) * 3;
                         vertices[i] = new Vector3(group.points[p], group.points[p + 1], group.points[p + 2]);
-                        if (!adultScales) triangles[i] = i;
+                        if (!weightedNeck) triangles[i] = i;
                     }
                     mesh.vertices = vertices;
                     mesh.triangles = triangles;
-                    if (adultScales)
+                    if (weightedNeck)
                     {
                         var uv = new Vector2[countOut];
                         for (int i = 0; i < uv.Length; i++)

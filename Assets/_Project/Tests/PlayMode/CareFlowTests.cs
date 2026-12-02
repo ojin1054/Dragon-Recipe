@@ -216,6 +216,46 @@ namespace DragonRecipe.Tests
                 drakeBody.GetPropertyBlock(block);
                 Assert.IsTrue(colors.Add(block.GetColor("_BaseColor")), element.ToString());
             }
+            var neck = look.model.GetComponentInChildren<DragonNeckSkin>();
+            Assert.IsNotNull(neck);
+            var throat = neck.GetComponent<MeshFilter>().mesh;
+            var membrane = System.Array.Find(flight.leftWing.GetComponentsInChildren<SkinnedMeshRenderer>(),
+                r => r.enabled && r.sharedMesh.name.Contains("Membrane_wing"));
+            Assert.IsNotNull(membrane);
+            Assert.AreEqual("DrakeFold", membrane.sharedMesh.GetBlendShapeName(0));
+            Assert.Greater(membrane.GetBlendShapeWeight(0), 99f);
+            var foldedWing = new Mesh();
+            membrane.BakeMesh(foldedWing);
+            bool coversShoulders = false, coversRump = false;
+            foreach (var vertex in foldedWing.vertices)
+            {
+                var point = flight.body.InverseTransformPoint(membrane.transform.TransformPoint(vertex));
+                Assert.Less(point.x, .16f, "Folded left membrane extends beyond the central overlap");
+                if (Mathf.Abs(point.x) < .14f && point.y > .55f)
+                {
+                    coversShoulders |= point.z > -.20f && point.z < .36f;
+                    coversRump |= point.z < -.40f && point.z > -1.15f;
+                }
+            }
+            UnityEngine.Object.Destroy(foldedWing);
+            Assert.IsTrue(coversShoulders && coversRump, "Resting membrane must cover the back from shoulder to rump");
+            var restThroat = throat.vertices;
+            flight.controller.Launch();
+            flight.controller.enabled = false;
+            flight.controller.Model.Bank = 0f;
+            yield return new WaitForSeconds(1.8f);
+            Assert.Less(membrane.GetBlendShapeWeight(0), 1f);
+            Assert.Greater(Quaternion.Angle(Quaternion.identity, flight.leftWing.localRotation), 12f,
+                "Drake fans its wings back for open glide");
+            var soft = flight.body.GetComponent<DragonSoftBody>();
+            var leftArm = soft.BonesOf("WingL")[BirdWing.Elbow];
+            var rightArm = soft.BonesOf("WingR")[BirdWing.Elbow];
+            float level = leftArm.localPosition.y - rightArm.localPosition.y;
+            flight.controller.Model.Bank = flight.controller.Model.Params.maxBank;
+            yield return new WaitForSeconds(.18f);
+            Assert.Greater(leftArm.localPosition.y - rightArm.localPosition.y, level + .005f);
+            Assert.Greater(System.Array.FindAll(throat.vertices, v => !System.Array.Exists(restThroat,
+                r => (v-r).sqrMagnitude < .000001f)).Length, 0, "Throat flexes in flight");
             state.stage = GrowthStage.Hatchling;
             yield return new WaitForSecondsRealtime(look.refreshInterval + 0.1f);
             Assert.AreEqual(0, VisibleMeshes(look, skin));

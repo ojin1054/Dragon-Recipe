@@ -33,6 +33,8 @@ namespace DragonRecipe.Care
         Color _crestBase;
         (DragonForm, Color, Color, Color)? _painted;
 
+        internal bool HasDrakeWings { get; private set; }
+
         public static Color TraitColor(FoodTrait t) => t switch
         {
             FoodTrait.Earth => new Color(0.62f, 0.44f, 0.26f),
@@ -148,6 +150,7 @@ namespace DragonRecipe.Care
                     _formModels[s.form] = formModel = Resources.Load<GameObject>("DragonForms/" + s.form);
                 if (formModel) source = formModel;
             }
+            HasDrakeWings = source && s.stage == GrowthStage.Juvenile;
             if (_skin.Set(source))
             {
                 CacheSkinMaterials();
