@@ -3,7 +3,7 @@ import json
 import math
 from pathlib import Path
 import numpy as np
-from build_element_dragons import file_meta, ROOT, SOURCE, WING_SHOULDER_OFFSET
+from build_element_dragons import file_meta, ROOT, SOURCE, adult_wing
 from build_fauna import Sculpt
 
 OUT = ROOT / "Assets/_Project/Art/WindAdults"
@@ -231,6 +231,11 @@ def generate(name):
     colors=dict(skin=skin,wing=wing,cream=cream,jade=jade,accent=accent,ivory="e9d6b1",vein=jade,ink="182c32",amber="f5bd53")
     data=dict(palette=[dict(key=k,hex=v) for k,v in colors.items()],parts=[])
     for path,(anchor,mesh) in parts.items():
+        if falcon and path.startswith("Wing"):
+            side = -1 if path.startswith("WingL") else 1
+            anchor = adult_wing(anchor, side)
+            if mesh.vertices:
+                mesh.vertices = adult_wing(mesh.vertices, side)
         groups=[]
         for c in dict.fromkeys(mesh.colors):
             faces=[f for f,shade in zip(mesh.faces,mesh.colors) if shade==c]
@@ -241,10 +246,6 @@ def generate(name):
             if hasattr(mesh,"blend"):
                 group["neckBlend"]=[weight for i in used for weight in mesh.blend[i]]
             groups.append(group)
-        if falcon and path.startswith("Wing"):
-            # Anchors are absolute in the file, vertices local. Move the entire
-            # articulated wing and its pivots together onto the shoulder blades.
-            anchor=anchor+WING_SHOULDER_OFFSET
         data["parts"].append(dict(path=path,anchor=dict(zip("xyz",anchor.tolist())),groups=groups))
     path=OUT/(name+".hatchling")
     path.write_text(json.dumps(data,separators=(",",":")))

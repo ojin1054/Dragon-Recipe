@@ -13,7 +13,16 @@ SOURCE = ROOT / "Assets/_Project/Art/Hatchling/Apricot.hatchling"
 FALCON = ROOT / "Assets/_Project/Art/WindAdults/StormFalcon.hatchling"
 OUT = ROOT / "Assets/_Project/Resources/DragonForms"
 
-WING_SHOULDER_OFFSET = np.array([0,.23,.20])
+def adult_wing(points, side):
+    # Set the hinge in the outer shoulder, lift the wrist, and rake the long
+    # outer fingers aft. Apply the same contour to ribs, membrane and ornaments.
+    v = np.asarray(points, dtype=float).copy()
+    reach = np.maximum(side*v[...,0] - .35, 0)
+    v[...,0] += side*(.12 + .30*reach)
+    v[...,1] += .15 + .49*np.minimum(reach/.90, 1) - .19*np.maximum(reach-.90, 0)
+    v[...,2] += .20 - .37*np.maximum(.48-v[...,2], 0) - .86*np.maximum(reach-.90, 0)
+    return v
+
 
 # Skin, wing membrane, throat, ridges, accent, horns, iris.
 PALETTES = {
@@ -162,7 +171,7 @@ def generate(form):
         new=proportions(old.reshape(1,3),form,path)[0]
         motif=motifs(form,path)
         if path.startswith("Wing") and motif.vertices:
-            motif.vertices=np.asarray(motif.vertices)+WING_SHOULDER_OFFSET
+            motif.vertices=adult_wing(motif.vertices, -1 if path.startswith('WingL') else 1)
         append_motifs(part["groups"],motif,old)
         for group in part["groups"]:
             points=np.asarray(group["points"]).reshape(-1,3)+old
