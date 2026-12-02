@@ -53,8 +53,8 @@ namespace DragonRecipe.Care
                 if (neck && anchors.TryGetValue("Head", out var head))
                     foreach (var surface in surfaces)
                     {
-                        if (surface.transform.parent != anchors["Neck"]) continue;
-                        DragonNeckSkin.Bind(surface, anchors["Body"], anchors["Neck"], head,
+                        if (!surface.TryGetComponent<DragonNeckSkin>(out var skin)) continue;
+                        skin.Bind(anchors["Body"], head,
                             neck.localPosition - source.transform.Find("Body").localPosition,
                             neck.localPosition - source.transform.Find("Head").localPosition);
                     }

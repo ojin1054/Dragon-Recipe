@@ -42,37 +42,47 @@ namespace DragonRecipe.Tests
             var look = UnityEngine.Object.FindFirstObjectByType<DragonLook>();
             var state = DragonCare.State;
             state.stage = GrowthStage.Adult;
-            state.form = DragonForm.Grove;
-            look.Refresh(state, DragonCare.Config.care);
-            var pivot = look.model.Find("HeadPivot");
-            // BakeMesh measures in renderer space. Isolate the turn from the nursery's
-            // non-uniform breathing scale so it can be compared to the rigid chest.
-            look.model.localScale = Vector3.one;
-            pivot.localRotation = Quaternion.Euler(18f, 40f, 7f);
-            var chest = Array.Find(look.model.Find("Body").GetComponentsInChildren<MeshFilter>(),
-                f => f.sharedMesh.name == "Body_cream" && f.GetComponent<MeshRenderer>().enabled);
-            var neck = Array.Find(look.GetComponentsInChildren<DragonNeckSkin>(),
-                n => n.GetComponent<SkinnedMeshRenderer>().sharedMesh.name.StartsWith("Neck_cream"));
-            Assert.IsNotNull(neck);
-            var renderer = neck.GetComponent<SkinnedMeshRenderer>();
-            var posed = new Mesh();
-            try
+            foreach (DragonForm form in Enum.GetValues(typeof(DragonForm)))
             {
-                renderer.BakeMesh(posed);
-                var verts = posed.vertices;
-                var blend = renderer.sharedMesh.uv2;
-                var body = Array.ConvertAll(chest.sharedMesh.vertices, chest.transform.TransformPoint);
-                int matched = 0;
-                for (int i = 0; i < verts.Length; i++)
+                if (form == DragonForm.None) continue;
+                state.form = form;
+                look.Refresh(state, DragonCare.Config.care);
+                var pivot = look.model.Find("HeadPivot");
+                var head = pivot.Find("Head");
+                var prefab = Resources.Load<GameObject>("DragonForms/" + form);
+                var restNeck = prefab.transform.Find("Neck");
+                var restHead = prefab.transform.Find("Head");
+                var restBody = prefab.transform.Find("Body");
+                var restChest = restBody.Find("Body_cream").GetComponent<MeshFilter>().sharedMesh.vertices;
+                var liveBody = look.model.Find("Body");
+                pivot.localRotation = Quaternion.Euler(-35f, 40f, 7f);
+                int chestMatches = 0, jawMatches = 0;
+                foreach (var neck in look.GetComponentsInChildren<DragonNeckSkin>())
                 {
-                    if (blend[i] != Vector2.zero) continue;
-                    var p = renderer.transform.TransformPoint(verts[i]);
-                    Assert.IsTrue(Array.Exists(body, b => Vector3.Distance(b, p) < .001f), "Neck rim separated from chest");
-                    matched++;
+                    neck.SendMessage("LateUpdate");
+                    var filter = neck.GetComponent<MeshFilter>();
+                    var renderer = neck.GetComponent<MeshRenderer>();
+                    Assert.IsTrue(renderer.enabled && !renderer.forceRenderingOff, form.ToString());
+                    var rest = restNeck.Find(neck.name.Replace("(Clone)", "")).GetComponent<MeshFilter>().sharedMesh.vertices;
+                    var posed = filter.sharedMesh.vertices;
+                    for (int i = 0; i < rest.Length; i++)
+                    {
+                        var inBody = restNeck.localPosition - restBody.localPosition + rest[i];
+                        var inHead = restNeck.localPosition - restHead.localPosition + rest[i];
+                        var world = neck.transform.TransformPoint(posed[i]);
+                        if (Array.Exists(restChest, p => Vector3.Distance(inBody, p) < .0001f))
+                        {
+                            Assert.Less(Vector3.Distance(liveBody.TransformPoint(inBody), world), .001f, form + " chest");
+                            chestMatches++;
+                        }
+                        // The terminal ring is buried in the head and moves rigidly with it.
+                        if (inHead.magnitude < .28f && Vector3.Distance(head.TransformPoint(inHead), world) < .0001f)
+                            jawMatches++;
+                    }
                 }
-                Assert.Greater(matched, 0);
+                Assert.Greater(chestMatches, 5, form + " chest rim");
+                Assert.Greater(jawMatches, 5, form + " jaw overlap");
             }
-            finally { UnityEngine.Object.Destroy(posed); }
         }
 
         [UnityTest]

@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace DragonRecipe.EditorTools
 {
-    [ScriptedImporter(2, "hatchling")]
+    [ScriptedImporter(3, "hatchling")]
     public class HatchlingImporter : ScriptedImporter
     {
         [Serializable] class ModelData { public Swatch[] palette; public Part[] parts; }
@@ -55,26 +55,31 @@ namespace DragonRecipe.EditorTools
                     // Split faces for the low-poly surface and keep a single palette colour per renderer.
                     var vertices = new Vector3[group.indices.Length];
                     var triangles = new int[vertices.Length];
-                    var blend = group.neckBlend == null || group.neckBlend.Length == 0 ? null : new Vector2[vertices.Length];
                     for (int i = 0; i < vertices.Length; i++)
                     {
                         int p = group.indices[i] * 3;
                         vertices[i] = new Vector3(group.points[p], group.points[p + 1], group.points[p + 2]);
-                        if (blend != null)
-                        {
-                            int j = group.indices[i] * 2;
-                            blend[i] = new Vector2(group.neckBlend[j], group.neckBlend[j + 1]);
-                        }
                         triangles[i] = i;
                     }
                     mesh.vertices = vertices;
                     mesh.triangles = triangles;
-                    if (blend != null) mesh.uv2 = blend;
                     mesh.RecalculateNormals();
                     mesh.RecalculateBounds();
                     ctx.AddObjectToAsset("mesh-" + mesh.name, mesh);
                     var surface = new GameObject(mesh.name);
                     surface.transform.SetParent(anchor, false);
+                    if (group.neckBlend != null && group.neckBlend.Length > 0)
+                    {
+                        int count = group.points.Length / 3;
+                        var points = new Vector3[count];
+                        var weights = new Vector2[count];
+                        for (int i = 0; i < count; i++)
+                        {
+                            points[i] = new Vector3(group.points[3*i], group.points[3*i+1], group.points[3*i+2]);
+                            weights[i] = new Vector2(group.neckBlend[2*i], group.neckBlend[2*i+1]);
+                        }
+                        surface.AddComponent<DragonRecipe.Care.DragonNeckSkin>().SetAuthoringData(points, weights);
+                    }
                     surface.AddComponent<MeshFilter>().sharedMesh = mesh;
                     surface.AddComponent<MeshRenderer>().sharedMaterial = materials[group.color];
                 }
