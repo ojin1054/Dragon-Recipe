@@ -84,6 +84,7 @@ namespace DragonRecipe.Flight
                 _soft = body.GetComponent<DragonSoftBody>();
                 if (!_soft) _soft = body.gameObject.AddComponent<DragonSoftBody>();
                 if (!GetComponent<DragonLegs>()) gameObject.AddComponent<DragonLegs>();
+                if (!GetComponent<DragonMorphs>()) gameObject.AddComponent<DragonMorphs>().model = body; // 몸 변화 (R-326)
                 _posture = GetComponent<DragonPosture>();
                 if (!_posture) _posture = gameObject.AddComponent<DragonPosture>();
                 if (!_posture.controller) _posture.controller = controller;

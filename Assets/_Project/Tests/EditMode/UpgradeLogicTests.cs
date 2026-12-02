@@ -221,6 +221,26 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void BodyMorphs_EndTurnAndRollLines()
+        {
+            var none = NewState();
+            Own(none, "f_speed", "f_agility", "f_agility2", "f_roll1", "f_roll2");
+            var nb = UpgradeLogic.BonusOf(none, _ts);
+            Assert.IsFalse(nb.bladeFin);
+            Assert.IsFalse(nb.spiralTips);
+            Assert.AreEqual("f_agility2", UpgradeCatalog.Find("f_finblade").requires[0], "칼날 꼬리깃은 선회 줄 끝");
+            Assert.AreEqual("f_roll2", UpgradeCatalog.Find("f_spiral").requires[0], "회오리 날개끝은 회전 줄 끝");
+            var s = NewState();
+            Own(s, "f_speed", "f_agility", "f_agility2", "f_roll1", "f_roll2", "f_finblade", "f_spiral");
+            var b = UpgradeLogic.BonusOf(s, _ts);
+            Assert.IsTrue(b.bladeFin, "칼날 꼬리깃을 배우면 꼬리 끝 칼날이 돋는다");
+            Assert.IsTrue(b.spiralTips, "회오리 날개끝을 배우면 날개 끝 띠 깃이 돋는다");
+            var before = FarmBuffs.Apply(new FlightParams(), new[] { nb.AsBuff() });
+            var after = FarmBuffs.Apply(new FlightParams(), new[] { b.AsBuff() });
+            Assert.AreEqual(before.turnRate * 1.1f, after.turnRate, 1e-2f, "선회 +10%");
+        }
+
+        [Test]
         public void ExtraWings_AddRearPair_AndFlyFaster()
         {
             var none = NewState();
@@ -234,7 +254,12 @@ namespace DragonRecipe.Tests
             var fast = FarmBuffs.Apply(new FlightParams(), new[] { b.AsBuff() });
             Assert.AreEqual(slow.maxSpeed * 1.12f, fast.maxSpeed, 1e-2f, "최고 속도 +12%");
             Assert.AreEqual(slow.flapThrust * 1.12f * 1.15f, fast.flapThrust, 1e-2f, "날갯짓 가속: 속도 +12%에 가속 +15%가 곱해진다");
-            Assert.AreEqual(UpgradeStatus.Locked, UpgradeLogic.StatusOf(UpgradeCatalog.Find("f_wings2"), NewState(), _ts), "질풍의 날개를 먼저 배운다");
+            Assert.AreEqual(UpgradeStatus.Locked, UpgradeLogic.StatusOf(UpgradeCatalog.Find("f_wings2"), NewState(), _ts), "속도 줄을 먼저 배운다");
+            var halfway = NewState();
+            Own(halfway, "f_speed", "f_rings1");
+            Assert.AreEqual(UpgradeStatus.Locked, UpgradeLogic.StatusOf(UpgradeCatalog.Find("f_wings2"), halfway, _ts),
+                "두 쌍의 날개는 속도 줄 맨 끝: 폭풍의 문까지 배워야 열린다");
+            Assert.AreEqual("f_rings2", UpgradeCatalog.Find("f_wings2").requires[0]);
         }
 
         [Test]

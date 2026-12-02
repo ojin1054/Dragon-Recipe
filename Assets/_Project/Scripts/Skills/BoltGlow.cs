@@ -68,23 +68,6 @@ namespace DragonRecipe.Skills
             _light.shadows = LightShadows.None;
         }
 
-        static Material _onTop;
-
-        /// <summary>
-        /// 빛나는 가산 섞기 + 깊이 무시: 뒤에서 따라가는 카메라에서는 구체가 드래곤 머리·몸과 같은 선 위로 날아가
-        /// 몸에 가려진다. 빛무리와 반짝이만은 무엇에도 가려지지 않게 맨 위에 그린다
-        /// </summary>
-        static Material OnTop
-        {
-            get
-            {
-                if (_onTop) return _onTop;
-                _onTop = new Material(BoltBlast.Glow) { name = "Bolt glow (on top)" };
-                _onTop.SetFloat("_ZTest", (float)UnityEngine.Rendering.CompareFunction.Always);
-                return _onTop;
-            }
-        }
-
         static Color WithAlpha(Color c, float a) => new Color(c.r, c.g, c.b, a);
 
         static ParticleSystem Particles(Transform parent, string name, bool world)
@@ -112,7 +95,8 @@ namespace DragonRecipe.Skills
                 fade.color = g;
             }
             var r = ps.GetComponent<ParticleSystemRenderer>();
-            r.sharedMaterial = OnTop;
+            // 깊이는 그대로 검사한다: 드래곤·언덕 뒤에 있으면 가려진다 (맨 위에 그리면 몸을 뚫고 보여 어색했다)
+            r.sharedMaterial = BoltBlast.Glow;
             r.renderMode = ParticleSystemRenderMode.Billboard;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             r.receiveShadows = false;

@@ -48,7 +48,7 @@ namespace DragonRecipe.UI
             BuffStat.MaxHealth => "최대 체력",
             BuffStat.DamageTaken => "받는 피해",
             BuffStat.StaminaCost => "날갯짓 소모",
-            BuffStat.Roll => "구르기",
+            BuffStat.Roll => "회전",
             BuffStat.Run => "달리기",
             BuffStat.Crouch => "웅크리기",
             BuffStat.Thrust => "날갯짓 가속",

@@ -86,7 +86,11 @@ namespace DragonRecipe.Upgrades
         /// <summary>펫 둥지 칸 + value. 기절시킨 하늘 동물을 데려와 기른다</summary>
         PetNest,
         /// <summary>두 쌍의 날개: 뒷날개 한 쌍이 돋아난다 (모습). 빨라지는 수치는 FlightStat 효과로 함께 붙는다</summary>
-        ExtraWings
+        ExtraWings,
+        /// <summary>칼날 꼬리깃: 꼬리 끝에 칼날 지느러미가 돋는다 (모습, 선회 줄 마지막)</summary>
+        BladeFin,
+        /// <summary>회오리 날개끝: 날개 끝에 띠 깃이 돋는다 (모습, 회전 줄 마지막)</summary>
+        SpiralTips
     }
 
     [Serializable]
@@ -288,13 +292,20 @@ namespace DragonRecipe.Upgrades
             N("f_crouch2", "천공 도약", "웅크리기 · 도약 높이 · 완벽한 도약 거리", UpgradeBranch.Flight, "wind", 0, 0, "f_crouch1")
                 .Steps("웅크리기 5% 빠르게, 도약 각도 +5%", "웅크리기·도약 각도 6%, 도약 높이 +10%", "웅크리기·도약 각도 7%, 완벽한 도약 거리 +20%")
                 .Cost(Earth, 3).Cost(Wind, 2).Rare(1).StatLv(BuffStat.Crouch, 1.05f, 1.06f, 1.07f).StatAt(1, BuffStat.Rise, 1.1f).StatAt(2, BuffStat.JumpZone, 1.2f),
-            // 옆으로 구르기(배럴 롤): 처음엔 느리게 돌고, 배우면 빨라진다
-            N("f_roll1", "소용돌이 날개", "구르기 · 최대 기울기 · 기수 반응", UpgradeBranch.Flight, "wind", 0, 0, "f_agility")
-                .Steps("옆으로 구르는 속도 +8%", "옆으로 구르는 속도 +10%, 최대 기울기 +8%", "옆으로 구르는 속도 +12%, 기수 반응 +10%")
+            // 회전(배럴 롤, 예전 이름 구르기): 처음엔 느리게 돌고, 배우면 빨라진다
+            N("f_roll1", "소용돌이 날개", "회전 · 최대 기울기 · 기수 반응", UpgradeBranch.Flight, "wind", 0, 0, "f_agility")
+                .Steps("회전 속도 +8%", "회전 속도 +10%, 최대 기울기 +8%", "회전 속도 +12%, 기수 반응 +10%")
                 .Cost(Wind, 2).Cost(Water, 1).StatLv(BuffStat.Roll, 1.08f, 1.1f, 1.12f).StatAt(1, BuffStat.Bank, 1.08f).StatAt(2, BuffStat.Pitch, 1.1f),
-            N("f_roll2", "용오름", "구르기 · 선회 · 날갯짓 가속", UpgradeBranch.Flight, "wind", 0, 0, "f_roll1")
-                .Steps("옆으로 구르는 속도 +10%", "옆으로 구르는 속도 +12%, 선회 +4%", "옆으로 구르는 속도 +14%, 날갯짓 가속 +8%")
+            N("f_roll2", "용오름", "회전 · 선회 · 날갯짓 가속", UpgradeBranch.Flight, "wind", 0, 0, "f_roll1")
+                .Steps("회전 속도 +10%", "회전 속도 +12%, 선회 +4%", "회전 속도 +14%, 날갯짓 가속 +8%")
                 .Cost(Wind, 3).Cost(Water, 2).Rare(1).StatLv(BuffStat.Roll, 1.1f, 1.12f, 1.14f).StatAt(1, BuffStat.Agility, 1.04f).StatAt(2, BuffStat.Thrust, 1.08f),
+            // 줄 끝에서 몸이 바뀐다 (R-326): 선회 줄(채찍 꼬리 → 폭풍 선회) 끝은 칼날 꼬리깃, 회전 줄(소용돌이 날개 → 용오름) 끝은 회오리 날개끝
+            N("f_finblade", "칼날 꼬리깃", "꼬리 끝에 칼날 지느러미가 돋는다: 선회 +10%, 최대 기울기 +12%", UpgradeBranch.Flight, "target", 0, 0, "f_agility2")
+                .Stage(GrowthStage.Juvenile).Cost(Water, 4).Cost(Wind, 3).Rare(2)
+                .Stat(BuffStat.Agility, 1.1f).Stat(BuffStat.Bank, 1.12f).Fx(UpgradeEffectKind.BladeFin, 1f),
+            N("f_spiral", "회오리 날개끝", "날개 끝에 회오리 띠 깃이 돋는다: 회전 속도 +15%, 날갯짓 가속 +6%", UpgradeBranch.Flight, "wind", 0, 0, "f_roll2")
+                .Stage(GrowthStage.Juvenile).Cost(Wind, 4).Cost(Water, 3).Rare(2)
+                .Stat(BuffStat.Roll, 1.15f).Stat(BuffStat.Thrust, 1.06f).Fx(UpgradeEffectKind.SpiralTips, 1f),
             // 정지 비행: 날갯짓을 꾹 누르면 스태미나를 쓰며 제자리에 떠서 둘러보고 공격한다
             N("f_hover", "벌새의 날개", "꾹 누르는 날갯짓으로 공중에 멈춰 선다", UpgradeBranch.Flight, "wing", 0, 0, "f_stamina2")
                 .Stage(GrowthStage.Juvenile).Cost(Wind, 4).Cost(Earth, 3).Rare(1).Fx(UpgradeEffectKind.Hover, 1f),
@@ -313,8 +324,8 @@ namespace DragonRecipe.Upgrades
             N("f_rings2", "폭풍의 문", "바람 고리가 하나씩 더 생기고, 더 세게 밀어 준다", UpgradeBranch.Flight, "wing", 0, 0, "f_rings1")
                 .Steps("바람 고리 +1, 고리 가속 +1 m/s", "바람 고리 +1, 고리 가속 +2 m/s", "바람 고리 +1, 고리 가속 +3 m/s")
                 .Cost(Fire, 3).Cost(Wind, 2).Rare(1).FxLv(UpgradeEffectKind.SpeedRings, 1f, 2f, 3f),
-            // 두 쌍의 날개: 등 뒤쪽에 작은 뒷날개 한 쌍이 돋아 앞날개를 따라 친다
-            N("f_wings2", "두 쌍의 날개", "뒷날개 한 쌍이 돋아난다: 최고 속도 +12%, 날갯짓 가속 +15%", UpgradeBranch.Flight, "wing", 0, 0, "f_speed")
+            // 두 쌍의 날개: 속도 줄(질풍의 날개 → 바람의 문 → 폭풍의 문)의 마지막. 둘째 날개 한 쌍이 돋아 앞날개와 엇갈려 친다
+            N("f_wings2", "두 쌍의 날개", "뒷날개 한 쌍이 돋아난다: 최고 속도 +12%, 날갯짓 가속 +15%", UpgradeBranch.Flight, "wing", 0, 0, "f_rings2")
                 .Stage(GrowthStage.Juvenile).Cost(Fire, 4).Cost(Wind, 3).Rare(2)
                 .Stat(BuffStat.Speed, 1.12f).Stat(BuffStat.Thrust, 1.15f).Fx(UpgradeEffectKind.ExtraWings, 1f),
 

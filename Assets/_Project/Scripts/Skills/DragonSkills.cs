@@ -286,6 +286,7 @@ namespace DragonRecipe.Skills
                 : DownTilted(freeAimDown) * speed;
 
             BoltBlast.Muzzle(from, vel, s, book, dragon.Model != null ? dragon.Model.Velocity : Vector3.zero);
+            DragonMorphs.Pulse(dragon, s.color); // 목 결정이 속성 색으로 번쩍인다
             var go = SkillFx.Bolt(from, vel, s, book);
             var orb = go.AddComponent<SkillOrb>();
             orb.Init(this, s, vel);

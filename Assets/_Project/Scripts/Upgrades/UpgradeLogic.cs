@@ -70,6 +70,10 @@ namespace DragonRecipe.Upgrades
         public float preyRare = 1f;
         /// <summary>두 쌍의 날개: 뒷날개 한 쌍이 보인다</summary>
         public bool extraWings;
+        /// <summary>칼날 꼬리깃: 꼬리 끝 칼날 지느러미가 보인다</summary>
+        public bool bladeFin;
+        /// <summary>회오리 날개끝: 날개 끝 띠 깃이 보인다</summary>
+        public bool spiralTips;
         /// <summary>정지 비행을 배웠다</summary>
         public bool hover;
         /// <summary>둥지가 높아진 만큼 (m)</summary>
@@ -371,6 +375,8 @@ namespace DragonRecipe.Upgrades
                         case UpgradeEffectKind.PreyRare: b.preyRare *= e.value; break;
                         case UpgradeEffectKind.Hover: b.hover = true; break;
                         case UpgradeEffectKind.ExtraWings: b.extraWings = true; break;
+                        case UpgradeEffectKind.BladeFin: b.bladeFin = true; break;
+                        case UpgradeEffectKind.SpiralTips: b.spiralTips = true; break;
                         case UpgradeEffectKind.NestHeight: b.nestLift += e.value; break;
                         case UpgradeEffectKind.PetNest: b.petSlots += Mathf.RoundToInt(e.value); break;
                         case UpgradeEffectKind.Clairvoyance: b.watchSlots += Mathf.RoundToInt(e.value); break;
