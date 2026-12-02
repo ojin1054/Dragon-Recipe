@@ -66,6 +66,28 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void Glide_FollowsMotion()
+        {
+            static float Swing(bool front, float speed, float pitch, float bank = 0f, bool left = true)
+            {
+                LegGait.GlidePose(front, left, 0f, speed, pitch, bank, 0f, out float s, out _, out _);
+                return s;
+            }
+            static float Splay(bool left, float bank)
+            {
+                LegGait.GlidePose(false, left, 0f, 20f, 0f, bank, 0f, out _, out float s, out _);
+                return s;
+            }
+            Assert.Less(Swing(true, 14f, 0f), -40f, "활공 중 앞발을 접는다");
+            Assert.Less(Swing(false, 14f, 0f), -40f, "활공 중 뒷발을 뒤로 둔다");
+            Assert.Less(Swing(false, 30f, 0f), Swing(false, 10f, 0f) - 20f, "빠를수록 뒤로 바짝");
+            Assert.Less(Swing(false, 20f, -40f), Swing(false, 20f, 0f) - 10f, "내리꽂으면 더 바짝");
+            Assert.Greater(Swing(false, 20f, 30f), Swing(false, 20f, 0f), "오를 때는 조금 풀린다");
+            Assert.Greater(Splay(true, 40f), Splay(false, 40f) + 15f, "선회하면 한쪽 뒷발이 벌어진다");
+            Assert.AreEqual(Splay(true, 40f), Splay(false, -40f), 1e-4f, "반대로 돌면 반대쪽 발");
+        }
+
+        [Test]
         public void Flying_TucksFeetBack_LandingReachesForward_Swimming_Paddles()
         {
             Assert.Less(LegGait.Tuck(true, 0f), -40f, "앞발을 접는다");

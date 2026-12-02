@@ -27,6 +27,28 @@ namespace DragonRecipe.Flight
         /// <summary>날 때: 앞발은 가슴 아래로, 뒷발은 뒤로 쭉 뻗어 붙인다 (빠르게 날수록 더 바짝)</summary>
         public static float Tuck(bool front, float boost) => front ? Mathf.Lerp(-50f, -70f, boost) : Mathf.Lerp(-72f, -88f, boost);
 
+        /// <summary>
+        /// 활공 다리: 움직임을 따른다. 빠를수록·내리꽂을수록 뒤로 바짝 붙이고, 오를 때는 조금 풀리고,
+        /// 선회하면 바깥 뒷발이 벌어지고, 바람에 살랑인다.
+        /// swing = 앞뒤(deg, - = 뒤로), splay = 옆으로 벌림(deg, - = 안으로 모음),
+        /// tuck = 다리를 몸 쪽으로 끌어올리는 양 (다리 길이 비율)
+        /// </summary>
+        public static void GlidePose(bool front, bool left, float boost, float speed, float pitch, float bank,
+            float time, out float swing, out float splay, out float tuck)
+        {
+            float side = left ? 0f : 0.7f;
+            float fast = Mathf.InverseLerp(8f, 30f, speed);
+            float dive = Mathf.Clamp(-pitch / 40f, -1f, 1f); // + = 내리꽂기
+            swing = front ? Mathf.Lerp(-50f, -72f, fast) : Mathf.Lerp(-46f, -80f, fast);
+            swing += dive * (front ? -10f : -14f) - 10f * boost;
+            // 바람에 살랑: 두 박자를 섞어 같은 모양이 되풀이되지 않게
+            float flutter = Mathf.Sin(time * 3.1f + side * 2f + (front ? 0f : 2.3f)) + 0.5f * Mathf.Sin(time * 5.3f + side);
+            swing += flutter * Mathf.Lerp(3f, 1f, fast) * (front ? 0.5f : 1f);
+            float outward = Mathf.Clamp(bank / 45f, -1f, 1f) * (left ? 1f : -1f); // 선회 바깥쪽 다리 = +
+            splay = (front ? -10f : 2f) + outward * (front ? 6f : 14f);
+            tuck = (front ? 0.1f : 0.03f) + 0.08f * fast;
+        }
+
         /// <summary>내려앉기 직전: 발을 앞으로 내밀어 땅을 짚을 준비</summary>
         public static float Reach(bool front) => front ? 24f : 8f;
 
@@ -261,16 +283,26 @@ namespace DragonRecipe.Flight
                 else
                 {
                     ground = 0f;
-                    float air = LegGait.Tuck(leg.front, boost) + Mathf.Sin(Time.time * 2.4f + (leg.front ? 0f : 1.3f) + (leg.left ? 0f : 0.5f)) * 4f;
-                    if (_push > 0f) air = Mathf.Lerp(air, LegGait.Push(leg.front), _push);
                     bool adult = DragonVisual.HasAdultForm;
-                    // Keep feet behind and below the belly, including the launch kick.
-                    if (adult) air = Mathf.Max(air, leg.front ? -29f - 5f * boost : -38f - 6f * boost);
+                    float air;
+                    if (model != null)
+                    {
+                        LegGait.GlidePose(leg.front, leg.left, boost, model.Speed, model.Pitch, model.Bank,
+                            Time.time, out air, out splay, out float tuck);
+                        height = length * tuck;
+                    }
+                    else
+                    {
+                        air = LegGait.Tuck(leg.front, boost);
+                        height = adult ? 0f : length * 0.12f;
+                    }
+                    if (_push > 0f) air = Mathf.Lerp(air, LegGait.Push(leg.front), _push);
                     swing = Mathf.Lerp(air, LegGait.Reach(leg.front), reach);
+                    splay *= 1f - reach;
                     if (swim > 0f)
                         swing = Mathf.Lerp(swing, LegGait.Paddle(visual.SwimPhase, leg.front, leg.left, visual.Kick), swim);
-                    height = adult ? 0f : length * 0.12f * (1f - reach);
-                    rate = swim > 0.5f ? 20f : 10f;
+                    height *= 1f - reach;
+                    rate = swim > 0.5f ? 20f : Mathf.Lerp(5f, 12f, reach); // 활공 중엔 느리게 따라가 출렁인다
                 }
                 // 착지 충격·웅크림으로 몸이 내려가면 다리를 벌려 받아 낸다
                 if (ground > 0f && bodyOffset < 0f) splay = Mathf.Max(splay, Mathf.Clamp01(-bodyOffset / length * 2.5f) * 20f);

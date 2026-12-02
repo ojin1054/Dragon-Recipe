@@ -80,7 +80,7 @@ namespace DragonRecipe.Tests
                 yield break;
             }
             Assert.Less(legs.SwingOf("ClawL"), -35f, "날 때 앞발을 접지 않음");
-            if (legs.LegCount >= 4) Assert.Less(legs.SwingOf("HindClawL"), -55f, "날 때 뒷발을 뒤로 뻗지 않음");
+            if (legs.LegCount >= 4) Assert.Less(legs.SwingOf("HindClawL"), -40f, "날 때 뒷발을 뒤로 뻗지 않음");
         }
 
         static float DragonVisualCrouch(DragonFlightController dragon) => dragon.GetComponent<DragonVisual>().CrouchAmount;
