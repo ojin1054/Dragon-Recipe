@@ -54,7 +54,7 @@ namespace DragonRecipe.Flight
         public DragonPosture posture;
         public DragonVisual visual;
         [Tooltip("선회 빠르기(deg/s)당 몸통이 휘는 각도")]
-        public float gain = 0.16f;
+        public float gain = 0.35f;
         [Tooltip("헤엄칠 때 몸통을 물결치는 폭 (deg)")]
         public float swimWag = 14f;
 
@@ -71,6 +71,9 @@ namespace DragonRecipe.Flight
         int _signature;
         float _minZ, _maxZ, _nextCheck;
         float _pitch, _pitchV, _yaw, _yawV;
+
+        Vector2 _hipBend;
+        float _twist;
 
         /// <summary>지금 몸통이 휜 각도 (x = 위아래, y = 좌우)</summary>
         public Vector2 Bend => new Vector2(_pitch, _yaw);
@@ -132,15 +135,27 @@ namespace DragonRecipe.Flight
             // 휘는 정도: 선회·급상승 (고개 자세와 같은 몸 회전 빠르기·가속을 쓴다) + 헤엄칠 때 물결
             bool flying = controller.IsFlying && controller.Model != null;
             var target = Vector2.zero;
-            if (flying && posture) target = SpineMath.Bend(posture.Angular, posture.Accel, gain);
+            if (flying && posture)
+            {
+                target = SpineMath.Bend(posture.Angular, posture.Accel, gain);
+                // Bank turns continue when the roll rate has already settled.
+                float bankTurn = FlightModel.TurnFactor(controller.Model.Bank, controller.Model.Params.maxBank);
+                target.y = Mathf.Clamp(target.y + 8f * bankTurn, -SpineMath.BendLimit, SpineMath.BendLimit);
+            }
             if (flying && visual && visual.SwimWeight > 0f)
                 target.y += Mathf.Sin(visual.SwimPhase - 0.6f) * swimWag * visual.SwimWeight * (1f + 0.6f * visual.Kick);
-            PostureMath.Spring(ref _pitch, ref _pitchV, target.x, 7f, 0.5f, dt);
-            PostureMath.Spring(ref _yaw, ref _yawV, target.y, 7f, 0.5f, dt);
+            PostureMath.Spring(ref _pitch, ref _pitchV, target.x, 10f, 0.82f, dt);
+            PostureMath.Spring(ref _yaw, ref _yawV, target.y, 10f, 0.82f, dt);
 
             var bend = new Vector2(_pitch, _yaw);
             var front = SpineMath.Front(bend);
-            var rear = SpineMath.Rear(bend);
+            // The pelvis follows the rib cage; opposite ends also roll out of phase.
+            _hipBend = Vector2.Lerp(_hipBend, bend, 1f - Mathf.Exp(-7f * dt));
+            float rollRate = flying && posture ? posture.Angular.z : 0f;
+            _twist = Mathf.Lerp(_twist, Mathf.Clamp(rollRate * .10f, -12f, 12f), 1f - Mathf.Exp(-8f * dt));
+            var rear = SpineMath.Rear(_hipBend);
+            front *= Quaternion.AngleAxis(.45f * _twist, Vector3.forward);
+            rear *= Quaternion.AngleAxis(-.55f * _twist, Vector3.forward);
             _bones[2].localRotation = front;
             _bones[3].localRotation = front;
             _bones[1].localRotation = rear;

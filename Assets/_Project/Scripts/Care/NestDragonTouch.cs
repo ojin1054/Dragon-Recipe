@@ -22,6 +22,7 @@ namespace DragonRecipe.Care
         [Tooltip("고개가 좌우 / 위아래로 돌아가는 한계 (도)")]
         public float maxYaw = 65f;
         public float maxPitch = 35f;
+        public float maxDownPitch = 62f;
         public float turnSpeed = 7f;
         [Tooltip("터치를 뗀 뒤에도 그 자리를 보고 있는 시간 (초)")]
         public float lingerTime = 2.5f;
@@ -45,6 +46,9 @@ namespace DragonRecipe.Care
 
         NestDragonView _view;
         Transform _model, _pivot, _head, _eyeL, _eyeR, _tail;
+        Transform _neck;
+        Quaternion _neckRest;
+        float _yawVelocity, _pitchVelocity;
         Vector3 _eyeScale = Vector3.one;
         Transform _decoRoot;
         readonly List<Transform> _adopted = new List<Transform>();
@@ -108,6 +112,9 @@ namespace DragonRecipe.Care
                 if (part) part.SetParent(_pivot, true);
             }
 
+            _neck = _pivot.Find("Neck");
+            if (_neck) _neckRest = _neck.localRotation;
+
             var nest = FindAnyObjectByType<NestUI>();
             if (nest)
             {
@@ -154,7 +161,8 @@ namespace DragonRecipe.Care
 
         void UpdateLook(bool tracking, float dt)
         {
-            Vector3 headPos = _head ? _head.position : _pivot.position;
+            // Aim from the unposed head so its own movement cannot shift the target.
+            Vector3 headPos = _head ? _model.TransformPoint(_pivot.localPosition + _head.localPosition) : _pivot.position;
             Vector3 camPos = _cam.transform.position;
             Vector3 focus;
             if (tracking)
@@ -162,7 +170,7 @@ namespace DragonRecipe.Care
                 // 드래곤과 카메라 사이에 세운 면 위의 포인터 자리를 본다
                 Vector3 toCam = camPos - headPos;
                 float dist = toCam.magnitude;
-                var plane = new Plane(-_cam.transform.forward, headPos + toCam.normalized * Mathf.Min(dist * 0.5f, 3f * Mathf.Max(0.5f, transform.lossyScale.x)));
+                var plane = new Plane(-_cam.transform.forward, headPos + toCam.normalized * Mathf.Min(dist * 0.5f, 1.2f * Mathf.Max(0.5f, transform.lossyScale.x)));
                 var ray = _cam.ScreenPointToRay(_lookScreen);
                 focus = plane.Raycast(ray, out float d) ? ray.GetPoint(d) : camPos;
             }
@@ -173,17 +181,29 @@ namespace DragonRecipe.Care
                 focus = camPos + _cam.transform.right * (Mathf.Sin(t * 0.4f) * 2.5f) + _cam.transform.up * (Mathf.Sin(t * 0.27f + 1f) * 0.8f);
             }
 
-            Vector3 local = _model.InverseTransformPoint(focus) - _pivot.localPosition;
+            Vector3 local = _model.InverseTransformVector(focus - headPos);
             float yaw = Mathf.Clamp(Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg, -maxYaw, maxYaw);
             float flat = Mathf.Sqrt(local.x * local.x + local.z * local.z);
-            float pitch = Mathf.Clamp(-Mathf.Atan2(local.y, Mathf.Max(0.01f, flat)) * Mathf.Rad2Deg, -maxPitch, maxPitch);
+            float pitch = Mathf.Clamp(-Mathf.Atan2(local.y, Mathf.Max(0.01f, flat)) * Mathf.Rad2Deg, -maxPitch, maxDownPitch);
+            if (tracking)
+            {
+                // From an elevated nest camera the bottom ray still points mostly forward.
+                // Use the space below the head to reach the full downward pose.
+                float headY = _cam.WorldToScreenPoint(headPos).y;
+                float below = Mathf.InverseLerp(headY, _cam.pixelRect.yMin, _lookScreen.y);
+                pitch = Mathf.Lerp(pitch, maxDownPitch, Mathf.SmoothStep(0f, 1f, below));
+            }
 
-            float k = 1f - Mathf.Exp(-turnSpeed * dt);
-            _yaw = Mathf.Lerp(_yaw, yaw, k);
-            _pitch = Mathf.Lerp(_pitch, pitch, k);
+            float settle = 1.25f / Mathf.Max(.1f, turnSpeed);
+            _yaw = Mathf.SmoothDampAngle(_yaw, yaw, ref _yawVelocity, settle, Mathf.Infinity, dt);
+            _pitch = Mathf.SmoothDampAngle(_pitch, pitch, ref _pitchVelocity, settle, Mathf.Infinity, dt);
             // 쓰다듬으면 고개를 부비적
             float nuzzle = Mathf.Sin(Time.time * 9f) * 7f * _joy;
-            _pivot.localRotation = Quaternion.Euler(_pitch, _yaw, nuzzle);
+            var gaze = Quaternion.Euler(_pitch, _yaw, nuzzle);
+            _pivot.localRotation = gaze;
+            // The head reaches the target while the lower neck turns only partway.
+            if (_neck) _neck.localRotation = Quaternion.Inverse(gaze)
+                * Quaternion.Slerp(Quaternion.identity, gaze, .62f) * _neckRest;
         }
 
         // ───────── 쓰다듬기 ─────────

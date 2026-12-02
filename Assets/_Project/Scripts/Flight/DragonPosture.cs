@@ -190,6 +190,10 @@ namespace DragonRecipe.Flight
             {
                 var localVel = Quaternion.Inverse(rot) * vel;
                 look = PostureMath.Look(localVel, _angular, _accel, lookLead);
+                // Look into a descent even once the flight path and the body have aligned.
+                float downInput = controller.input ? Mathf.Max(0f, -controller.input.Move.y) : 0f;
+                float downLook = Mathf.Max(downInput, model.DiveFactor);
+                look.x = Mathf.Clamp(look.x + 28f * downLook, -PostureMath.LookPitchLimit, 56f);
                 roll = PostureMath.HeadRoll(-model.Bank); // Rotation = Euler(-Pitch, Yaw, -Bank)
                 tail = PostureMath.TailBend(_angular, tailGain);
                 if (controller.IsEating) look.x = 0f; // 먹을 때는 DragonVisual이 고개를 숙였다 든다
