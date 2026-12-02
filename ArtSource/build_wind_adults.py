@@ -23,7 +23,7 @@ PALETTES = {
 }
 
 
-def loft(mesh, sections, coat, under=None, sides=14, first=0, last=None, cap_start=True, cap_end=True, dorsal=False):
+def loft(mesh, sections, coat, under=None, sides=14, first=0, last=None, cap_start=True, cap_end=True, dorsal=False, throat=None):
     """Elliptical sections across a curved spine, with a continuous pale ventral surface."""
     rings=[]
     last = len(sections)-1 if last is None else last
@@ -44,7 +44,9 @@ def loft(mesh, sections, coat, under=None, sides=14, first=0, last=None, cap_sta
                 blend=math.sin(t)**2
                 rise+=(1-rise)*blend
                 reach*=1-blend
-            mesh.vertices.append((w*math.cos(t),y+h*math.sin(t)*rise,z-h*math.sin(t)*reach))
+            ventral=max(0.,-math.sin(t))
+            forward=0. if throat is None else throat[i]*ventral**2
+            mesh.vertices.append((w*math.cos(t),y+h*math.sin(t)*rise,z-h*math.sin(t)*reach+forward))
         rings.append(ring)
     for a,b in zip(rings,rings[1:]):
         for i in range(sides):
@@ -77,19 +79,39 @@ def falcon_breast(body, neck):
         z,y,w,h=sections[seam+i]
         sections[seam+i]=(z+t*GUARDIAN_HEAD_OFFSET[2],y+t*GUARDIAN_HEAD_OFFSET[1],w,h)
 
-    loft(body,sections,"skin","cream",24,last=seam,cap_end=False,dorsal=True)
-    loft(neck,sections,"skin","cream",24,first=seam,cap_start=False,dorsal=True)
-    # Recess a short collar inside the moving joint so subpixel differences
-    # between the GPU-skinned chest and CPU-posed neck cannot show sky.
-    lining=list(sections)
-    for i,scale in ((seam-1,.96),(seam,.96),(seam+1,.88)):
-        z,y,w,h=lining[i]
-        lining[i]=(z,y,w*scale,h*scale)
+    # Fill just the underside where the climbing chest turns toward the jaw.
+    # Sample both joints from one profile, including their shared tangent and weights.
+    forward=[0.]*(seam-2)+[.015,.037,.077,.122,.144,.101,.035,0.,0.]
+    motion=[(0.,0.)]*seam+[(0,0),(.23,0),(.55,.04),(.70,.18),(.48,.48),(.20,.80),(0,1)]
+    # A half-row between authored stations softens the lighting and skinning
+    # transition. The first and last points retain their authored positions.
+    controls=np.column_stack((sections,forward,motion))
+    rows=[]
+    for i in range(len(controls)-1):
+        a,b=controls[i:i+2]
+        if i < seam-2:
+            rows.append(a)
+            continue
+        prev=controls[max(0,i-1)]
+        nxt=controls[min(len(controls)-1,i+2)]
+        middle=(a+b)*.5
+        middle[:5]+=((b-prev)-(nxt-a))[:5]/16
+        middle[4]=max(0,middle[4])
+        rows.extend((a,middle))
+    rows.append(controls[-1])
+    rows=np.asarray(rows)
+    sections=rows[:,:4]
+    forward=rows[:,4]
+    seam+=2
+    loft(body,sections,"skin","cream",24,last=seam,cap_end=False,dorsal=True,throat=forward)
+    loft(neck,sections,"skin","cream",24,first=seam,cap_start=False,dorsal=True,throat=forward)
+    # Recess the lining behind the rendered surface even with the jaw raised.
+    lining=sections.copy()
+    for i,scale in ((seam-1,.94),(seam,.92),(seam+1,.82)):
+        lining[i,2:]*=scale
     loft(body,lining,"skin","cream",24,first=seam-1,last=seam+1,
-         cap_start=False,dorsal=True)
-    # Each circumferential row shares weights, even across separate palette surfaces.
-    neck.blend=[pair for pair in [(0,0),(.23,0),(.55,.04),(.70,.18),(.48,.48),(.20,.80),(0,1)]
-                for _ in range(24)]
+         cap_start=False,dorsal=True,throat=forward)
+    neck.blend=[pair for pair in rows[seam:,5:] for _ in range(24)]
     # Stagger overlapping scales on the actual curved flanks of the haunch and shoulder.
     zs,ys,ws,hs=np.array(sections[:seam+1]).T
     for side in (-1,1):
