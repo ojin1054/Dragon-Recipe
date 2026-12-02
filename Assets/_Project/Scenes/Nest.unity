@@ -8996,7 +8996,7 @@ MonoBehaviour:
   foldedAngle: 70
   flapUpAngle: 55
   flapDownAngle: -40
-  flapDuration: 0.35
+  flapDuration: 1.3
   swimBodyWag: 12
   swimTailWag: 40
   plungeTime: 0.45

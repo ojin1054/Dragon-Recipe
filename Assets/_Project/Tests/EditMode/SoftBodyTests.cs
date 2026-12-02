@@ -269,5 +269,36 @@ namespace DragonRecipe.Tests
             Assert.AreEqual(0.5f, between.weight0, 0.01f, "두 깃대 한가운데는 반반");
             Assert.AreEqual(1f, between.weight0 + between.weight1 + between.weight2 + between.weight3, 1e-4f);
         }
+    
+        [Test]
+        public void FlapMix_ZeroFreezesAJoint_OneMatchesTheDefault()
+        {
+            foreach (int side in new[] { -1, 1 })
+            {
+                for (int i = 1; i < BirdWing.PointCount; i++)
+                {
+                    var plain = BirdWing.FlapPose(i, side, 20f, 25f, 30f, 0.4f, 5f);
+                    var one = BirdWing.FlapPose(i, side, 20f, 25f, 30f, 0.4f, 5f, BirdWing.FlapMix.One);
+                    Assert.AreEqual(0f, Quaternion.Angle(plain, one), 1e-3f, $"참여 1은 기본과 같음 (점 {i})");
+                }
+                var still = new BirdWing.FlapMix(0f, 0f, 0f, 0f);
+                Assert.AreEqual(0f, Quaternion.Angle(Quaternion.identity, BirdWing.FlapPose(BirdWing.Elbow, side, 20f, 25f, 30f, 0.4f, 0f, still)), 1e-3f,
+                    "위팔 참여 0이면 위팔은 날갯짓에 꺾이지 않는다");
+                Assert.AreEqual(0f, Quaternion.Angle(Quaternion.identity, BirdWing.FlapPose(BirdWing.Tip, side, 20f, 25f, 30f, 0.4f, 0f, still)), 1e-3f,
+                    "모두 0이면 날개 끝도 고정");
+                // 손만 움직이면 아래팔(손목 점)은 그대로, 손 너머는 꺾인다
+                var handOnly = new BirdWing.FlapMix(0f, 0f, 1f, 0f);
+                Assert.AreEqual(0f, Quaternion.Angle(Quaternion.identity, BirdWing.FlapPose(BirdWing.Wrist, side, 20f, 25f, 30f, 0.4f, 0f, handOnly)), 1e-3f);
+                Assert.Greater(Quaternion.Angle(Quaternion.identity, BirdWing.FlapPose(BirdWing.LeadMid, side, 20f, 25f, 30f, 0.4f, 0f, handOnly)), 5f);
+            }
+        }
+
+        [Test]
+        public void RootAnchor_RangeSetsWhereTheMembraneLetsGo()
+        {
+            Assert.AreEqual(1f, DragonSoftBody.RootAnchorWeight(-0.1f, 1f, 0.3f), 1e-4f, "어깨 안쪽은 몸에 붙음");
+            Assert.AreEqual(0f, DragonSoftBody.RootAnchorWeight(0.3f, 1f, 0.3f), 1e-4f, "범위 끝부터는 날개 뼈만 따름");
+            Assert.Greater(DragonSoftBody.RootAnchorWeight(0.15f, 1f, 0.4f), DragonSoftBody.RootAnchorWeight(0.15f, 1f, 0.2f), "범위가 넓을수록 더 붙어 있음");
+        }
     }
 }

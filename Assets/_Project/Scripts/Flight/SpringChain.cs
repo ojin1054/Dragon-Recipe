@@ -170,6 +170,30 @@ namespace DragonRecipe.Flight
     public static class SoftSkin
     {
         /// <summary>
+        /// 가중치에 <paramref name="anchorIndex"/> 뼈를 <paramref name="anchor"/>(0~1)만큼 섞는다.
+        /// 다른 뼈들은 그만큼 줄이고, 네 칸이 다 차 있으면 가장 작은 것을 내준다
+        /// </summary>
+        public static BoneWeight WithAnchor(BoneWeight w, int anchorIndex, float anchor)
+        {
+            anchor = Mathf.Clamp01(anchor);
+            if (anchor <= 0f) return w;
+            var idx = new[] { w.boneIndex0, w.boneIndex1, w.boneIndex2, w.boneIndex3 };
+            var wt = new[] { w.weight0, w.weight1, w.weight2, w.weight3 };
+            int slot = 0;
+            for (int k = 1; k < 4; k++) if (wt[k] < wt[slot]) slot = k;
+            wt[slot] = 0f;
+            float sum = wt[0] + wt[1] + wt[2] + wt[3];
+            for (int k = 0; k < 4; k++) wt[k] = sum > 0f ? wt[k] / sum * (1f - anchor) : 0f;
+            idx[slot] = anchorIndex;
+            wt[slot] = sum > 0f ? anchor : 1f;
+            return new BoneWeight
+            {
+                boneIndex0 = idx[0], weight0 = wt[0], boneIndex1 = idx[1], weight1 = wt[1],
+                boneIndex2 = idx[2], weight2 = wt[2], boneIndex3 = idx[3], weight3 = wt[3],
+            };
+        }
+
+        /// <summary>
         /// 고르게 늘어선 점들(0번 = 뿌리)을 3차 곡선 하나로 맞춘다 (최소제곱). 뿌리는 거의 그대로 둔다.
         /// 들쭉날쭉한 단면 가운데를 매끄러운 한 곡선으로 바꿔 뼈대가 뱀처럼 이어지게 한다
         /// </summary>
@@ -445,12 +469,32 @@ namespace DragonRecipe.Flight
         /// <paramref name="flex"/>(0~1): 올릴 때 관절을 접는 정도. 위팔은 뒤로, 아래팔은 앞으로, 손은 뒤로 접혀 날개 폭이 줄어든다
         /// (내려칠 때는 다시 활짝 편다).
         /// </summary>
-        public static Quaternion FlapPose(int i, int side, float elbowBend, float wristBend, float tipBend, float flex)
+        public static Quaternion FlapPose(int i, int side, float elbowBend, float wristBend, float tipBend, float flex, float elbowStroke = 0f)
+            => FlapPose(i, side, elbowBend, wristBend, tipBend, flex, elbowStroke, FlapMix.One);
+
+        /// <summary>
+        /// 마디마다 날갯짓에 참여하는 정도 (0 = 그 관절은 고정, 1 = 기본, 2 = 두 배). 고정한 관절 너머 마디도
+        /// 그 관절의 꺾임은 물려받지 않지만, 자기 관절의 꺾임은 그대로 받는다.
+        /// </summary>
+        public readonly struct FlapMix
         {
+            public readonly float upperArm, forearm, hand, finger;
+            public FlapMix(float upperArm, float forearm, float hand, float finger)
+            {
+                this.upperArm = upperArm; this.forearm = forearm; this.hand = hand; this.finger = finger;
+            }
+            public static FlapMix One => new FlapMix(1f, 1f, 1f, 1f);
+        }
+
+        /// <summary><see cref="FlapPose(int,int,float,float,float,float,float)"/>에 마디별 참여(<paramref name="mix"/>)를 곱한 것</summary>
+        public static Quaternion FlapPose(int i, int side, float elbowBend, float wristBend, float tipBend, float flex, float elbowStroke, FlapMix mix)
+        {
+            // 어깨 대신 팔꿈치에서 꺾는 날갯짓 (+ = 위로): 팔꿈치 너머 마디가 모두 같이 돈다
+            float zx = i == Elbow || i == Shoulder || i == RootBack ? 0f : elbowStroke;
             // 관절마다 꺾는 비율 (위아래, 앞뒤 축 둘레, + = 위로). 위팔은 앞서 가고(−), 손목 너머는 늦게 따라와(+) 손목이 꼭짓점이 된다
-            float zs = -0.4f * elbowBend, ze = 0.15f * elbowBend, zw = 1f * wristBend, zh = 0.5f * tipBend;
+            float zs = -0.4f * elbowBend * mix.upperArm, ze = 0.15f * elbowBend * mix.forearm, zw = 1f * wristBend * mix.hand, zh = 0.5f * tipBend * mix.finger;
             // 관절마다 접는 각도 (+ = 뒤로, 위 축 둘레). 위팔 뒤로 → 아래팔 앞으로 → 손 뒤로 (Z자의 일부)
-            float ys = 25f * flex, ye = -80f * flex, yw = 130f * flex;
+            float ys = 25f * flex * mix.upperArm, ye = -80f * flex * mix.forearm, yw = 130f * flex * mix.hand;
             float z, y;
             switch (i)
             {
@@ -467,7 +511,7 @@ namespace DragonRecipe.Flight
                 default: return Quaternion.identity; // 몸에 고정된 뿌리
             }
             // 날개는 바깥(x)으로 뻗어 있다: 위 축 둘레로 앞뒤를 접고, 그다음 앞뒤 축 둘레로 위아래로 휜다
-            return Quaternion.AngleAxis(side * z, Vector3.forward) * Quaternion.AngleAxis(side * y, Vector3.up);
+            return Quaternion.AngleAxis(side * (z + zx), Vector3.forward) * Quaternion.AngleAxis(side * y, Vector3.up);
         }
 
         /// <summary>

@@ -22,7 +22,6 @@ namespace DragonRecipe.Skills
         public FlightSession session;
         public DragonFlightController dragon;
         public SkillBook book = new SkillBook();
-        [SerializeField] MuzzleStyle muzzleStyle = MuzzleStyle.DoublePulse;
 
         [Header("구체 자동 조준")]
         [Tooltip("이 각도(도) 안의 먹이·적을 겨눈다")]
@@ -286,7 +285,7 @@ namespace DragonRecipe.Skills
                 ? SkillRules.LaunchVelocity(from, _aimPoints[pick], speed, s.gravity)
                 : DownTilted(freeAimDown) * speed;
 
-            SkillFx.MuzzleWave(from, vel, s, muzzleStyle);
+            BoltBlast.Muzzle(from, vel, s, book, dragon.Model != null ? dragon.Model.Velocity : Vector3.zero);
             var go = SkillFx.Bolt(from, vel, s, book);
             var orb = go.AddComponent<SkillOrb>();
             orb.Init(this, s, vel);
@@ -367,7 +366,7 @@ namespace DragonRecipe.Skills
             var area = SkillArea.Sphere(at, s.burstRadius);
             HitPrey(s, area, at);
             HitEnemies(s, area, travelDir, 1f);
-            SkillFx.BoltImpact(at, travelDir, s, book);
+            BoltBlast.Impact(at, travelDir, s, book);
         }
 
         // ───────── 브레스 ─────────

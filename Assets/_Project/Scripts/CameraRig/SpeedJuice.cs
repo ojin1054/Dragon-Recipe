@@ -105,6 +105,13 @@ namespace DragonRecipe.CameraRig
             _punch = Mathf.Max(_punch, tierFovPunch * strength);
             if (_streaks) _streaks.Emit(Mathf.RoundToInt(tierBurst * 1.5f * strength));
         }
+        /// <summary>폭발·발사 반동: 카메라가 툭 흔들리고(shake) 시야각이 fov도만큼 튄 뒤 가라앉는다</summary>
+        public void Kick(float shake, float fov)
+        {
+            _kick = Mathf.Max(_kick, Mathf.Max(0f, shake));
+            _punch = Mathf.Max(_punch, Mathf.Max(0f, fov));
+        }
+
         static Material _mat;
 
         void Awake()

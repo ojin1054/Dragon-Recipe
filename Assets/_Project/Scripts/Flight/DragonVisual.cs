@@ -17,7 +17,7 @@ namespace DragonRecipe.Flight
         public float foldedAngle = 70f;
         public float flapUpAngle = 55f;
         public float flapDownAngle = -40f;
-        public float flapDuration = 0.35f;
+        public float flapDuration = 1.3f;
         [Tooltip("앉아 있을 때 날개 뿌리 각도 (부드러운 날개가 접혀 등에 붙을 때)")]
         public float sitWingAngle = 0f;
 
@@ -31,6 +31,11 @@ namespace DragonRecipe.Flight
 
         float _flapT = 1f;
         float _flapStrength = 1f;
+        float _beatDuration;
+        float _beatStartAngle;
+        float _flightBob;
+        float _wingVel; // 날개 각속도 (도/초, + = 아래로)
+        float _strokeSplit; // 0 = 어깨로만 퍼덕임, 1 = 어깨·팔꿈치로 나눔
         float _current;
         float _wingSweep;
         internal static bool HasAdultForm => DragonRecipe.Care.DragonCare.IsLoaded
@@ -63,6 +68,8 @@ namespace DragonRecipe.Flight
         public float SwimPhase => _swimPhase;
         public float Kick => _kick;
         public float BodyRestY => _bodyBase.y;
+
+        Vector3 _appliedRaise; // 날개 뿌리 자리에 더해 둔 양 (등 투과 시안 4)
 
         void Awake()
         {
@@ -119,13 +126,13 @@ namespace DragonRecipe.Flight
                 return;
             }
             // 물 밖으로 나오며 날개를 크게 한 번 털어 낸다
-            _flapT = 0f;
+            BeginBeat(flapDuration);
             _flapStrength = 1.3f;
         }
 
         void OnLaunched(LaunchPlan plan)
         {
-            _flapT = 0f;
+            BeginBeat(flapDuration);
             // 높이 뛸수록 크게 내려친다. 모두 완벽이면 가장 크게
             var p = controller ? controller.Model?.Params : null;
             _flapStrength = p != null && RunUpModel.IsAllPerfect(plan, p) ? 1.8f
@@ -137,7 +144,7 @@ namespace DragonRecipe.Flight
         /// <summary>정지 비행: 제자리에서 쉬지 않고 날갯짓한다</summary>
         void OnHoverBeat()
         {
-            _flapT = 0f;
+            BeginBeat(Mathf.Min(flapDuration, Mathf.Max(0.2f, controller.Model.Params.idealFlapInterval * 0.7f)));
             _flapStrength = 0.9f;
         }
 
@@ -149,14 +156,107 @@ namespace DragonRecipe.Flight
                 if (outcome != FlapOutcome.Failed) _kick = 1f;
                 return;
             }
+            BeginBeat(flapDuration);
             if (outcome == FlapOutcome.Failed)
             {
-                _flapT = 0f;
                 _flapStrength = 0.25f; // 힘없는 날갯짓
                 return;
             }
-            _flapT = 0f;
             _flapStrength = outcome == FlapOutcome.Perfect ? 1.2f : 1f;
+        }
+
+        void BeginBeat(float duration)
+        {
+            _beatStartAngle = _current;
+            _beatDuration = Mathf.Max(0.01f, duration);
+            _flapT = 0f;
+            _springAngle = _current;
+            _springVel = _wingVel;
+        }
+
+        /// <summary>날갯짓 뒤 활공으로 이어지는 방식 (시안 비교용, R-315)</summary>
+        public enum FlapSettle
+        {
+            /// <summary>지금: 네 구간을 따로 이어 붙임 (구간마다 멈칫)</summary>
+            Stepped,
+            /// <summary>시안 1: 내려친 뒤 한 번의 매끄러운 곡선으로 활공 자세까지</summary>
+            Curve,
+            /// <summary>시안 2: 목표 자세를 스프링으로 따라감 (관성으로 살짝 넘쳤다가 자리 잡음)</summary>
+            Spring,
+            /// <summary>시안 3: 내려친 반동이 잔물결처럼 줄어들며 활공 흔들림으로 이어짐</summary>
+            Ripple,
+        }
+
+        public static FlapSettle Settle = FlapSettle.Stepped;
+
+        // 스프링 시안의 날개 각도·각속도
+        float _springAngle, _springVel;
+
+        /// <summary>활공할 때 쉬는 날개 각도 (성체는 수평)</summary>
+        float GlideRest => HasAdultForm ? 0f : glideAngle;
+
+        float SettleWingAngle(float t, float dt)
+        {
+            float strength = Mathf.Min(_flapStrength, 1.3f);
+            float high = -51f * strength;
+            float low = 52f * strength;
+            float rest = GlideRest;
+            switch (Settle)
+            {
+                case FlapSettle.Curve:
+                {
+                    if (t < 0.25f) return Mathf.SmoothStep(_beatStartAngle, high, t / 0.25f);
+                    if (t < 0.46f) return Mathf.SmoothStep(high, low, (t - 0.25f) / 0.21f);
+                    // 바닥에서 멈칫하지 않고 한 번에: 처음엔 빠르게, 활공 자세에 가까울수록 천천히
+                    float u = Mathf.Clamp01((t - 0.46f) / 0.54f);
+                    float e = u * u * u * (u * (u * 6f - 15f) + 10f); // 양 끝 가속도까지 0
+                    return Mathf.Lerp(low, rest, e);
+                }
+                case FlapSettle.Spring:
+                {
+                    // 목표만 바꾸고 각도는 스프링이 따라간다 (끊기는 곳이 생기지 않음)
+                    float goal = t < 0.22f ? high * 1.12f : t < 0.42f ? low * 1.12f : rest;
+                    const float w = 17f, zeta = 0.62f;
+                    return SpringStep(goal, dt, w, zeta);
+                }
+                case FlapSettle.Ripple:
+                {
+                    if (t < 0.25f) return Mathf.SmoothStep(_beatStartAngle, high, t / 0.25f);
+                    if (t < 0.46f) return Mathf.SmoothStep(high, low, (t - 0.25f) / 0.21f);
+                    // 내려친 반동: 줄어드는 물결 (시작 속도 0 → 바닥에서 끊기지 않음), 끝은 활공 자세
+                    float s = (t - 0.46f) * _beatDuration;
+                    const float k = 4.2f, om = 2f * Mathf.PI * 1.35f;
+                    float wave = Mathf.Exp(-k * s) * (Mathf.Cos(om * s) + k / om * Mathf.Sin(om * s));
+                    float fade = Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(0.85f, 1f, t)); // 마지막에 정확히 활공 자세로
+                    return rest + (low - rest) * wave * fade;
+                }
+                default:
+                    return ClimbWingAngle(t);
+            }
+        }
+
+        float SpringStep(float goal, float dt, float w, float zeta)
+        {
+            int steps = Mathf.Max(1, Mathf.CeilToInt(dt / 0.008f));
+            float h = dt / steps;
+            for (int i = 0; i < steps; i++)
+            {
+                _springVel += (w * w * (goal - _springAngle) - 2f * zeta * w * _springVel) * h;
+                _springAngle += _springVel * h;
+            }
+            return _springAngle;
+        }
+
+        float ClimbWingAngle(float t)
+        {
+            // 두 날개 피벗의 회전 방향 때문에 음수일 때 날개가 올라간다.
+            float strength = Mathf.Min(_flapStrength, 1.3f);
+            float high = -51f * strength;
+            float low = 52f * strength;
+            if (t < 0.25f) return Mathf.SmoothStep(_beatStartAngle, high, t / 0.25f);
+            if (t < 0.46f) return Mathf.SmoothStep(high, low, (t - 0.25f) / 0.21f);
+            if (t < 0.62f) return Mathf.SmoothStep(low, 38f * strength, (t - 0.46f) / 0.16f);
+            return Mathf.SmoothStep(38f * strength, glideAngle, (t - 0.62f) / 0.38f);
         }
 
         void Update()
@@ -172,11 +272,14 @@ namespace DragonRecipe.Flight
             var run = !flying && controller ? controller.RunUp : null;
             var p = controller ? controller.Model?.Params : null;
             float bob = 0f;
+            float flightBobTarget = 0f;
             float crouchTarget = 0f;
             _running = false;
             _runPower = 0f;
             bool sitting = false;
             bool openGlide = false;
+            bool flapping = false;
+            float glideBlend = 1f; // 활공 자세(날개 뒤로 젖힘)로 넘어간 정도
             if (run != null && p != null && run.IsCrouching)
             {
                 // 웅크릴수록 몸을 낮추고 날개를 치켜든다. 끝까지 웅크리면 부르르 떨림
@@ -217,11 +320,15 @@ namespace DragonRecipe.Flight
             }
             else if (_flapT < 1f)
             {
-                // 물속 날갯짓은 물을 크게 한 번 젓는 것이라 더 느리고 묵직하다
-                _flapT += Time.deltaTime / (flapDuration * (swimming ? 1.7f : 1f));
-                float s = Mathf.Sin(Mathf.Clamp01(_flapT) * Mathf.PI * 2f); // 위 → 아래 → 원위치
-                float amp = s >= 0 ? flapUpAngle - glideAngle : glideAngle - flapDownAngle;
-                target = glideAngle + s * amp * _flapStrength;
+                _flapT = Mathf.Min(1f, _flapT + Time.deltaTime / _beatDuration);
+                target = SettleWingAngle(_flapT, Time.deltaTime);
+                flapping = true;
+                openGlide = HasAdultForm;
+                // 지금 방식: 날갯짓이 다 끝나야 날개를 뒤로 젖힌다. 시안: 내려친 뒤부터 서서히 젖혀 활공으로 넘어간다
+                // 성체 날개는 젖히지 않으면(0°) 안쪽 막이 척추 너머까지 덮는다. 등 투과 시안은 퍼덕이는 동안에도 활공 때처럼 젖혀 둔다
+                glideBlend = DragonSoftBody.RootStyle != DragonSoftBody.WingRootStyle.Swing ? 1f
+                    : Settle == FlapSettle.Stepped ? 0f : Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.5f, 1f, _flapT));
+                flightBobTarget = (target - glideAngle) * 0.008f;
                 _current = target; // 날갯짓은 즉시 반영
             }
             else if (controller.Model != null && controller.Model.IsBoosting)
@@ -237,24 +344,35 @@ namespace DragonRecipe.Flight
             // 공중에서 먹는 중: 날개를 펴고 고개를 숙였다 들었다 (와구와구)
             bool eating = controller && controller.IsEating;
             if (eating) target = glideAngle + 10f;
+            _flightBob = Mathf.Lerp(_flightBob, eating ? 0f : flightBobTarget, 1f - Mathf.Exp(-9f * Time.deltaTime));
             _chew = eating ? _chew + Time.deltaTime * 14f : 0f;
 
-            _current = Mathf.Lerp(_current, target, 12f * Time.deltaTime);
+            if (Settle == FlapSettle.Spring && flying && !swimming && _plunge <= 0f)
+            {
+                // 스프링 시안: 날갯짓이 끝난 뒤에도 같은 스프링으로 활공 흔들림을 따라가 이음매가 없다
+                _current = flapping ? target : SpringStep(target, Time.deltaTime, 12f, 0.9f);
+            }
+            else
+            {
+                _current = Mathf.Lerp(_current, target, 12f * Time.deltaTime);
+                _springAngle = _current;
+                _springVel = _wingVel;
+            }
             _crouch = Mathf.Lerp(_crouch, crouchTarget, 15f * Time.deltaTime);
             _land = Mathf.Min(1f, _land + Time.deltaTime / 0.32f);
             float landDip = _land < 1f ? Mathf.Sin(_land * Mathf.PI) * _landDepth : 0f;
             if (body && controller)
             {
-                body.localPosition = _bodyBase + Vector3.up * (bob - 0.35f * _crouch - landDip);
+                body.localPosition = _bodyBase + Vector3.up * (bob + _flightBob - 0.35f * _crouch - landDip);
                 // 헤엄: 몸을 물결치듯 좌우·위아래로 굽힌다
                 // 물고기처럼: 몸통이 먼저 휘고 꼬리가 뒤따라 휘는 물결 (차고 나갈 때 더 크게)
                 float wag = swimBodyWag * (1f + _kick) * _swim;
-                var swimPose = Quaternion.Euler(Mathf.Sin(_swimPhase * 2f) * 2f * _swim, Mathf.Sin(_swimPhase) * wag, Mathf.Sin(_swimPhase) * wag * 0.3f);
+                var swimPose = Quaternion.Euler(Mathf.Sin(_swimPhase * 2f) * 2f * _swim - _flightBob * 10f, Mathf.Sin(_swimPhase) * wag, Mathf.Sin(_swimPhase) * wag * 0.3f);
                 body.localRotation = eating ? Quaternion.Euler(12f + Mathf.Sin(_chew) * 10f, 0f, 0f)
                     : Quaternion.Slerp(body.localRotation, swimPose, 10f * Time.deltaTime);
             }
             bool gatheringWings = !flying && !_running;
-            float sweep = openGlide && !eating ? -22f : 0f;
+            float sweep = openGlide && !eating ? -22f * glideBlend : 0f;
             _wingSweep = Mathf.Lerp(_wingSweep, sweep, 1f - Mathf.Exp(-10f * Time.deltaTime));
             if (_soft)
             {
@@ -264,9 +382,34 @@ namespace DragonRecipe.Flight
                 _soft.wingFold = gatheringWings ? 1f : 0f;
                 _soft.flapVelocity = Time.deltaTime > 0f ? (_prevWing - _current) / Time.deltaTime : 0f;
             }
+            _wingVel = Time.deltaTime > 0f ? (_current - _prevWing) / Time.deltaTime : 0f;
             _prevWing = _current;
-            if (leftWing) leftWing.localRotation = Quaternion.Euler(0, -_wingSweep, _current);
-            if (rightWing) rightWing.localRotation = Quaternion.Euler(0, _wingSweep, -_current);
+            // 날 때 어깨는 조금만 돌리고 나머지는 팔꿈치에서 꺾는다 (뿌리 막이 몸을 덜 지나감, 등 투과 시안 2·3, 또는 슬라이더)
+            float shoulder = _current;
+            // 어깨 몫은 WingFoldPose의 shoulderShare (인스펙터 슬라이더), 1이면 시안 설정에 따른다
+            float share = _soft ? _soft.StrokeShoulderShare : 1f;
+            bool split = _soft && _soft.HasWings && share < 0.999f && flying && !swimming && _plunge <= 0f;
+            _strokeSplit = Mathf.MoveTowards(_strokeSplit, split ? 1f : 0f, 4f * Time.deltaTime);
+            if (_soft)
+            {
+                float rest = GlideRest;
+                shoulder = rest + (_current - rest) * Mathf.Lerp(1f, share, _strokeSplit);
+                _soft.elbowStroke = _current - shoulder;
+            }
+            // 등 투과 시안 4: 어깨를 등 위로 올린다 (부드러운 날개가 있을 때만, 막 뿌리는 DragonSoftBody가 옆구리에 남김)
+            // 모습이 바뀌면 다른 곳에서 날개 자리를 다시 정하므로, 지난번에 더한 만큼만 빼고 새로 더한다
+            {
+                var raise = _soft && _soft.HasWings ? DragonSoftBody.ShoulderRaise : Vector3.zero;
+                if (raise != _appliedRaise)
+                {
+                    var delta = raise - _appliedRaise;
+                    if (leftWing) leftWing.localPosition += delta;
+                    if (rightWing) rightWing.localPosition += new Vector3(-delta.x, delta.y, delta.z);
+                    _appliedRaise = raise;
+                }
+            }
+            if (leftWing) leftWing.localRotation = Quaternion.Euler(0, -_wingSweep, shoulder);
+            if (rightWing) rightWing.localRotation = Quaternion.Euler(0, _wingSweep, -shoulder);
             if (tail)
             {
                 // 물속에서는 꼬리를 크게 흔들어 나아간다

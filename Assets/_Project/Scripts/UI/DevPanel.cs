@@ -58,6 +58,7 @@ namespace DragonRecipe.UI
         Button _restore;
         Image _devImage;
         Image _freeUpgrades, _unlimitedStorage;
+        readonly Image[] _blastButtons = new Image[3];
         readonly List<(Choice c, Image img)> _buttons = new List<(Choice, Image)>();
         InputAction _toggle;
 
@@ -114,10 +115,10 @@ namespace DragonRecipe.UI
             _panel = (RectTransform)go.transform;
             _panel.SetParent(transform, false);
             _panel.anchorMin = _panel.anchorMax = new Vector2(0.5f, 0.5f);
-            _panel.sizeDelta = new Vector2(1000f, 660f);
+            _panel.sizeDelta = new Vector2(1000f, 800f);
             go.GetComponent<Image>().color = new Color(0.06f, 0.07f, 0.1f, 0.94f);
 
-            MakeLabel(_panel, "개발자 모드: 드래곤 고르기", new Vector2(0f, 285f), new Vector2(900f, 60f), 36);
+            MakeLabel(_panel, "개발자 모드: 드래곤 고르기", new Vector2(0f, 355f), new Vector2(900f, 60f), 36);
 
             const float w = 170f, h = 100f, gap = 18f;
             for (int r = 0; r < Rows.Length; r++)
@@ -127,20 +128,29 @@ namespace DragonRecipe.UI
                 for (int i = 0; i < row.Length; i++)
                 {
                     var choice = row[i];
-                    var pos = new Vector2(-total * 0.5f + w * 0.5f + i * (w + gap), 180f - r * (h + 24f));
+                    var pos = new Vector2(-total * 0.5f + w * 0.5f + i * (w + gap), 250f - r * (h + 24f));
                     var b = MakeButton(_panel, "Pick", choice.label, new Vector2(0.5f, 0.5f), pos, new Vector2(w, h), 28, () => Pick(choice));
                     _buttons.Add((choice, b.GetComponent<Image>()));
                 }
             }
 
+            // 볼트 발사 충격파·명중 폭발 시안
+            for (int i = 0; i < 3; i++)
+            {
+                var style = (Skills.BlastStyle)i;
+                var b = MakeButton(_panel, "BoltBlast", $"볼트 {i + 1} {Skills.BoltBlast.Name(style)}", new Vector2(0.5f, 0.5f),
+                    new Vector2((i - 1) * 300f, -110f), new Vector2(280f, 64f), 26, () => { Skills.BoltBlast.Style = style; Refresh(); });
+                _blastButtons[i] = b.GetComponent<Image>();
+            }
+
             // 치트 토글
-            _freeUpgrades = MakeButton(_panel, "FreeUpgrades", "스킬 무료", new Vector2(0.5f, 0.5f), new Vector2(-150f, -170f), new Vector2(260f, 64f), 28,
+            _freeUpgrades = MakeButton(_panel, "FreeUpgrades", "스킬 무료", new Vector2(0.5f, 0.5f), new Vector2(-150f, -205f), new Vector2(260f, 64f), 28,
                 () => { DevCheats.FreeUpgrades = !DevCheats.FreeUpgrades; Refresh(); }).GetComponent<Image>();
-            _unlimitedStorage = MakeButton(_panel, "UnlimitedStorage", "창고 무제한", new Vector2(0.5f, 0.5f), new Vector2(150f, -170f), new Vector2(260f, 64f), 28,
+            _unlimitedStorage = MakeButton(_panel, "UnlimitedStorage", "창고 무제한", new Vector2(0.5f, 0.5f), new Vector2(150f, -205f), new Vector2(260f, 64f), 28,
                 () => { DevCheats.UnlimitedStorage = !DevCheats.UnlimitedStorage; Refresh(); }).GetComponent<Image>();
 
-            _restore = MakeButton(_panel, "Restore", "원래 드래곤", new Vector2(0.5f, 0.5f), new Vector2(-150f, -270f), new Vector2(260f, 70f), 28, Restore);
-            MakeButton(_panel, "Close", "닫기", new Vector2(0.5f, 0.5f), new Vector2(150f, -270f), new Vector2(260f, 70f), 28, Toggle);
+            _restore = MakeButton(_panel, "Restore", "원래 드래곤", new Vector2(0.5f, 0.5f), new Vector2(-150f, -315f), new Vector2(260f, 70f), 28, Restore);
+            MakeButton(_panel, "Close", "닫기", new Vector2(0.5f, 0.5f), new Vector2(150f, -315f), new Vector2(260f, 70f), 28, Toggle);
 
             _panel.gameObject.SetActive(false);
             Refresh();
@@ -214,6 +224,8 @@ namespace DragonRecipe.UI
             }
             if (_freeUpgrades) _freeUpgrades.color = DevCheats.FreeUpgrades ? BtnOn : BtnIdle;
             if (_unlimitedStorage) _unlimitedStorage.color = DevCheats.UnlimitedStorage ? BtnOn : BtnIdle;
+            for (int i = 0; i < _blastButtons.Length; i++)
+                if (_blastButtons[i]) _blastButtons[i].color = (int)Skills.BoltBlast.Style == i ? BtnOn : BtnIdle;
             if (_devImage) _devImage.color = DragonCare.DevModeActive ? BtnOn : new Color(1f, 1f, 1f, 0.25f);
         }
 

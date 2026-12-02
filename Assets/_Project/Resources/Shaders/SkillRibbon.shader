@@ -4,15 +4,18 @@ Shader "DragonRecipe/SkillRibbon"
     {
         [HideInInspector] _BreathStyle ("Breath style", Float) = 0
         [HideInInspector] _Strand ("Strand", Float) = 0
+        [HideInInspector] _DstBlend ("Dst blend (10 = alpha, 1 = glow)", Float) = 10
+        [HideInInspector] _ZTest ("ZTest (4 = normal, 8 = always on top)", Float) = 4
     }
     SubShader
     {
         Tags { "Queue"="Transparent" "RenderType"="Transparent" "RenderPipeline"="UniversalPipeline" }
         Pass
         {
-            Blend SrcAlpha OneMinusSrcAlpha
+            Blend SrcAlpha [_DstBlend]
             Cull Off
             ZWrite Off
+            ZTest [_ZTest]
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
@@ -32,6 +35,42 @@ Shader "DragonRecipe/SkillRibbon"
             {
                 half center = saturate(1.0h - abs(input.uv.y * 2.0h - 1.0h));
                 half4 c = input.color;
+                if (_BreathStyle > 11.5) // hot flash: white-hot core falling off into the element colour
+                {
+                    half r = length(input.uv * 2 - 1);
+                    half core = saturate(1 - r);
+                    c.rgb = lerp(c.rgb, half3(1,1,1), core * core * core);
+                    c.a *= core * core * (1 + core);
+                    return c;
+                }
+                if (_BreathStyle > 10.5) // shock shell: bright thick front with a faint pressure fill behind it
+                {
+                    half2 p = input.uv * 2 - 1;
+                    half r = length(p);
+                    half wob = .018h * sin(atan2(p.y, p.x) * 9 + _Strand);
+                    half front = smoothstep(.6h, .9h, r + wob) * (1 - smoothstep(.9h, 1.h, r + wob));
+                    c.rgb = lerp(c.rgb, half3(1,1,1), front * .6h);
+                    c.a *= front + .14h * saturate(1 - r) * step(r, 1);
+                    return c;
+                }
+                if (_BreathStyle > 9.5) // leaf / petal: pointed blade with a darker midrib
+                {
+                    half2 p = input.uv * 2 - 1;
+                    half w = (1 - p.y * p.y) * .52h;
+                    c.a *= 1 - smoothstep(w - .07h, w, abs(p.x));
+                    c.rgb *= .78h + .22h * smoothstep(0, .07h, abs(p.x));
+                    return c;
+                }
+                if (_BreathStyle > 8.5) // vapor cone: streaky sheath brightest toward the open rim
+                {
+                    half u = input.uv.x, v = input.uv.y;
+                    half streak = .5h + .5h * sin(u * 6.2832h * 13 + v * 4 + _Strand);
+                    half fine = .7h + .3h * sin(u * 6.2832h * 37 - v * 9);
+                    half rim = smoothstep(.05h, .9h, v) * (1 - smoothstep(.9h, 1.h, v));
+                    c.rgb = lerp(c.rgb, half3(1,1,1), rim * rim * .5h);
+                    c.a *= rim * (.35h + .65h * streak * fine);
+                    return c;
+                }
                 if (_BreathStyle > 5.5)
                 {
                     half2 p = input.uv * 2 - 1;

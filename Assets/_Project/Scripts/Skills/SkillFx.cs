@@ -62,23 +62,17 @@ namespace DragonRecipe.Skills
             var style = new MaterialPropertyBlock();
             style.SetFloat("_BreathStyle", fire ? 1f : seed ? 3f : rock ? 4f : 2f);
             trail.SetPropertyBlock(style);
-            trail.time = rock ? 0.12f : 0.22f;
+            trail.time = rock ? 0.2f : 0.34f;
             trail.minVertexDistance = 0.12f;
             trail.widthCurve = AnimationCurve.Linear(0f, 1f, 1f, 0f);
-            trail.widthMultiplier = spec.BoltDiameter * 1.3f;
+            trail.widthMultiplier = spec.BoltDiameter * 1.6f;
             var wake = new Gradient();
             wake.SetKeys(new[] { new GradientColorKey(highlight, 0f), new GradientColorKey(spec.color, .32f) },
                 new[] { new GradientAlphaKey(.95f, 0f), new GradientAlphaKey(.55f, .45f), new GradientAlphaKey(0f, 1f) });
             trail.colorGradient = wake;
             trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            BoltGlow.Attach(bolt, spec, fire ? new Color(1f, .62f, .2f) : spec.color);
             return bolt;
-        }
-
-        internal static void MuzzleWave(Vector3 at, Vector3 velocity, SkillSpec spec, MuzzleStyle style)
-        {
-            var wave = new GameObject("Bolt muzzle wave");
-            wave.transform.SetPositionAndRotation(at, Quaternion.LookRotation(velocity));
-            wave.AddComponent<BoltWave>().Init(spec.BoltDiameter, spec.color, style);
         }
 
         public static GameObject Shape(PrimitiveType type, string name, Transform parent, Vector3 pos, Vector3 scale, Color c)
@@ -122,82 +116,6 @@ namespace DragonRecipe.Skills
             p.startSize = startSize;
             p.endSize = endSize;
             p.life = life;
-        }
-
-        public static void BoltImpact(Vector3 at, Vector3 travel, SkillSpec spec, SkillBook book)
-        {
-            bool rock = spec.id == book.rockOrb.id;
-            bool seed = spec.id == book.seedOrb.id;
-            bool fire = spec.id == book.fireOrb.id;
-            float radius = spec.burstRadius;
-            Color core = Color.Lerp(spec.color, Color.white, .83f);
-            var blast = new GameObject("Bolt impact");
-            blast.transform.position = at;
-            var mist = ImpactParticles(blast, false, fire ? -.45f : seed ? -.12f : .08f);
-            var flecks = ImpactParticles(blast, true, rock ? 1.4f : fire ? -.15f : .5f);
-            var front = ImpactParticles(blast, false, 0f);
-            front.name = "Pressure front";
-            var ripple = new MaterialPropertyBlock();
-            ripple.SetFloat("_BreathStyle", 8f);
-            front.GetComponent<ParticleSystemRenderer>().SetPropertyBlock(ripple);
-            front.Emit(new ParticleSystem.EmitParams { startColor = core, startSize = radius * 2f,
-                startLifetime = .22f, velocity = Vector3.zero }, 1);
-            mist.Emit(new ParticleSystem.EmitParams { startColor = core, startSize = radius * 1.25f,
-                startLifetime = .115f, velocity = Vector3.zero }, 1);
-            for (int i = 0; i < 64; i++)
-            {
-                Vector3 dir = Random.onUnitSphere;
-                dir.y = Mathf.Abs(dir.y) * .85f;
-                dir = (dir - travel.normalized * .27f).normalized;
-                bool cloud = i % 3 == 0;
-                if (fire && cloud) dir.y += .8f;
-                if (!cloud && !fire && !rock && !seed) dir.y *= .44f;
-                if (seed) dir.y += .32f;
-                Color tint = cloud && rock ? Color.Lerp(spec.color, Color.gray, .55f) :
-                    Color.Lerp(spec.color, core, Random.value * (cloud ? .45f : .95f));
-                float speed = cloud ? Random.Range(.55f, 1.35f) : Random.Range(1.6f, 3.8f);
-                (cloud ? mist : flecks).Emit(new ParticleSystem.EmitParams {
-                    position = dir * Random.Range(.03f, .19f) * radius,
-                    velocity = dir * (radius * speed), startColor = tint,
-                    startLifetime = cloud ? Random.Range(.36f,.68f) : Random.Range(.2f,.5f),
-                    startSize = radius * (cloud ? Random.Range(.45f,.82f) : Random.Range(.05f, rock ? .22f : .14f))
-                }, 1);
-            }
-            Object.Destroy(blast, .8f);
-        }
-
-        static ParticleSystem ImpactParticles(GameObject root, bool streaks, float gravity)
-        {
-            var go = new GameObject(streaks ? "Ejecta" : "Bloom");
-            go.transform.SetParent(root.transform, false);
-            var ps = go.AddComponent<ParticleSystem>();
-            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            var main = ps.main;
-            main.loop = false;
-            main.maxParticles = 64;
-            main.gravityModifier = gravity;
-            var shape = ps.shape; shape.enabled = false;
-            var emission = ps.emission; emission.enabled = false;
-            var fade = ps.colorOverLifetime;
-            fade.enabled = true;
-            var gradient = new Gradient();
-            gradient.SetKeys(new[] {new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1)},
-                new[] {new GradientAlphaKey(1, 0), new GradientAlphaKey(.72f, .45f), new GradientAlphaKey(0, 1)});
-            fade.color = gradient;
-            var sizes = ps.sizeOverLifetime;
-            sizes.enabled = true;
-            sizes.size = new ParticleSystem.MinMaxCurve(1f, streaks ? AnimationCurve.EaseInOut(0,1,1,.2f) :
-                AnimationCurve.EaseInOut(0,.65f,1,1.55f));
-            var renderer = ps.GetComponent<ParticleSystemRenderer>();
-            renderer.sharedMaterial = RibbonMaterial;
-            renderer.renderMode = streaks ? ParticleSystemRenderMode.Stretch : ParticleSystemRenderMode.Billboard;
-            renderer.velocityScale = .035f;
-            renderer.lengthScale = 1.25f;
-            var style = new MaterialPropertyBlock();
-            style.SetFloat("_BreathStyle", streaks ? 6f : 7f);
-            renderer.SetPropertyBlock(style);
-            ps.Play();
-            return ps;
         }
 
         /// <summary>구체가 터질 때: 커지는 구 + 튀는 조각</summary>

@@ -46,5 +46,14 @@ MonoBehaviour:
   flapBendSpeed: 510
   upstrokeFlex: 0.42
   flapBendFollow: 26
+  shoulderShare: 1
+  upperArmMove: 1
+  forearmMove: 1
+  handMove: 1
+  fingerMove: 1
+  wristFollow: 32
+  tipFollow: 26
+  rootAnchor: 0
+  showMotion: 1
   preview: 1
   previewFold: 0.993

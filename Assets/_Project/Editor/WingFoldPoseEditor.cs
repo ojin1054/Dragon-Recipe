@@ -25,6 +25,15 @@ namespace DragonRecipe.EditorTools
                 pose.ResetToDefaults();
                 EditorUtility.SetDirty(pose);
             }
+            if (GUILayout.Button("날갯짓 참여만 기본값으로"))
+            {
+                var pose = (WingFoldPose)target;
+                Undo.RecordObject(pose, "날갯짓 참여 기본값");
+                pose.ResetFlapMix();
+                EditorUtility.SetDirty(pose);
+            }
+            if (((WingFoldPose)target).showMotion)
+                EditorGUILayout.HelpBox("플레이 중 날 때 씬 뷰에서 날개 뼈대가 파랑(고정) ~ 주황(많이 움직임)으로 칠해집니다. 씬 뷰 Gizmos가 켜져 있어야 보입니다.", MessageType.None);
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("드래곤 보기 (씬 뷰)", EditorStyles.boldLabel);

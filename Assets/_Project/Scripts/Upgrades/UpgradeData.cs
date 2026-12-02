@@ -321,6 +321,10 @@ namespace DragonRecipe.Upgrades
             N("s_burst", "작열 폭발", "구체 폭발 범위 · 재충전 · 효과 지속", UpgradeBranch.Skill, "boom", -40, 1, "s_cooldown")
                 .Steps("구체 폭발 범위 +7%", "구체 폭발 범위 +10%, 구체가 5% 빨리 찬다", "구체 폭발 범위 +13%, 기절·잠·화상 8% 오래")
                 .Stage(GrowthStage.Juvenile).Cost(Water, 2).Cost(Wind, 2).FxLv(UpgradeEffectKind.OrbBurst, 1.07f, 1.1f, 1.13f).FxAt(1, UpgradeEffectKind.OrbCooldown, 0.95f).FxAt(2, UpgradeEffectKind.SkillDuration, 1.08f),
+            // 폭발 크기 전용: 맞히는 범위와 폭발 연출이 함께 커진다 (세 단계를 다 배우면 약 1.5배)
+            N("s_blast", "거대 폭발", "구체 폭발 크기 · 스킬 피해 · 효과 지속", UpgradeBranch.Skill, "boom", -120, 2, "s_burst")
+                .Steps("구체 폭발 크기 +12%", "구체 폭발 크기 +15%, 스킬 피해 +5%", "구체 폭발 크기 +18%, 기절·잠·화상 8% 오래")
+                .Stage(GrowthStage.Juvenile).Cost(Fire, 3).Cost(Earth, 2).FxLv(UpgradeEffectKind.OrbBurst, 1.12f, 1.15f, 1.18f).FxAt(1, UpgradeEffectKind.SkillDamage, 1.05f).FxAt(2, UpgradeEffectKind.SkillDuration, 1.08f),
             N("s_breath_range", "천리 숨결", "브레스 거리 · 브레스 소모 · 스킬 피해", UpgradeBranch.Skill, "flame", -200, 2, "s_charge")
                 .Steps("브레스 거리 +6%", "브레스 거리 +8%, 브레스 스태미나 소모 -5%", "브레스 거리 +10%, 스킬 피해 +6%")
                 .Stage(GrowthStage.Adult).Cost(Fire, 3).Cost(Water, 2).FxLv(UpgradeEffectKind.BreathRange, 1.06f, 1.08f, 1.1f).FxAt(1, UpgradeEffectKind.BreathCost, 0.95f).FxAt(2, UpgradeEffectKind.SkillDamage, 1.06f),

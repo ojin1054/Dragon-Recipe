@@ -50,6 +50,29 @@ namespace DragonRecipe.Flight
         [Tooltip("휘었다가 펴지는 빠르기 (1/s). 클수록 날갯짓을 바로 따라감")]
         [Range(1f, 40f)] public float flapBendFollow = 26f;
 
+        [Header("날갯짓 참여 (마디마다 고정 0 ~ 움직임)")]
+        [Tooltip("날갯짓 각도 중 어깨가 맡는 몫. 1 = 어깨에서 날개 전체가 돈다, 0 = 어깨는 고정하고 팔꿈치에서 꺾는다 (나머지는 팔꿈치가 맡음)")]
+        [Range(0f, 1f)] public float shoulderShare = 1f;
+        [Tooltip("위팔(어깨 → 팔꿈치)이 휘고 접히는 정도. 0 = 고정, 1 = 기본, 2 = 두 배")]
+        [Range(0f, 2f)] public float upperArmMove = 1f;
+        [Tooltip("아래팔(팔꿈치 → 손목)이 휘고 접히는 정도. 0 = 고정, 1 = 기본, 2 = 두 배")]
+        [Range(0f, 2f)] public float forearmMove = 1f;
+        [Tooltip("손(손목 → 깃 가운데)이 휘고 접히는 정도. 0 = 고정, 1 = 기본, 2 = 두 배")]
+        [Range(0f, 2f)] public float handMove = 1f;
+        [Tooltip("날개 끝(깃 가운데 → 끝)이 휘는 정도. 0 = 고정, 1 = 기본, 2 = 두 배")]
+        [Range(0f, 2f)] public float fingerMove = 1f;
+        [Tooltip("손목이 팔꿈치를 따라오는 빠르기 (1/s). 작을수록 늦게 따라와 채찍처럼 휜다")]
+        [Range(1f, 60f)] public float wristFollow = 32f;
+        [Tooltip("날개 끝이 손목을 따라오는 빠르기 (1/s). 작을수록 늦게 따라와 채찍처럼 휜다")]
+        [Range(1f, 60f)] public float tipFollow = 26f;
+        [Tooltip("몸 쪽 날개 막을 몸에 붙여 두는 범위 (날개 길이에 대한 비율). 0 = 붙이지 않음. 이 안쪽 막은 날갯짓해도 몸을 따라 가만히 있다")]
+        [Range(0f, 0.6f)] public float rootAnchor = 0f;
+        [Tooltip("씬 뷰에서 뼈대를 움직이는 정도로 칠한다: 파랑 = 고정, 주황 = 많이 움직임 (플레이 중 날 때, 씬 뷰 Gizmos를 켜야 보임)")]
+        public bool showMotion = true;
+
+        /// <summary>마디별 날갯짓 참여 (<see cref="BirdWing.FlapPose"/>에 넘김)</summary>
+        public BirdWing.FlapMix Mix => new BirdWing.FlapMix(upperArmMove, forearmMove, handMove, fingerMove);
+
         [Header("미리보기")]
         [Tooltip("켜면 아래 값만큼 접어 보여 준다 (자세를 고칠 때). 편집 모드에서는 늘, 플레이 중에는 앉아 있을 때만. 날면 원래대로 편다")]
         public bool preview;
@@ -85,6 +108,16 @@ namespace DragonRecipe.Flight
             innerSparTip = new Segment(BirdWing.InnerEnd);
             elbowSpar = new Segment(BirdWing.ElbowMid);
             elbowSparTip = new Segment(BirdWing.ElbowEnd);
+        }
+
+        /// <summary>날갯짓 참여 값만 기본값으로 (마디마다 1, 어깨가 다 맡음, 막은 붙이지 않음)</summary>
+        public void ResetFlapMix()
+        {
+            shoulderShare = 1f;
+            upperArmMove = forearmMove = handMove = fingerMove = 1f;
+            wristFollow = 32f;
+            tipFollow = 26f;
+            rootAnchor = 0f;
         }
 
         public Segment For(int point)

@@ -41,6 +41,57 @@ namespace DragonRecipe.Flight
         public float flapVelocity;
         [Tooltip("접은 자세. 비워 두면 Resources/WingFoldPose")]
         public WingFoldPose foldPose;
+        [Tooltip("어깨 대신 팔꿈치에서 꺾는 날갯짓 각도 (도, + = 아래로). DragonVisual이 정한다")]
+        public float elbowStroke;
+
+        /// <summary>날갯짓할 때 날개 뿌리 막이 몸을 통과하지 않게 하는 방식 (시안 비교용, R-315)</summary>
+        public enum WingRootStyle
+        {
+            /// <summary>지금: 날개 전체가 어깨 축으로 돈다 (축 안쪽 막이 등·옆구리를 지나감)</summary>
+            Swing,
+            /// <summary>시안 1: 막 뿌리를 몸에 붙여 두고 바깥쪽만 퍼덕인다</summary>
+            Anchored,
+            /// <summary>시안 2: 어깨는 조금만 돌고 나머지는 팔꿈치에서 꺾는다</summary>
+            JointStroke,
+            /// <summary>시안 3: 1 + 2</summary>
+            Both,
+            /// <summary>시안 4: 예시처럼 어깨를 등 위 날개뼈 자리로 올리고 막 뿌리는 옆구리에 붙여 둠</summary>
+            HighShoulder,
+        }
+
+        public static WingRootStyle RootStyle = WingRootStyle.Swing;
+        public static bool AnchorsRoot => RootStyle == WingRootStyle.Anchored || RootStyle == WingRootStyle.Both || RootStyle == WingRootStyle.HighShoulder;
+        /// <summary>
+        /// 어깨(날개 회전축)를 등 위 날개뼈 자리로 옮기는 양 (왼날개 기준 모델 공간, x는 몸 안쪽이 +).
+        /// 막의 뒤쪽 뿌리는 원래 자리(옆구리)에 남아, 날개가 어깨 위에서 솟고 막은 옆구리로 이어진다
+        /// </summary>
+        public static Vector3 ShoulderRaise => RootStyle == WingRootStyle.HighShoulder ? new Vector3(0.16f, 0.22f, 0f) : Vector3.zero;
+        public static bool SplitsStroke => RootStyle == WingRootStyle.JointStroke || RootStyle == WingRootStyle.Both;
+        /// <summary>팔꿈치로 넘길 때 어깨가 맡는 몫 (시안 2·3). 에셋의 shoulderShare를 1보다 작게 두면 그 값을 쓴다</summary>
+        public static float ShoulderShare = 0.45f;
+
+        /// <summary>지금 쓰는 날개 설정 (비워 두면 Resources/WingFoldPose)</summary>
+        public WingFoldPose Pose => foldPose ? foldPose : WingFoldPose.Load();
+
+        /// <summary>날갯짓 각도 중 어깨가 맡는 몫 (나머지는 팔꿈치). 에셋 값이 1보다 작으면 그 값, 아니면 시안에 따라</summary>
+        public float StrokeShoulderShare
+        {
+            get
+            {
+                float share = Pose.shoulderShare;
+                return share < 0.999f ? share : SplitsStroke ? ShoulderShare : 1f;
+            }
+        }
+
+        /// <summary>몸 쪽 막을 몸에 붙여 두는 범위 (날개 길이에 대한 비율, 0 = 안 붙임). 에셋 값이 있으면 그 값, 아니면 시안에 따라</summary>
+        public float RootAnchorRange
+        {
+            get
+            {
+                float range = Pose.rootAnchor;
+                return range > 0.001f ? range : AnchorsRoot ? 0.18f : 0f;
+            }
+        }
 
         const float CheckInterval = 0.25f;
         const float TeleportDistance = 6f;
@@ -69,12 +120,16 @@ namespace DragonRecipe.Flight
             public Vector3[] restLocal;   // 점 자리 (부위 공간, 편 자세)
             public Quaternion[] foldFull; // 마디마다 다 접었을 때의 회전 (부위 공간)
             public Transform[] bones;     // 점 i로 들어가는 마디의 뼈 (0번은 없음)
+            public Transform anchor;      // 날개 뿌리 막을 몸에 붙여 두는 뼈 (몸 쪽에 달림, 날갯짓으로 돌지 않음)
             public Vector2[] segFrom, segTo; // 날개 가중치용: 마디를 위에서 본 선분 (바깥 거리, z)
             public float length, soft, fold;
             public Quaternion[] segRot; // 이번 프레임 마디마다의 회전 (접기 + 날갯짓 휘기, 부위 공간)
             public Vector2[] curl;
             public SpringTree sim;
             public Vector3[] rest;
+            public float anchorRange;     // 막을 몸에 붙인 범위 (만들 때 정함, 바뀌면 다시 만든다)
+            public Vector3[] lastBody;    // 확인용: 지난 프레임 점 자리 (몸 공간)
+            public float[] motion;        // 확인용: 점마다 몸에 대해 움직이는 빠르기 (날개 길이/초, 부드럽게)
             public readonly List<Source> sources = new List<Source>();
             public readonly List<Adopted> adopted = new List<Adopted>();
             public int signature;
@@ -87,6 +142,7 @@ namespace DragonRecipe.Flight
         readonly List<MeshRenderer> _scratch = new List<MeshRenderer>();
         MaterialPropertyBlock _block;
         float _fold, _nextCheck, _bend, _wristBend, _tipBend, _flex;
+        BirdWing.FlapMix _mix = BirdWing.FlapMix.One;
         Vector3 _lastPos;
         bool _hasLast;
 
@@ -185,10 +241,11 @@ namespace DragonRecipe.Flight
                 var pose = foldPose ? foldPose : WingFoldPose.Load();
                 float v = editing ? 0f : flapVelocity;
                 float k = 1f - Mathf.Exp(-pose.flapBendFollow * Mathf.Max(dt, 0f));
+                _mix = pose.Mix;
                 _bend = Mathf.Lerp(_bend, BirdWing.FlapBend(v, pose.flapBendSpeed, pose.flapBend), k);
                 // 팔꿈치 → 손목 → 날개 끝으로 한 박자씩 늦게 전해진다 (뿌리에서 끝으로 흐르는 물결)
-                _wristBend = Mathf.Lerp(_wristBend, _bend, 1f - Mathf.Exp(-32f * Mathf.Max(dt, 0f)));
-                _tipBend = Mathf.Lerp(_tipBend, _wristBend, 1f - Mathf.Exp(-26f * Mathf.Max(dt, 0f)));
+                _wristBend = Mathf.Lerp(_wristBend, _bend, 1f - Mathf.Exp(-pose.wristFollow * Mathf.Max(dt, 0f)));
+                _tipBend = Mathf.Lerp(_tipBend, _wristBend, 1f - Mathf.Exp(-pose.tipFollow * Mathf.Max(dt, 0f)));
                 _flex = Mathf.Lerp(_flex, BirdWing.UpstrokeFlex(v, pose.flapBendSpeed, pose.upstrokeFlex), k);
             }
 
@@ -199,7 +256,9 @@ namespace DragonRecipe.Flight
                 if (teleported) c.sim.Snap(c.rest);
                 else c.sim.Step(c.rest, dt, c.IsWing ? wingStiff : stiff);
                 ApplyBones(c);
+                PoseAnchor(c);
                 Mirror(c);
+                TrackMotion(c, dt, teleported);
             }
         }
 
@@ -230,7 +289,7 @@ namespace DragonRecipe.Flight
                 // 올릴 때는 팔꿈치·손목을 접어 날개 폭을 줄였다가 내려칠 때 활짝 편다
                 if (c.IsWing && f < .99f)
                 {
-                    var flap = BirdWing.FlapPose(i, c.side, _bend, _wristBend, _tipBend, _flex);
+                    var flap = BirdWing.FlapPose(i, c.side, _bend, _wristBend, _tipBend, _flex, -elbowStroke, _mix);
                     q = Quaternion.Slerp(flap, Quaternion.identity, f) * q;
                 }
                 // 꼬리 휘기: 뿌리에서 끝으로 갈수록 조금씩 더 꺾어 매끄러운 활 모양 (뿌리 한 곳에서 꺾이지 않게)
@@ -263,6 +322,24 @@ namespace DragonRecipe.Flight
             }
         }
 
+        /// <summary>
+        /// 뿌리 막 뼈: 날개가 앞뒤로 젖히는 것(y)은 따라가되 위아래로 도는 것(z)은 따르지 않는다. 접을 때는 위팔 뼈를 따라 같이 접힌다
+        /// </summary>
+        void PoseAnchor(Chain c)
+        {
+            if (!c.anchor) return;
+            var local = c.part.localRotation;
+            var unrolled = Quaternion.Euler(0f, local.eulerAngles.y, 0f);
+            var parentRot = c.part.parent ? c.part.parent.rotation : Quaternion.identity;
+            var rot = parentRot * unrolled;
+            // 어깨를 올렸으면 막 뿌리는 원래 자리(옆구리)에 남긴다
+            var raise = ShoulderRaise;
+            var basePos = c.part.parent ? c.part.parent.TransformPoint(c.part.localPosition - new Vector3(-c.side * raise.x, raise.y, raise.z)) : c.part.position;
+            var pos = Matrix4x4.TRS(basePos, rot, c.part.lossyScale).MultiplyPoint3x4(c.restLocal[0]);
+            float f = c.fold;
+            c.anchor.SetPositionAndRotation(Vector3.Lerp(pos, c.bones[1].position, f), Quaternion.Slerp(rot, c.bones[1].rotation, f));
+        }
+
         void ApplyBones(Chain c)
         {
             // 마디마다: 접은 자세의 회전(막을 비트는 것까지) → 스프링이 늦게 따라온 만큼 방향만 더 돌린다.
@@ -281,8 +358,72 @@ namespace DragonRecipe.Flight
             }
         }
 
+        /// <summary>
+        /// 확인용: 날개 점마다 몸에 대해 얼마나 움직이는지 잰다 (씬 뷰 색 표시용).
+        /// 몸(날개 부위의 부모) 공간에서 재서 드래곤이 날아가는 것·몸이 기우는 것은 빼고 날갯짓만 본다.
+        /// </summary>
+        void TrackMotion(Chain c, float dt, bool reset)
+        {
+            if (!c.IsWing || !Application.isPlaying) return;
+            var body = c.part.parent ? c.part.parent : c.part;
+            int n = c.parent.Length;
+            if (c.lastBody == null || c.lastBody.Length != n)
+            {
+                c.lastBody = new Vector3[n];
+                c.motion = new float[n];
+                reset = true;
+            }
+            float len = Mathf.Max(0.01f, c.length * body.lossyScale.x);
+            float k = 1f - Mathf.Exp(-3f * Mathf.Max(dt, 0f));
+            for (int i = 0; i < n; i++)
+            {
+                var at = body.InverseTransformPoint(c.sim.points[i]);
+                if (!reset && dt > 0f)
+                {
+                    float speed = Vector3.Scale(at - c.lastBody[i], body.lossyScale).magnitude / dt / len;
+                    c.motion[i] = Mathf.Lerp(c.motion[i], speed, k);
+                }
+                c.lastBody[i] = at;
+            }
+        }
+
+        /// <summary>움직이는 빠르기(날개 길이/초) → 색: 파랑 = 고정, 주황 = 많이 움직임</summary>
+        public static Color MotionColor(float speed)
+        {
+            float t = Mathf.InverseLerp(0.08f, 1.6f, speed);
+            return Color.Lerp(new Color(0.2f, 0.55f, 1f), new Color(1f, 0.55f, 0.1f), t);
+        }
+
+        void OnDrawGizmos()
+        {
+            // 플레이 중 날개 뼈대를 움직이는 정도로 칠한다 (WingFoldPose.showMotion)
+            if (!Application.isPlaying || !Pose.showMotion) return;
+            foreach (var c in _chains)
+            {
+                if (!c.Active || !c.IsWing || c.motion == null) continue;
+                float r = c.length * c.part.lossyScale.x * 0.025f;
+                for (int i = 1; i < c.parent.Length; i++)
+                {
+                    int p = c.parent[i];
+                    Gizmos.color = MotionColor((c.motion[p] + c.motion[i]) * 0.5f);
+                    Gizmos.DrawLine(c.sim.points[p], c.sim.points[i]);
+                    Gizmos.color = MotionColor(c.motion[i]);
+                    Gizmos.DrawSphere(c.sim.points[i], r);
+                }
+                Gizmos.color = MotionColor(c.motion[0]);
+                Gizmos.DrawSphere(c.sim.points[0], r * 1.3f);
+                if (c.anchor)
+                {
+                    // 몸에 붙인 막 뿌리 (늘 고정)
+                    Gizmos.color = MotionColor(0f);
+                    Gizmos.DrawWireSphere(c.anchor.position, r * 2f);
+                }
+            }
+        }
+
         void OnDrawGizmosSelected()
         {
+            if (Application.isPlaying && Pose.showMotion) return; // 움직임 색 표시가 대신 그린다
             // 씬 뷰에서 뼈대를 본다 (점 = 관절, 선 = 마디)
             foreach (var c in _chains)
             {
@@ -357,6 +498,8 @@ namespace DragonRecipe.Flight
             Candidates(c, _scratch);
             int sig = 17;
             foreach (var r in _scratch) sig += r.GetInstanceID() * 31 + r.GetComponent<MeshFilter>().sharedMesh.GetInstanceID();
+            // 막을 붙이는 범위가 바뀌면 가중치를 다시 굽는다 (인스펙터에서 슬라이더를 움직일 때)
+            if (c.IsWing) sig += Mathf.RoundToInt(RootAnchorRange * 100f) * 7919;
             return _scratch.Count == 0 ? 0 : sig;
         }
 
@@ -385,6 +528,8 @@ namespace DragonRecipe.Flight
             // 뿌리 마디(점 1)의 뼈 아래에 나머지 뼈가 모두 달려 있다
             if (c.bones != null && c.bones.Length > 1 && c.bones[1]) Kill(c.bones[1].gameObject);
             c.bones = null;
+            if (c.anchor) Kill(c.anchor.gameObject);
+            c.anchor = null;
             c.sim = null;
         }
 
@@ -425,6 +570,17 @@ namespace DragonRecipe.Flight
                 c.bones[i] = b;
             }
 
+            c.anchorRange = c.IsWing ? RootAnchorRange : 0f;
+            if (c.IsWing && c.anchorRange > 0f)
+            {
+                // 만들 때는 위팔 뼈와 같은 자리 (바인드 포즈가 맞도록). 실행 중에는 PoseAnchor가 몸 쪽 자세로 옮긴다
+                var a = new GameObject("SoftAnchor").transform;
+                a.SetParent(c.part.parent ? c.part.parent : c.part, false);
+                a.SetPositionAndRotation(c.bones[1].position, c.bones[1].rotation);
+                a.localScale = Vector3.one;
+                Temp(a.gameObject);
+                c.anchor = a;
+            }
             foreach (var r in renderers) c.sources.Add(MakeSkinned(c, r));
 
             c.rest = new Vector3[n];
@@ -549,6 +705,12 @@ namespace DragonRecipe.Flight
         static Vector2 Top(Chain c, Vector3 partPoint) => new Vector2(Vector3.Dot(partPoint, c.axis), partPoint.z);
 
         /// <summary>부위 공간의 한 점이 따라갈 뼈와 가중치</summary>
+        /// <summary>뿌리 막이 몸에 붙는 정도: 어깨 축 안쪽은 1, 바깥으로 날개 길이의 <paramref name="range"/>(기본 18%)까지 0으로</summary>
+        public static float RootAnchorWeight(float outward, float length, float range = 0.18f)
+        {
+            return 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.02f * length, Mathf.Max(0.01f, range) * length, outward));
+        }
+
         BoneWeight WeightAt(Chain c, Vector3 partPoint)
         {
             // 접으면 마디끼리 크게 엇갈리므로 경계를 좁게 (넓게 섞으면 막이 뭉친다)
@@ -577,13 +739,20 @@ namespace DragonRecipe.Flight
             else SoftSkin.Subdivide(pos, nrm, uv, tris, InMesh(c.axis), c.length / c.BoneCount * 0.5f);
 
             var weights = new BoneWeight[pos.Count];
-            for (int i = 0; i < pos.Count; i++) weights[i] = WeightAt(c, toPart.MultiplyPoint3x4(pos[i]));
             int boneCount = c.BoneCount;
-            var bind = new Matrix4x4[boneCount];
-            var smrBones = new Transform[boneCount];
-            for (int k = 0; k < boneCount; k++)
+            for (int i = 0; i < pos.Count; i++)
             {
-                smrBones[k] = c.bones[k + 1];
+                var at = toPart.MultiplyPoint3x4(pos[i]);
+                weights[i] = WeightAt(c, at);
+                // 뿌리 막: 어깨 축 안쪽은 몸에 붙이고, 바깥으로 갈수록 날개 뼈를 따른다
+                if (c.anchor) weights[i] = SoftSkin.WithAnchor(weights[i], boneCount, RootAnchorWeight(Vector3.Dot(at, c.axis), c.length, c.anchorRange));
+            }
+            int smrCount = boneCount + (c.anchor ? 1 : 0);
+            var bind = new Matrix4x4[smrCount];
+            var smrBones = new Transform[smrCount];
+            for (int k = 0; k < smrCount; k++)
+            {
+                smrBones[k] = k < boneCount ? c.bones[k + 1] : c.anchor;
                 bind[k] = smrBones[k].worldToLocalMatrix * r.transform.localToWorldMatrix;
             }
 
