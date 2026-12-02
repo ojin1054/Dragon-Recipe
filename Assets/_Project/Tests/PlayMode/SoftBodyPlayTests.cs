@@ -63,6 +63,35 @@ namespace DragonRecipe.Tests
         }
 
         [UnityTest]
+        public IEnumerator BankEntryAndRecoveryMoveOppositeShoulders()
+        {
+            yield return SceneManager.LoadSceneAsync("FlightPrototype");
+            yield return null;
+            var visual = Object.FindFirstObjectByType<DragonVisual>();
+            var dragon = visual.controller;
+            dragon.Launch();
+            Assert.IsTrue(dragon.IsFlying);
+            dragon.enabled = false; // Keep the flight model at the requested bank for each sample.
+            yield return new WaitForSeconds(.8f);
+            var soft = visual.body.GetComponent<DragonSoftBody>();
+            var left = soft.BonesOf("WingL")[BirdWing.Elbow];
+            var right = soft.BonesOf("WingR")[BirdWing.Elbow];
+            float neutral = right.localPosition.y - left.localPosition.y;
+            foreach (float direction in new[] { 1f, -1f })
+            {
+                dragon.Model.Bank = direction * dragon.Model.Params.maxBank;
+                yield return new WaitForSeconds(.18f);
+                Assert.Less(direction * (right.localPosition.y - left.localPosition.y - neutral), -.005f);
+                yield return new WaitForSeconds(.45f);
+                dragon.Model.Bank = 0f;
+                yield return new WaitForSeconds(.18f);
+                Assert.Greater(direction * (right.localPosition.y - left.localPosition.y - neutral), .005f);
+                yield return new WaitForSeconds(1.3f);
+                Assert.AreEqual(neutral, right.localPosition.y - left.localPosition.y, .005f);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Tail_LagsBehind_WhenTheRootSwings()
         {
             var root = new GameObject("SoftTest");

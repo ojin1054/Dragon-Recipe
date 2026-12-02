@@ -145,6 +145,19 @@ namespace DragonRecipe.Flight
         MaterialPropertyBlock _block;
         float _fold, _nextCheck, _bend, _wristBend, _tipBend, _flex;
         float _shoulderLift;
+        float _bankFollow, _turnShoulder, _turnWrist, _turnTip;
+
+        // The slow bank reference distinguishes rolling into a turn from leveling out.
+        // Positive bank is a right turn: the right wing lowers first, then rises on exit.
+        public void UpdateTurnBalance(float bank, bool airborne, float dt)
+        {
+            if (dt <= 0f) return;
+            _bankFollow = Mathf.Lerp(_bankFollow, bank, 1f - Mathf.Exp(-3.5f * dt));
+            float target = airborne ? Mathf.Clamp(4f * bank + 48f * (bank - _bankFollow), -18f, 18f) : 0f;
+            _turnShoulder = Mathf.Lerp(_turnShoulder, target, 1f - Mathf.Exp(-18f * dt));
+            _turnWrist = Mathf.Lerp(_turnWrist, _turnShoulder, 1f - Mathf.Exp(-11f * dt));
+            _turnTip = Mathf.Lerp(_turnTip, _turnWrist, 1f - Mathf.Exp(-9f * dt));
+        }
         BirdWing.FlapMix _mix = BirdWing.FlapMix.One;
         Vector3 _lastPos;
         bool _hasLast;
@@ -286,7 +299,8 @@ namespace DragonRecipe.Flight
             if (c.IsWing)
             {
                 // 위팔 근육만 오르내린다. 몸통에 붙은 막의 뒤쪽 뼈는 제자리에 둔다.
-                c.shoulderOffset = Vector3.up * (_shoulderLift * c.length * .055f * (1f - f));
+                float turnLift = -c.side * _turnShoulder / 18f;
+                c.shoulderOffset = Vector3.up * ((_shoulderLift * .055f + turnLift * .017f) * c.length * (1f - f));
                 c.bones[BirdWing.Elbow].localPosition = c.restLocal[0] + c.shoulderOffset;
             }
             if (c.segRot == null || c.segRot.Length != c.parent.Length) c.segRot = new Quaternion[c.parent.Length];
@@ -301,6 +315,16 @@ namespace DragonRecipe.Flight
                 if (c.IsWing && f < .99f)
                 {
                     var flap = BirdWing.FlapPose(i, c.side, _bend, _wristBend, _tipBend, _flex, -elbowStroke, _mix);
+                    if (i != BirdWing.RootBack)
+                    {
+                        bool upper = i == BirdWing.Elbow;
+                        bool end = i == BirdWing.Tip || i == BirdWing.InnerEnd ||
+                            i == BirdWing.OuterEnd || i == BirdWing.ElbowEnd;
+                        float turn = upper ? _turnShoulder : end ? _turnTip : _turnWrist;
+                        float sweep = Mathf.Max(0f, c.side * turn) * (upper ? .2f : .7f);
+                        flap = Quaternion.AngleAxis(-turn, Vector3.forward) *
+                            Quaternion.AngleAxis(c.side * sweep, Vector3.up) * flap;
+                    }
                     q = Quaternion.Slerp(flap, Quaternion.identity, f) * q;
                 }
                 // 꼬리 휘기: 뿌리에서 끝으로 갈수록 조금씩 더 꺾어 매끄러운 활 모양 (뿌리 한 곳에서 꺾이지 않게)

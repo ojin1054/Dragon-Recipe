@@ -7,10 +7,10 @@ using UnityEngine;
 
 namespace DragonRecipe.EditorTools
 {
-    [ScriptedImporter(5, "hatchling")]
+    [ScriptedImporter(6, "hatchling")]
     public class HatchlingImporter : ScriptedImporter
     {
-        [Serializable] class ModelData { public Swatch[] palette; public Part[] parts; public bool wingTexture; }
+        [Serializable] class ModelData { public Swatch[] palette; public Part[] parts; public bool wingTexture; public string wingTextureName; }
         [Serializable] class Swatch { public string key, hex; }
         [Serializable] class Part { public string path; public Vector3 anchor; public Group[] groups; }
         [Serializable] class Group { public string color; public float[] points; public int[] indices; public float[] neckBlend; public float[] uv; }
@@ -41,7 +41,8 @@ namespace DragonRecipe.EditorTools
                 mat.color = color;
                 if (data.wingTexture && swatch.key == "wing")
                 {
-                    const string veinPath = "Assets/_Project/Art/Materials/IvoryWingVeins.png";
+                    string textureName = string.IsNullOrEmpty(data.wingTextureName) ? "IvoryWingVeins" : data.wingTextureName;
+                    string veinPath = $"Assets/_Project/Art/Materials/{textureName}.png";
                     ctx.DependsOnSourceAsset(veinPath);
                     mat.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(veinPath));
                     mat.color = Color.white;

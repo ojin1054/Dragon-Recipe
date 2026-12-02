@@ -396,6 +396,10 @@ namespace DragonRecipe.Flight
                 shoulder = rest + (_current - rest) * Mathf.Lerp(1f, share, _strokeSplit);
                 _soft.elbowStroke = _current - shoulder;
                 _soft.shoulderStroke = flapping && !eating ? rest - shoulder : 0f;
+                var model = controller ? controller.Model : null;
+                bool banking = flying && !swimming && !controller.IsSkidding && model != null;
+                _soft.UpdateTurnBalance(banking ? FlightModel.TurnFactor(model.Bank, model.Params.maxBank) : 0f,
+                    banking, Time.deltaTime);
             }
             // 등 투과 시안 4: 어깨를 등 위로 올린다 (부드러운 날개가 있을 때만, 막 뿌리는 DragonSoftBody가 옆구리에 남김)
             // 모습이 바뀌면 다른 곳에서 날개 자리를 다시 정하므로, 지난번에 더한 만큼만 빼고 새로 더한다

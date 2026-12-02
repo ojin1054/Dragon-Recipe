@@ -6,6 +6,7 @@ import uuid
 
 import numpy as np
 from build_fauna import Sculpt
+from build_element_wings import WINGS, apply_element_wing, write_texture
 from build_settlements import solid
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -166,6 +167,8 @@ def generate(form):
             points=np.asarray(group["points"]).reshape(-1,3)+old
             group["points"]=(proportions(points,form,path)-new).round(5).flatten().tolist()
         part["anchor"]=dict(zip("xyz",new.round(5).tolist()))
+    if form in WINGS:
+        apply_element_wing(data,form)
     return json.dumps(data,separators=(",",":"))
 
 
@@ -173,4 +176,8 @@ if __name__=="__main__":
     OUT.mkdir(exist_ok=True)
     for form in PALETTES:
         (OUT/(form+".hatchling")).write_text(generate(form))
+        if form in WINGS:
+            image=ROOT/"Assets/_Project/Art/Materials"/(form+"Wing.png")
+            write_texture(form,image)
+            file_meta(image,image.with_name("IvoryWingVeins.png.meta"))
     (OUT/"Grove.hatchling").write_bytes(FALCON.read_bytes())
