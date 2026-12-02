@@ -43,17 +43,17 @@ MonoBehaviour:
     direction: {x: 0.04, y: -0.12, z: -1}
     down: {x: 0, y: -1, z: 0}
   flapBend: 45
-  flapBendSpeed: 510
+  flapBendSpeed: 320
   upstrokeFlex: 0.42
   flapBendFollow: 26
-  shoulderShare: 1
+  shoulderShare: 0.7
   upperArmMove: 1
   forearmMove: 1
   handMove: 1
   fingerMove: 1
-  wristFollow: 32
-  tipFollow: 26
-  rootAnchor: 0
+  wristFollow: 17
+  tipFollow: 12
+  rootAnchor: 0.07
   showMotion: 1
   preview: 1
   previewFold: 0.993

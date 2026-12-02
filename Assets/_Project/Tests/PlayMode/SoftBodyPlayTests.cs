@@ -35,6 +35,34 @@ namespace DragonRecipe.Tests
         }
 
         [UnityTest]
+        public IEnumerator StrokeMovesTheUpperArmAndBendsTheTipAroundAFixedAttachment()
+        {
+            yield return SceneManager.LoadSceneAsync("FlightPrototype");
+            yield return null;
+            var visual = Object.FindFirstObjectByType<DragonVisual>();
+            var soft = visual.body.GetComponent<DragonSoftBody>();
+            visual.enabled = false;
+            soft.wingFold = 0f;
+            yield return new WaitForSeconds(.6f);
+            var bones = soft.BonesOf("WingR");
+            var arm = bones[BirdWing.Elbow];
+            var attachment = bones[BirdWing.RootBack];
+            var tip = bones[BirdWing.Tip];
+            Vector3 attachedAt = attachment.localPosition;
+            Quaternion restTip = tip.localRotation;
+            soft.shoulderStroke = 30f;
+            soft.flapVelocity = 240f;
+            yield return new WaitForSeconds(.24f);
+            float high = arm.localPosition.y;
+            Assert.Greater(Quaternion.Angle(restTip, tip.localRotation), 2f);
+            soft.shoulderStroke = -30f;
+            soft.flapVelocity = -240f;
+            yield return new WaitForSeconds(.24f);
+            Assert.Greater(high - arm.localPosition.y, .01f);
+            Assert.AreEqual(attachedAt, attachment.localPosition);
+        }
+
+        [UnityTest]
         public IEnumerator Tail_LagsBehind_WhenTheRootSwings()
         {
             var root = new GameObject("SoftTest");

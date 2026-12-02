@@ -43,6 +43,7 @@ namespace DragonRecipe.Flight
         public WingFoldPose foldPose;
         [Tooltip("어깨 대신 팔꿈치에서 꺾는 날갯짓 각도 (도, + = 아래로). DragonVisual이 정한다")]
         public float elbowStroke;
+        [System.NonSerialized] public float shoulderStroke; // 위팔을 들어 올리는 각도 (+ = 위)
 
         /// <summary>날갯짓할 때 날개 뿌리 막이 몸을 통과하지 않게 하는 방식 (시안 비교용, R-315)</summary>
         public enum WingRootStyle
@@ -123,6 +124,7 @@ namespace DragonRecipe.Flight
             public Transform anchor;      // 날개 뿌리 막을 몸에 붙여 두는 뼈 (몸 쪽에 달림, 날갯짓으로 돌지 않음)
             public Vector2[] segFrom, segTo; // 날개 가중치용: 마디를 위에서 본 선분 (바깥 거리, z)
             public float length, soft, fold;
+            public Vector3 shoulderOffset;
             public Quaternion[] segRot; // 이번 프레임 마디마다의 회전 (접기 + 날갯짓 휘기, 부위 공간)
             public Vector2[] curl;
             public SpringTree sim;
@@ -142,6 +144,7 @@ namespace DragonRecipe.Flight
         readonly List<MeshRenderer> _scratch = new List<MeshRenderer>();
         MaterialPropertyBlock _block;
         float _fold, _nextCheck, _bend, _wristBend, _tipBend, _flex;
+        float _shoulderLift;
         BirdWing.FlapMix _mix = BirdWing.FlapMix.One;
         Vector3 _lastPos;
         bool _hasLast;
@@ -242,6 +245,8 @@ namespace DragonRecipe.Flight
                 float v = editing ? 0f : flapVelocity;
                 float k = 1f - Mathf.Exp(-pose.flapBendFollow * Mathf.Max(dt, 0f));
                 _mix = pose.Mix;
+                float lift = editing ? 0f : Mathf.Sin(Mathf.Clamp(shoulderStroke, -70f, 70f) * Mathf.Deg2Rad);
+                _shoulderLift = teleported ? lift : Mathf.Lerp(_shoulderLift, lift, 1f - Mathf.Exp(-14f * dt));
                 _bend = Mathf.Lerp(_bend, BirdWing.FlapBend(v, pose.flapBendSpeed, pose.flapBend), k);
                 // 팔꿈치 → 손목 → 날개 끝으로 한 박자씩 늦게 전해진다 (뿌리에서 끝으로 흐르는 물결)
                 _wristBend = Mathf.Lerp(_wristBend, _bend, 1f - Mathf.Exp(-pose.wristFollow * Mathf.Max(dt, 0f)));
@@ -278,6 +283,12 @@ namespace DragonRecipe.Flight
                     c.foldFull[i] = pose.Rotation(i, c.side, c.restLocal[i] - c.restLocal[c.parent[i]]);
             }
             c.fold = f;
+            if (c.IsWing)
+            {
+                // 위팔 근육만 오르내린다. 몸통에 붙은 막의 뒤쪽 뼈는 제자리에 둔다.
+                c.shoulderOffset = Vector3.up * (_shoulderLift * c.length * .055f * (1f - f));
+                c.bones[BirdWing.Elbow].localPosition = c.restLocal[0] + c.shoulderOffset;
+            }
             if (c.segRot == null || c.segRot.Length != c.parent.Length) c.segRot = new Quaternion[c.parent.Length];
             float wf = c.IsWing ? f : 0f;
             c.rest[0] = c.part.TransformPoint(c.restLocal[0]);
@@ -315,6 +326,7 @@ namespace DragonRecipe.Flight
                 }
                 c.segRot[i] = q;
                 var seg = c.part.TransformVector(q * (c.restLocal[i] - c.restLocal[p]));
+                if (c.IsWing && i == BirdWing.Elbow) seg += c.part.TransformVector(c.shoulderOffset);
                 // 바람과 중력: 끝 쪽 마디일수록 흘러갈 방향으로 눕는다 (기수를 내리면 꼬리가 진행 반대쪽으로 곧게 흐른다)
                 float w = tailTrail.magnitude;
                 if (!c.IsWing && w > 1e-3f) seg = Vector3.Slerp(seg, tailTrail / w * seg.magnitude, Mathf.Clamp01(w) * Mathf.SmoothStep(0f, 1f, tt));
@@ -353,6 +365,7 @@ namespace DragonRecipe.Flight
                 var q = c.segRot[i];
                 var cur = c.part.TransformVector(q * seg);
                 var want = c.sim.points[i] - c.sim.points[p];
+                if (c.IsWing && i == BirdWing.Elbow) want -= c.part.TransformVector(c.shoulderOffset);
                 var target = partRot * q;
                 bone.rotation = cur.sqrMagnitude < 1e-10f || want.sqrMagnitude < 1e-10f ? target : Quaternion.FromToRotation(cur, want) * target;
             }
