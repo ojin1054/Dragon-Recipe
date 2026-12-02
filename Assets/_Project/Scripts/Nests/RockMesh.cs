@@ -941,6 +941,55 @@ namespace DragonRecipe.Nests
             return Facet("Spike", verts, tris, 2, (a, b, c, n) => (a.y + b.y + c.y) / 3f > 0.7f ? 1 : 0, new Vector3(lean * 0.4f, 0.4f, 0f));
         }
 
+        /// <summary>
+        /// 돌 고리를 받치는 바위 기둥 (원점 = 땅 가운데, 꼭대기 높이 height, 굵기 반지름 radius).
+        /// 밑동은 넓게 퍼져 땅속으로 묻히고, 허리는 바람에 깎인 듯 잘록하며, 꼭대기는 다시 조금 벌어져 고리 테를 받쳐 안는 오목한 자리다.
+        /// 둘레를 촘촘히 나눠 윤곽이 둥글다. 색 묶음 2개: 0 = 바위, 1 = 위를 보는 면(이끼).
+        /// </summary>
+        public static Mesh Pillar(float height, float radius, int seed, int sides = 20, int levels = 14)
+        {
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+            var off = new Vector3(seed * 0.41f, seed * 0.77f, seed * 1.13f);
+            float bottom = -radius * 0.6f;
+            float lean = (Hash(seed, 5, 1) - 0.5f) * radius * 0.35f;
+            for (int l = 0; l <= levels; l++)
+            {
+                float t = (float)l / levels;
+                float y = Mathf.Lerp(bottom, height, t);
+                float h = Mathf.Clamp01(y / Mathf.Max(1f, height));
+                // 밑동 퍼짐 + 잘록한 허리 + 꼭대기 받침 턱
+                float flare = 0.85f * Mathf.Pow(1f - h, 3f);
+                float cap = 0.22f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.82f, 1f, h));
+                float waist = -0.08f * Mathf.Sin(h * Mathf.PI);
+                for (int k = 0; k < sides; k++)
+                {
+                    float a = (float)k / sides * Mathf.PI * 2f;
+                    var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                    // 층층이 쌓인 듯한 결: 높이로 물결치는 띠 + 덩어리진 울퉁불퉁함
+                    float strata = 0.05f * Mathf.Sin(y / radius * 2.3f + Fbm(dir * 1.3f + off, 2) * 2f);
+                    float lump = 0.16f * Fbm(new Vector3(dir.x * 1.7f, y / radius * 0.55f, dir.z * 1.7f) + off, 3);
+                    float r = radius * (1f + flare + cap + waist + strata + lump);
+                    verts.Add(dir * r + new Vector3(lean * h * h, y, 0f));
+                }
+            }
+            // 꼭대기: 가운데가 살짝 오목한 받침 자리 (고리 아래 테가 들어앉는다)
+            int top = verts.Count;
+            verts.Add(new Vector3(lean, height - radius * 0.25f, 0f));
+            for (int l = 0; l < levels; l++)
+            for (int k = 0; k < sides; k++)
+            {
+                int k1 = (k + 1) % sides;
+                Quad(tris, l * sides + k, l * sides + k1, (l + 1) * sides + k, (l + 1) * sides + k1);
+            }
+            int last = levels * sides;
+            for (int k = 0; k < sides; k++)
+            {
+                tris.Add(top); tris.Add(last + k); tris.Add(last + (k + 1) % sides);
+            }
+            return Facet("RockPillar", verts, tris, 2, (a, b, c, n) => n.y > 0.6f ? 1 : 0, new Vector3(lean * 0.3f, height * 0.4f, 0f));
+        }
+
         /// <summary>뾰족한 수정 한 개 (높이 1, 밑동이 원점). 색 묶음 1개</summary>
         public static Mesh Crystal(int sides = 6)
         {

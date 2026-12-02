@@ -206,8 +206,8 @@ namespace DragonRecipe.Nests
                 }
             }
             Add(PeakKind.Hill, Hills, 36f, 95f, 10f, 30f, 0f, 0f, 8000);
-            // 돌 고리 길: 맨 나중에 놓아 앞의 지형 자리는 그대로 둔다. 구멍 반지름 8~10.5 m, 길이 380~640 m
-            Add(PeakKind.RingTrail, RingTrails, 70f, 95f, 8f, 10.5f, 380f, 640f, 8000);
+            // 돌 고리 길: 맨 나중에 놓아 앞의 지형 자리는 그대로 둔다. 구멍 반지름 8~10.5 m, 길이 470~780 m (고리 사이가 넉넉하게)
+            Add(PeakKind.RingTrail, RingTrails, 70f, 95f, 8f, 10.5f, 470f, 780f, 20000);
             return list;
         }
 
@@ -263,12 +263,27 @@ namespace DragonRecipe.Nests
         public struct TrailRing
         {
             public Vector3 at;
+            /// <summary>고리가 바위 기둥에 얹혀 땅에서 올라간 높이 (m). 길을 따라 물결치듯 오르내린다. 0이면 받침돌에 바로 선다</summary>
+            public float lift;
             public float yaw;
             public float hole;
             /// <summary>옆으로 살짝 기운 각도 (deg): 손으로 세운 듯 고리마다 조금씩 다르다</summary>
             public float roll;
             public int seed;
+
+            /// <summary>고리 가운데의 높이 (땅에서, m): 받침 높이 + 구멍 반지름 + 구멍 아래 띄운 높이</summary>
+            public float CenterHeight => lift + hole + ArchClearance;
         }
+
+        /// <summary>이보다 높이 올라간 고리는 바위 기둥 위에 얹는다 (낮으면 받침돌로 충분하다)</summary>
+        public const float PillarFrom = 4f;
+        /// <summary>고리 높낮이 물결의 폭 (m, 가장 낮은 고리와 가장 높은 고리의 차이 범위)</summary>
+        public const float LiftMin = 16f, LiftMax = 32f;
+        /// <summary>이웃한 고리 사이 간격 범위 (m): 한 고리를 빠져나와 자세를 고쳐 잡을 만큼 떨어져 있다</summary>
+        public const float SpacingMin = 72f, SpacingMax = 92f;
+
+        /// <summary>고리 가운데의 월드 자리 (BuildTrail과 RingTrailEvent가 같은 값을 쓴다)</summary>
+        public static Vector3 RingCenter(Peak k, TrailRing r) => TrailToWorld(k, r.at) + Vector3.up * r.CenterHeight;
 
         /// <summary>
         /// 돌 고리 길의 고리들 (언제나 같은 모양). 길은 완만한 활이나 S자로 굽고, 고리는 그 길을 따라 고르게 늘어서며
@@ -284,9 +299,13 @@ namespace DragonRecipe.Nests
             float amp = Mathf.Min(Mathf.Max(20f, k.radius - k.height * 1.9f), k.length * 0.12f);
             float waves = R(0.45f, 0.95f); // 0.5쯤 = 한쪽으로 휜 활, 0.9쯤 = S자
             float phase = R(0f, Mathf.PI * 2f);
-            float spacing = R(40f, 52f);
-            int count = Mathf.Max(5, Mathf.RoundToInt(k.length * 0.9f / spacing));
+            float spacing = R(SpacingMin, SpacingMax);
             float span = k.length * 0.5f - k.height * 1.5f;
+            int count = Mathf.Max(6, Mathf.RoundToInt(span * 2f / spacing) + 1);
+            // 높낮이: 길을 따라 천천히 오르내리는 물결 (반 번~한 번 남짓), 고리마다 조금씩 어긋난다
+            float liftAmp = R(LiftMin, LiftMax);
+            float liftWaves = R(0.6f, 1.25f);
+            float liftPhase = R(0f, Mathf.PI * 2f);
             // 양 끝으로 갈수록 휘는 폭을 줄여(fade) 길이 가운데 선 가까이에서 시작하고 끝난다
             for (int i = 0; i < count; i++)
             {
@@ -299,9 +318,11 @@ namespace DragonRecipe.Nests
                 float dfade = Mathf.Cos(Mathf.Lerp(0.18f, 0.82f, t) * Mathf.PI) * Mathf.PI * 0.64f;
                 float dxdt = amp * (Mathf.Cos(a) * Mathf.PI * 2f * waves * fade + Mathf.Sin(a) * dfade);
                 float dzdt = span * 2f;
+                float lift = liftAmp * (0.5f - 0.5f * Mathf.Cos(liftPhase + t * Mathf.PI * 2f * liftWaves)) + R(-2f, 2f);
                 list.Add(new TrailRing
                 {
                     at = new Vector3(x, 0f, z),
+                    lift = Mathf.Max(0f, lift),
                     yaw = Mathf.Atan2(dxdt, dzdt) * Mathf.Rad2Deg,
                     hole = k.height * R(0.92f, 1.08f),
                     roll = (Hash01(k.seed + i * 11) - 0.5f) * 8f,
@@ -512,18 +533,32 @@ namespace DragonRecipe.Nests
                 var ring = new GameObject("TrailRing", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
                 ring.transform.SetParent(trail, false);
                 float thick = r.hole * 0.36f;
-                ring.transform.localPosition = r.at + Vector3.up * (r.hole + ArchClearance);
+                ring.transform.localPosition = r.at + Vector3.up * r.CenterHeight;
                 ring.transform.localRotation = Quaternion.Euler(0f, r.yaw, r.roll);
                 var mesh = RockMesh.Arch(r.hole, thick, r.hole * 0.7f, r.seed, even: true, around: 44, tube: 12);
                 ring.GetComponent<MeshFilter>().sharedMesh = mesh;
                 ring.GetComponent<MeshRenderer>().sharedMaterials = ringMats;
                 ring.GetComponent<MeshCollider>().sharedMesh = mesh;
-                // 받침돌: 고리 발치를 땅에 묻는 납작한 바위 (고리가 땅 위에 덜렁 얹혀 보이지 않게)
+                bool raised = r.lift > PillarFrom;
+                if (raised)
+                {
+                    // 바위 기둥: 밑동이 넓게 퍼져 땅에 묻히고, 위는 고리 아래 테를 받쳐 안는다
+                    var pillar = new GameObject("TrailRingPillar", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
+                    pillar.transform.SetParent(trail, false);
+                    pillar.transform.localPosition = r.at;
+                    pillar.transform.localRotation = Quaternion.Euler(0f, r.yaw + (Hash01(r.seed + 3) - 0.5f) * 40f, 0f);
+                    var column = RockMesh.Pillar(r.lift + ArchClearance - thick * 0.75f, thick * 1.05f, r.seed + 7);
+                    pillar.GetComponent<MeshFilter>().sharedMesh = column;
+                    pillar.GetComponent<MeshRenderer>().sharedMaterials = footMats;
+                    pillar.GetComponent<MeshCollider>().sharedMesh = column;
+                }
+                // 받침돌: 고리(또는 기둥) 발치를 땅에 묻는 납작한 바위 (땅 위에 덜렁 얹혀 보이지 않게)
                 var rock = new GameObject("TrailRingFoot", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
                 rock.transform.SetParent(trail, false);
                 rock.transform.localPosition = r.at + Vector3.up * (-r.hole * 0.04f);
                 rock.transform.localRotation = Quaternion.Euler(0f, r.yaw + 90f + (Hash01(r.seed + 1) - 0.5f) * 20f, 0f);
-                rock.transform.localScale = new Vector3(r.hole * 0.95f, r.hole * 0.42f, r.hole * 1.5f);
+                rock.transform.localScale = raised ? new Vector3(r.hole * 1.25f, r.hole * 0.3f, r.hole * 1.25f)
+                                                   : new Vector3(r.hole * 0.95f, r.hole * 0.42f, r.hole * 1.5f);
                 rock.GetComponent<MeshFilter>().sharedMesh = foot;
                 rock.GetComponent<MeshRenderer>().sharedMaterials = footMats;
                 rock.GetComponent<MeshCollider>().sharedMesh = foot;

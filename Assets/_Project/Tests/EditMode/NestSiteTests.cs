@@ -495,13 +495,21 @@ namespace DragonRecipe.Tests
                     Assert.IsTrue(r.hole >= 5.9f && r.hole <= 13.5f, "드래곤이 빠져나갈 만한 구멍");
                     if (Mathf.Abs(r.yaw) > 8f) bends = true;
                     if (i + 1 >= rings.Count) continue;
-                    // 이웃 고리는 겹치지 않고, 다음 고리가 보일 만큼 가깝다. 고리 사이에서 급하게 꺾이지 않는다
-                    float gap = Vector3.Distance(r.at, rings[i + 1].at);
-                    Assert.Greater(gap, 30f);
-                    Assert.Less(gap, 80f);
-                    Assert.Less(Mathf.Abs(Mathf.DeltaAngle(r.yaw, rings[i + 1].yaw)), 40f);
+                    // 이웃 고리는 몰려 있지 않고 넉넉히 떨어져 있지만, 다음 고리가 보일 만큼은 가깝다. 고리 사이에서 급하게 꺾이지 않는다
+                    var next = rings[i + 1];
+                    float gap = Vector3.Distance(r.at, next.at);
+                    Assert.Greater(gap, 60f, "고리가 몰려 있지 않다");
+                    Assert.Less(gap, 125f);
+                    Assert.Less(Mathf.Abs(Mathf.DeltaAngle(r.yaw, next.yaw)), 40f);
+                    // 오르내림은 고리 사이에서 완만하다 (고리 하나를 빠져나와 다음 고리 높이로 무리 없이 날 수 있게)
+                    Assert.Less(Mathf.Abs(next.CenterHeight - r.CenterHeight) / gap, 0.45f, "높낮이가 너무 가파르지 않다");
                 }
                 Assert.IsTrue(bends, "길이 굽어 있다");
+                // 높낮이가 길을 따라 달라진다: 땅 가까이 선 고리와 기둥 위에 높이 얹힌 고리가 섞인다
+                float low = rings.Min(r => r.lift), high = rings.Max(r => r.lift);
+                Assert.Greater(high - low, 8f, "고리 높이가 달라진다");
+                Assert.IsTrue(rings.Any(r => r.lift > NestPeaks.PillarFrom), "기둥에 얹힌 고리가 있다");
+                Assert.IsTrue(rings.All(r => r.lift >= 0f && r.lift < NestPeaks.LiftMax + 3f));
                 // 고리는 산·절벽 자락(실제로 퍼지는 범위까지)에 덮이지 않는다
                 var others = NestPeaks.All.Where(o => o.kind != PeakKind.RingTrail).ToList();
                 Assert.IsTrue(NestPeaks.TrailClear(k, others), "고리가 다른 지형 자락에 걸리지 않는다");

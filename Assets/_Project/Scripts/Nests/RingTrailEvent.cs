@@ -138,8 +138,8 @@ namespace DragonRecipe.Nests
                 var centers = new List<Vector3>();
                 foreach (var r in NestPeaks.RingsOf(k))
                 {
-                    // NestPeaks.BuildTrail과 같은 자리: 고리 가운데는 땅에서 (구멍 반지름 + 띄운 높이)
-                    var c = NestPeaks.TrailToWorld(k, r.at) + Vector3.up * (r.hole + NestPeaks.ArchClearance);
+                    // NestPeaks.BuildTrail과 같은 자리 (기둥에 얹힌 높이까지)
+                    var c = NestPeaks.RingCenter(k, r);
                     float a = (k.yaw + r.yaw) * Mathf.Deg2Rad;
                     var ring = new Ring { center = c, forward = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a)), hole = r.hole };
                     ring.glow = MakeGlow(c, Quaternion.Euler(0f, k.yaw + r.yaw, r.roll), r.hole);

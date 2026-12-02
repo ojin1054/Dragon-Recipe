@@ -101,12 +101,12 @@ namespace DragonRecipe.Tests
         {
             foreach (var k in NestPeaks.All.Where(k => k.kind == PeakKind.RingTrail))
             {
-                var pts = NestPeaks.RingsOf(k).Select(r => NestPeaks.TrailToWorld(k, r.at)).ToList();
+                var pts = NestPeaks.RingsOf(k).Select(r => NestPeaks.RingCenter(k, r)).ToList();
                 float path = RingTrailRules.PathLength(pts);
-                Assert.Greater(path, 300f);
-                Assert.Less(path, 800f);
-                Assert.That(RingTrailRules.TimeLimit(path, 25f), Is.InRange(15f, 60f));
-                Assert.That(RingTrailRules.TimeLimit(path, 75f), Is.InRange(10f, 35f));
+                Assert.Greater(path, 450f);
+                Assert.Less(path, 1050f);
+                Assert.That(RingTrailRules.TimeLimit(path, 25f), Is.InRange(25f, 85f));
+                Assert.That(RingTrailRules.TimeLimit(path, 75f), Is.InRange(15f, 42f));
             }
         }
     }
