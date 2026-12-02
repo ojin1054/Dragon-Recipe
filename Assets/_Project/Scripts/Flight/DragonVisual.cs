@@ -182,7 +182,7 @@ namespace DragonRecipe.Flight
                 // 웅크릴수록 몸을 낮추고 날개를 치켜든다. 끝까지 웅크리면 부르르 떨림
                 float d = run.CrouchDepth(p);
                 crouchTarget = d;
-                target = Mathf.Lerp(foldedAngle, flapUpAngle + 15f, d);
+                target = _soft && _soft.HasWings ? sitWingAngle + 8f * d : Mathf.Lerp(foldedAngle, flapUpAngle + 15f, d);
                 if (d >= 1f) target += Mathf.Sin(Time.time * 60f) * 4f;
             }
             else if (run != null && p != null && run.Started)
@@ -253,21 +253,20 @@ namespace DragonRecipe.Flight
                 body.localRotation = eating ? Quaternion.Euler(12f + Mathf.Sin(_chew) * 10f, 0f, 0f)
                     : Quaternion.Slerp(body.localRotation, swimPose, 10f * Time.deltaTime);
             }
-            bool broadAdult = sitting && HasAdultForm;
-            float sweep = broadAdult ? 30f : openGlide && !eating ? -22f : 0f;
+            bool gatheringWings = !flying && !_running;
+            float sweep = openGlide && !eating ? -22f : 0f;
             _wingSweep = Mathf.Lerp(_wingSweep, sweep, 1f - Mathf.Exp(-10f * Time.deltaTime));
-            float restLift = Mathf.Max(0f, _wingSweep) * .27f;
             if (_soft)
             {
                 float restTarget = sitting ? 1f : 0f;
                 _soft.restingTail = Mathf.MoveTowards(_soft.restingTail, restTarget,
                     (sitting ? .85f : 2.5f) * Time.deltaTime);
-                _soft.wingFold = sitting ? (broadAdult ? .18f : 1f) : 0f;
-                _soft.flapVelocity = Time.deltaTime > 0f ? (_current - _prevWing) / Time.deltaTime : 0f;
+                _soft.wingFold = gatheringWings ? 1f : 0f;
+                _soft.flapVelocity = Time.deltaTime > 0f ? (_prevWing - _current) / Time.deltaTime : 0f;
             }
             _prevWing = _current;
-            if (leftWing) leftWing.localRotation = Quaternion.Euler(0, -_wingSweep, _current - restLift);
-            if (rightWing) rightWing.localRotation = Quaternion.Euler(0, _wingSweep, -_current + restLift);
+            if (leftWing) leftWing.localRotation = Quaternion.Euler(0, -_wingSweep, _current);
+            if (rightWing) rightWing.localRotation = Quaternion.Euler(0, _wingSweep, -_current);
             if (tail)
             {
                 // 물속에서는 꼬리를 크게 흔들어 나아간다

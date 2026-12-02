@@ -31,10 +31,7 @@ namespace DragonRecipe.Tests
                     Assert.IsTrue(r.forceRenderingOff, $"원래 메시({r.name})는 숨겨야 함 (두 번 그려짐)");
 
             bool flying = visual.controller && visual.controller.IsFlying;
-            bool adult = DragonRecipe.Care.DragonCare.IsLoaded &&
-                DragonRecipe.Care.DragonCare.State.stage == GrowthStage.Adult &&
-                DragonRecipe.Care.DragonCare.State.form != DragonRecipe.Care.DragonForm.None;
-            Assert.AreEqual(flying ? 0f : adult ? .18f : 1f, soft.wingFold, "단계에 맞는 휴식 자세, 비행 중에는 활공 자세");
+            Assert.AreEqual(flying ? 0f : 1f, soft.wingFold, "단계에 맞는 휴식 자세, 비행 중에는 활공 자세");
         }
 
         [UnityTest]

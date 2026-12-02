@@ -348,9 +348,9 @@ def generate(name):
     if falcon:
         # Continue the haunch contour through the moving joint. Bury the front
         # cap inside the pelvis so the tail can bend without exposing its rim.
-        tipz=-3.48
-        loft(tail,[(tipz,.22,.036,.031),(-3.16,.21,.063,.054),(-2.80,.175,.096,.081),
-                   (-2.46,.143,.139,.115),(-2.18,.114,.19,.154),(-1.90,.103,.231,.183),
+        tipz=-3.97
+        loft(tail,[(tipz,.22,.036,.031),(-3.55,.21,.063,.054),(-3.07,.175,.096,.081),
+                   (-2.62,.143,.139,.115),(-2.25,.114,.19,.154),(-1.90,.103,.231,.183),
                    (-1.63,.091,.250,.210),(-1.37,.100,.293,.246),(-1.20,.116,.34,.279),
                    (-.99,.145,.375,.302)],"skin","cream",24)
     else:

@@ -58,6 +58,7 @@ namespace DragonRecipe.Skills
         bool _pressed;
         float _tickTimer;
         BreathRibbons _ribbons;
+        Transform _head;
         /// <summary>브레스를 뿜기 시작한 뒤 흐른 시간 (앞머리가 어디까지 뻗었는지)</summary>
         float _breathTime;
 
@@ -133,6 +134,7 @@ namespace DragonRecipe.Skills
             if (!session) session = FindAnyObjectByType<FlightSession>();
             if (!dragon && session) dragon = session.dragon;
             if (!dragon) dragon = GetComponent<DragonFlightController>();
+            if (dragon) _head = dragon.transform.Find("Model/Head");
             if (session) session.StateChanged += OnStateChanged;
             // 종족 마을 주민·병사도 스킬을 맞게
             var tribes = Tribes.TribeWorld.Instance ? Tribes.TribeWorld.Instance : FindAnyObjectByType<Tribes.TribeWorld>();
@@ -355,7 +357,8 @@ namespace DragonRecipe.Skills
 
         void Breathe(SkillSpec s, float dt)
         {
-            Vector3 origin = s.shape == SkillShape.Ring ? dragon.transform.position : Mouth;
+            Vector3 origin = s.shape == SkillShape.Ring ? dragon.transform.position :
+                _head ? _head.TransformPoint(new Vector3(0f, -.045f, .66f)) : Mouth;
             Vector3 dir = DownTilted(breathDown);
             // 입에서 방사형으로 빠르게 뻗어 나간다: 앞머리가 닿은 데까지만 맞는다
             _breathTime += dt;
@@ -364,7 +367,20 @@ namespace DragonRecipe.Skills
 
             // 연출
             _ribbons ??= new BreathRibbons(transform);
-            _ribbons.Draw(s, book, origin, dir, reach, _breathTime);
+            float visibleReach = reach;
+            Vector3 normal = Vector3.zero;
+            if (s.shape != SkillShape.Ring)
+            {
+                int count = Physics.RaycastNonAlloc(origin, dir, _rayHits, reach, ~0, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < count; i++)
+                {
+                    var hit = _rayHits[i];
+                    if (hit.distance >= visibleReach || hit.transform.IsChildOf(dragon.transform)) continue;
+                    visibleReach = hit.distance;
+                    normal = hit.normal;
+                }
+            }
+            _ribbons.Draw(s, book, origin, dir, visibleReach, _breathTime, DragonCare.State.form, normal);
 
             // 판정
             _tickTimer -= dt;

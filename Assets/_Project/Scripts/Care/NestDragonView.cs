@@ -71,7 +71,7 @@ namespace DragonRecipe.Care
             float breath = 1f + Mathf.Sin(Time.time * (starving ? breathSpeed * 0.5f : breathSpeed)) * breathAmount;
 
             // 굶주리면 고개를 숙인 듯 앞으로 기울어짐
-            float droop = starving ? 18f : CareLogic.IsHungry(DragonCare.State, DragonCare.Config.care) ? 8f : 0f;
+            float droop = starving ? 8f : CareLogic.IsHungry(DragonCare.State, DragonCare.Config.care) ? 3f : 0f;
             if (_chomp > 0f)
             {
                 _chomp = Mathf.Max(0f, _chomp - Time.deltaTime / Mathf.Max(0.05f, chompDuration));

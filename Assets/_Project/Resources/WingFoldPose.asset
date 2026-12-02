@@ -28,23 +28,23 @@ MonoBehaviour:
     direction: {x: 0.31, y: -0.08, z: -1}
     down: {x: 0, y: -1, z: 0}
   outerSparTip:
-    direction: {x: 0.86, y: -0.05, z: -1}
+    direction: {x: 0.07, y: -0.05, z: -1}
     down: {x: 0.07, y: -1, z: 0}
   innerSpar:
     direction: {x: 0.27, y: -0.15, z: -1}
     down: {x: 0, y: -1, z: 0}
   innerSparTip:
-    direction: {x: 0.66, y: -0.1, z: -1}
+    direction: {x: 0.06, y: -0.1, z: -1}
     down: {x: 0, y: -1, z: 0}
   elbowSpar:
     direction: {x: 0.29, y: -0.2, z: -1}
     down: {x: 0, y: -1, z: 0}
   elbowSparTip:
-    direction: {x: 0.59, y: -0.12, z: -1}
+    direction: {x: 0.04, y: -0.12, z: -1}
     down: {x: 0, y: -1, z: 0}
-  flapBend: 30
-  flapBendSpeed: 700
-  upstrokeFlex: 0.3
+  flapBend: 45
+  flapBendSpeed: 510
+  upstrokeFlex: 0.42
   flapBendFollow: 14
   preview: 1
   previewFold: 0.993

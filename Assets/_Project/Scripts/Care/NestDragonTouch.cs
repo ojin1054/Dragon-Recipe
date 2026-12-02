@@ -23,7 +23,7 @@ namespace DragonRecipe.Care
         [Tooltip("고개가 좌우 / 위아래로 돌아가는 한계 (도)")]
         public float maxYaw = 65f;
         public float maxPitch = 35f;
-        public float maxDownPitch = 32f;
+        public float maxDownPitch = 14f;
         public float turnSpeed = 7f;
         [Tooltip("터치를 뗀 뒤에도 그 자리를 보고 있는 시간 (초)")]
         public float lingerTime = 2.5f;

@@ -86,7 +86,7 @@ namespace DragonRecipe.Flight
         readonly List<Chain> _chains = new List<Chain>();
         readonly List<MeshRenderer> _scratch = new List<MeshRenderer>();
         MaterialPropertyBlock _block;
-        float _fold, _nextCheck, _bend, _flex;
+        float _fold, _nextCheck, _bend, _tipBend, _flex;
         Vector3 _lastPos;
         bool _hasLast;
 
@@ -186,6 +186,7 @@ namespace DragonRecipe.Flight
                 float v = editing ? 0f : flapVelocity;
                 float k = 1f - Mathf.Exp(-pose.flapBendFollow * Mathf.Max(dt, 0f));
                 _bend = Mathf.Lerp(_bend, BirdWing.FlapBend(v, pose.flapBendSpeed, pose.flapBend), k);
+                _tipBend = Mathf.Lerp(_tipBend, _bend, 1f - Mathf.Exp(-18f * Mathf.Max(dt, 0f)));
                 _flex = Mathf.Lerp(_flex, BirdWing.UpstrokeFlex(v, pose.flapBendSpeed, pose.upstrokeFlex), k);
             }
 
@@ -225,8 +226,12 @@ namespace DragonRecipe.Flight
                 int p = c.parent[i];
                 var q = wf > 0f ? Quaternion.Slerp(Quaternion.identity, c.foldFull[i], wf) : Quaternion.identity;
                 // 날갯짓 휘기: 날개 앞뒤 축(z)으로 끝 쪽 마디일수록 더 돌린다. 날개 뿌리가 도는 반대쪽(늦게 따라옴)
-                if (c.IsWing && Mathf.Abs(_bend) > 0.01f && f < 0.99f)
-                    q = Quaternion.AngleAxis(c.side * _bend * BirdWing.FlapBendWeight(i) * (1f - f), Vector3.forward) * q;
+                if (c.IsWing && f < .99f)
+                {
+                    float weight = BirdWing.FlapBendWeight(i);
+                    float bend = Mathf.Lerp(_bend, _tipBend, Mathf.Clamp01(weight));
+                    q = Quaternion.AngleAxis(c.side * bend * weight * (1f - f), Vector3.forward) * q;
+                }
                 // 꼬리 휘기: 뿌리에서 끝으로 갈수록 조금씩 더 꺾어 매끄러운 활 모양 (뿌리 한 곳에서 꺾이지 않게)
                 float tt = 0f;
                 if (!c.IsWing)
