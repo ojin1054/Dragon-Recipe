@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace DragonRecipe.EditorTools
 {
-    [ScriptedImporter(3, "hatchling")]
+    [ScriptedImporter(4, "hatchling")]
     public class HatchlingImporter : ScriptedImporter
     {
         [Serializable] class ModelData { public Swatch[] palette; public Part[] parts; }
@@ -23,6 +23,13 @@ namespace DragonRecipe.EditorTools
             var data = JsonUtility.FromJson<ModelData>(File.ReadAllText(ctx.assetPath));
             bool adultScales = Array.Exists(data.parts, p => p.path == "Neck" &&
                 Array.Exists(p.groups, g => g.neckBlend != null && g.neckBlend.Length > 0));
+            Texture2D scales = null;
+            if (adultScales)
+            {
+                const string scalePath = "Assets/_Project/Art/Materials/GuardianScales.png";
+                ctx.DependsOnSourceAsset(scalePath);
+                scales = AssetDatabase.LoadAssetAtPath<Texture2D>(scalePath);
+            }
             var materials = new Dictionary<string, Material>();
             foreach (var swatch in data.palette)
             {
@@ -32,6 +39,8 @@ namespace DragonRecipe.EditorTools
                 if (!ColorUtility.TryParseHtmlString("#" + swatch.hex, out var color))
                     throw new InvalidDataException(swatch.hex);
                 mat.color = color;
+                if (scales && (swatch.key == "skin" || swatch.key == "scale" || swatch.key == "cream"))
+                    mat.SetTexture("_BaseMap", scales);
                 if (adultScales && swatch.key != "ink" && swatch.key != "amber")
                 {
                     mat.SetFloat("_SpecularHighlights", 0f);
@@ -52,17 +61,29 @@ namespace DragonRecipe.EditorTools
                 foreach (var group in part.groups)
                 {
                     var mesh = new Mesh { name = path.Replace('/', '_') + "_" + group.color };
-                    // Split faces for the low-poly surface and keep a single palette colour per renderer.
-                    var vertices = new Vector3[group.indices.Length];
-                    var triangles = new int[vertices.Length];
-                    for (int i = 0; i < vertices.Length; i++)
+                    // Adult sculpts share vertices across adjoining faces so light follows
+                    // the contour, including when the live neck recalculates its normals.
+                    int countOut = adultScales ? group.points.Length / 3 : group.indices.Length;
+                    var vertices = new Vector3[countOut];
+                    var triangles = adultScales ? group.indices : new int[countOut];
+                    for (int i = 0; i < countOut; i++)
                     {
-                        int p = group.indices[i] * 3;
+                        int p = (adultScales ? i : group.indices[i]) * 3;
                         vertices[i] = new Vector3(group.points[p], group.points[p + 1], group.points[p + 2]);
-                        triangles[i] = i;
+                        if (!adultScales) triangles[i] = i;
                     }
                     mesh.vertices = vertices;
                     mesh.triangles = triangles;
+                    if (adultScales)
+                    {
+                        var uv = new Vector2[countOut];
+                        for (int i = 0; i < uv.Length; i++)
+                        {
+                            var p = part.anchor + vertices[i];
+                            uv[i] = new Vector2(p.z + .34f*p.x, p.y + .65f*p.x) * 1.6f;
+                        }
+                        mesh.uv = uv;
+                    }
                     mesh.RecalculateNormals();
                     mesh.RecalculateBounds();
                     ctx.AddObjectToAsset("mesh-" + mesh.name, mesh);

@@ -13,6 +13,9 @@ SOURCE = ROOT / "Assets/_Project/Art/Hatchling/Apricot.hatchling"
 FALCON = ROOT / "Assets/_Project/Art/WindAdults/StormFalcon.hatchling"
 OUT = ROOT / "Assets/_Project/Resources/DragonForms"
 
+GUARDIAN_HEAD_OFFSET = np.array([0, -.12, .49])
+
+
 def adult_wing(points, side):
     # Set the hinge in the outer shoulder, lift the wrist, and rake the long
     # outer fingers aft. Apply the same contour to ribs, membrane and ornaments.
@@ -21,6 +24,11 @@ def adult_wing(points, side):
     v[...,0] += side*(.12 + .30*reach)
     v[...,1] += .15 + .49*np.minimum(reach/.90, 1) - .19*np.maximum(reach-.90, 0)
     v[...,2] += .20 - .37*np.maximum(.48-v[...,2], 0) - .86*np.maximum(reach-.90, 0)
+    # Relax wrist camber and fan the fingers outward in the selected first wing design.
+    f=np.clip(reach/.65,0,1)
+    v[...,0]+=side*.11*reach
+    v[...,1]+=(.73-v[...,1])*.50*f
+    v[...,2]+=.44*np.clip(reach/2.4,0,1)
     return v
 
 
@@ -95,9 +103,6 @@ def motifs(form,path):
                 m.sweep([(s*x,y,z,.077,.081),(s*(x+.17),y+.17,z-.08,.062,.056),
                          (s*(x+.24),y+.32,z-.17,.010,.010)],"ivory",8)
                 leaf(m,(s*(x+.10),y+.14,z-.06),(s*(x+.34),y+.31,z-.22),.084,"leaf")
-        elif form=="Radiant":
-            for j in range(3):
-                crystal(m,s*(.15+.066*j),1.47,1.39-.12*j,.38+.11*j,.074,s*(.07+.04*j),"accent")
         elif form=="Umbra":
             m.sweep([(s*.25,1.45,1.19,.095,.087),(s*.46,1.62,1.04,.082,.073),
                      (s*.58,1.79,.81,.054,.048),(s*.53,1.88,.62,.033,.031),
@@ -127,7 +132,7 @@ def motifs(form,path):
                 for j in range(4):
                     z=.55-.28*j
                     leaf(m,(s*.21,.88-.13*j,z),(s*.49,.63-.10*j,z-.50),.20,"leaf" if j%2 else "wing")
-    if path.endswith("/Membrane") and form in ("Hunter","Radiant","Umbra"):
+    if path.endswith("/Membrane") and form in ("Hunter","Umbra"):
         for j in range(5):
             x=.63+.32*j
             y=.59+.18*np.sin(j*.72)
@@ -136,7 +141,7 @@ def motifs(form,path):
                  ("leaf" if form=="Hunter" else "accent") if j%2==0 else "wing")
     if path=="TailPivot/TailTip":
         for s in (-1,1):
-            if form in ("Tide","Radiant","Hunter"):
+            if form in ("Tide","Hunter"):
                 width=.71 if form=="Tide" else .43
                 leaf(m,(0,.29,-2.63),(s*width,.42,-3.20),.21,"leaf" if form=="Hunter" else "accent")
             if form=="Prism":
@@ -163,6 +168,9 @@ def generate(form):
     colors=dict(zip(("skin","wing","cream","jade","accent","ivory","amber"),PALETTES[form].split()))
     colors.update(vein=colors["jade"],leaf="9bac68",aqua="81cec8",violet="aa93d0",coral="e79d8d")
     palette={p["key"]:p["hex"] for p in data["palette"]}
+    skin=bytes.fromhex(colors["skin"])
+    cream=bytes.fromhex(colors["cream"])
+    colors["scale"]=bytes(round(.72*a+.28*b) for a,b in zip(skin,cream)).hex()
     palette.update(colors)
     data["palette"]=[dict(key=k,hex=v) for k,v in palette.items()]
     for part in data["parts"]:
@@ -170,7 +178,9 @@ def generate(form):
         old=np.array([part["anchor"][axis] for axis in "xyz"],dtype=float)
         new=proportions(old.reshape(1,3),form,path)[0]
         motif=motifs(form,path)
-        if path.startswith("Wing") and motif.vertices:
+        if path in ("Head","HornL","HornR") and motif.vertices:
+            motif.vertices=np.asarray(motif.vertices)+GUARDIAN_HEAD_OFFSET
+        if path.startswith("Wing") and len(motif.vertices):
             motif.vertices=adult_wing(motif.vertices, -1 if path.startswith('WingL') else 1)
         append_motifs(part["groups"],motif,old)
         for group in part["groups"]:

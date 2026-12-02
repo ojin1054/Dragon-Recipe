@@ -3,7 +3,7 @@ import json
 import math
 from pathlib import Path
 import numpy as np
-from build_element_dragons import file_meta, ROOT, SOURCE, adult_wing
+from build_element_dragons import file_meta, ROOT, SOURCE, adult_wing, GUARDIAN_HEAD_OFFSET
 from build_fauna import Sculpt
 
 OUT = ROOT / "Assets/_Project/Art/WindAdults"
@@ -11,8 +11,8 @@ OUT = ROOT / "Assets/_Project/Art/WindAdults"
 PROFILES = {
     "GaleSwallow": [(-1.26,.07,.10,.12),(-1.02,.19,.34,.30),(-.74,.19,.38,.35),
                     (-.34,.20,.24,.20),(.02,.16,.27,.24),(.44,.14,.37,.43),(.83,.23,.30,.38),(1.03,.32,.20,.20)],
-    "StormFalcon": [(-1.13,.088,.159,.15),(-.87,.102,.251,.235),(-.48,.15,.345,.313),
-                    (-.12,.19,.40,.38),(.25,.26,.54,.53),(.60,.32,.61,.62),(.85,.42,.49,.53),(1.02,.50,.30,.34)],
+    "StormFalcon": [(-1.13,.088,.159,.15),(-.87,.113,.30,.255),(-.48,.18,.415,.351),
+                    (-.12,.202,.405,.355),(.25,.255,.575,.54),(.60,.32,.61,.62),(.85,.42,.49,.53),(1.02,.50,.30,.34)],
     "CloudCurrent": [(-1.56,.19,.11,.12),(-1.23,.24,.25,.23),(-.80,.18,.29,.23),
                      (-.33,.04,.28,.22),(.12,-.03,.26,.22),(.54,-.02,.29,.27),(.94,.09,.28,.30),(1.23,.22,.20,.23)],
 }
@@ -57,25 +57,39 @@ def sweep(mesh,side,points,color):
 def falcon_breast(body, neck):
     # Sample one breast-to-jaw contour for both joints, including identical seam tangents.
     sections=PROFILES["StormFalcon"][:5]+[
-        (.42,.28,.585,.575),(.60,.34,.60,.61),(.72,.42,.565,.566),
+        (.42,.28,.627,.585),(.60,.34,.649,.61),(.72,.42,.565,.566),
         (.81,.54,.483,.482),(.875,.69,.398,.403),(.92,.84,.333,.346),
         (.971,.98,.283,.291),(1.045,1.093,.25,.246),(1.155,1.17,.222,.202),
         (1.285,1.216,.20,.17),(1.39,1.235,.16,.139)]
     seam=9
+    for i,t in enumerate((0,.09,.28,.53,.77,.93,1)):
+        z,y,w,h=sections[seam+i]
+        sections[seam+i]=(z+t*GUARDIAN_HEAD_OFFSET[2],y+t*GUARDIAN_HEAD_OFFSET[1],w,h)
+
     loft(body,sections,"skin","cream",24,last=seam,cap_end=False)
     loft(neck,sections,"skin","cream",24,first=seam,cap_start=False)
     # Each circumferential row shares weights, even across separate palette surfaces.
     neck.blend=[pair for pair in [(0,0),(.23,0),(.55,.04),(.70,.18),(.48,.48),(.20,.80),(0,1)]
                 for _ in range(24)]
-    # Paired shoulder-to-haunch ridges form a swept V in the chase-camera view.
+    # Stagger overlapping scales on the actual curved flanks of the haunch and shoulder.
+    zs,ys,ws,hs=np.array(sections[:seam+1]).T
     for side in (-1,1):
-        for j in range(3):
-            z=.52-j*.43
-            y=[.78,.58,.42][j]
-            sweep(body,side,[(.36-j*.045,y,z,.09,.052),(.30-j*.04,y+.075,z-.15,.115,.061),
-                             (.12,y-.045,z-.48,.013,.015)],"jade")
-            sweep(body,side,[(.34-j*.045,y+.045,z-.05,.026,.023),
-                             (.27-j*.04,y+.118,z-.19,.048,.024),(.14,y-.010,z-.42,.006,.007)],"accent")
+        for row in range(3):
+            angle=.33+row*.36
+            for j in range(10):
+                z=-.87+j*.153+(row%2)*.064
+                y,w,h=(np.interp(z,zs,values) for values in (ys,ws,hs))
+                x=w*math.cos(angle)
+                cy=y+h*math.sin(angle)
+                sweep(body,side,[(x*.94,cy-.018,z+.092,.024,.024),
+                                 (x*.965,cy-.008,z+.044,.062,.037),(x*.984,cy,z-.02,.066,.038),
+                                 (x*.98,cy,z-.094,.036,.027),(x*.95,cy-.02,z-.118,.008,.007)],
+                      "scale" if (row+j)%4 else "skin")
+        for j in range(8):
+            z=.64-j*.205
+            y=np.interp(z,zs,ys)+np.interp(z,zs,hs)
+            sweep(body,side,[(.035,y-.06,z,.045,.06),(.07,y+.074,z-.10,.069,.074),
+                             (.084,y+.10,z-.20,.041,.042),(.09,y+.065,z-.325,.005,.006)],"scale")
 
 
 def falcon_eye(mesh,side,y,z):
@@ -119,12 +133,50 @@ def panel(mesh,points,center,colors):
         mesh.colors.extend([colors[i%len(colors)]]*2)
 
 
+def guardian_sail(mesh, side, rim, hub):
+    # Span curved trailing bays with a thin, two-sided cambered membrane.
+    # Pin leading edges and wrist, bow the unsupported edges between fingers.
+    outline=[]
+    for i,a in enumerate(rim):
+        b=rim[(i+1)%len(rim)]
+        for t in (0,.25,.5,.75):
+            v=(1-t)*np.array(a)+t*np.array(b)
+            if 3<=i<=9:
+                v[2]+=.15*math.sin(math.pi*t)
+            outline.append(v)
+    center=np.array(hub)
+    for bottom in (False,True):
+        rings=[]
+        for radius in (.012,.28,.54,.78,1.0):
+            ring=[]
+            for k,edge in enumerate(outline):
+                v=center+(edge-center)*radius
+                v[1]+=.105*math.sin(math.pi*radius)+(.016 if not bottom else -.016)*(1-radius)
+                ring.append(len(mesh.vertices))
+                mesh.vertices.append((side*v[0],v[1],v[2]))
+            rings.append(ring)
+        for inner,outer in zip(rings,rings[1:]):
+            for k in range(len(outline)):
+                n=(k+1)%len(outline)
+                for ids in ((inner[k],outer[k],outer[n]),(inner[k],outer[n],inner[n])):
+                    a,b,c=(np.asarray(mesh.vertices[j]) for j in ids)
+                    mesh.faces.append(ids if (np.cross(b-a,c-a)[1]<0)==bottom else ids[::-1])
+                    mesh.colors.append("wing")
+        for k in range(1,len(outline)-1):
+            face=(rings[0][0],rings[0][k],rings[0][k+1])
+            a,b,c=(np.asarray(mesh.vertices[j]) for j in face)
+            mesh.faces.append(face if (np.cross(b-a,c-a)[1]<0)==bottom else face[::-1])
+            mesh.colors.append("wing")
+
+
 def generate(name):
     racer=name=="GaleSwallow"
     falcon=name=="StormFalcon"
     cloud=name=="CloudCurrent"
     body=PROFILES[name]
     ox,oy,oz=(0,.57,1.81) if racer else (0,1.22,1.38) if falcon else (0,1.00,2.16)
+    if falcon:
+        ox,oy,oz=np.array([ox,oy,oz])+GUARDIAN_HEAD_OFFSET
     parts={}
     def part(path,anchor):
         m=Sculpt()
@@ -143,9 +195,15 @@ def generate(name):
         loft(n,[(z0-.12,y0,w*.91,h*.83),*bends,(oz,oy,.19,.17)],"skin","cream")
     head=part("Head",(ox,oy,oz))
     factor=1.20 if falcon else 1
-    loft(head,[(oz+z*factor,oy+y*factor,w*factor,h*factor) for z,y,w,h in
-               [(-.28,.055,.09,.10),(-.17,.08,.24,.235),(.03,.05,.268,.22),
-                (.19,.015,.23,.15),(.36,-.02,.178,.102),(.48,-.015,.125,.084),(.52,-.035,.075,.044)]],"skin","cream")
+    face=[(-.28,.055,.09,.10),(-.17,.08,.24,.235),(.03,.05,.268,.22),
+          (.19,.015,.23,.15),(.36,-.02,.178,.102),(.48,-.015,.125,.084),(.52,-.035,.075,.044)]
+    if falcon:
+        face=[(-.34,.065,.08,.09),(-.26,.09,.212,.18),(-.15,.09,.274,.229),
+              (0,.067,.279,.215),(.13,.043,.259,.169),(.27,.008,.216,.135),
+              (.42,.006,.195,.112),(.52,.011,.166,.095),(.563,.011,.122,.078),
+              (.583,.01,.076,.055),(.59,.01,.014,.015)]
+    loft(head,[(oz+z*factor,oy+y*factor,w*factor,h*factor) for z,y,w,h in face],
+         "skin","cream",24 if falcon else 14)
     for side,s in (("L",-1),("R",1)):
         ex=.229*factor
         eye=part("Eye"+side,(s*ex,oy+.102,oz+.135))
@@ -159,13 +217,31 @@ def generate(name):
             eye.egg(s*(ex+.051),oy+.11,oz+.148,.012,.034,.015,"ink",8)
             sweep(head,s,[(.13,oy+.20,oz+.20,.047,.052),(.23,oy+.191,oz+.115,.061,.048),
                           (.31,oy+.196,oz-.12,.022,.018)],"jade")
-        head.egg(s*.093,oy+.040,oz+.42*factor,.025,.012,.034,"ink")
-        horn=part("Horn"+side,(s*.185,oy+.20,oz-.1))
-        sweep(horn,s,[(.17,oy+.17,oz-.12,.093,.088),(.29,oy+.27,oz-.30,.076,.069),
-                      (.38,oy+.33,oz-.51,.051,.045),(.42,oy+(.56 if falcon else .37),oz-.77,.009,.009)],"ivory")
-        for j in range(3):
-            sweep(head,s,[(.16,oy+.10-j*.045,oz-.09,.064,.054),(.28+j*.025,oy+.15-j*.08,oz-.29,.083,.047),
-                          (.39+j*.018,oy+.23-j*.14,oz-.54-j*.02,.009,.008)],"jade" if j!=1 else "accent")
+        if falcon:
+            head.egg(s*.127,oy+.110,oz+.564,.030,.015,.046,"ink",12)
+            sweep(head,s,[(.265,oy+.02,oz+.24,.011,.008),(.234,oy-.029,oz+.43,.011,.011),
+                          (.194,oy-.026,oz+.60,.007,.008),(.143,oy-.017,oz+.66,.003,.004)],"jade")
+            horn=part("Horn"+side,(s*.185,oy+.20,oz-.1))
+            sweep(horn,s,[(.145,oy+.15,oz+.01,.123,.113),(.215,oy+.26,oz-.095,.115,.105),
+                          (.29,oy+.34,oz-.31,.09,.077),(.357,oy+.355,oz-.55,.065,.06),
+                          (.43,oy+.357,oz-.77,.042,.041),(.492,oy+.412,oz-.91,.025,.027),
+                          (.53,oy+.49,oz-.99,.006,.006)],"ivory")
+            for x,y,z in [(.28,.33,-.28),(.385,.35,-.64)]:
+                sweep(horn,s,[(x,oy+y,oz+z,.053,.054),(x+.04,oy+y+.065,oz+z-.075,.037,.035),
+                              (x+.08,oy+y+.159,oz+z-.11,.008,.007)],"ivory")
+            for j in range(4):
+                y=oy+.145-.074*j
+                sweep(head,s,[(.20,y,oz-.10,.068,.064),(.29,y+.014,oz-.23,.080,.059),
+                              (.34,y+.018,oz-.36,.059,.043),(.38,y+.058,oz-.52-.026*j,.009,.009)],
+                      "scale" if j%2==0 else "skin")
+        else:
+            head.egg(s*.093,oy+.040,oz+.42*factor,.025,.012,.034,"ink")
+            horn=part("Horn"+side,(s*.185,oy+.20,oz-.1))
+            sweep(horn,s,[(.17,oy+.17,oz-.12,.093,.088),(.29,oy+.27,oz-.30,.076,.069),
+                          (.38,oy+.33,oz-.51,.051,.045),(.42,oy+(.56 if falcon else .37),oz-.77,.009,.009)],"ivory")
+            for j in range(3):
+                sweep(head,s,[(.16,oy+.10-j*.045,oz-.09,.064,.054),(.28+j*.025,oy+.15-j*.08,oz-.29,.083,.047),
+                              (.39+j*.018,oy+.23-j*.14,oz-.54-j*.02,.009,.008)],"jade" if j!=1 else "accent")
         for hind in (False,True):
             z=(-.91 if hind else .65) if not cloud else (-1.07 if hind else .81)
             x=(.405 if falcon else .28) if not cloud else .23
@@ -205,8 +281,11 @@ def generate(name):
         hub=(wrist[0]-.10,wrist[1]-.045,wrist[2]-.19)
         membrane=part(w+"/Membrane",(s*1.35,.30,-.25))
         mirror=lambda pt:(s*pt[0],pt[1],pt[2])
-        panel(membrane,[mirror(p) for p in rim],mirror(hub),
-              ["wing","wing","accent","wing","wing","wing","vein","wing","wing","wing","wing","wing"])
+        if falcon:
+            guardian_sail(membrane,s,rim,hub)
+        else:
+            panel(membrane,[mirror(p) for p in rim],mirror(hub),
+                  ["wing","wing","accent","wing","wing","wing","vein","wing","wing","wing","wing","wing"])
         arm=part(w+"/Arm",(s*1.35,.3,.3))
         sweep(arm,s,[(*root,.115,.101),(.83,.56,.57,.083,.070),(*wrist,.075,.063),(*tip,.012,.013)],"jade")
         for idx in (5,7,9):
@@ -232,11 +311,21 @@ def generate(name):
     fan=part("TailPivot/TailTip",(0,.31,tipz))
     for s in (-1,1):
         edge=.83 if cloud else .55 if falcon else .31
+        if falcon:
+            for j in range(4):
+                x=.035+j*.039
+                sweep(fan,s,[(.012,.29,tipz+.27-j*.035,.041,.031),
+                             (x,.315,tipz+.065,.066,.044),(x*1.55,.34+j*.022,tipz-.13,.057,.033),
+                             (x*1.95,.39+j*.028,tipz-.36+j*.048,.024,.017),
+                             (x*2.12,.44+j*.025,tipz-.51+j*.068,.004,.005)],"scale" if j%2 else "wing")
+            continue
         panel(fan,[(0,.25,tipz+.24),(s*edge*.7,.32,tipz+.03),(s*edge,.43,tipz-.28),
                    (s*edge*.75,.40,tipz-.30),(s*edge*.48,.37,tipz-.24),(0,.30,tipz-.19 if cloud else tipz+.02)],
               (s*edge*.29,.38,tipz-.01),["wing","accent","cream","wing"])
     skin,wing,cream,jade,accent=PALETTES[name]
     colors=dict(skin=skin,wing=wing,cream=cream,jade=jade,accent=accent,ivory="e9d6b1",vein=jade,ink="182c32",amber="f5bd53")
+    if falcon:
+        colors["scale"]="70918b"
     data=dict(palette=[dict(key=k,hex=v) for k,v in colors.items()],parts=[])
     for path,(anchor,mesh) in parts.items():
         if falcon and path.startswith(("Claw", "HindClaw")):
