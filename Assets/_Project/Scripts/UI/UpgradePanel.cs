@@ -346,7 +346,7 @@ namespace DragonRecipe.UI
             int lv = UpgradeLogic.LevelOf(n, s.upgrades);
             bool maxed = UpgradeLogic.IsMaxed(n, s.upgrades);
             _detailName.text = n.maxLevel > 1 ? $"{n.name}  {lv}/{n.maxLevel}" : n.name;
-            _detailDesc.text = n.desc;
+            _detailDesc.text = n.DescAt(maxed ? n.maxLevel - 1 : lv); // 다음에 배울 레벨의 효과 (다 배웠으면 끝 레벨)
 
             _detailCost.Clear();
             bool owned = v.status == UpgradeStatus.Owned || v.status == UpgradeStatus.Dormant;
@@ -620,6 +620,10 @@ namespace DragonRecipe.UI
 
             _detailName = MakeText(bt, "Name", new Vector2(0, 1), new Vector2(136, -50), new Vector2(440, 56), 42, TextAnchor.MiddleLeft, Color.white);
             _detailDesc = MakeText(bt, "Desc", new Vector2(0, 1), new Vector2(136, -112), new Vector2(440, 76), 30, TextAnchor.UpperLeft, Soft);
+            // 레벨별 설명은 두 효과를 함께 적어 길 수 있다: 칸에 맞춰 글자를 줄인다
+            _detailDesc.resizeTextForBestFit = true;
+            _detailDesc.resizeTextMinSize = 20;
+            _detailDesc.resizeTextMaxSize = 30;
 
             _detailCost = MakeFlow(bt, "Cost", new Vector2(0, 0), new Vector2(30, 100), new Vector2(350, 180), TextAnchor.MiddleLeft, 42f, 30);
             ((RectTransform)_detailCost.transform).pivot = new Vector2(0, 0.5f);

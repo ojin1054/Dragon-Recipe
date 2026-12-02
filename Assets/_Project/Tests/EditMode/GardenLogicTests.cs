@@ -111,8 +111,8 @@ namespace DragonRecipe.Tests
             for (int i = 0; i < 3; i++) st.upgrades.owned.Add("n_garden2"); // 3레벨
             st.upgrades.owned.Add("n_garden3");
             var b = UpgradeLogic.BonusOf(st, ts);
-            Assert.AreEqual(0.89f * 0.89f * 0.89f, b.gardenGrowth, 1e-4f);
-            Assert.AreEqual(0.1f, b.gardenRare, 1e-4f);
+            Assert.AreEqual(0.91f * 0.89f * 0.87f, b.gardenGrowth, 1e-4f, "레벨마다 9 · 11 · 13%");
+            Assert.AreEqual(0.1f + 0.05f, b.gardenRare, 1e-4f, "황금 정원 + 잿빛 거름 3레벨");
         }
 
         [Test]
@@ -123,8 +123,8 @@ namespace DragonRecipe.Tests
             foreach (var id in new[] { "n_combine_fast1", "n_combine_fast2" })
                 for (int i = 0; i < 3; i++) st.upgrades.owned.Add(id); // 각 3레벨
             var b = UpgradeLogic.BonusOf(st, ts);
-            float t = 0.93f * 0.93f * 0.93f * 0.91f * 0.91f * 0.91f;
-            Assert.AreEqual(t, b.combineTime, 1e-4f, "0.93^3 x 0.91^3");
+            float t = 0.95f * 0.93f * 0.91f * 0.93f * 0.91f * 0.89f;
+            Assert.AreEqual(t, b.combineTime, 1e-4f, "레벨마다 커진다: 5 · 7 · 9% 와 7 · 9 · 11%");
             var recipe = new CombineRecipe { durationMinutes = 30f };
             Assert.AreEqual(30f * t, FarmLogic.CombineMinutes(recipe, b.combineTime), 1e-2f);
 

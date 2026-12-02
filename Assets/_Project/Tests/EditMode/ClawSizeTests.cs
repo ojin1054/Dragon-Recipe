@@ -27,16 +27,16 @@ namespace DragonRecipe.Tests
             Assert.AreEqual(UpgradeStatus.Available, UpgradeLogic.StatusOf(gust, s, ts), "해츨링도 배울 수 있다");
 
             s.upgrades.owned.Add("h_claw1");
-            Assert.AreEqual(1.2f, UpgradeLogic.BonusOf(s, ts).gustReach, 1e-4f, "한 레벨");
+            Assert.AreEqual(0.8f, UpgradeLogic.BonusOf(s, ts).gustReach, 1e-4f, "한 레벨");
             s.upgrades.owned.Add("h_claw1");
             s.upgrades.owned.Add("h_claw1");
-            Assert.AreEqual(3.6f, UpgradeLogic.BonusOf(s, ts).gustReach, 1e-4f, "끝 레벨");
+            Assert.AreEqual(3.6f, UpgradeLogic.BonusOf(s, ts).gustReach, 1e-4f, "끝 레벨 (0.8 + 1.2 + 1.6)");
 
             s.upgrades.owned.Add("h_claw2");
-            Assert.AreEqual(0.15f, UpgradeLogic.BonusOf(s, ts).shadowFreeze, 1e-4f, "한 레벨");
+            Assert.AreEqual(0.1f, UpgradeLogic.BonusOf(s, ts).shadowFreeze, 1e-4f, "한 레벨");
             s.upgrades.owned.Add("h_claw2");
             s.upgrades.owned.Add("h_claw2");
-            Assert.AreEqual(0.45f, UpgradeLogic.BonusOf(s, ts).shadowFreeze, 1e-4f, "끝 레벨");
+            Assert.AreEqual(0.45f, UpgradeLogic.BonusOf(s, ts).shadowFreeze, 1e-4f, "끝 레벨 (10 + 15 + 20%)");
         }
 
         [Test]

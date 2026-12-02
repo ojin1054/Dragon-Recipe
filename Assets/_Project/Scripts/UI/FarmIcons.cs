@@ -26,6 +26,13 @@ namespace DragonRecipe.UI
             BuffStat.Roll => set.wind,
             BuffStat.Run => set.arrowRight,
             BuffStat.Crouch => set.wing,
+            BuffStat.Thrust or BuffStat.Dive or BuffStat.RunTop => set.arrowRight,
+            BuffStat.Sink or BuffStat.Stall or BuffStat.Climb => set.wind,
+            BuffStat.Rhythm or BuffStat.PerfectFlap or BuffStat.Rise or BuffStat.JumpZone => set.wing,
+            BuffStat.RegenDelay => set.clock,
+            BuffStat.HoverCost => set.stamina ? set.stamina : set.potion,
+            BuffStat.Bank or BuffStat.Pitch => set.target,
+            BuffStat.Payload => set.claw,
             _ => set.bandage
         };
 
@@ -44,6 +51,22 @@ namespace DragonRecipe.UI
             BuffStat.Roll => "구르기",
             BuffStat.Run => "달리기",
             BuffStat.Crouch => "웅크리기",
+            BuffStat.Thrust => "날갯짓 가속",
+            BuffStat.Dive => "내리꽂기 가속",
+            BuffStat.Sink => "가라앉는 속도",
+            BuffStat.Stall => "실속 속도",
+            BuffStat.Climb => "오르는 속도",
+            BuffStat.Rhythm => "날갯짓 박자 폭",
+            BuffStat.PerfectFlap => "완벽한 날갯짓",
+            BuffStat.RegenDelay => "회복 대기",
+            BuffStat.HoverCost => "정지 비행 소모",
+            BuffStat.Landing => "안전 착지",
+            BuffStat.Bank => "최대 기울기",
+            BuffStat.Pitch => "기수 반응",
+            BuffStat.RunTop => "달리기 최고 속도",
+            BuffStat.Rise => "도약 높이",
+            BuffStat.JumpZone => "완벽한 도약 거리",
+            BuffStat.Payload => "짐 무게",
             _ => stat.ToString()
         };
 

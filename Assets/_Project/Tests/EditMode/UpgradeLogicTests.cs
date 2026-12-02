@@ -115,10 +115,11 @@ namespace DragonRecipe.Tests
         {
             var s = NewState();
             Assert.AreEqual(0f, UpgradeLogic.BonusOf(s, _ts).healChance);
+            var expected = new[] { 0.2f, 0.5f, 0.9f }; // 레벨마다 커진다: 20 · 30 · 40%p
             for (int lv = 1; lv <= 3; lv++)
             {
                 s.upgrades.owned.Add("n_heal");
-                Assert.AreEqual(0.3f * lv, UpgradeLogic.BonusOf(s, _ts).healChance, 1e-4f, $"{lv}레벨");
+                Assert.AreEqual(expected[lv - 1], UpgradeLogic.BonusOf(s, _ts).healChance, 1e-4f, $"{lv}레벨");
             }
         }
 
@@ -197,12 +198,12 @@ namespace DragonRecipe.Tests
             Assert.AreEqual(0f, none.nestLift, 1e-4f);
             var high = NewState();
             Own(high, "n_storage1", "n_height");
-            Assert.AreEqual(24f, UpgradeLogic.BonusOf(high, _ts).nestLift, 1e-3f, "둥지 높이는 레벨마다 8m씩");
+            Assert.AreEqual(24f, UpgradeLogic.BonusOf(high, _ts).nestLift, 1e-3f, "둥지 높이는 6 · 8 · 10m");
 
             Own(s, "h_fear1", "h_fear2", "f_rings1", "f_rings2", "f_thrift1", "f_agility", "f_agility2");
             var b = UpgradeLogic.BonusOf(s, _ts);
-            Assert.AreEqual(Pow(0.96f, 6), b.fearSpeed, 1e-3f, "드래곤 피어는 곱해진다");
-            Assert.AreEqual(18f, b.ringBoost, 1e-3f, "거센 고리는 바람 고리에 더해진다");
+            Assert.AreEqual(0.97f * 0.96f * 0.95f * 0.96f * 0.95f * 0.94f, b.fearSpeed, 1e-3f, "드래곤 피어는 곱해진다");
+            Assert.AreEqual(18f, b.ringBoost, 1e-3f, "폭풍의 문(1 · 2 · 3 m/s)은 바람 고리에 더해진다");
             Assert.AreEqual(4, b.ringCount, "다 배우면 고리 네 개");
             Assert.AreEqual(0, none.ringCount);
             var one = NewState();
@@ -214,7 +215,9 @@ namespace DragonRecipe.Tests
             var basic = new FlightParams();
             var p = FarmBuffs.Apply(basic, new[] { b.AsBuff() });
             Assert.Less(p.flapStaminaCost, basic.flapStaminaCost, "날갯짓이 스태미나를 덜 쓴다");
-            Assert.AreEqual(basic.turnRate * Pow(1.05f, 6), p.turnRate, 1e-2f, "선회 업그레이드 두 개(각 3레벨)가 곱해진다");
+            Assert.AreEqual(basic.turnRate * 1.04f * 1.05f * 1.06f * 1.05f * 1.06f * 1.07f, p.turnRate, 1e-2f, "선회 업그레이드 두 개(각 3레벨)가 곱해진다");
+            Assert.AreEqual(basic.maxBank * 1.1f * 1.15f, p.maxBank, 1e-2f, "채찍 꼬리 2레벨 · 폭풍 선회 3레벨: 최대 기울기");
+            Assert.AreEqual(basic.pitchResponse * 1.15f * 1.1f, p.pitchResponse, 1e-2f, "채찍 꼬리 3레벨 · 폭풍 선회 2레벨: 기수 반응");
         }
 
         [Test]
@@ -228,8 +231,9 @@ namespace DragonRecipe.Tests
             s.upgrades.owned.AddRange(new[] { "f_glide", "f_speed", "f_agility" });
             Own(s, "f_roll1", "f_roll2");
             var p = FarmBuffs.Apply(basic, new[] { UpgradeLogic.BonusOf(s, _ts).AsBuff() });
-            Assert.AreEqual(basic.rollResponse * Pow(1.1f, 6), p.rollResponse, 1e-2f);
-            Assert.AreEqual(basic.rollAcceleration * Pow(1.1f, 6), p.rollAcceleration, 1e-2f);
+            float roll = 1.08f * 1.1f * 1.12f * 1.1f * 1.12f * 1.14f;
+            Assert.AreEqual(basic.rollResponse * roll, p.rollResponse, 1e-2f);
+            Assert.AreEqual(basic.rollAcceleration * roll, p.rollAcceleration, 1e-2f);
         }
 
         [Test]
@@ -241,11 +245,15 @@ namespace DragonRecipe.Tests
             s.upgrades.owned.Add("f_glide");
             Own(s, "f_run1", "f_run2", "f_crouch1", "f_crouch2");
             var p = FarmBuffs.Apply(basic, new[] { UpgradeLogic.BonusOf(s, _ts).AsBuff() });
-            float m = Pow(1.05f, 6);
-            Assert.AreEqual(basic.runTapAccel * m, p.runTapAccel, 1e-3f, "탭 한 번에 더 빨라진다");
-            Assert.AreEqual(basic.launchMaxSpeed * m, p.launchMaxSpeed, 1e-3f, "더 빠르게 출발");
-            Assert.AreEqual(basic.crouchFullTime / m, p.crouchFullTime, 1e-3f, "더 빨리 끝까지 웅크린다");
-            Assert.AreEqual(basic.launchMaxPitch * m, p.launchMaxPitch, 1e-3f, "더 높은 각도로 뛴다");
+            float run = 1.04f * 1.05f * 1.06f * 1.05f * 1.06f * 1.07f;
+            float crouch = run; // 웅크린 맹수 · 천공 도약도 같은 크기
+            Assert.AreEqual(basic.runTapAccel * run, p.runTapAccel, 1e-3f, "탭 한 번에 더 빨라진다");
+            Assert.AreEqual(basic.launchMaxSpeed * run, p.launchMaxSpeed, 1e-3f, "더 빠르게 출발");
+            Assert.AreEqual(basic.crouchFullTime / crouch, p.crouchFullTime, 1e-3f, "더 빨리 끝까지 웅크린다");
+            Assert.AreEqual(basic.launchMaxPitch * crouch, p.launchMaxPitch, 1e-3f, "더 높은 각도로 뛴다");
+            Assert.AreEqual(basic.runMaxSpeed * 1.1f * 1.15f, p.runMaxSpeed, 1e-3f, "달리기 최고 속도 (뒷다리 2레벨 · 돌진 3레벨)");
+            Assert.AreEqual(basic.launchMaxRise * 1.15f * 1.1f * 1.12f * 1.1f, p.launchMaxRise, 1e-3f, "도약 높이 (네 노드의 한 레벨씩)");
+            Assert.AreEqual(basic.perfectJumpDistance * 1.15f * 1.2f, p.perfectJumpDistance, 1e-3f, "완벽한 도약 거리");
         }
 
         [Test]
@@ -501,11 +509,13 @@ namespace DragonRecipe.Tests
             var orb = b.Apply(book.fireOrb);
             Assert.AreNotSame(book.fireOrb, orb);
             Assert.AreEqual(book.fireOrb.maxCharges + 1, orb.maxCharges);
-            Assert.AreEqual(book.fireOrb.cooldown * Pow(0.91f, 3), orb.cooldown, 1e-3f);
-            Assert.AreEqual(book.fireOrb.burstRadius * Pow(1.1f, 3), orb.burstRadius, 1e-3f);
-            Assert.AreEqual(book.fireOrb.damage * Pow(1.12f, 3), orb.damage, 1e-3f);
+            // 주 효과는 레벨마다 커지고, 2 · 3레벨에 붙는 효과가 다른 스킬 수치에 더해진다
+            Assert.AreEqual(book.fireOrb.cooldown * 0.93f * 0.91f * 0.89f * 0.95f * 0.95f, orb.cooldown, 1e-3f, "불씨 응축 · 작열 폭발 2레벨 · 파멸의 분노 2레벨");
+            Assert.AreEqual(book.fireOrb.burstRadius * 1.07f * 1.1f * 1.13f * 1.05f, orb.burstRadius, 1e-3f, "작열 폭발 · 불씨 응축 2레벨");
+            Assert.AreEqual(book.fireOrb.damage * 1.09f * 1.12f * 1.15f * 1.06f * 1.06f, orb.damage, 1e-3f, "파멸의 분노 · 불씨 응축 3레벨 · 천리 숨결 3레벨");
+            Assert.AreEqual(book.fireOrb.effectDuration * 1.08f, orb.effectDuration, 1e-3f, "작열 폭발 3레벨");
             var breath = b.Apply(book.fireBreath);
-            Assert.AreEqual(book.fireBreath.range * Pow(1.08f, 3), breath.range, 1e-3f);
+            Assert.AreEqual(book.fireBreath.range * 1.06f * 1.08f * 1.1f * 1.08f, breath.range, 1e-3f, "천리 숨결 · 파멸의 분노 3레벨");
             Assert.AreEqual(2, new SkillBook().fireOrb.maxCharges, "원본은 그대로");
             Assert.AreSame(book.fireOrb, new UpgradeBonus().Apply(book.fireOrb), "바뀌는 게 없으면 원본");
         }
@@ -518,10 +528,13 @@ namespace DragonRecipe.Tests
             s.upgrades.owned.Add("f_stamina1");
             var b = UpgradeLogic.BonusOf(s, _ts);
             var p = FarmBuffs.Apply(new FlightParams { maxStamina = 100f }, new[] { b.AsBuff() });
-            Assert.AreEqual(105f, p.maxStamina, 1e-3f, "한 레벨");
+            Assert.AreEqual(104f, p.maxStamina, 1e-3f, "한 레벨");
+            Assert.AreEqual(new FlightParams().staminaRegenDelay, p.staminaRegenDelay, 1e-5f, "2레벨 효과는 아직 없다");
             Own(s, "f_stamina1");
             p = FarmBuffs.Apply(new FlightParams { maxStamina = 100f }, new[] { UpgradeLogic.BonusOf(s, _ts).AsBuff() });
-            Assert.AreEqual(100f * Pow(1.05f, 3), p.maxStamina, 1e-3f, "끝 레벨");
+            Assert.AreEqual(100f * 1.04f * 1.05f * 1.06f, p.maxStamina, 1e-3f, "끝 레벨");
+            Assert.AreEqual(new FlightParams().staminaRegenDelay * 0.8f, p.staminaRegenDelay, 1e-5f, "2레벨: 회복 대기 -20%");
+            Assert.AreEqual(new FlightParams().perfectWindow * 1.2f, p.perfectWindow, 1e-5f, "3레벨: 날갯짓 박자 폭 +20%");
         }
 
         [Test]
@@ -624,8 +637,10 @@ namespace DragonRecipe.Tests
 
             Own(s, "h_carry1", "h_herd1", "h_herd2", "h_rare");
             b = UpgradeLogic.BonusOf(s, _ts);
-            Assert.AreEqual(Pow(1.08f, 6), b.preyCount, 1e-4f);
-            Assert.AreEqual(Pow(1.15f, 3), b.preyRare, 1e-4f);
+            // 사냥터 둘(주 효과) · 황금 사냥터 2레벨(동물 +4%)
+            Assert.AreEqual(1.06f * 1.08f * 1.1f * 1.07f * 1.09f * 1.11f * 1.04f, b.preyCount, 1e-4f);
+            // 황금 사냥터(주 효과) · 넓은 사냥터 2레벨(+5%) · 풍요의 사냥터 3레벨(+8%)
+            Assert.AreEqual(1.11f * 1.15f * 1.19f * 1.05f * 1.08f, b.preyRare, 1e-4f);
         }
 
         // ───────── 여러 번 배우기 ─────────
@@ -667,7 +682,9 @@ namespace DragonRecipe.Tests
 
             var p = FarmBuffs.Apply(new FlightParams(), new[] { UpgradeLogic.BonusOf(s, _ts).AsBuff() });
             var basic = new FlightParams();
-            Assert.AreEqual(basic.liftCoefficient * Pow(1.04f, 3), p.liftCoefficient, 1e-4f);
+            Assert.AreEqual(basic.liftCoefficient * 1.03f * 1.04f * 1.05f, p.liftCoefficient, 1e-4f);
+            Assert.AreEqual(basic.maxSinkSpeed * 0.92f, p.maxSinkSpeed, 1e-4f, "2레벨: 천천히 가라앉는다");
+            Assert.AreEqual(basic.stallSpeed * 0.9f, p.stallSpeed, 1e-4f, "3레벨: 실속 속도가 낮아진다");
         }
 
         [Test]
@@ -733,6 +750,147 @@ namespace DragonRecipe.Tests
             Assert.AreEqual("", UpgradeLogic.WatchAt(u, 1));
             Assert.IsFalse(UpgradeLogic.IsWatched(u, "", 2), "빈 펫말은 아무것도 지켜보지 않는다");
             Assert.AreEqual("", UpgradeLogic.WatchAt(u, 5));
+        }
+
+        // ───────── 레벨마다 커지고 다른 효과가 붙는다 (R-288) ─────────
+
+        /// <summary>효과 하나의 크기: 배율이면 1에서 떨어진 정도(로그), 더하는 값이면 그 값</summary>
+        static float Magnitude(UpgradeEffect e)
+        {
+            switch (e.kind)
+            {
+                case UpgradeEffectKind.SpeedRings:
+                case UpgradeEffectKind.HealOnReturn:
+                case UpgradeEffectKind.SnatchGust:
+                case UpgradeEffectKind.ShadowFreeze:
+                case UpgradeEffectKind.NestHeight:
+                case UpgradeEffectKind.GardenRare:
+                    return System.Math.Abs(e.value);
+                default:
+                    return System.Math.Abs(UnityEngine.Mathf.Log(e.value));
+            }
+        }
+
+        static string KeyOf(UpgradeEffect e) => e.kind == UpgradeEffectKind.FlightStat ? "Stat." + e.stat : e.kind.ToString();
+
+        /// <summary>
+        /// 여러 번 배우는 공통 업그레이드는 같은 효과를 같은 크기로 되풀이하지 않는다.
+        /// 개수가 하나씩 느는 것(펫 둥지 칸)만 예외
+        /// </summary>
+        [Test]
+        public void LevelledUpgrades_GrowStronger_AndAddANewKindEachLevel()
+        {
+            var countLike = new HashSet<string> { "n_pet" };
+            foreach (var n in UpgradeCatalog.All)
+            {
+                if (n.maxLevel <= 1 || countLike.Contains(n.id)) continue;
+                Assert.IsNotNull(n.levelDesc, $"{n.id}: 레벨별 설명이 없음 (같은 효과를 되풀이함)");
+                Assert.AreEqual(n.maxLevel, n.levelDesc.Length, n.id);
+                for (int lv = 0; lv < n.maxLevel; lv++)
+                    Assert.IsFalse(string.IsNullOrEmpty(n.DescAt(lv)), $"{n.id} {lv + 1}레벨 설명");
+
+                // 레벨별 효과 묶음
+                var byLevel = new List<UpgradeEffect>[n.maxLevel];
+                for (int lv = 0; lv < n.maxLevel; lv++) byLevel[lv] = new List<UpgradeEffect>();
+                foreach (var e in n.effects)
+                {
+                    Assert.GreaterOrEqual(e.level, 0, $"{n.id}: 모든 레벨에 똑같이 붙는 효과가 남아 있음");
+                    Assert.Less(e.level, n.maxLevel, n.id);
+                    byLevel[e.level].Add(e);
+                }
+
+                // 주 효과: 모든 레벨에 있는 효과는 뒤 레벨일수록 크다
+                var main = new HashSet<string>();
+                foreach (var e in byLevel[0]) main.Add(KeyOf(e));
+                for (int lv = 1; lv < n.maxLevel; lv++)
+                {
+                    var here = new HashSet<string>();
+                    foreach (var e in byLevel[lv]) here.Add(KeyOf(e));
+                    main.IntersectWith(here);
+                }
+                Assert.IsNotEmpty(main, $"{n.id}: 레벨마다 이어지는 주 효과가 없음");
+                foreach (var key in main)
+                {
+                    float before = -1f;
+                    for (int lv = 0; lv < n.maxLevel; lv++)
+                    {
+                        var e = byLevel[lv].Find(x => KeyOf(x) == key);
+                        float m = Magnitude(e);
+                        Assert.Greater(m, before, $"{n.id} {lv + 1}레벨 {key}: 앞 레벨보다 커야 함");
+                        before = m;
+                    }
+                }
+
+                // 2레벨부터는 앞 레벨에 없던 방식의 효과가 하나씩 붙는다 (개수만 느는 고리 노드는 고리 하나가 새 효과)
+                if (n.id == "f_rings2") continue;
+                var seen = new HashSet<string>();
+                foreach (var e in byLevel[0]) seen.Add(KeyOf(e));
+                for (int lv = 1; lv < n.maxLevel; lv++)
+                {
+                    bool fresh = false;
+                    foreach (var e in byLevel[lv])
+                        if (seen.Add(KeyOf(e))) fresh = true;
+                    if (n.id == "n_height" || n.id == "n_heal") continue; // 높이·확률만 커지는 노드
+                    Assert.IsTrue(fresh, $"{n.id} {lv + 1}레벨: 새 방식의 효과가 없음");
+                }
+            }
+        }
+
+        [Test]
+        public void LevelOnlyEffects_ApplyOnlyOnceThatLevelIsLearned()
+        {
+            var basic = new FlightParams();
+            var s = NewState();
+            s.upgrades.owned.Add("f_glide");
+            var speed = Node("f_speed");
+            var p = new FlightParams[4];
+            for (int lv = 0; lv <= 3; lv++)
+            {
+                p[lv] = FarmBuffs.Apply(basic, new[] { UpgradeLogic.BonusOf(s, _ts).AsBuff() });
+                if (lv < 3) s.upgrades.owned.Add("f_speed");
+            }
+            // 1레벨: 최고 속도만
+            Assert.AreEqual(basic.maxSpeed * 1.03f, p[1].maxSpeed, 1e-3f);
+            Assert.AreEqual(basic.flapThrust * 1.03f, p[1].flapThrust, 1e-4f, "날갯짓 가속은 아직");
+            Assert.AreEqual(basic.diveAcceleration, p[1].diveAcceleration, 1e-4f);
+            // 2레벨: 날갯짓 가속이 붙는다
+            Assert.AreEqual(basic.maxSpeed * 1.03f * 1.04f, p[2].maxSpeed, 1e-3f);
+            Assert.AreEqual(basic.flapThrust * 1.03f * 1.04f * 1.1f, p[2].flapThrust, 1e-4f);
+            Assert.AreEqual(basic.diveAcceleration, p[2].diveAcceleration, 1e-4f, "내리꽂기는 아직");
+            // 3레벨: 내리꽂기 가속까지
+            Assert.AreEqual(basic.maxSpeed * 1.03f * 1.04f * 1.05f, p[3].maxSpeed, 1e-3f);
+            Assert.AreEqual(basic.diveAcceleration * 1.15f, p[3].diveAcceleration, 1e-4f);
+            Assert.AreEqual(basic.diveMaxSpeedBonus * 1.15f, p[3].diveMaxSpeedBonus, 1e-4f);
+            // 레벨이 오를수록 한 번에 붙는 최고 속도도 크다
+            float gain1 = p[1].maxSpeed / p[0].maxSpeed, gain2 = p[2].maxSpeed / p[1].maxSpeed, gain3 = p[3].maxSpeed / p[2].maxSpeed;
+            Assert.Less(gain1, gain2);
+            Assert.Less(gain2, gain3);
+            Assert.AreEqual("최고 속도 +3%", speed.DescAt(0));
+            Assert.AreEqual(speed.levelDesc[2], speed.DescAt(9), "범위를 넘으면 끝 레벨");
+        }
+
+        [Test]
+        public void OldSave_KeepsLearnedLevels_AndBuffStatNumbers()
+        {
+            // 예전 저장: id가 레벨 수만큼 들어 있다. id와 레벨 수가 그대로라 배운 단계가 유지된다
+            var s = NewState();
+            s.upgrades.levelsMigrated = true;
+            s.upgrades.owned.AddRange(new[] { "f_glide", "f_glide", "h_carry1", "h_carry1", "h_carry1" });
+            Assert.AreEqual(2, UpgradeLogic.LevelOf(Node("f_glide"), s.upgrades));
+            Assert.AreEqual(3, UpgradeLogic.LevelOf(Node("h_carry1"), s.upgrades));
+            Assert.IsTrue(UpgradeLogic.IsOpen(Node("f_glide"), s, _ts), "3레벨은 계속 배울 수 있다");
+            Assert.IsFalse(UpgradeLogic.IsOpen(Node("h_carry1"), s, _ts), "끝 레벨");
+            var p = FarmBuffs.Apply(new FlightParams(), new[] { UpgradeLogic.BonusOf(s, _ts).AsBuff() });
+            Assert.AreEqual(new FlightParams().carryStrength * 1.03f * 1.04f * 1.05f, p.carryStrength, 1e-3f);
+
+            // 저장된 버프(ActiveBuff)의 수치 번호가 밀리지 않는다: 새 수치는 맨 뒤에만 붙었다
+            Assert.AreEqual(11, (int)BuffStat.Run);
+            Assert.AreEqual(12, (int)BuffStat.Crouch);
+            Assert.AreEqual(13, (int)BuffStat.Thrust);
+
+            // 짐 무게는 수집 업그레이드 효과 (값이 오르지 않는다)
+            Assert.IsTrue(UpgradeLogic.IsCollection(Node("h_carry1")));
+            Assert.IsTrue(UpgradeLogic.IsCollection(Node("h_carry3")));
         }
     }
 }

@@ -33,7 +33,41 @@ namespace DragonRecipe.Farm
         /// <summary>출발 달리기: 탭 가속과 출발 속도 (runTapAccel, launchSpeed, launchMaxSpeed)</summary>
         Run,
         /// <summary>웅크리기: 빨리 끝까지 웅크리고 더 높은 각도로 뛴다 (crouchFullTime ÷, launchMaxPitch ×)</summary>
-        Crouch
+        Crouch,
+
+        // ── 업그레이드 단계마다 붙는 효과 (R-288). 저장된 값이 바뀌지 않게 여기부터는 맨 뒤에만 더한다 ──
+        /// <summary>날갯짓 가속 (flapThrust)</summary>
+        Thrust,
+        /// <summary>내리꽂기: 하강 가속과 하강 최고 속도 (diveAcceleration, diveMaxSpeedBonus)</summary>
+        Dive,
+        /// <summary>가라앉는 속도 한계 (maxSinkSpeed, 1보다 작을수록 천천히 가라앉아 오래 활공)</summary>
+        Sink,
+        /// <summary>실속 속도 (stallSpeed, 1보다 작을수록 느리게 날아도 버틴다)</summary>
+        Stall,
+        /// <summary>오르는 속도 한계 (maxRiseSpeed)</summary>
+        Climb,
+        /// <summary>날갯짓 박자 판정 폭 (perfectWindow)</summary>
+        Rhythm,
+        /// <summary>완벽한 날갯짓의 힘 (perfectBonus)</summary>
+        PerfectFlap,
+        /// <summary>스태미나 회복이 시작되기까지 기다리는 시간 (staminaRegenDelay, 1보다 작을수록 빨리 찬다)</summary>
+        RegenDelay,
+        /// <summary>정지 비행 스태미나 소모 (hoverStaminaPerSecond, 1보다 작을수록 덜 든다)</summary>
+        HoverCost,
+        /// <summary>다치지 않고 내려앉는 한계 (safeLandingSpeed, safeLandingSink)</summary>
+        Landing,
+        /// <summary>최대 기울기 (maxBank)</summary>
+        Bank,
+        /// <summary>기수를 드는·숙이는 속도 (pitchResponse)</summary>
+        Pitch,
+        /// <summary>달리기 최고 속도 (runMaxSpeed)</summary>
+        RunTop,
+        /// <summary>뛰어오르는 높이 (launchRise, launchMaxRise)</summary>
+        Rise,
+        /// <summary>완벽한 도약으로 치는 거리 (perfectJumpDistance)</summary>
+        JumpZone,
+        /// <summary>먹이를 들었을 때 둔해지는 정도 (payloadLift/Flap/TurnPenalty, 1보다 작을수록 덜 둔해짐)</summary>
+        Payload
     }
 
     /// <summary>버프 하나가 주는 효과. multiplier 1.2 = 20% 증가</summary>
@@ -107,6 +141,35 @@ namespace DragonRecipe.Farm
                 case BuffStat.Crouch:
                     if (m > 0f) p.crouchFullTime /= m;
                     p.launchMaxPitch *= m;
+                    break;
+                case BuffStat.Thrust: p.flapThrust *= m; break;
+                case BuffStat.Dive:
+                    p.diveAcceleration *= m;
+                    p.diveMaxSpeedBonus *= m;
+                    break;
+                case BuffStat.Sink: p.maxSinkSpeed *= m; break;
+                case BuffStat.Stall: p.stallSpeed *= m; break;
+                case BuffStat.Climb: p.maxRiseSpeed *= m; break;
+                case BuffStat.Rhythm: p.perfectWindow *= m; break;
+                case BuffStat.PerfectFlap: p.perfectBonus *= m; break;
+                case BuffStat.RegenDelay: p.staminaRegenDelay *= m; break;
+                case BuffStat.HoverCost: p.hoverStaminaPerSecond *= m; break;
+                case BuffStat.Landing:
+                    p.safeLandingSpeed *= m;
+                    p.safeLandingSink *= m;
+                    break;
+                case BuffStat.Bank: p.maxBank *= m; break;
+                case BuffStat.Pitch: p.pitchResponse *= m; break;
+                case BuffStat.RunTop: p.runMaxSpeed *= m; break;
+                case BuffStat.Rise:
+                    p.launchRise *= m;
+                    p.launchMaxRise *= m;
+                    break;
+                case BuffStat.JumpZone: p.perfectJumpDistance *= m; break;
+                case BuffStat.Payload:
+                    p.payloadLiftPenalty *= m;
+                    p.payloadFlapPenalty *= m;
+                    p.payloadTurnPenalty *= m;
                     break;
             }
         }

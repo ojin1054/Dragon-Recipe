@@ -149,7 +149,7 @@ namespace DragonRecipe.Upgrades
         // ───────── 배울수록 비싸진다 ─────────
 
         /// <summary>
-        /// 수집 업그레이드: 먹이를 더 쉽게 모으게 해 주는 것 (드는 힘, 발톱, 인기척, 천리안, 들판, 창고, 우리, 텃밭, 조합, 제물).
+        /// 수집 업그레이드: 먹이를 더 쉽게 모으게 해 주는 것 (드는 힘·짐 무게, 발톱, 인기척, 천리안, 들판, 창고, 우리, 텃밭, 조합, 제물).
         /// 효과가 모두 수집 쪽이어야 한다. 값이 오르지 않고, 배워도 다음 값을 올리지 않는다.
         /// </summary>
         public static bool IsCollection(UpgradeNode n)
@@ -164,7 +164,7 @@ namespace DragonRecipe.Upgrades
         {
             switch (e.kind)
             {
-                case UpgradeEffectKind.FlightStat: return e.stat == BuffStat.CarryStrength;
+                case UpgradeEffectKind.FlightStat: return e.stat == BuffStat.CarryStrength || e.stat == BuffStat.Payload;
                 case UpgradeEffectKind.StorageSlots:
                 case UpgradeEffectKind.PenLevel:
                 case UpgradeEffectKind.CombineSlots:
@@ -318,9 +318,11 @@ namespace DragonRecipe.Upgrades
                 pay.Sort();
                 for (int i = pay.Count - 1; i >= 0; i--) s.storage.RemoveAt(pay[i]);
             }
+            int level = s.upgrades.Level(n.id); // 이번에 배우는 레벨 (0부터)
             s.upgrades.owned.Add(n.id);
             foreach (var e in n.effects)
             {
+                if (!e.AppliesAt(level)) continue;
                 if (e.kind == UpgradeEffectKind.PenLevel) s.farm.penUpgradeLevel += Mathf.RoundToInt(e.value);
                 else if (e.kind == UpgradeEffectKind.CombineSlots) s.farm.bonusCombineSlots += Mathf.RoundToInt(e.value);
                 else if (e.kind == UpgradeEffectKind.GardenPlots) s.farm.bonusGardenPlots += Mathf.RoundToInt(e.value);
@@ -341,6 +343,7 @@ namespace DragonRecipe.Upgrades
                 for (int lv = 0; lv < levels; lv++)
                 foreach (var e in n.effects)
                 {
+                    if (!e.AppliesAt(lv)) continue; // 그 레벨에만 붙는 효과 (R-288)
                     switch (e.kind)
                     {
                         case UpgradeEffectKind.FlightStat: b.flight.Add(new BuffEffect { stat = e.stat, multiplier = e.value }); break;
