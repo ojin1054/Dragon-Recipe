@@ -115,23 +115,6 @@ def motifs(form,path):
                    (s*.69,1.47,.94),(s*.49,1.33,1.01),(s*.58,1.22,.95),(s*.24,1.24,1.22)]
             solid(m,bases+[(s*.36,1.37,1.24)],
                   [(i,(i+1)%7,7) for i in range(7)]+[(6,5,4,3,2,1,0)],"accent")
-    if path=="Body":
-        for j in range(5):
-            z=.53-j*.28
-            y=[.89,.78,.57,.43,.40][j]
-            h=.67-.067*j
-            if form=="Prism":
-                crystal(m,0,y-.06,z,h,.135,(-1)**j*.10,["aqua","violet","coral","accent","aqua"][j])
-            elif form in ("Ember","Tide","Umbra"):
-                sweep=.48 if form=="Umbra" else .30
-                m.sweep([(0,y-.085,z,.105,.15),(.02,y+h*.27,z-.04,.135,.19),
-                         (.035,y+h*.66,z-.14,.077,.11),(0,y+h,z-sweep,.008,.008)],
-                        "accent" if form=="Ember" or j%2 else "wing",8)
-        if form=="Hunter":
-            for s in (-1,1):
-                for j in range(4):
-                    z=.55-.28*j
-                    leaf(m,(s*.21,.88-.13*j,z),(s*.49,.63-.10*j,z-.50),.20,"leaf" if j%2 else "wing")
     if path.endswith("/Membrane") and form in ("Hunter","Umbra"):
         for j in range(5):
             x=.63+.32*j
@@ -182,6 +165,9 @@ def generate(form):
             motif.vertices=np.asarray(motif.vertices)+GUARDIAN_HEAD_OFFSET
         if path.startswith("Wing") and len(motif.vertices):
             motif.vertices=adult_wing(motif.vertices, -1 if path.startswith('WingL') else 1)
+        if path=="TailPivot/TailTip" and len(motif.vertices):
+            # Tail ornaments are sculpted around the original tip at z=-2.74.
+            motif.vertices=np.asarray(motif.vertices)+np.array([0,0,old[2]+2.74])
         append_motifs(part["groups"],motif,old)
         for group in part["groups"]:
             points=np.asarray(group["points"]).reshape(-1,3)+old

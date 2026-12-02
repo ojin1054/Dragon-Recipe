@@ -11,8 +11,8 @@ OUT = ROOT / "Assets/_Project/Art/WindAdults"
 PROFILES = {
     "GaleSwallow": [(-1.26,.07,.10,.12),(-1.02,.19,.34,.30),(-.74,.19,.38,.35),
                     (-.34,.20,.24,.20),(.02,.16,.27,.24),(.44,.14,.37,.43),(.83,.23,.30,.38),(1.03,.32,.20,.20)],
-    "StormFalcon": [(-1.13,.088,.159,.15),(-.87,.113,.30,.255),(-.48,.18,.415,.351),
-                    (-.12,.202,.405,.355),(.25,.255,.575,.54),(.60,.32,.61,.62),(.85,.42,.49,.53),(1.02,.50,.30,.34)],
+    "StormFalcon": [(-1.37,.100,.285,.242),(-1.06,.132,.413,.327),(-.64,.185,.502,.39),
+                    (-.20,.232,.50,.415),(.25,.275,.605,.54),(.60,.32,.61,.62),(.85,.42,.49,.53),(1.02,.50,.30,.34)],
     "CloudCurrent": [(-1.56,.19,.11,.12),(-1.23,.24,.25,.23),(-.80,.18,.29,.23),
                      (-.33,.04,.28,.22),(.12,-.03,.26,.22),(.54,-.02,.29,.27),(.94,.09,.28,.30),(1.23,.22,.20,.23)],
 }
@@ -57,7 +57,7 @@ def sweep(mesh,side,points,color):
 def falcon_breast(body, neck):
     # Sample one breast-to-jaw contour for both joints, including identical seam tangents.
     sections=PROFILES["StormFalcon"][:5]+[
-        (.42,.28,.627,.585),(.60,.34,.649,.61),(.72,.42,.565,.566),
+        (.42,.302,.656,.59),(.60,.34,.658,.61),(.72,.42,.565,.566),
         (.81,.54,.483,.482),(.875,.69,.398,.403),(.92,.84,.333,.346),
         (.971,.98,.283,.291),(1.045,1.093,.25,.246),(1.155,1.17,.222,.202),
         (1.285,1.216,.20,.17),(1.39,1.235,.16,.139)]
@@ -74,22 +74,18 @@ def falcon_breast(body, neck):
     # Stagger overlapping scales on the actual curved flanks of the haunch and shoulder.
     zs,ys,ws,hs=np.array(sections[:seam+1]).T
     for side in (-1,1):
-        for row in range(3):
-            angle=.33+row*.36
-            for j in range(10):
-                z=-.87+j*.153+(row%2)*.064
+        for row in range(2):
+            angle=.20+row*.24
+            for j in range(8):
+                z=-.88+j*.193+(row%2)*.077
                 y,w,h=(np.interp(z,zs,values) for values in (ys,ws,hs))
+                # Low oval scales follow the rib surface. The dorsal outline stays clear.
                 x=w*math.cos(angle)
                 cy=y+h*math.sin(angle)
-                sweep(body,side,[(x*.94,cy-.018,z+.092,.024,.024),
-                                 (x*.965,cy-.008,z+.044,.062,.037),(x*.984,cy,z-.02,.066,.038),
-                                 (x*.98,cy,z-.094,.036,.027),(x*.95,cy-.02,z-.118,.008,.007)],
+                sweep(body,side,[(x-.030,cy-.009,z+.088,.018,.015),
+                                 (x-.018,cy,z+.045,.032,.046),(x-.014,cy,z-.015,.037,.052),
+                                 (x-.018,cy,z-.067,.029,.034),(x-.033,cy-.008,z-.095,.012,.013)],
                       "scale" if (row+j)%4 else "skin")
-        for j in range(8):
-            z=.64-j*.205
-            y=np.interp(z,zs,ys)+np.interp(z,zs,hs)
-            sweep(body,side,[(.035,y-.06,z,.045,.06),(.07,y+.074,z-.10,.069,.074),
-                             (.084,y+.10,z-.20,.041,.042),(.09,y+.065,z-.325,.005,.006)],"scale")
 
 
 def falcon_eye(mesh,side,y,z):
@@ -294,17 +290,18 @@ def generate(name):
         pin=part(w+"/Tip",(s*2.5,.3,-.1))
         sweep(pin,s,[(*wrist,.063,.062),(wrist[0]+.07,wrist[1]+.07,wrist[2]+.07,.043,.039),
                      (wrist[0]+.15,wrist[1]+.11,wrist[2]+.16,.005,.005)],"ivory")
-    part("TailPivot",(0,0,-1))
+    part("TailPivot",(0,.10,-1.20) if falcon else (0,0,-1))
     tail=part("TailPivot/Tail",(0,.01,-1.55))
     z,y=body[0][:2]
     tipz=z-(2.12 if cloud else 1.61)
     if falcon:
         # Continue the haunch contour through the moving joint. Bury the front
         # cap inside the pelvis so the tail can bend without exposing its rim.
-        loft(tail,[(tipz,.31,.036,.035),(-2.45,.23,.057,.052),(-2.12,.147,.079,.074),
-                   (-1.78,.101,.099,.092),(-1.48,.083,.125,.117),(-1.29,.082,.148,.137),
-                   (-1.13,.088,.17,.157),(-1.00,.095,.192,.179),(-.84,.105,.21,.195)],
-             "skin","cream",24)
+        tipz=-3.18
+        loft(tail,[(tipz,.31,.059,.052),(-2.99,.277,.084,.073),(-2.74,.204,.112,.096),
+                   (-2.46,.152,.147,.124),(-2.18,.111,.180,.151),(-1.90,.091,.214,.180),
+                   (-1.63,.091,.250,.210),(-1.37,.100,.293,.246),(-1.20,.116,.34,.279),
+                   (-.99,.145,.375,.302)],"skin","cream",24)
     else:
         loft(tail,[(tipz,.31,.036,.035),(tipz+.37,.18,.075,.065),(z-.69,.045,.12,.115),
                    (z-.24,.10,.16,.14),(z+.24,y+.01,.19,.18)],"skin","cream")
@@ -328,6 +325,9 @@ def generate(name):
         colors["scale"]="70918b"
     data=dict(palette=[dict(key=k,hex=v) for k,v in colors.items()],parts=[])
     for path,(anchor,mesh) in parts.items():
+        if falcon and path.startswith("HindClaw"):
+            anchor=anchor+np.array([0,0,-.16])
+            mesh.vertices=np.asarray(mesh.vertices)+np.array([0,0,-.16])
         if falcon and path.startswith(("Claw", "HindClaw")):
             # Attach on the lower flank while keeping planted toes at ground level.
             mesh.vertices = np.asarray(mesh.vertices)
