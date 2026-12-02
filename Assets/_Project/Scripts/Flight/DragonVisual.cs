@@ -73,6 +73,7 @@ namespace DragonRecipe.Flight
 
         Vector3 _appliedRaise; // 날개 뿌리 자리에 더해 둔 양 (등 투과 시안 4)
         RearWings _rear;       // 두 쌍의 날개 업그레이드의 뒷날개
+        float _glideX;         // 두 쌍으로 활공할 때 위아래 쌍을 벌린 각도 (부드럽게)
 
         void Awake()
         {
@@ -416,12 +417,16 @@ namespace DragonRecipe.Flight
                     _appliedRaise = raise;
                 }
             }
-            if (leftWing) leftWing.localRotation = Quaternion.Euler(0, -_wingSweep, shoulder);
-            if (rightWing) rightWing.localRotation = Quaternion.Euler(0, _wingSweep, -shoulder);
+            // 두 쌍의 날개로 활공할 때: 첫 쌍은 살짝 위로, 둘째 쌍은 살짝 아래로 벌려 앞에서 보면 얕은 X자 (날갯짓할 때는 줄어든다)
+            bool twoPairs = _rear != null && _rear.Active && flying && !swimming;
+            float glideX = twoPairs ? RearWings.GlideSpread * (1f - Mathf.Clamp01(Mathf.Abs(shoulder - GlideRest) / 20f)) : 0f;
+            _glideX = Mathf.Lerp(_glideX, glideX, 1f - Mathf.Exp(-6f * Time.deltaTime));
+            if (leftWing) leftWing.localRotation = Quaternion.Euler(0, -_wingSweep, shoulder + _glideX);
+            if (rightWing) rightWing.localRotation = Quaternion.Euler(0, _wingSweep, -(shoulder + _glideX));
             if (body && leftWing && rightWing && Application.isPlaying)
             {
                 _rear ??= new RearWings(body);
-                _rear.Update(leftWing, rightWing, tail, _wingSweep, shoulder, GlideRest, flying && !swimming, Time.deltaTime);
+                _rear.Update(leftWing, rightWing, tail, _wingSweep, shoulder, GlideRest, flying && !swimming, Time.deltaTime, _glideX);
             }
             if (tail)
             {

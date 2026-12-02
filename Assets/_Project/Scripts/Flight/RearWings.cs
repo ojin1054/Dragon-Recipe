@@ -30,8 +30,8 @@ namespace DragonRecipe.Flight
         /// 둘째 쌍은 첫 쌍과 같은 줄(앞뒤 · 좌우 자리 같음)에서 높이만 이만큼 아래 (날개 뿌리 ~ 꼬리 뿌리 거리에 대한 비율, R-323)
         /// </summary>
         public static float Drop = 0.26f;
-        /// <summary>활공할 때 두 쌍을 위아래로 살짝 벌리는 각도 (첫 쌍은 위로, 둘째 쌍은 아래로)</summary>
-        public const float GlideSpread = 5f;
+        /// <summary>활공할 때 두 쌍을 위아래로 살짝 벌리는 각도 (첫 쌍은 위로, 둘째 쌍은 아래로 → 앞에서 보면 얕은 X자, R-324)</summary>
+        public const float GlideSpread = 9f;
 
         const float CheckInterval = 0.5f;
 
@@ -56,7 +56,7 @@ namespace DragonRecipe.Flight
         /// <paramref name="shoulder"/> = 앞날개 어깨 각도 (+ = 위로), <paramref name="rest"/> = 활공할 때 어깨 각도,
         /// <paramref name="sweep"/> = 앞뒤로 젖힌 각도
         /// </summary>
-        public void Update(Transform frontL, Transform frontR, Transform tail, float sweep, float shoulder, float rest, bool flying, float dt)
+        public void Update(Transform frontL, Transform frontR, Transform tail, float sweep, float shoulder, float rest, bool flying, float dt, float glideX = 0f)
         {
             if (!_model || !frontL || !frontR) return;
             if (!Wanted)
@@ -96,7 +96,7 @@ namespace DragonRecipe.Flight
                     // 앞쌍과 정반대: 활공 각도를 축으로 뒤집는다 (앞이 위로 가면 뒤는 아래로)
                     target = rest - (shoulder - rest);
                 }
-                target -= GlideSpread; // 둘째 쌍은 조금 아래로 벌린다 (활공할 때도 두 쌍이 겹쳐 보이지 않게)
+                target -= glideX; // 활공할 때 둘째 쌍은 첫 쌍이 올라간 만큼 아래로 벌린다 (얕은 X자)
             }
             else _history.Clear();
             _shoulder = _hasShoulder && dt > 0f ? Mathf.Lerp(_shoulder, target, 1f - Mathf.Exp(-24f * dt)) : target;
