@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using DragonRecipe.Flight;
 using DragonRecipe.UI;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -45,7 +46,8 @@ namespace DragonRecipe.Care
         }
 
         NestDragonView _view;
-        Transform _model, _pivot, _head, _eyeL, _eyeR, _tail;
+        Transform _model, _pivot, _head, _eyeL, _eyeR;
+        DragonVisual _visual;
         Transform _neck;
         Quaternion _neckRest;
         float _yawVelocity, _pitchVelocity;
@@ -99,7 +101,7 @@ namespace DragonRecipe.Care
             _head = _model.Find("Head");
             _eyeL = _model.Find("EyeL");
             _eyeR = _model.Find("EyeR");
-            _tail = _model.Find("TailPivot");
+            _visual = GetComponent<DragonVisual>();
             if (_eyeL) _eyeScale = _eyeL.localScale;
 
             // 목 밑동을 축으로 머리 쪽 부품을 한데 묶는다
@@ -270,7 +272,7 @@ namespace DragonRecipe.Care
             if (_eyeR) _eyeR.localScale = eye;
 
             // 꼬리 살랑살랑
-            if (_tail) _tail.localRotation = Quaternion.Euler(0f, Mathf.Sin(Time.time * 14f) * 28f * _joy, 0f);
+            if (_visual) _visual.PettingJoy = _joy;
         }
 
         // ───────── 하트 ─────────
@@ -320,6 +322,7 @@ namespace DragonRecipe.Care
 
         void OnDisable()
         {
+            if (_visual) _visual.PettingJoy = 0f;
             foreach (var h in _hearts)
                 if (h.rt) Destroy(h.rt.gameObject);
             _hearts.Clear();

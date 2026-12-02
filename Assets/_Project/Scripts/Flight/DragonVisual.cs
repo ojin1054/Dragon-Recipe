@@ -47,6 +47,7 @@ namespace DragonRecipe.Flight
         DragonSoftBody _soft; // 꼬리·날개가 휘는 뼈 (앉으면 날개를 접는다)
         float _prevWing;      // 지난 프레임 날개 각도 (날갯짓 빠르기 → 날개가 휘는 정도)
         float _tailSway;        // 꼬리 물결 박자
+        internal float PettingJoy { get; set; }
         DragonPosture _posture; // 날 때 고개가 가는 쪽을 보고 꼬리·몸통이 선회를 따라 휜다
         float _land = 1f;     // 착지 충격으로 몸이 눌렸다 펴지는 진행 (0 → 1)
         float _landDepth;
@@ -281,8 +282,9 @@ namespace DragonRecipe.Flight
                     float fast = Mathf.Clamp01(speed / 25f);
                     // 고양이 꼬리처럼 살랑살랑: 가만히 있을 때 느리고 크게, 빠르게 날면 바람에 눌려 작고 잦게
                     _tailSway += Time.deltaTime * Mathf.Lerp(Mathf.Lerp(1.5f, 2.8f, fast), Mathf.Lerp(4f, 7f, Mathf.Clamp01(speed / (WaterRules.SwimSpeed * 1.5f))) + _kick * 8f, _swim);
+                    _tailSway += Time.deltaTime * PettingJoy * 3f;
                     _soft.tailSwayPhase = _tailSway;
-                    _soft.tailSway = Vector2.Lerp(new Vector2(Mathf.Lerp(7f, 3f, fast), Mathf.Lerp(28f, 8f, fast)),
+                    _soft.tailSway = Vector2.Lerp(new Vector2(Mathf.Lerp(7f, 3f, fast), Mathf.Lerp(28f, 14f, fast) + PettingJoy * 16f),
                         new Vector2(6f, swimTailWag * 1.3f * (1f + 0.6f * _kick)), _swim);
                     // 바람과 중력: 날 때는 진행 반대쪽으로 흐르고(빠를수록 강하게), 느리면 아래로 처진다
                     var trail = Vector3.zero;
@@ -291,7 +293,8 @@ namespace DragonRecipe.Flight
                         float flow = Mathf.Clamp01(speed / 12f);
                         var back = speed > 0.1f ? -m.Velocity / speed : -transform.forward;
                         var dir = (back * flow + Vector3.down * (1f - flow) * 0.8f).normalized;
-                        trail = dir * Mathf.Lerp(0.3f, controller.IsUnderwater ? 0.5f : 0.8f, Mathf.Clamp01(speed / 20f));
+                        float alignment = controller.IsUnderwater ? .5f : Mathf.Lerp(.48f, .8f, m.DiveFactor);
+                        trail = dir * Mathf.Lerp(.3f, alignment, Mathf.Clamp01(speed / 20f));
                     }
                     _soft.tailTrail = trail;
                 }

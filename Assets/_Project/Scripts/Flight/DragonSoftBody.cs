@@ -7,7 +7,7 @@ namespace DragonRecipe.Flight
     /// 꼬리와 날개를 부드럽게 휘게 한다. 드래곤 모델(Model) 아래 <c>TailPivot</c>·<c>WingL</c>·<c>WingR</c>마다:
     /// 1. 그 아래 몸 메시를 잘게 나누고 뼈에 가중치로 붙인 복제본(SkinnedMeshRenderer)을 만든다.
     ///    원래 메시는 그리지 않고(forceRenderingOff) 색·켜짐만 복제본에 그대로 옮긴다 (DragonLook 칠하기, 단계별 모델이 그대로 동작).
-    ///    - 꼬리: 뿌리에서 끝까지 한 줄로 뼈 5개 (길이 방향으로 이웃한 두 뼈를 섞음)
+    ///    - 꼬리: 뿌리에서 끝까지 한 줄로 배치한 뼈 (길이 방향으로 이웃한 두 뼈를 섞음)
     ///    - 날개: 새 날개를 본뜬 뼈대 (<see cref="BirdWing"/>: 어깨 → 팔꿈치 → 손목에서 세 갈래). 가까운 마디들을 거리로 섞는다
     /// 2. 뼈는 <see cref="SpringTree"/>로 몸을 한 박자 늦게 따라온다. 뿌리를 돌리는 기존 연출(날갯짓, 꼬리 흔들기)이
     ///    끝으로 갈수록 물결처럼 번진다. 빠르게 날수록 곧게 펴진다.
@@ -26,7 +26,7 @@ namespace DragonRecipe.Flight
         [Tooltip("꼬리 뼈 수. 많을수록 부드럽게 휜다 (메시도 그만큼 잘게 나눈다)")]
         public int tailBones = 12;
         /// <summary>꼬리 물결이 뿌리에서 끝까지 가는 동안 밀리는 박자 (rad): 클수록 S자</summary>
-        public const float TailWaveLength = 1.3f; // 뱀처럼 꼬리 길이에 물결 반 개 남짓: 길고 느긋한 곡선
+        public const float TailWaveLength = 2.6f;
         [Tooltip("꼬리를 활처럼 휘는 각도 (x = 위아래, y = 좌우, 끝 마디 기준 deg). 마디마다 조금씩 나눠 꺾는다. DragonVisual이 정한다")]
         public Vector2 tailCurl;
         [Tooltip("꼬리 물결: 뿌리에서 끝으로 흘러가는 흔들림의 박자 (rad). DragonVisual이 정한다")]
@@ -70,6 +70,7 @@ namespace DragonRecipe.Flight
             public Vector2[] segFrom, segTo; // 날개 가중치용: 마디를 위에서 본 선분 (바깥 거리, z)
             public float length, soft, fold;
             public Quaternion[] segRot; // 이번 프레임 마디마다의 회전 (접기 + 날갯짓 휘기, 부위 공간)
+            public Vector2[] curl;
             public SpringTree sim;
             public Vector3[] rest;
             public readonly List<Source> sources = new List<Source>();
@@ -189,7 +190,7 @@ namespace DragonRecipe.Flight
             foreach (var c in _chains)
             {
                 if (!c.Active || !c.part) continue;
-                ComputeRest(c);
+                ComputeRest(c, dt, teleported);
                 if (teleported) c.sim.Snap(c.rest);
                 else c.sim.Step(c.rest, dt, c.IsWing ? wingStiff : stiff);
                 ApplyBones(c);
@@ -199,7 +200,7 @@ namespace DragonRecipe.Flight
 
         // ───────── 자세 ─────────
 
-        void ComputeRest(Chain c)
+        void ComputeRest(Chain c, float dt, bool snap)
         {
             float f = 0f;
             if (c.IsWing)
@@ -231,8 +232,12 @@ namespace DragonRecipe.Flight
                     // 첫 마디(뿌리)는 몸에 붙은 채 곧게, 그 뒤로 갈수록 더 꺾는다
                     tt = (i - 1) / (float)Mathf.Max(1, c.parent.Length - 2);
                     // 고양이 꼬리처럼: 뿌리에서 끝으로 흘러가는 물결 (끝으로 갈수록 크게)
-                    float yaw = tailCurl.y * tt + tailSway.y * tt * Mathf.Sin(tailSwayPhase - TailWaveLength * tt);
-                    float pitch = tailCurl.x * tt + tailSway.x * tt * Mathf.Sin(tailSwayPhase * 0.7f - TailWaveLength * tt + 1f);
+                    // A reversal reaches the thin tip later than the heavier base.
+                    float follow = snap ? 1f : 1f - Mathf.Exp(-dt / Mathf.Lerp(.045f, .30f, tt));
+                    c.curl[i] = Vector2.Lerp(c.curl[i], tailCurl, follow);
+                    float weight = Mathf.SmoothStep(0f, 1f, tt);
+                    float yaw = weight * (c.curl[i].y + tailSway.y * Mathf.Sin(tailSwayPhase - TailWaveLength * tt));
+                    float pitch = weight * (c.curl[i].x + tailSway.x * Mathf.Sin(tailSwayPhase * 0.7f - TailWaveLength * tt + 1f));
                     if (Mathf.Abs(yaw) + Mathf.Abs(pitch) > 1e-3f) q = Quaternion.Euler(pitch, yaw, 0f) * q;
                 }
                 c.segRot[i] = q;
@@ -409,7 +414,8 @@ namespace DragonRecipe.Flight
             foreach (var r in renderers) c.sources.Add(MakeSkinned(c, r));
 
             c.rest = new Vector3[n];
-            ComputeRest(c);
+            if (!c.IsWing) c.curl = new Vector2[n];
+            ComputeRest(c, 0f, true);
             c.sim = new SpringTree(c.rest, c.parent);
             if (c.IsWing)
             {
