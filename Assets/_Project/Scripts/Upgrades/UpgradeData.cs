@@ -84,7 +84,9 @@ namespace DragonRecipe.Upgrades
         /// <summary>둥지 높이 + value (m, 레벨마다 더한다). 더 높은 데서 날아오른다</summary>
         NestHeight,
         /// <summary>펫 둥지 칸 + value. 기절시킨 하늘 동물을 데려와 기른다</summary>
-        PetNest
+        PetNest,
+        /// <summary>두 쌍의 날개: 뒷날개 한 쌍이 돋아난다 (모습). 빨라지는 수치는 FlightStat 효과로 함께 붙는다</summary>
+        ExtraWings
     }
 
     [Serializable]
@@ -311,6 +313,10 @@ namespace DragonRecipe.Upgrades
             N("f_rings2", "폭풍의 문", "바람 고리가 하나씩 더 생기고, 더 세게 밀어 준다", UpgradeBranch.Flight, "wing", 0, 0, "f_rings1")
                 .Steps("바람 고리 +1, 고리 가속 +1 m/s", "바람 고리 +1, 고리 가속 +2 m/s", "바람 고리 +1, 고리 가속 +3 m/s")
                 .Cost(Fire, 3).Cost(Wind, 2).Rare(1).FxLv(UpgradeEffectKind.SpeedRings, 1f, 2f, 3f),
+            // 두 쌍의 날개: 등 뒤쪽에 작은 뒷날개 한 쌍이 돋아 앞날개를 따라 친다
+            N("f_wings2", "두 쌍의 날개", "뒷날개 한 쌍이 돋아난다: 최고 속도 +12%, 날갯짓 가속 +15%", UpgradeBranch.Flight, "wing", 0, 0, "f_speed")
+                .Stage(GrowthStage.Juvenile).Cost(Fire, 4).Cost(Wind, 3).Rare(2)
+                .Stat(BuffStat.Speed, 1.12f).Stat(BuffStat.Thrust, 1.15f).Fx(UpgradeEffectKind.ExtraWings, 1f),
 
             // ───────── 스킬 ─────────
             N("s_cooldown", "불씨 응축", "구체 재충전 · 폭발 범위 · 스킬 피해", UpgradeBranch.Skill, "clock", -120, 0)

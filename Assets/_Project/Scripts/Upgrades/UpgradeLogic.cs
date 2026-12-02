@@ -68,6 +68,8 @@ namespace DragonRecipe.Upgrades
         public float preyCount = 1f;
         /// <summary>야생 동물이 희귀로 나올 확률 배율</summary>
         public float preyRare = 1f;
+        /// <summary>두 쌍의 날개: 뒷날개 한 쌍이 보인다</summary>
+        public bool extraWings;
         /// <summary>정지 비행을 배웠다</summary>
         public bool hover;
         /// <summary>둥지가 높아진 만큼 (m)</summary>
@@ -368,6 +370,7 @@ namespace DragonRecipe.Upgrades
                         case UpgradeEffectKind.PreyCount: b.preyCount *= e.value; break;
                         case UpgradeEffectKind.PreyRare: b.preyRare *= e.value; break;
                         case UpgradeEffectKind.Hover: b.hover = true; break;
+                        case UpgradeEffectKind.ExtraWings: b.extraWings = true; break;
                         case UpgradeEffectKind.NestHeight: b.nestLift += e.value; break;
                         case UpgradeEffectKind.PetNest: b.petSlots += Mathf.RoundToInt(e.value); break;
                         case UpgradeEffectKind.Clairvoyance: b.watchSlots += Mathf.RoundToInt(e.value); break;

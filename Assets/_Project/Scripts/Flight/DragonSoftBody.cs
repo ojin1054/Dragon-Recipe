@@ -203,6 +203,9 @@ namespace DragonRecipe.Flight
             _chains.Add(new Chain { path = "TailPivot", axis = Vector3.back, side = 0 });
             _chains.Add(new Chain { path = "WingL", axis = Vector3.left, side = -1 });
             _chains.Add(new Chain { path = "WingR", axis = Vector3.right, side = 1 });
+            // 두 쌍의 날개 업그레이드의 뒷날개 (RearWings가 만들 때만 있다)
+            _chains.Add(new Chain { path = RearWings.LeftName, axis = Vector3.left, side = -1 });
+            _chains.Add(new Chain { path = RearWings.RightName, axis = Vector3.right, side = 1 });
             _fold = wingFold;
         }
 
@@ -233,7 +236,12 @@ namespace DragonRecipe.Flight
                 foreach (var c in _chains)
                 {
                     if (!c.part) c.part = transform.Find(c.path);
-                    if (!c.part) continue;
+                    if (!c.part)
+                    {
+                        // 부위가 사라졌다 (뒷날개를 거둔 경우): 뼈도 치운다
+                        if (c.Active) { Clear(c); c.signature = 0; }
+                        continue;
+                    }
                     int sig = Signature(c);
                     if (sig != c.signature) Rebuild(c, sig);
                     if (c.Active && !editing) AdoptWounds(c);

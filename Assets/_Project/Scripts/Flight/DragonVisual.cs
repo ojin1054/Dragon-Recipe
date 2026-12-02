@@ -72,6 +72,7 @@ namespace DragonRecipe.Flight
         public float BodyRestY => _bodyBase.y;
 
         Vector3 _appliedRaise; // 날개 뿌리 자리에 더해 둔 양 (등 투과 시안 4)
+        RearWings _rear;       // 두 쌍의 날개 업그레이드의 뒷날개
 
         void Awake()
         {
@@ -417,6 +418,11 @@ namespace DragonRecipe.Flight
             }
             if (leftWing) leftWing.localRotation = Quaternion.Euler(0, -_wingSweep, shoulder);
             if (rightWing) rightWing.localRotation = Quaternion.Euler(0, _wingSweep, -shoulder);
+            if (body && leftWing && rightWing && Application.isPlaying)
+            {
+                _rear ??= new RearWings(body);
+                _rear.Update(leftWing, rightWing, tail, _wingSweep, shoulder, Time.deltaTime);
+            }
             if (tail)
             {
                 // 물속에서는 꼬리를 크게 흔들어 나아간다

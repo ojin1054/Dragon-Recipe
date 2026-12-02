@@ -221,6 +221,23 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void ExtraWings_AddRearPair_AndFlyFaster()
+        {
+            var none = NewState();
+            Own(none, "f_speed");
+            Assert.IsFalse(UpgradeLogic.BonusOf(none, _ts).extraWings);
+            var s = NewState();
+            Own(s, "f_speed", "f_wings2");
+            var b = UpgradeLogic.BonusOf(s, _ts);
+            Assert.IsTrue(b.extraWings, "두 쌍의 날개를 배우면 뒷날개가 돋는다");
+            var slow = FarmBuffs.Apply(new FlightParams(), new[] { UpgradeLogic.BonusOf(none, _ts).AsBuff() });
+            var fast = FarmBuffs.Apply(new FlightParams(), new[] { b.AsBuff() });
+            Assert.AreEqual(slow.maxSpeed * 1.12f, fast.maxSpeed, 1e-2f, "최고 속도 +12%");
+            Assert.AreEqual(slow.flapThrust * 1.12f * 1.15f, fast.flapThrust, 1e-2f, "날갯짓 가속: 속도 +12%에 가속 +15%가 곱해진다");
+            Assert.AreEqual(UpgradeStatus.Locked, UpgradeLogic.StatusOf(UpgradeCatalog.Find("f_wings2"), NewState(), _ts), "질풍의 날개를 먼저 배운다");
+        }
+
+        [Test]
         public void RollUpgrades_SpeedUpBarrelRoll_FromSlowerStart()
         {
             var basic = new FlightParams();
