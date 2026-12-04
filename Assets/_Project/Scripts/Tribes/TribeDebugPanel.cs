@@ -10,7 +10,7 @@ using UnityEngine.UI;
 namespace DragonRecipe.Tribes
 {
     /// <summary>
-    /// [개발자 전용] 종족·전쟁 디버그 패널 (에디터 / 개발 빌드에서만).
+    /// [개발자 전용] 종족·전쟁 디버그 패널 (개발자 모드에서만, <see cref="DevMode"/>).
     /// 호감도 단계를 바로 바꾸고, 전쟁을 일으키고, 비행 없이 진행·승패를 낼 수 있다.
     /// 왼쪽 아래 WAR 버튼이나 F3으로 연다. 둥지·비행 씬 캔버스에 스스로 붙는다.
     /// </summary>
@@ -39,6 +39,7 @@ namespace DragonRecipe.Tribes
 
         Font _font;
         RectTransform _panel;
+        GameObject _openButton;
         Text _status;
         Image _openImage;
         readonly List<(Tribe tribe, Standing standing, Image img)> _tierButtons = new List<(Tribe, Standing, Image)>();
@@ -51,14 +52,28 @@ namespace DragonRecipe.Tribes
         {
             SceneManager.sceneLoaded -= OnSceneLoaded;
             SceneManager.sceneLoaded += OnSceneLoaded;
+            Core.DevMode.Changed -= OnDevModeChanged;
+            Core.DevMode.Changed += OnDevModeChanged;
             Attach();
         }
 
         static void OnSceneLoaded(Scene scene, LoadSceneMode mode) => Attach();
 
+        /// <summary>개발자 모드를 켜면 그 자리에서 붙고, 끄면 바로 떼어 낸다</summary>
+        static void OnDevModeChanged(bool on)
+        {
+            if (on)
+            {
+                Attach();
+                return;
+            }
+            var self = FindAnyObjectByType<TribeDebugPanel>();
+            if (self) self.Remove();
+        }
+
         static void Attach()
         {
-            if (!(Application.isEditor || Debug.isDebugBuild)) return;
+            if (!Core.DevMode.Enabled) return;
             if (FindAnyObjectByType<TribeDebugPanel>()) return;
             // HUD 캔버스에 붙인다. 아무 캔버스나 고르면 경계 표시·체력바처럼 HUD 뒤에 깔리고
             // 클릭을 못 받는 표시용 캔버스(GraphicRaycaster 없음)에 붙어 버튼이 안 눌린다.
@@ -81,6 +96,14 @@ namespace DragonRecipe.Tribes
         void OnDisable() => _toggle.Disable();
         void OnDestroy() => _toggle.Dispose();
 
+        /// <summary>만든 버튼·패널까지 걷어 낸다 (개발자 모드를 껐을 때)</summary>
+        void Remove()
+        {
+            if (_openButton) Destroy(_openButton);
+            if (_panel) Destroy(_panel.gameObject);
+            Destroy(this);
+        }
+
         void Start()
         {
             var anyText = GetComponentInChildren<Text>(true);
@@ -99,6 +122,7 @@ namespace DragonRecipe.Tribes
         {
             // 여는 버튼 (왼쪽 아래, DEV 버튼 옆)
             var open = MakeButton(transform, "WarDebugButton", "WAR", new Vector2(0f, 0f), new Vector2(230f, 34f), new Vector2(130f, 52f), 26, Toggle);
+            _openButton = open.gameObject;
             _openImage = open.GetComponent<Image>();
             _openImage.color = new Color(1f, 0.5f, 0.4f, 0.3f);
 

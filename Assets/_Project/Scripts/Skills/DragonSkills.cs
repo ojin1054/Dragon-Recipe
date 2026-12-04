@@ -100,17 +100,33 @@ namespace DragonRecipe.Skills
 
         void Awake()
         {
+            // 0번 칸은 키 설정 (기본: 왼쪽 클릭 볼트, 오른쪽 클릭 브레스)
             _orbAction = new InputAction("SkillOrb", InputActionType.Button);
-            _orbAction.AddBinding("<Keyboard>/r");
+            _orbAction.AddBinding(KeyBindings.DefaultPath(KeyBindings.Key.Bolt));
             _orbAction.AddBinding("<Gamepad>/rightShoulder");
-            _orbAction.performed += _ =>
+            _orbAction.performed += ctx =>
             {
-                if (!GamePause.IsPaused) _pressed = true;
+                if (!GamePause.IsPaused && !ClickOnUi(ctx.control)) _pressed = true;
             };
             _breathAction = new InputAction("SkillBreath", InputActionType.Button);
-            _breathAction.AddBinding("<Keyboard>/f");
+            _breathAction.AddBinding(KeyBindings.DefaultPath(KeyBindings.Key.Breath));
             _breathAction.AddBinding("<Gamepad>/leftShoulder");
+            _unbindOrb = KeyBindings.Apply(_orbAction, 0, KeyBindings.Key.Bolt);
+            _unbindBreath = KeyBindings.Apply(_breathAction, 0, KeyBindings.Key.Breath);
         }
+
+        Action _unbindOrb, _unbindBreath;
+
+        /// <summary>커서가 보이는 채로 HUD 버튼 위를 마우스로 누른 것 (스킬로 치지 않는다)</summary>
+        static bool ClickOnUi(InputControl c)
+        {
+            if (c == null || !(c.device is Mouse) || Cursor.lockState == CursorLockMode.Locked) return false;
+            var es = UnityEngine.EventSystems.EventSystem.current;
+            return es && es.IsPointerOverGameObject();
+        }
+
+        /// <summary>브레스 버튼을 누르고 있는지 (마우스로 HUD 위를 누른 것은 빼고)</summary>
+        bool BreathHeld => _breathAction.IsPressed() && !ClickOnUi(_breathAction.activeControl);
 
         void OnEnable()
         {
@@ -133,6 +149,8 @@ namespace DragonRecipe.Skills
 
         void OnDestroy()
         {
+            _unbindOrb?.Invoke();
+            _unbindBreath?.Invoke();
             _orbAction.Dispose();
             _breathAction.Dispose();
         }
@@ -218,7 +236,7 @@ namespace DragonRecipe.Skills
             }
 
             // 브레스
-            if (Breath != null && _breathAction.IsPressed() && SkillRules.CanBreathe(Breath, dragon.Model.Stamina, IsBreathing))
+            if (Breath != null && BreathHeld && SkillRules.CanBreathe(Breath, dragon.Model.Stamina, IsBreathing))
             {
                 if (!IsBreathing)
                 {
@@ -254,12 +272,25 @@ namespace DragonRecipe.Skills
             }
         }
 
+        /// <summary>쏘는 쪽: 둘러보기로 바라보는 방향 (돌리지 않았으면 몸 앞)</summary>
+        Vector3 AimForward
+        {
+            get
+            {
+                if (!_freeLook) _freeLook = FreeLook.Of(dragon);
+                return _freeLook ? _freeLook.Aim : dragon.transform.forward;
+            }
+        }
+
+        FreeLook _freeLook;
+
+        /// <summary>바라보는 방향보다 degrees만큼 아래</summary>
         Vector3 DownTilted(float degrees)
         {
-            var t = dragon.transform;
-            var flatRight = Vector3.Cross(Vector3.up, t.forward);
-            if (flatRight.sqrMagnitude < 1e-4f) flatRight = t.right;
-            return Quaternion.AngleAxis(degrees, flatRight.normalized) * t.forward;
+            var fwd = AimForward;
+            var flatRight = Vector3.Cross(Vector3.up, fwd);
+            if (flatRight.sqrMagnitude < 1e-4f) flatRight = dragon.transform.right;
+            return Quaternion.AngleAxis(degrees, flatRight.normalized) * fwd;
         }
 
         PreySpawner Spawner => session ? session.spawner : null;
@@ -269,9 +300,9 @@ namespace DragonRecipe.Skills
         void FireOrb(SkillSpec s)
         {
             Vector3 from = Mouth;
-            Vector3 fwd = dragon.transform.forward;
+            Vector3 fwd = AimForward;
 
-            // 앞쪽 먹이·적 중 가장 가운데 있는 것을 겨눈다
+            // 바라보는 쪽 먹이·적 중 가장 가운데 있는 것을 겨눈다
             _aimPoints.Clear();
             if (Spawner)
                 foreach (var p in Spawner.All)

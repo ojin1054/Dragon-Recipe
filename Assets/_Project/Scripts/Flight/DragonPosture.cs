@@ -9,6 +9,8 @@ namespace DragonRecipe.Flight
     public static class PostureMath
     {
         public const float LookYawLimit = 50f, LookPitchLimit = 38f, HeadRollLimit = 35f;
+        /// <summary>둘러볼 때 고개가 옆으로 도는 한계 (보는 각도 한계 <see cref="NeckLook.YawLimit"/>의 0.8배)</summary>
+        public const float FreeLookYawLimit = 80f;
 
         /// <summary>
         /// 고개가 볼 곳: 날아가는 방향(몸 기준 속도) + 도는 쪽을 미리(lead 초) + 급하게 속도가 바뀌면 관성으로 한 박자 늦게.
@@ -84,6 +86,7 @@ namespace DragonRecipe.Flight
         public float tailGain = 0.22f;
 
         Transform _model, _neck;
+        FreeLook _freeLook;
         readonly Transform[] _head = new Transform[5];
         readonly Vector3[] _applied = new Vector3[6];
         readonly Quaternion[] _restRot = new Quaternion[6];
@@ -196,6 +199,14 @@ namespace DragonRecipe.Flight
                 look.x = Mathf.Clamp(look.x + 28f * downLook, -PostureMath.LookPitchLimit, 56f);
                 roll = PostureMath.HeadRoll(-model.Bank); // Rotation = Euler(-Pitch, Yaw, -Bank)
                 tail = PostureMath.TailBend(_angular, tailGain);
+                // 둘러보기: 바라보는 쪽으로 고개를 돌린다 (목 한계까지 돌리면 고개도 그만큼 많이 돈다)
+                if (!_freeLook) _freeLook = FreeLook.Of(controller);
+                if (_freeLook && _freeLook.Look.sqrMagnitude > 0.01f)
+                {
+                    var free = _freeLook.Look;
+                    look.y = Mathf.Clamp(look.y * 0.3f + free.x * 0.8f, -PostureMath.FreeLookYawLimit, PostureMath.FreeLookYawLimit);
+                    look.x = Mathf.Clamp(look.x * 0.3f - free.y * 0.8f, -PostureMath.LookPitchLimit, 56f);
+                }
                 if (controller.IsEating) look.x = 0f; // 먹을 때는 DragonVisual이 고개를 숙였다 든다
             }
             // 조금 넘쳤다가 자리 잡는 스프링: 고개는 빠르게, 꼬리는 묵직하게

@@ -828,6 +828,7 @@ namespace DragonRecipe.Care
         public static void ResetSave()
         {
             SaveSystem.Delete();
+            PlayerPrefs.DeleteKey(DevBackupKey); // 초기화한 뒤 "원래 드래곤"으로 옛 드래곤이 돌아오지 않게
             State = Config != null ? DragonState.CreateNew(Config.care, Clock()) : null;
             LastFlightReport = null;
             if (State != null) TribeLogic.Ensure(State.tribes, TribeSettings);

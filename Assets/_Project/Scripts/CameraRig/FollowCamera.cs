@@ -36,6 +36,7 @@ namespace DragonRecipe.CameraRig
         float _fov;
         /// <summary>지금 드래곤 자세를 따라 도는 정도 (0~1). 목표(<see cref="LoopFollow"/>)를 천천히 따라간다</summary>
         float _loop;
+        FreeLook _freeLook;
 
         /// <summary>흔들림 (카메라 기준 로컬 위치). <see cref="SpeedJuice"/>가 매 프레임 정한다</summary>
         public Vector3 ShakeOffset { get; set; }
@@ -101,6 +102,7 @@ namespace DragonRecipe.CameraRig
         void ComputeGoal(out Vector3 pos, out Quaternion rot, float speedT)
         {
             Transform tr = target.transform;
+            if (!_freeLook) _freeLook = FreeLook.Of(target);
             float yaw = target.Model != null ? target.Model.Yaw : tr.eulerAngles.y;
             Vector3 flatForward = Quaternion.Euler(0, yaw, 0) * Vector3.forward;
             float scale = Mathf.Max(0.1f, tr.localScale.x); // 성장해서 커지면 카메라도 물러남
@@ -117,6 +119,10 @@ namespace DragonRecipe.CameraRig
                 back = Vector3.Slerp(flatForward, bodyForward, loop).normalized;
                 up = Vector3.Slerp(Vector3.up, bodyUp, loop).normalized;
             }
+
+            // 둘러보기: 드래곤 둘레를 바라보는 쪽으로 돌아 그 방향을 보여 준다 (돌리지 않았으면 그대로)
+            var lookTurn = _freeLook ? _freeLook.Offset : Quaternion.identity;
+            back = lookTurn * back;
 
             pos = tr.position - back * dist + up * (height * scale);
             // 산비탈을 타고 내려갈 때처럼 뒤쪽 지형이 드래곤보다 높으면 카메라가 산 속에 묻힌다:
@@ -143,7 +149,7 @@ namespace DragonRecipe.CameraRig
             // 드래곤이 물속이면 카메라도 물속 (연못 가장자리 안쪽, 바닥과 수면 사이)
             if (Underwater) pos = WaterRules.KeepInWater(target.Ponds, tr.position, pos, surfaceY: target.WaterSurfaceY);
 
-            Vector3 look = tr.position + (target.IsFlying ? target.Model.Velocity.normalized : flatForward) * lookAhead;
+            Vector3 look = tr.position + lookTurn * (target.IsFlying ? target.Model.Velocity.normalized : flatForward) * lookAhead;
             rot = Quaternion.LookRotation(look - pos, up);
         }
 

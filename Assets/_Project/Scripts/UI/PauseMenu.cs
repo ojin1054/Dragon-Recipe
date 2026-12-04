@@ -14,6 +14,7 @@ namespace DragonRecipe.UI
     /// └ 설정     조작 / 그래픽 (<see cref="SettingsMenu"/>, 둥지 화면과 같은 것)
     /// </code>
     /// Esc·P·패드 Start 또는 화면 오른쪽 위 버튼으로 연다.
+    /// 설정 버튼과 설정 화면의 "설정" 제목을 이어서 5번 누르면 개발자 모드가 켜지고 꺼진다 (<see cref="DevMode"/>).
     /// 씬에는 첫 화면 상자와 버튼 몇 개만 있고, 설정 화면은 실행 중에 첫 상자를 본떠 만든다.
     /// 모바일 뒤로가기: 한 단계씩 뒤로, 메뉴가 닫혀 있으면 → 메뉴 열기, 첫 화면에서 → 게임 종료 팝업 (<see cref="ExitConfirmPopup"/>).
     /// </summary>
@@ -83,12 +84,13 @@ namespace DragonRecipe.UI
         // 종료 팝업이 떠 있는 동안은 메뉴를 여닫지 않는다 (팝업 뒤에서 게임이 풀리지 않게)
         void OnPausePressed()
         {
-            if (!ExitConfirmPopup.IsOpen) GamePause.Toggle();
+            if (!ExitConfirmPopup.IsOpen && !SettingsMenu.CapturingKey) GamePause.Toggle();
         }
 
         /// <summary>모바일 뒤로가기 한 단계. 첫 화면에서는 false (→ 종료 팝업)</summary>
         bool HandleBack()
         {
+            if (SettingsMenu.CapturingKey) return true;
             if (!GamePause.IsPaused)
             {
                 GamePause.Set(true);
@@ -149,6 +151,8 @@ namespace DragonRecipe.UI
                 Select(_settingsButton);
             };
             _settingsButton.onClick.AddListener(OpenSettings);
+            // 설정 버튼 → 설정 화면 제목까지 이어서 5번 누르면 개발자 모드 켜짐/꺼짐
+            _settingsButton.onClick.AddListener(() => DevMode.Tap());
             stickButton = Settings.StickButton;
             stickPanel = Settings.StickPanel;
         }

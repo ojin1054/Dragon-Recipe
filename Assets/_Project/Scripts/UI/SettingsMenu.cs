@@ -4,6 +4,8 @@ using DragonRecipe.Core;
 using DragonRecipe.Flight;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Utilities;
 using UnityEngine.UI;
 
 namespace DragonRecipe.UI
@@ -12,8 +14,9 @@ namespace DragonRecipe.UI
     /// 설정 화면 (일시정지 메뉴와 둥지 화면이 같이 쓴다). 단계별로 들어간다:
     /// <code>
     /// 설정        조작 / 그래픽 / 돌아가기
-    /// ├ 조작      상/하 반전 / 조이스틱 / 돌아가기
-    /// │ └ 조이스틱 (<see cref="JoystickSettingsPanel"/>)
+    /// ├ 조작      상/하 반전 / 조이스틱 / 키 설정(PC) / 진동 / 돌아가기
+    /// │ ├ 조이스틱 (<see cref="JoystickSettingsPanel"/>)
+    /// │ └ 키 설정  키 10개 (두 줄) / 기본값으로 / 돌아가기 (<see cref="KeyBindings"/>)
     /// └ 그래픽    성능 − + / 시야 거리 − + / 화면 흔들림 / 기본값으로 / 돌아가기
     /// </code>
     /// 실행 중에 <see cref="Build"/>로 만든다. 버튼은 주어진 버튼을 복제하고, 상자는 주어진 상자 모양을 본뜬다.
@@ -34,9 +37,20 @@ namespace DragonRecipe.UI
 
         Button _template;
         RectTransform _boxLike;
-        Page _settings, _controls, _graphics;
+        Page _settings, _controls, _graphics, _keys;
         readonly Stack<Page> _stack = new Stack<Page>();
-        Text _invertLabel, _qualityLabel, _viewLabel, _shakeLabel, _vibrationLabel, _mouseLabel;
+        Text _invertLabel, _qualityLabel, _viewLabel, _shakeLabel, _vibrationLabel;
+        readonly List<(KeyBindings.Key key, Text label)> _keyLabels = new List<(KeyBindings.Key, Text)>();
+        static int _captureEndFrame = -1;
+        static int _capturers;
+
+        /// <summary>키 설정에서 새 버튼을 기다리는 중이거나 이번 프레임에 막 끝남 (그 Esc로 메뉴가 닫히지 않게)</summary>
+        public static bool CapturingKey => _capturers > 0 || Time.frameCount == _captureEndFrame;
+
+        /// <summary>새 버튼을 기다리는 중인 키 (없으면 null)</summary>
+        KeyBindings.Key? _capturing;
+        IDisposable _captureListener;
+        GameObject _captureBlocker;
 
         /// <summary>설정을 다 빠져나옴 (부른 쪽이 자기 화면을 다시 보인다)</summary>
         public event Action Closed;
@@ -57,7 +71,8 @@ namespace DragonRecipe.UI
         public Button ShakeButton { get; private set; }
         public Button VibrationButton { get; private set; }
         /// <summary>마우스 조작 켜기/끄기 (모바일에는 없다)</summary>
-        public Button MouseButton { get; private set; }
+        /// <summary>키 설정 화면을 여는 버튼 (PC에서만)</summary>
+        public Button KeysButton { get; private set; }
 
         void OnEnable()
         {
@@ -65,7 +80,11 @@ namespace DragonRecipe.UI
             Refresh();
         }
 
-        void OnDisable() => GameOptions.Changed -= Refresh;
+        void OnDisable()
+        {
+            GameOptions.Changed -= Refresh;
+            StopCapture();
+        }
 
         // ───────── 열고 닫기 ─────────
 
@@ -116,6 +135,7 @@ namespace DragonRecipe.UI
 
         void Back()
         {
+            StopCapture();
             var page = _stack.Pop();
             page.box.SetActive(false);
             if (_stack.Count > 0)
@@ -131,7 +151,8 @@ namespace DragonRecipe.UI
 
         void HideAll()
         {
-            foreach (var p in new[] { _settings, _controls, _graphics })
+            StopCapture();
+            foreach (var p in new[] { _settings, _controls, _graphics, _keys })
                 if (p?.box) p.box.SetActive(false);
         }
 
@@ -153,6 +174,7 @@ namespace DragonRecipe.UI
         void BuildPages(RectTransform root)
         {
             _settings = NewPage(root, "Settings", "설정");
+            MakeDevTapTarget(_settings);
             ControlsButton = NewButton(Box(_settings), "Controls", "조작", null);
             GraphicsButton = NewButton(Box(_settings), "Graphics", "그래픽", null);
             var settingsBack = NewButton(Box(_settings), "Back", "돌아가기", BackColor);
@@ -163,10 +185,7 @@ namespace DragonRecipe.UI
             _invertLabel = InvertButton.GetComponentInChildren<Text>(true);
             StickButton = NewButton(Box(_controls), "StickSettingsButton", "조이스틱", null);
             if (!Application.isMobilePlatform)
-            {
-                MouseButton = NewButton(Box(_controls), "MouseSteer", "", null);
-                _mouseLabel = MouseButton.GetComponentInChildren<Text>(true);
-            }
+                KeysButton = NewButton(Box(_controls), "KeyBindings", "키 설정", null);
             VibrationButton = NewButton(Box(_controls), "Vibration", "", null);
             _vibrationLabel = VibrationButton.GetComponentInChildren<Text>(true);
             var controlsBack = NewButton(Box(_controls), "Back", "돌아가기", BackColor);
@@ -192,7 +211,12 @@ namespace DragonRecipe.UI
             StickPanel = JoystickSettingsPanel.Build(root, Box(_controls), _template);
 
             Layout(Box(_settings), ControlsButton, GraphicsButton, settingsBack);
-            Layout(Box(_controls), InvertButton, StickButton, MouseButton, VibrationButton, controlsBack);
+            Layout(Box(_controls), InvertButton, StickButton, KeysButton, VibrationButton, controlsBack);
+            if (KeysButton)
+            {
+                BuildKeysPage(root);
+                KeysButton.onClick.AddListener(() => Push(_keys, KeysButton));
+            }
             Layout(Box(_graphics), quality, view, ShakeButton, reset, graphicsBack);
 
             ControlsButton.onClick.AddListener(() => Push(_controls, ControlsButton));
@@ -206,12 +230,6 @@ namespace DragonRecipe.UI
                 Refresh();
             });
             StickButton.onClick.AddListener(StickPanel.Open);
-            if (MouseButton)
-                MouseButton.onClick.AddListener(() =>
-                {
-                    DragonInput.MouseSteerSetting = !DragonInput.MouseSteerSetting;
-                    Refresh();
-                });
             VibrationButton.onClick.AddListener(() =>
             {
                 GameOptions.Vibration = !GameOptions.Vibration;
@@ -229,6 +247,119 @@ namespace DragonRecipe.UI
         }
 
         static RectTransform Box(Page p) => (RectTransform)p.box.transform;
+
+        // ───────── 키 설정 ─────────
+
+        const float KeyColumnGap = 24f;
+
+        /// <summary>키 설정 화면: 키 버튼을 두 줄로, 아래에 기본값으로·돌아가기를 나란히</summary>
+        void BuildKeysPage(RectTransform root)
+        {
+            _keys = NewPage(root, "KeyBindings", "키 설정");
+            var box = Box(_keys);
+            var buttons = new List<Button>();
+            foreach (var e in KeyBindings.All)
+            {
+                var key = e.key;
+                var b = NewButton(box, "Key_" + key, "", null);
+                _keyLabels.Add((key, b.GetComponentInChildren<Text>(true)));
+                b.onClick.AddListener(() => StartCapture(key));
+                buttons.Add(b);
+            }
+            var reset = NewButton(box, "Reset", "기본값으로", null);
+            var back = NewButton(box, "Back", "돌아가기", BackColor);
+            reset.onClick.AddListener(() =>
+            {
+                StopCapture();
+                KeyBindings.ResetAll();
+                Refresh();
+            });
+            back.onClick.AddListener(Back);
+            _keys.first = buttons[0];
+
+            int rows = (buttons.Count + 1) / 2;
+            float width = ButtonWidth * 2f + KeyColumnGap + 80f;
+            float h = Top + (rows + 1) * Step + Bottom;
+            box.sizeDelta = new Vector2(Mathf.Max(box.sizeDelta.x, width), h);
+            float x = (ButtonWidth + KeyColumnGap) * 0.5f;
+            float y0 = h * 0.5f - Top - Step * 0.5f;
+            for (int i = 0; i < buttons.Count; i++)
+                Place(buttons[i], new Vector2(i < rows ? -x : x, y0 - (i % rows) * Step));
+            Place(reset, new Vector2(-x, y0 - rows * Step));
+            Place(back, new Vector2(x, y0 - rows * Step));
+        }
+
+        static void Place(Button b, Vector2 pos)
+        {
+            var rt = (RectTransform)b.transform;
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = new Vector2(ButtonWidth, ButtonHeight);
+            var text = rt.GetComponentInChildren<Text>(true);
+            if (text) text.rectTransform.sizeDelta = new Vector2(ButtonWidth - 20f, ButtonHeight - 10f);
+        }
+
+        /// <summary>키 하나를 고른다: 다음에 누르는 키보드 키나 마우스 버튼이 그 키가 된다 (Esc는 그만두기)</summary>
+        void StartCapture(KeyBindings.Key key)
+        {
+            StopCapture();
+            _capturing = key;
+            _capturers++;
+            // 화면 전체를 덮는 판: 기다리는 동안 누른 클릭이 다른 버튼으로 가지 않게
+            _captureBlocker = new GameObject("KeyCaptureBlocker", typeof(RectTransform), typeof(Image));
+            var rt = (RectTransform)_captureBlocker.transform;
+            rt.SetParent(_keys.box.transform.parent, false);
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = rt.offsetMax = Vector2.zero;
+            rt.SetAsLastSibling();
+            _captureBlocker.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.25f);
+            _captureListener = InputSystem.onAnyButtonPress.Call(OnCapturedPress);
+            Refresh();
+        }
+
+        void OnCapturedPress(InputControl c)
+        {
+            if (_capturing == null) return;
+            if (c.device is Keyboard && c.name == "escape")
+            {
+                StopCapture();
+                return;
+            }
+            if (!KeyBindings.Accepts(c)) return;
+            var key = _capturing.Value;
+            string path = $"<{(c.device is Mouse ? "Mouse" : "Keyboard")}>/{c.name}";
+            StopCapture();
+            KeyBindings.Set(key, path);
+            Refresh();
+        }
+
+        void StopCapture()
+        {
+            _captureListener?.Dispose();
+            _captureListener = null;
+            if (_captureBlocker) Destroy(_captureBlocker);
+            _captureBlocker = null;
+            if (_capturing == null) return;
+            _capturing = null;
+            _capturers = Mathf.Max(0, _capturers - 1);
+            _captureEndFrame = Time.frameCount;
+            Refresh();
+        }
+
+        /// <summary>설정 화면의 "설정" 제목도 누를 수 있게 한다: 연달아 누르면 개발자 모드 (<see cref="DevMode.Tap"/>)</summary>
+        static void MakeDevTapTarget(Page page)
+        {
+            var title = page.box.transform.Find("Title");
+            var text = title ? title.GetComponent<Text>() : null;
+            if (!text) return;
+            text.raycastTarget = true;
+            var b = title.gameObject.AddComponent<Button>();
+            b.transition = Selectable.Transition.None;
+            b.navigation = new Navigation { mode = Navigation.Mode.None };
+            b.targetGraphic = text;
+            b.onClick.AddListener(() => DevMode.Tap());
+        }
 
         /// <summary>본뜬 상자 모양의 빈 상자 (제목만)</summary>
         Page NewPage(RectTransform root, string name, string title)
@@ -321,7 +452,8 @@ namespace DragonRecipe.UI
             if (_viewLabel) _viewLabel.text = $"시야 거리: {GameOptions.ViewDistanceName}";
             if (ViewLess) ViewLess.interactable = GameOptions.ViewDistance > 0;
             if (ViewMore) ViewMore.interactable = GameOptions.ViewDistance < GameOptions.ViewDistanceLevels - 1;
-            if (_mouseLabel) _mouseLabel.text = DragonInput.MouseSteerSetting ? "마우스 조작: 켜짐" : "마우스 조작: 꺼짐";
+            foreach (var (key, label) in _keyLabels)
+                if (label) label.text = $"{KeyBindings.Label(key)}: " + (_capturing == key ? "..." : KeyBindings.Display(KeyBindings.Path(key)));
             if (_vibrationLabel) _vibrationLabel.text = GameOptions.Vibration ? "진동: 켜짐" : "진동: 꺼짐";
             if (_shakeLabel) _shakeLabel.text = GameOptions.CameraShake ? "화면 흔들림: 켜짐" : "화면 흔들림: 꺼짐";
         }

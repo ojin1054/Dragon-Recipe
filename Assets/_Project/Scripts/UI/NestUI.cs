@@ -1,5 +1,6 @@
 using System;
 using DragonRecipe.Care;
+using DragonRecipe.Core;
 using DragonRecipe.Flight;
 using UnityEngine;
 using UnityEngine.UI;
@@ -46,6 +47,14 @@ namespace DragonRecipe.UI
         int _shownFlights = -1;
         string _statsKey;
 
+        void OnDestroy() => DevMode.Changed -= ShowDebugRoot;
+
+        // 디버그 버튼 묶음은 개발자 모드에서만 보인다
+        void ShowDebugRoot(bool on)
+        {
+            if (debugRoot) debugRoot.SetActive(on);
+        }
+
         void Awake()
         {
             DragonCare.EnsureLoaded(config);
@@ -53,7 +62,8 @@ namespace DragonRecipe.UI
             if (debugAdvanceButton) debugAdvanceButton.onClick.AddListener(() => DragonCare.DebugAdvanceHours(1f));
             if (debugResetButton) debugResetButton.onClick.AddListener(OnResetPressed);
             if (eggButton) eggButton.onClick.AddListener(OnEggPressed);
-            if (debugRoot) debugRoot.SetActive(Application.isEditor || Debug.isDebugBuild);
+            ShowDebugRoot(DevMode.Enabled);
+            DevMode.Changed += ShowDebugRoot;
             if (DragonCare.IsLoaded) _shownStage = DragonCare.State.stage;
             if (!statsIcons && statusIcons) statsIcons = BuildStatsFlow();
             MoveStatsIntoStatusSlot();

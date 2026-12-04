@@ -11,7 +11,7 @@ using UnityEngine.UI;
 namespace DragonRecipe.UI
 {
     /// <summary>
-    /// 개발자 모드 (에디터 / 개발 빌드에서만): 새끼·청소년(성질별)·성체(모습별) 드래곤을 골라 바로 써 본다.
+    /// 개발자 모드 (<see cref="Core.DevMode"/>가 켜져 있을 때만): 새끼·청소년(성질별)·성체(모습별) 드래곤을 골라 바로 써 본다.
     /// 처음 바꿀 때 원래 드래곤을 백업하고, "원래 드래곤" 버튼으로 되돌린다.
     /// 왼쪽 아래 DEV 버튼이나 F2로 연다. 둥지·비행 씬 캔버스에 스스로 붙는다.
     /// </summary>
@@ -55,9 +55,12 @@ namespace DragonRecipe.UI
 
         Font _font;
         RectTransform _panel;
+        GameObject _openButton;
         Button _restore;
         Image _devImage;
-        Image _freeUpgrades, _unlimitedStorage;
+        Image _freeUpgrades, _unlimitedStorage, _reset;
+        float _resetConfirmUntil;
+        static readonly Color BtnDanger = new Color(0.75f, 0.2f, 0.15f, 1f);
         readonly Image[] _blastButtons = new Image[3];
         readonly List<(Choice c, Image img)> _buttons = new List<(Choice, Image)>();
         InputAction _toggle;
@@ -69,14 +72,28 @@ namespace DragonRecipe.UI
         {
             SceneManager.sceneLoaded -= OnSceneLoaded;
             SceneManager.sceneLoaded += OnSceneLoaded;
+            Core.DevMode.Changed -= OnDevModeChanged;
+            Core.DevMode.Changed += OnDevModeChanged;
             Attach();
         }
 
         static void OnSceneLoaded(Scene scene, LoadSceneMode mode) => Attach();
 
+        /// <summary>개발자 모드를 켜면 그 자리에서 붙고, 끄면 바로 떼어 낸다</summary>
+        static void OnDevModeChanged(bool on)
+        {
+            if (on)
+            {
+                Attach();
+                return;
+            }
+            var self = FindAnyObjectByType<DevPanel>();
+            if (self) self.Remove();
+        }
+
         static void Attach()
         {
-            if (!(Application.isEditor || Debug.isDebugBuild)) return;
+            if (!Core.DevMode.Enabled) return;
             if (FindAnyObjectByType<DevPanel>()) return;
             Component host = FindAnyObjectByType<NestUI>();
             if (!host) host = FindAnyObjectByType<FlightHUD>();
@@ -97,6 +114,14 @@ namespace DragonRecipe.UI
         void OnDisable() => _toggle.Disable();
         void OnDestroy() => _toggle.Dispose();
 
+        /// <summary>만든 버튼·패널까지 걷어 낸다 (개발자 모드를 껐을 때)</summary>
+        void Remove()
+        {
+            if (_openButton) Destroy(_openButton);
+            if (_panel) Destroy(_panel.gameObject);
+            Destroy(this);
+        }
+
         void Start()
         {
             var anyText = GetComponentInChildren<Text>(true);
@@ -108,6 +133,7 @@ namespace DragonRecipe.UI
         {
             // 여는 버튼 (왼쪽 아래)
             var dev = MakeButton(transform, "DevButton", "DEV", new Vector2(0f, 0f), new Vector2(80f, 34f), new Vector2(130f, 52f), 26, Toggle);
+            _openButton = dev.gameObject;
             _devImage = dev.GetComponent<Image>();
 
             // 패널
@@ -144,10 +170,16 @@ namespace DragonRecipe.UI
             }
 
             // 치트 토글
-            _freeUpgrades = MakeButton(_panel, "FreeUpgrades", "스킬 무료", new Vector2(0.5f, 0.5f), new Vector2(-150f, -205f), new Vector2(260f, 64f), 28,
+            _freeUpgrades = MakeButton(_panel, "FreeUpgrades", "스킬 무료", new Vector2(0.5f, 0.5f), new Vector2(-375f, -205f), new Vector2(230f, 64f), 28,
                 () => { DevCheats.FreeUpgrades = !DevCheats.FreeUpgrades; Refresh(); }).GetComponent<Image>();
-            _unlimitedStorage = MakeButton(_panel, "UnlimitedStorage", "창고 무제한", new Vector2(0.5f, 0.5f), new Vector2(150f, -205f), new Vector2(260f, 64f), 28,
+            _unlimitedStorage = MakeButton(_panel, "UnlimitedStorage", "창고 무제한", new Vector2(0.5f, 0.5f), new Vector2(-125f, -205f), new Vector2(230f, 64f), 28,
                 () => { DevCheats.UnlimitedStorage = !DevCheats.UnlimitedStorage; Refresh(); }).GetComponent<Image>();
+
+            // 시간 앞당기기·저장 초기화 (초기화는 3초 안에 한 번 더 눌러야 한다: 첫 번째에는 버튼이 붉어진다)
+            MakeButton(_panel, "AdvanceHour", "+1시간", new Vector2(0.5f, 0.5f), new Vector2(125f, -205f), new Vector2(230f, 64f), 28,
+                () => DragonCare.DebugAdvanceHours(1f));
+            _reset = MakeButton(_panel, "ResetSave", "초기화", new Vector2(0.5f, 0.5f), new Vector2(375f, -205f), new Vector2(230f, 64f), 28,
+                ResetPressed).GetComponent<Image>();
 
             _restore = MakeButton(_panel, "Restore", "원래 드래곤", new Vector2(0.5f, 0.5f), new Vector2(-150f, -315f), new Vector2(260f, 70f), 28, Restore);
             MakeButton(_panel, "Close", "닫기", new Vector2(0.5f, 0.5f), new Vector2(150f, -315f), new Vector2(260f, 70f), 28, Toggle);
@@ -162,6 +194,30 @@ namespace DragonRecipe.UI
             _panel.gameObject.SetActive(!_panel.gameObject.activeSelf);
             _panel.SetAsLastSibling();
             Refresh();
+        }
+
+        void Update()
+        {
+            // 초기화 확인 시간이 지나면 버튼 색을 되돌린다
+            if (_reset && _resetConfirmUntil > 0f && Time.unscaledTime >= _resetConfirmUntil)
+            {
+                _resetConfirmUntil = 0f;
+                _reset.color = BtnIdle;
+            }
+        }
+
+        void ResetPressed()
+        {
+            if (Time.unscaledTime < _resetConfirmUntil)
+            {
+                _resetConfirmUntil = 0f;
+                DragonCare.ResetSave();
+                // 새 드래곤으로 둥지·비행 화면을 처음부터 다시 그린다
+                Reload();
+                return;
+            }
+            _resetConfirmUntil = Time.unscaledTime + 3f;
+            if (_reset) _reset.color = BtnDanger;
         }
 
         void Pick(Choice c)

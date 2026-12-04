@@ -6,46 +6,22 @@ using UnityEngine.InputSystem;
 namespace DragonRecipe.Flight
 {
     /// <summary>
-    /// 키보드(WASD/방향키 + Space, Shift/C, Esc/P, E), 게임패드(왼쪽 스틱 + A, B/RT, Start, X),
-    /// 모바일 화면 조이스틱/버튼(OnScreenStick/Button → 가상 게임패드)을 한 번에 받는다.
-    /// 설정에서 마우스 조작을 켜면 마우스 위치로 방향을 잡고 왼쪽 버튼으로 날갯짓한다 (키보드·패드를 밀고 있으면 그쪽이 먼저).
+    /// 키보드(WASD/방향키 + Space, Shift, Esc/P, E), 마우스(움직여 둘러보기, 왼쪽 볼트, 오른쪽 브레스, 휠 클릭 시점 가운데로),
+    /// 게임패드(왼쪽 스틱 + A, B/RT, Start, X, 오른쪽 스틱 둘러보기), 모바일 화면 조이스틱/버튼(OnScreenStick/Button → 가상 게임패드)을 한 번에 받는다.
+    /// 키보드·마우스 쪽 버튼은 설정 → 조작 → 키 설정에서 바꾼다 (<see cref="KeyBindings"/>).
     /// </summary>
     public class DragonInput : MonoBehaviour
     {
         const string InvertPitchKey = "DragonRecipe.InvertPitch";
-        const string MouseSteerKey = "DragonRecipe.MouseSteer";
-        static bool? _mouseSteer;
-
-        /// <summary>마우스로 방향 조절 (기본 꺼짐). 기기에 저장된다</summary>
-        public static bool MouseSteerSetting
-        {
-            get => _mouseSteer ??= PlayerPrefs.GetInt(MouseSteerKey, 0) == 1;
-            set
-            {
-                _mouseSteer = value;
-                PlayerPrefs.SetInt(MouseSteerKey, value ? 1 : 0);
-                PlayerPrefs.Save();
-            }
-        }
-
-        /// <summary>마우스 조작이 지금 듣는지 (설정이 켜져 있고 마우스가 있는 기기)</summary>
-        public static bool MouseSteerActive => MouseSteerSetting && !Application.isMobilePlatform && Mouse.current != null;
 
         InputAction _move;
         InputAction _flap;
-        InputAction _mouseFlap;
-        /// <summary>마우스 왼쪽 버튼을 UI 위에서 눌렀다 (뗄 때까지 날갯짓으로 치지 않는다)</summary>
-        bool _mouseOnUi;
-        /// <summary>마우스 왼쪽 버튼이 방금 눌림 (UI 위였는지는 Update에서 가린다)</summary>
-        bool _mousePressed;
+        InputAction _look;
+        InputAction _lookStick;
+        InputAction _lookCenter;
+        bool _lookCenterBuffered;
+        readonly System.Collections.Generic.List<Action> _unbind = new System.Collections.Generic.List<Action>();
 
-        void Update()
-        {
-            if (!_mousePressed) return;
-            _mousePressed = false;
-            _mouseOnUi = PointerOnUi();
-            if (!GamePause.IsPaused && MouseSteerActive && !_mouseOnUi) _flapBuffered = true;
-        }
         InputAction _crouch;
         InputAction _pause;
         InputAction _eat;
@@ -82,9 +58,6 @@ namespace DragonRecipe.Flight
             {
                 if (GamePause.IsPaused || _move == null) return Vector2.zero;
                 var v = _move.ReadValue<Vector2>();
-                // 키보드·패드를 밀고 있지 않을 때만 마우스가 방향을 잡는다
-                if (v.sqrMagnitude < 0.01f && MouseSteerActive)
-                    v = MouseSteer.Stick(Mouse.current.position.ReadValue(), new Vector2(Screen.width, Screen.height));
                 if (InvertPitch) v.y = -v.y;
                 return Vector2.ClampMagnitude(v, 1f);
             }
@@ -99,15 +72,22 @@ namespace DragonRecipe.Flight
             get
             {
                 if (GamePause.IsPaused || _flap == null) return false;
-                if (_flap.IsPressed()) return true;
-                return MouseSteerActive && !_mouseOnUi && _mouseFlap != null && _mouseFlap.IsPressed();
+                return _flap.IsPressed();
             }
         }
 
-        static bool PointerOnUi()
+        /// <summary>이번 프레임 마우스가 움직인 양 (픽셀). 일시정지 중에는 0</summary>
+        public Vector2 LookDelta => GamePause.IsPaused || _look == null ? Vector2.zero : _look.ReadValue<Vector2>();
+
+        /// <summary>패드 오른쪽 스틱 (둘러보기, -1~1)</summary>
+        public Vector2 LookStick => GamePause.IsPaused || _lookStick == null ? Vector2.zero : _lookStick.ReadValue<Vector2>();
+
+        /// <summary>마지막 호출 이후 "시점 가운데로" 버튼이 눌렸는지 (한 번 읽으면 지워짐)</summary>
+        public bool ConsumeLookCenter()
         {
-            var es = UnityEngine.EventSystems.EventSystem.current;
-            return es && es.IsPointerOverGameObject();
+            bool c = _lookCenterBuffered;
+            _lookCenterBuffered = false;
+            return c;
         }
 
         /// <summary>마지막 호출 이후 날갯짓 버튼이 눌렸는지 (한 번 읽으면 지워짐)</summary>
@@ -129,7 +109,7 @@ namespace DragonRecipe.Flight
         void Awake()
         {
             _eat = new InputAction("Eat", InputActionType.Button);
-            _eat.AddBinding("<Keyboard>/e");
+            _eat.AddBinding(KeyBindings.DefaultPath(KeyBindings.Key.Eat)); // 0: 키 설정
             _eat.AddBinding("<Gamepad>/buttonWest");
             _eat.performed += _ =>
             {
@@ -138,31 +118,35 @@ namespace DragonRecipe.Flight
 
             _move = new InputAction("Move", InputActionType.Value, expectedControlType: "Vector2");
             _move.AddBinding("<Gamepad>/leftStick");
+            // 1: 묶음, 2~5: 위·아래·왼쪽·오른쪽 (키 설정)
             _move.AddCompositeBinding("2DVector")
-                .With("Up", "<Keyboard>/w").With("Down", "<Keyboard>/s")
-                .With("Left", "<Keyboard>/a").With("Right", "<Keyboard>/d");
+                .With("Up", KeyBindings.DefaultPath(KeyBindings.Key.Forward)).With("Down", KeyBindings.DefaultPath(KeyBindings.Key.Back))
+                .With("Left", KeyBindings.DefaultPath(KeyBindings.Key.Left)).With("Right", KeyBindings.DefaultPath(KeyBindings.Key.Right));
             _move.AddCompositeBinding("2DVector")
                 .With("Up", "<Keyboard>/upArrow").With("Down", "<Keyboard>/downArrow")
                 .With("Left", "<Keyboard>/leftArrow").With("Right", "<Keyboard>/rightArrow");
 
             _flap = new InputAction("Flap", InputActionType.Button);
-            _flap.AddBinding("<Keyboard>/space");
+            _flap.AddBinding(KeyBindings.DefaultPath(KeyBindings.Key.Flap)); // 0: 키 설정
             _flap.AddBinding("<Gamepad>/buttonSouth");
             _flap.performed += _ =>
             {
                 if (!GamePause.IsPaused) _flapBuffered = true; // 일시정지 중 누른 건 재개 후에 터지지 않게
             };
 
-            // 마우스 조작: 왼쪽 버튼 = 날갯짓 (UI를 누른 것은 빼고)
-            _mouseFlap = new InputAction("MouseFlap", InputActionType.Button);
-            _mouseFlap.AddBinding("<Mouse>/leftButton");
-            // UI 위에서 눌렀는지는 입력 콜백 안에서 물으면 지난 프레임 상태가 나온다 → 다음 Update에서 가린다
-            _mouseFlap.performed += _ => _mousePressed = true;
-            _mouseFlap.canceled += _ => _mouseOnUi = false;
+            // 둘러보기: 마우스 움직임, 패드 오른쪽 스틱 (FreeLook이 읽는다)
+            _look = new InputAction("Look", InputActionType.Value, "<Mouse>/delta", expectedControlType: "Vector2");
+            _lookStick = new InputAction("LookStick", InputActionType.Value, "<Gamepad>/rightStick", expectedControlType: "Vector2");
+            _lookCenter = new InputAction("LookCenter", InputActionType.Button);
+            _lookCenter.AddBinding(KeyBindings.DefaultPath(KeyBindings.Key.LookCenter)); // 0: 키 설정
+            _lookCenter.AddBinding("<Gamepad>/rightStickPress");
+            _lookCenter.performed += _ =>
+            {
+                if (!GamePause.IsPaused) _lookCenterBuffered = true;
+            };
 
             _crouch = new InputAction("Crouch", InputActionType.Button);
-            _crouch.AddBinding("<Keyboard>/leftShift");
-            _crouch.AddBinding("<Keyboard>/c");
+            _crouch.AddBinding(KeyBindings.DefaultPath(KeyBindings.Key.Crouch)); // 0: 키 설정
             _crouch.AddBinding("<Gamepad>/buttonEast");
             _crouch.AddBinding("<Gamepad>/rightTrigger");
 
@@ -172,13 +156,24 @@ namespace DragonRecipe.Flight
             _pause.AddBinding("<Keyboard>/p");
             _pause.AddBinding("<Gamepad>/start");
             _pause.performed += _ => PausePressed?.Invoke();
+
+            _unbind.Add(KeyBindings.Apply(_move, 2, KeyBindings.Key.Forward));
+            _unbind.Add(KeyBindings.Apply(_move, 3, KeyBindings.Key.Back));
+            _unbind.Add(KeyBindings.Apply(_move, 4, KeyBindings.Key.Left));
+            _unbind.Add(KeyBindings.Apply(_move, 5, KeyBindings.Key.Right));
+            _unbind.Add(KeyBindings.Apply(_flap, 0, KeyBindings.Key.Flap));
+            _unbind.Add(KeyBindings.Apply(_crouch, 0, KeyBindings.Key.Crouch));
+            _unbind.Add(KeyBindings.Apply(_eat, 0, KeyBindings.Key.Eat));
+            _unbind.Add(KeyBindings.Apply(_lookCenter, 0, KeyBindings.Key.LookCenter));
         }
 
         void OnEnable()
         {
             _move.Enable();
             _flap.Enable();
-            _mouseFlap.Enable();
+            _look.Enable();
+            _lookStick.Enable();
+            _lookCenter.Enable();
             _crouch.Enable();
             _pause.Enable();
             _eat.Enable();
@@ -188,8 +183,10 @@ namespace DragonRecipe.Flight
         {
             _move.Disable();
             _flap.Disable();
-            _mouseFlap.Disable();
-            _mouseOnUi = false;
+            _look.Disable();
+            _lookStick.Disable();
+            _lookCenter.Disable();
+            _lookCenterBuffered = false;
             _crouch.Disable();
             _pause.Disable();
             _eat.Disable();
@@ -200,8 +197,12 @@ namespace DragonRecipe.Flight
         void OnDestroy()
         {
             _move.Dispose();
+            foreach (var u in _unbind) u();
+            _unbind.Clear();
             _flap.Dispose();
-            _mouseFlap.Dispose();
+            _look.Dispose();
+            _lookStick.Dispose();
+            _lookCenter.Dispose();
             _crouch.Dispose();
             _pause.Dispose();
             _eat.Dispose();
