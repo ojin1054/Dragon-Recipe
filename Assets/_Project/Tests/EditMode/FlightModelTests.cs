@@ -93,6 +93,41 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void Fatigue_LowersCeiling_SoGlidingCannotRefillForever()
+        {
+            var m = NewHatchling(altitude: 2000f, speed: 20f);
+            float rate = m.Params.airFatiguePerSecond;
+            Run(m, 30f, Vector2.zero);
+            Assert.AreEqual(m.Params.maxStamina - rate * 30f, m.StaminaCeiling, 0.1f, "공중 30초만큼 상한이 내려간다");
+            Assert.LessOrEqual(m.Stamina, m.StaminaCeiling + 1e-4f, "활공해도 상한 위로는 차지 않는다");
+            Assert.Less(m.Stamina, m.Params.maxStamina);
+        }
+
+        [Test]
+        public void Fatigue_EatingInAirEasesIt_AndResetClearsIt()
+        {
+            var m = NewHatchling(altitude: 2000f, speed: 20f);
+            Run(m, 20f, Vector2.zero);
+            float before = m.Fatigue;
+            m.Eat(20f);
+            Assert.AreEqual(before - 20f * m.Params.eatFatigueRecovery, m.Fatigue, 1e-3f);
+            m.Reset(Vector3.zero, 0f, 10f);
+            Assert.AreEqual(0f, m.Fatigue);
+            Assert.AreEqual(m.Params.maxStamina, m.Stamina);
+        }
+
+        [Test]
+        public void Fatigue_BiggerStaminaFliesLonger()
+        {
+            var small = NewHatchling(altitude: 5000f, speed: 20f);
+            var big = new FlightModel(new FlightParams { maxStamina = 200f });
+            big.Reset(new Vector3(0, 5000f, 0), 0f, 20f);
+            Run(small, 120f, Vector2.zero);
+            Run(big, 120f, Vector2.zero);
+            Assert.Greater(big.StaminaCeiling, small.StaminaCeiling, "성체·업그레이드로 최대치가 크면 더 오래 버틴다");
+        }
+
+        [Test]
         public void Diving_GoesPastLevelTopSpeed_AndFasterThanWithoutDiveBoost()
         {
             var m = new FlightModel(new FlightParams { allowDownLoops = false });

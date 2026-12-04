@@ -18,8 +18,8 @@ MonoBehaviour:
     hungerDecayPerHour: 20
     offlineCapHours: 8
     hungryThreshold: 0.3
-    xpToJuvenile: 150
-    xpToAdult: 450
+    xpToJuvenile: 600
+    xpToAdult: 2400
     starvationRecovery: 20
     starvingStaminaMultiplier: 0.6
     starvingFlapLiftMultiplier: 0.8
@@ -109,6 +109,7 @@ MonoBehaviour:
     elfAttackedLoss: 40
     rivalGain: 10
     elfSideGain: 3
+    attackGainPerFlight: 15
     elfLandHuntLoss: 2
     decayPerFlight: 2
     elfGrudgeDecay: 0.4

@@ -60,6 +60,8 @@ namespace DragonRecipe.Tribes
         public float rivalGain = 10f;
         [Tooltip("사람·오크가 공격받으면 엘프가 미약하게 좋아함")]
         public float elfSideGain = 3f;
+        [Tooltip("비행 한 번에 공격으로 오를 수 있는 호감도 상한 (종족마다). 상대 병사를 몰아 쓰러뜨려 한 번에 숭배까지 오르지 못하게 한다 (0 이하 = 상한 없음). 전쟁 승리 보상은 따로다")]
+        public float attackGainPerFlight = 15f;
         [Tooltip("엘프 땅(마을 둘레)에서 먹이를 사냥하면 엘프가 잃는 호감도")]
         public float elfLandHuntLoss = 2f;
 

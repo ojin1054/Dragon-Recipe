@@ -58,6 +58,22 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void AttackGains_AreCappedPerFlight_AndRefillAfterFlight()
+        {
+            var s = Settings();
+            var st = TribeLogic.CreateNew(s);
+            float start = Rep(st, Tribe.Human);
+            for (int i = 0; i < 6; i++) TribeLogic.RegisterAttack(st, s, Tribe.Orc);
+            Assert.AreEqual(start + s.attackGainPerFlight, Rep(st, Tribe.Human), 1e-3f, "한 비행에 상한까지만 오른다");
+            Assert.Less(Rep(st, Tribe.Orc), -60f, "맞은 쪽 손해에는 상한이 없다");
+
+            TribeLogic.AfterFlight(st, s, () => 1f);
+            float before = Rep(st, Tribe.Human);
+            TribeLogic.RegisterAttack(st, s, Tribe.Orc);
+            Assert.AreEqual(before + s.rivalGain, Rep(st, Tribe.Human), 1e-3f, "다음 비행에는 다시 오른다");
+        }
+
+        [Test]
         public void AlternatingAttacks_CannotRaiseBothHumansAndOrcs()
         {
             var s = Settings();

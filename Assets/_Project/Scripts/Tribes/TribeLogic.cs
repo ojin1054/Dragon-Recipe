@@ -89,6 +89,21 @@ namespace DragonRecipe.Tribes
             r.reputation = Mathf.Clamp(r.reputation + delta, s.minReputation, s.maxReputation);
         }
 
+        /// <summary>
+        /// 다른 종족을 공격해 오르는 호감도: 비행 한 번에 종족마다 attackGainPerFlight까지만 오른다.
+        /// 실제로 오른 양을 돌려준다
+        /// </summary>
+        public static float AddAttackGain(TribeState state, Tribe t, float gain, TribeSettings s)
+        {
+            var r = state.Get(t);
+            if (r == null || gain <= 0f) return 0f;
+            if (s.attackGainPerFlight > 0f) gain = Mathf.Min(gain, Mathf.Max(0f, s.attackGainPerFlight - r.flightAttackGain));
+            if (gain <= 0f) return 0f;
+            r.flightAttackGain += gain;
+            Add(state, t, gain, s);
+            return gain;
+        }
+
         // ───────────── 드래곤의 행동 ─────────────
 
         /// <summary>
@@ -109,13 +124,13 @@ namespace DragonRecipe.Tribes
             {
                 case Tribe.Human:
                     Add(state, Tribe.Human, -s.attackedLoss * k, s);
-                    Add(state, Tribe.Orc, s.rivalGain * k, s);
-                    Add(state, Tribe.Elf, s.elfSideGain * k, s);
+                    AddAttackGain(state, Tribe.Orc, s.rivalGain * k, s);
+                    AddAttackGain(state, Tribe.Elf, s.elfSideGain * k, s);
                     break;
                 case Tribe.Orc:
                     Add(state, Tribe.Orc, -s.attackedLoss * k, s);
-                    Add(state, Tribe.Human, s.rivalGain * k, s);
-                    Add(state, Tribe.Elf, s.elfSideGain * k, s);
+                    AddAttackGain(state, Tribe.Human, s.rivalGain * k, s);
+                    AddAttackGain(state, Tribe.Elf, s.elfSideGain * k, s);
                     break;
                 case Tribe.Elf:
                     Add(state, Tribe.Elf, -s.elfAttackedLoss * k, s);
@@ -209,6 +224,7 @@ namespace DragonRecipe.Tribes
                 float home = r.allied ? Mathf.Max(s.StartReputation(r.tribe), s.reveredAt) : s.StartReputation(r.tribe);
                 float step = r.tribe == Tribe.Elf && r.reputation < home ? s.elfGrudgeDecay : s.decayPerFlight;
                 r.reputation = Mathf.MoveTowards(r.reputation, home, step);
+                r.flightAttackGain = 0f; // 다음 비행은 상한이 새로 찬다
                 if (r.weakenedFlights > 0) r.weakenedFlights--;
             }
             if (state.victoryFlightsLeft > 0) state.victoryFlightsLeft--;

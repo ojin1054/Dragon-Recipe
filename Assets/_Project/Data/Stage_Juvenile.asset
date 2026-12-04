@@ -63,6 +63,8 @@ MonoBehaviour:
     maxStamina: 140
     staminaRegen: 9
     staminaRegenDelay: 0.5
+    airFatiguePerSecond: 0.6
+    eatFatigueRecovery: 0.5
     idealFlapInterval: 0.6
     perfectWindow: 0.2
     perfectBonus: 1.3

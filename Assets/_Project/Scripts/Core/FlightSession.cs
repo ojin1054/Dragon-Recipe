@@ -116,6 +116,9 @@ namespace DragonRecipe.Core
         /// 지형지물(나무·바위·절벽·성벽)을 아슬아슬하게 스쳐 지나갔는지 본다.
         /// 발밑의 땅과 움직이는 것(동물·유닛)은 치지 않는다.
         /// </summary>
+        /// <summary>이번 비행에서 스침으로 번 경험치 (상한 nearMissXpPerFlight)</summary>
+        float _nearXp;
+
         void UpdateNearMiss()
         {
             if (!dragon || !dragon.IsFlying || dragon.IsUnderwater) { _nearInside = false; return; }
@@ -155,7 +158,9 @@ namespace DragonRecipe.Core
             _nearInside = false;
             if (Time.time < _nearReadyAt) return;
             float xp = HuntRules.NearMissXp(_nearClosest, _nearSpeed, hunt);
+            if (hunt.nearMissXpPerFlight > 0f) xp = Mathf.Min(xp, hunt.nearMissXpPerFlight - _nearXp);
             if (xp <= 0f) return;
+            _nearXp += xp;
             _nearReadyAt = Time.time + hunt.nearMissCooldown;
             Result.nearMisses++;
             AddXp(xp, true);
@@ -195,6 +200,7 @@ namespace DragonRecipe.Core
             Result = new FlightResult();
             _nearInside = false;
             _nearReadyAt = 0f;
+            _nearXp = 0f;
             CurrentCombo = 0;
             LastCatchTime = -999f;
             if (snatchZone) snatchZone.Armed = false;

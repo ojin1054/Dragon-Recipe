@@ -115,6 +115,8 @@ namespace DragonRecipe.Core
         public float nearMissMinSpeed = 18f;
         [UnityEngine.Tooltip("아슬아슬한 스침을 다시 쳐 주기까지 (초)")]
         public float nearMissCooldown = 1.2f;
+        [UnityEngine.Tooltip("비행 한 번에 스침으로 얻을 수 있는 경험치 상한. 절벽을 오가며 스침만 되풀이해 자라지 못하게 한다 (0 이하 = 상한 없음)")]
+        public float nearMissXpPerFlight = 60f;
 
         [UnityEngine.Header("공중에서 먹기")]
         [UnityEngine.Tooltip("먹는 동안 조종이 굳는 시간 (초)")]

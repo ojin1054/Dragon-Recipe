@@ -19,9 +19,9 @@ namespace DragonRecipe.Care
 
         [Header("성장")]
         [Tooltip("해츨링 → 드레이크에 필요한 누적 경험치")]
-        public float xpToJuvenile = 150f;
+        public float xpToJuvenile = 600f;
         [Tooltip("드레이크 → 드래곤에 필요한 누적 경험치")]
-        public float xpToAdult = 450f;
+        public float xpToAdult = 2400f;
 
         [Tooltip("먹이를 먹을 때 흡수한 포만도 1당 얻는 경험치. 0 = 먹어서는 자라지 않는다 (사냥·전투·아슬아슬한 비행으로 번 경험치로만 자란다)")]
         public float feedXpScale = 0f;

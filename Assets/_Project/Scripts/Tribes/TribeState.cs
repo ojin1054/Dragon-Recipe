@@ -42,6 +42,8 @@ namespace DragonRecipe.Tribes
         public bool pleaPending;
         /// <summary>다시 청하러 오기까지 남은 비행 횟수 (거절·배신 뒤)</summary>
         public int pleaCooldown;
+        /// <summary>이번 비행에서 (다른 종족을 공격해) 오른 호감도. 비행이 끝나면 0 (상한 attackGainPerFlight)</summary>
+        public float flightAttackGain;
     }
 
     /// <summary>제단에 놓인 제물 (창고가 가득 차 아직 못 옮긴 것)</summary>

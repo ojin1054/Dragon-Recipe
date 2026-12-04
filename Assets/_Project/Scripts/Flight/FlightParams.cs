@@ -145,6 +145,10 @@ namespace DragonRecipe.Flight
         public float staminaRegen = 6f;
         [Tooltip("마지막 날갯짓 후 회복이 시작되기까지의 시간")]
         public float staminaRegenDelay = 0.5f;
+        [Tooltip("공중에 있는 1초마다 쌓이는 피로 (스태미나 단위). 스태미나는 최대치에서 피로를 뺀 만큼까지만 찬다 → 활공만으로 무한히 날 수 없다. 최대 스태미나가 클수록(성체·업그레이드) 오래 난다")]
+        public float airFatiguePerSecond = 0.6f;
+        [Tooltip("공중에서 먹이를 먹어 회복한 스태미나 중 이 비율만큼 피로가 풀린다")]
+        [Range(0f, 1f)] public float eatFatigueRecovery = 0.5f;
 
         [Header("날갯짓 리듬")]
         [Tooltip("가장 효율적인 날갯짓 간격 (초)")]

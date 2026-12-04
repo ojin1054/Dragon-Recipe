@@ -66,6 +66,9 @@ namespace DragonRecipe.UI
         RectTransform _bar;
         Vector3 _barScale = Vector3.one;
         Image _flashOverlay;
+        /// <summary>스태미나 바 오른쪽 끝의 어두운 칸: 피로가 쌓여 더는 차지 않는 몫</summary>
+        RectTransform _fatigueShade;
+        static readonly Color FatigueColor = new Color(0.08f, 0.06f, 0.1f, 0.78f);
         float _hurt; // 1 → 0
         float _hurtStrength;
         RectTransform _healthBar;
@@ -118,6 +121,19 @@ namespace DragonRecipe.UI
             {
                 _bar = staminaFill.transform.parent as RectTransform;
                 if (_bar) _barScale = _bar.localScale;
+
+                // 피로 칸: 채움 이미지의 자식으로 오른쪽 끝부터 덮는다 (복제가 끝난 뒤라 체력·숨 바에는 없다)
+                var shade = new GameObject("FatigueShade", typeof(RectTransform));
+                shade.transform.SetParent(staminaFill.transform, false);
+                _fatigueShade = (RectTransform)shade.transform;
+                _fatigueShade.anchorMin = new Vector2(1f, 0f);
+                _fatigueShade.anchorMax = Vector2.one;
+                _fatigueShade.offsetMin = Vector2.zero;
+                _fatigueShade.offsetMax = Vector2.zero;
+                var shadeImg = shade.AddComponent<Image>();
+                shadeImg.sprite = SquareSprite();
+                shadeImg.raycastTarget = false;
+                shadeImg.color = FatigueColor;
 
                 // 번뜩임용 흰 덮개 (바 위에 겹쳐서 순간적으로 밝힘)
                 var go = new GameObject("PerfectFlash", typeof(RectTransform));
@@ -318,6 +334,12 @@ namespace DragonRecipe.UI
                     staminaFill.fillAmount = t;
                     staminaFill.color = m.Stamina < p.flapStaminaCost ? StaminaLow : StaminaOk;
                 }
+            }
+            if (_fatigueShade)
+            {
+                // 이륙한 뒤에만: 내려간 상한부터 바 끝까지 어둡게 (문구 없이 게이지로만 보여 준다)
+                float ceil = run == null && p.maxStamina > 0 ? Mathf.Clamp01(m.StaminaCeiling / p.maxStamina) : 1f;
+                _fatigueShade.anchorMin = new Vector2(ceil, 0f);
             }
             UpdatePerfectFlash();
             UpdateHealth(m);

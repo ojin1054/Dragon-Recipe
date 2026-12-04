@@ -32,6 +32,13 @@ namespace DragonRecipe.Flight
         /// <summary>양력 부족/날갯짓으로 생기는 추가 수직 속도 (m/s)</summary>
         public float VerticalSpeed;
         public float Stamina;
+        /// <summary>
+        /// 공중에 오래 있을수록 쌓이는 피로 (스태미나 단위). 스태미나는 최대치에서 피로를 뺀 만큼까지만 찬다.
+        /// 활공으로 아무리 아껴도 비행은 언젠가 끝난다. 먹이를 공중에서 먹으면 조금 풀린다
+        /// </summary>
+        public float Fatigue;
+        /// <summary>지금 채울 수 있는 스태미나 상한 (최대치 − 피로)</summary>
+        public float StaminaCeiling => Mathf.Max(0f, Params.maxStamina - Fatigue);
         public float Health;
         public float Time { get; private set; }
         public int PerfectFlapCount { get; private set; }
@@ -271,6 +278,7 @@ namespace DragonRecipe.Flight
             Speed = speed;
             VerticalSpeed = 0f;
             Stamina = Params.maxStamina;
+            Fatigue = 0f;
             Health = Params.maxHealth;
             Time = 0f;
             PerfectFlapCount = 0;
@@ -418,7 +426,18 @@ namespace DragonRecipe.Flight
         /// <summary>공중에서 먹이를 먹어 스태미나를 회복한다</summary>
         public void Eat(float staminaGain)
         {
-            Stamina = Mathf.Min(Params.maxStamina, Stamina + Mathf.Max(0f, staminaGain));
+            float gain = Mathf.Max(0f, staminaGain);
+            Fatigue = Mathf.Max(0f, Fatigue - gain * Mathf.Max(0f, Params.eatFatigueRecovery));
+            Stamina = Mathf.Min(StaminaCeiling, Stamina + gain);
+        }
+
+        /// <summary>공중에 있는 동안 피로가 쌓이고, 내려간 상한 위의 스태미나는 빠진다</summary>
+        void Tire(float dt)
+        {
+            float rate = Mathf.Max(0f, Params.airFatiguePerSecond);
+            if (rate <= 0f) return;
+            Fatigue = Mathf.Min(Params.maxStamina, Fatigue + rate * dt);
+            if (Stamina > StaminaCeiling) Stamina = StaminaCeiling;
         }
 
         /// <summary>땅 밖에서 입은 피해 (걷어차임 등)</summary>
@@ -551,6 +570,7 @@ namespace DragonRecipe.Flight
         {
             var p = Params;
             stick = Vector2.ClampMagnitude(stick, 1f);
+            if (!Grounded && !Submerged) Tire(dt);
             if (Submerged)
             {
                 if (Hovering) EndHover();
@@ -623,8 +643,9 @@ namespace DragonRecipe.Flight
             Position += (Velocity + Wind) * dt;
 
             // 스태미나 회복 (공중에서만: 땅에 닿아 있는 동안은 쉬어도 차지 않는다)
+            // 피로가 쌓인 만큼 상한이 내려가 있어, 그 위로는 차지 않는다
             if (!Grounded && Time - _lastFlapTime >= p.staminaRegenDelay)
-                Stamina = Mathf.Min(p.maxStamina, Stamina + p.staminaRegen * dt);
+                Stamina = Mathf.Min(StaminaCeiling, Stamina + p.staminaRegen * dt);
 
             Time += dt;
         }
