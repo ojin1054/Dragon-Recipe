@@ -14,7 +14,7 @@ namespace DragonRecipe.Tribes
     /// - 비행: 오른쪽 위에 작게 게이지만
     /// 안내 문구 없이 아이콘·색·게이지로만 보여 준다.
     /// </summary>
-    public class TribePanel : MonoBehaviour
+    public partial class TribePanel : MonoBehaviour
     {
         class Gauge
         {
@@ -94,6 +94,7 @@ namespace DragonRecipe.Tribes
                 // 비행 중에는 호감도 게이지를 보이지 않는다. 방어전 상태만 띄운다
                 Place(_root, new Vector2(1, 1), new Vector2(-40, -195), new Vector2(390, 0), new Vector2(1, 1));
                 BuildDefense();
+                BuildQuest();
             }
             else
             {
@@ -128,6 +129,7 @@ namespace DragonRecipe.Tribes
         {
             DragonCare.TribesChanged -= OnTribesChanged;
             if (_war && _war.parent != _root) Destroy(_war.gameObject); // 패널 밖에 둔 전쟁 칸
+            if (_questCard) Destroy(_questCard.gameObject); // 패널 밖에 둔 퀘스트 카드
         }
 
         void BuildDefense()
@@ -303,6 +305,7 @@ namespace DragonRecipe.Tribes
             if (_compact)
             {
                 RefreshDefense(st);
+                RefreshQuest(dt);
                 return;
             }
             RefreshAltar(st);

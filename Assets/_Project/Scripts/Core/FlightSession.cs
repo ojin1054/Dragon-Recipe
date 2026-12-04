@@ -57,8 +57,8 @@ namespace DragonRecipe.Core
         float _nextStruggle;
         float _nextOverloadShake;
 
-        /// <summary>드래곤의 힘 (버프 반영)</summary>
-        public float DragonStrength => dragon && dragon.Model != null ? dragon.Model.Params.carryStrength : 0f;
+        /// <summary>드래곤의 힘 (버프 반영, 외골수 사냥이면 지금 들고 있는 마리 수에 따라 더 세다)</summary>
+        public float DragonStrength => dragon && dragon.Model != null ? dragon.Model.Params.carryStrength * dragon.Model.CarryBonus : 0f;
         /// <summary>드래곤의 공격력</summary>
         public float DragonAttack => dragon && dragon.Stats != null ? dragon.Stats.attack : 0f;
         /// <summary>매단 동물 힘의 합</summary>
@@ -183,6 +183,9 @@ namespace DragonRecipe.Core
                     Result.maxSpeed = Mathf.Max(Result.maxSpeed, dragon.Model.Velocity.magnitude);
                     if (CurrentCombo > 0 && Time.time - LastCatchTime > hunt.comboWindow) CurrentCombo = 0;
                     if (input && input.ConsumeEat()) EatInAir();
+                    // 들판 착지 (업그레이드): 땅에 서 있는 동안은 둥지처럼 달려서 다시 난다
+                    if (dragon.InField) UpdateRunUp();
+                    if (spawner) spawner.TickRipen(Time.deltaTime);
                     UpdateStruggle();
                     UpdateOverload();
                     UpdateNearMiss();
@@ -245,6 +248,11 @@ namespace DragonRecipe.Core
 
         void Launch()
         {
+            if (dragon.InField)
+            {
+                dragon.Launch(); // 비행 중 다시 날기: 판은 그대로 이어진다
+                return;
+            }
             dragon.Launch();
             if (snatchZone) snatchZone.Armed = true;
             SetState(State.Flying);
@@ -258,7 +266,9 @@ namespace DragonRecipe.Core
 
             // 힘 겨루기: 동물 힘의 합이 한계를 넘으면 들어 올리지 못하고 놓친다
             float preyStrength = HuntRules.PreyStrength(prey.Data, rare, hunt);
-            if (!HuntRules.CanLift(CarriedStrength, preyStrength, DragonStrength, hunt))
+            // 외골수 사냥: 이 동물까지 들었을 때의 마리 수로 힘을 본다
+            float liftStrength = dragon.Model.Params.carryStrength * dragon.Model.Params.Tricks.CarryBonus(Result.CarriedCount + 1);
+            if (!HuntRules.CanLift(CarriedStrength, preyStrength, liftStrength, hunt))
             {
                 prey.Scatter(dragon.transform.position, 2.5f);
                 dragon.Model.Jolt(0f, -hunt.refusedDip, 0f);
@@ -272,7 +282,8 @@ namespace DragonRecipe.Core
             Result.maxCombo = Mathf.Max(Result.maxCombo, CurrentCombo);
 
             float satiety = prey.Data.satiety * (rare ? hunt.rareSatietyMultiplier : 1f)
-                            * (prey.IsCooked ? Prey.CookedSatietyMultiplier : 1f); // 불 스킬로 익힌 먹이
+                            * (prey.IsCooked ? Prey.CookedSatietyMultiplier : 1f) // 불 스킬로 익힌 먹이
+                            * prey.SizeScale; // 살찐 사냥감 (업그레이드)
             // 경험치: 잡으면 얻고, 제 최고 속도에 가깝게 날며 낚아채면 크게 얻는다
             float catchXp = HuntRules.CatchXp(satiety, dragon.Model.Velocity.magnitude, dragon.Model.Params.maxSpeed, hunt, out bool daring);
             if (daring) Result.daringCatches++;
@@ -348,6 +359,25 @@ namespace DragonRecipe.Core
             return false;
         }
 
+        /// <summary>매단 먹이를 max 마리까지 마을에 준다 (먼저 잡은 것부터). 준 수를 돌려준다 (R-338)</summary>
+        public int GiveCarried(int max)
+        {
+            if (Current != State.Flying || max <= 0) return 0;
+            int given = 0;
+            for (int i = 0; i < Result.caught.Count && given < max; i++)
+            {
+                var c = Result.caught[i];
+                if (!c.Carried) continue;
+                c.given = true;
+                Result.caught[i] = c;
+                given++;
+            }
+            if (given == 0) return 0;
+            UpdatePayload();
+            CarryChanged?.Invoke();
+            return given;
+        }
+
         /// <summary>추락: 들고 있던 먹이 일부를 떨어뜨린다 (나중에 잡은 것부터)</summary>
         void DropCarried()
         {
@@ -366,7 +396,11 @@ namespace DragonRecipe.Core
 
         void UpdatePayload()
         {
-            if (dragon && dragon.Model != null) dragon.Model.Payload = HuntRules.Payload(Result.caught, hunt);
+            if (dragon && dragon.Model != null)
+            {
+                dragon.Model.Payload = HuntRules.Payload(Result.caught, hunt);
+                dragon.Model.CarryBonus = dragon.Model.Params.Tricks.CarryBonus(Result.CarriedCount);
+            }
         }
 
         /// <summary>버둥거리는 먹이를 매달고 있으면 가끔 몸이 홱 흔들린다</summary>

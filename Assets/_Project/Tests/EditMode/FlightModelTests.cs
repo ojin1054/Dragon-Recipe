@@ -202,6 +202,34 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void Cobra_UnlockedByUpgrade_WithoutAgility()
+        {
+            var m = new FlightModel(new FlightParams { agility = 1f, allowCobra = true });
+            m.Reset(new Vector3(0, 500f, 0), 0f, 30f);
+            Assert.IsTrue(m.TryCobra(), "코브라 기동 업그레이드를 배우면 선회 배율과 상관없이 쓴다");
+        }
+
+        [Test]
+        public void Slingshot_NeedsAQuarterTurn_FullAtHalfTurn()
+        {
+            Assert.AreEqual(0f, FlightModel.SlingshotSpeed(5f, 80f), 1e-4f, "90도 안 되게 돌면 없다");
+            Assert.AreEqual(2.5f, FlightModel.SlingshotSpeed(5f, 90f), 1e-4f);
+            Assert.AreEqual(5f, FlightModel.SlingshotSpeed(5f, 180f), 1e-4f);
+            Assert.AreEqual(5f, FlightModel.SlingshotSpeed(5f, 400f), 1e-4f, "반 바퀴 넘게 돌아도 최대까지만");
+        }
+
+        [Test]
+        public void HungryStart_LowersStaminaCeiling_UpToHalf()
+        {
+            var m = new FlightModel(new FlightParams { hungerStaminaLoss = 0.9f });
+            m.Reset(new Vector3(0, 500f, 0), 0f, 20f);
+            Assert.AreEqual(m.Params.maxStamina * 0.5f, m.StaminaCeiling, 1e-3f, "절반까지만 준다");
+            Assert.AreEqual(m.StaminaCeiling, m.Stamina, 1e-3f);
+            m.Eat(20f);
+            Assert.Greater(m.StaminaCeiling, m.Params.maxStamina * 0.5f, "공중에서 먹으면 풀린다");
+        }
+
+        [Test]
         public void Cobra_NeedsSpeedAndStamina()
         {
             Assert.IsFalse(NewAgile(speed: 10f).TryCobra(), "느리면 못 쓴다");

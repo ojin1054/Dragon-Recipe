@@ -229,9 +229,11 @@ namespace DragonRecipe.Tribes
         void OnStateChanged(FlightSession.State s)
         {
             // 다시 날기: 바뀐 호감도·전쟁에 맞춰 주민과 병사를 새로 세운다
+            if (s == FlightSession.State.Ended) OnQuestFlightEnded();
             if (s != FlightSession.State.Ready || !_built) return;
             if (LeaveWarMapIfNoWar()) return; // 전쟁이 끝난 뒤 다시 날기
             Populate();
+            PlanQuest(); // 마을 도움 요청: 봉화
             ApplyLaunchSite(); // 참전 중이면 편든 쪽 망루에서 출발
         }
 
@@ -393,6 +395,7 @@ namespace DragonRecipe.Tribes
             UpdateProjectiles(dt, flying, dragon, target, hitRadius);
             UpdateFlags(dt, st);
             UpdateBoundaryStone(st);
+            UpdateQuest(dt, flying, dragon);
         }
 
         void UpdateMember(TribeMember m, float dt, TribeState st, bool flying, Vector3 target, Vector3 targetVel)
@@ -778,6 +781,7 @@ namespace DragonRecipe.Tribes
             foreach (var v in _villages)
                 if (v != null) v.shownRep = TribeLogic.Reputation(State, v.tribe);
             Populate();
+            PlanQuest(); // 마을 도움 요청: 봉화
         }
 
         /// <summary>그 크기 마을의 반지름 (집 고리 바깥 + 여유)</summary>

@@ -50,6 +50,19 @@ namespace DragonRecipe.Flight
         /// <summary>날갯짓을 이만큼 누르고 있으면 정지 비행으로 넘어간다 (초). 짧게 누르면 보통 날갯짓</summary>
         public const float HoverHoldTime = 0.3f;
         public event Action<LaunchPlan> Launched;
+        /// <summary>업그레이드 비행 기술이 터짐 (두 번째 숨·튕겨 오르기 등, 연출용)</summary>
+        public event Action<FlightTrick> Trick;
+        /// <summary>들판 착지: 비행 중 땅에 멈춰 섰다 (다시 날 수 있음). 비행은 끝나지 않는다</summary>
+        public event Action FieldLanded;
+
+        /// <summary>
+        /// 들판 착지 중 (R-347): 비행 중 땅에 멈췄지만 다시 날기 횟수가 남아 서 있다. IsFlying은 false이고, 도움닫기(RunUp)로 다시 난다
+        /// </summary>
+        public bool InField { get; private set; }
+        /// <summary>들판에서 다시 날 때 도움닫기 길이 (m). 끝 무렵이 도약 구간이다</summary>
+        public const float FieldRunUpDistance = 12f;
+        /// <summary>들판에 서 있는 동안 몸을 돌리는 속도 (도/초)</summary>
+        public const float FieldTurnRate = 120f;
         /// <summary>비행 중 지면에 살짝 닿아 미끄러지기 시작함 (아직 끝난 게 아님). (닿은 점, 지면 법선, 충격 세기 0~1)</summary>
         public event Action<Vector3, Vector3, float> TouchedGround;
         /// <summary>땅에 부딪혀 체력이 깎임 (피해량)</summary>
@@ -73,6 +86,45 @@ namespace DragonRecipe.Flight
         {
             _eatUntil = Time.time + Mathf.Max(0f, duration);
             _flapRequested = false;
+        }
+
+        /// <summary>연출로 정지 비행 중 (마을 사람의 이야기를 듣는 중). 스틱·날갯짓이 듣지 않는다</summary>
+        public bool IsScripted => IsFlying && Model != null && Model.ScriptHover;
+        Vector3 _scriptFace;
+
+        /// <summary>
+        /// 연출용 정지 비행을 시작한다 (R-338): 제자리에 멈춰 face 쪽으로 몸을 돌리고, height(월드 높이)로 천천히 맞춘다.
+        /// 업그레이드가 없어도 되고 스태미나가 닳지 않는다. EndScriptedHover로 푼다
+        /// </summary>
+        public void BeginScriptedHover(Vector3 face, float height)
+        {
+            if (!IsFlying || Model == null) return;
+            _scriptFace = face;
+            Model.ScriptHover = true;
+            Model.ScriptHoverHeight = height;
+            Model.WantHover = false;
+            _flapRequested = false;
+            input?.ConsumeFlap();
+        }
+
+        public void EndScriptedHover()
+        {
+            if (Model == null) return;
+            Model.ScriptHover = false;
+            Model.ScriptHoverHeight = float.NaN;
+            _flapHeldFor = 0f;
+            _hoverSpent = true; // 누르고 있던 날갯짓이 바로 정지 비행으로 이어지지 않게
+        }
+
+        /// <summary>연출 중 스틱 대신: 바라볼 쪽으로 천천히 몸을 돌린다</summary>
+        Vector2 ScriptStick()
+        {
+            Vector3 to = _scriptFace - Model.Position;
+            to.y = 0f;
+            if (to.sqrMagnitude < 1f) return Vector2.zero;
+            float want = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
+            float diff = Mathf.DeltaAngle(Model.Yaw, want);
+            return new Vector2(Mathf.Clamp(diff / 40f, -1f, 1f), 0f);
         }
 
         /// <summary>땅 밖에서 피해를 입는다 (걷어차임 등). 체력이 다하면 추락</summary>
@@ -194,6 +246,7 @@ namespace DragonRecipe.Flight
             _rb.interpolation = RigidbodyInterpolation.Interpolate;
             // SetStage가 먼저 불렸으면 (FlightCareBridge) 그 값을 유지
             if (Model == null) Model = new FlightModel(stage ? stage.FlightWithStats() : new FlightParams());
+            Model.OnTrick = RaiseTrick;
             if (Stats == null) Stats = stage ? stage.stats.Clone() : new DragonStats();
             // [임시] 이미 만들어 둔 씬에도 흙 이펙트가 붙도록
             if (!GetComponent<GroundImpactFx>()) gameObject.AddComponent<GroundImpactFx>().controller = this;
@@ -208,17 +261,21 @@ namespace DragonRecipe.Flight
             Stats = (stats ?? data.stats).Clone();
             float yaw = Model != null ? Model.Yaw : transform.eulerAngles.y;
             Model = new FlightModel(flightOverride ?? data.FlightWithStats(Stats));
+            Model.OnTrick = RaiseTrick;
             Model.Reset(transform.position, yaw, 0f); // 대기 중 위치/방향 유지
             transform.localScale = Vector3.one * data.bodyScale;
             // 둥지에 서 있는 중이면 새 몸 크기에 맞춰 서는 높이를 다시 잡는다 (도움닫기를 시작하기 전에만)
             if (!IsFlying && RunUp != null && !RunUp.Started) Stand(_parkPosition, yaw);
         }
 
+        void RaiseTrick(FlightTrick t) => Trick?.Invoke(t);
+
         /// <summary>둥지에 세워 둔다 (비행 안 함)</summary>
         /// <param name="runUpDistance">둥지에서 절벽 끝까지 거리. 0이면 바로 도약 구간</param>
         public void Park(Vector3 position, float yaw, float runUpDistance = 0f)
         {
             IsFlying = false;
+            InField = false;
             IsUnderwater = false;
             IsInLava = false;
             RunUp = new RunUpModel(runUpDistance);
@@ -249,7 +306,10 @@ namespace DragonRecipe.Flight
             var plan = RunUp != null
                 ? RunUp.Release(Model.Params)
                 : RunUpModel.Evaluate(0f, 0f, 0f, Model.Params);
-            Model.Launch(_rb.position, Model.Yaw, plan);
+            // 들판에서 다시 날 때는 스태미나·체력·매단 먹이를 그대로 둔다
+            if (InField) Model.Relaunch(_rb.position, Model.Yaw, plan);
+            else Model.Launch(_rb.position, Model.Yaw, plan);
+            InField = false;
             RunUp = null;
             _launchTime = Time.time;
             IsSinking = false;
@@ -283,6 +343,11 @@ namespace DragonRecipe.Flight
             if (!IsFlying)
             {
                 _flapRequested = false;
+                if (InField)
+                {
+                    StepField(Time.fixedDeltaTime);
+                    return;
+                }
                 // 모습이 바뀌면(성장 단계의 모델이 붙은 뒤) 발끝 높이를 다시 재고, 서 있는 중이면 높이를 맞춘다
                 if (RunUp != null && Time.time >= _nextFootCheck)
                 {
@@ -296,10 +361,11 @@ namespace DragonRecipe.Flight
             }
 
             bool eating = IsEating;
+            bool scripted = Model.ScriptHover;
             if (_flapRequested)
             {
                 _flapRequested = false;
-                if (!eating) Flapped?.Invoke(Model.TryFlap());
+                if (!eating && !scripted) Flapped?.Invoke(Model.TryFlap());
             }
 
             float dt = Time.fixedDeltaTime;
@@ -308,17 +374,17 @@ namespace DragonRecipe.Flight
                 StepSink(dt);
                 return;
             }
-            Vector2 move = input && !eating ? input.Move : Vector2.zero;
+            Vector2 move = scripted ? ScriptStick() : input && !eating ? input.Move : Vector2.zero;
 
             // 날갯짓을 꾹 누르면 정지 비행 (업그레이드를 배웠을 때만 모델이 받아 준다)
-            bool held = input && !eating && input.FlapHeld;
+            bool held = input && !eating && !scripted && input.FlapHeld;
             _flapHeldFor = held ? _flapHeldFor + dt : 0f;
             if (!held) _hoverSpent = false;
             bool wasHovering = Model.Hovering;
             Model.WantHover = held && !_hoverSpent && _flapHeldFor >= HoverHoldTime;
 
             // 기수를 빠르게 두 번 당기면 코브라 기동
-            if (_cobraTap.Feed(move.y, Time.time) && Model.TryCobra()) CobraStarted?.Invoke();
+            if (!scripted && _cobraTap.Feed(move.y, Time.time) && Model.TryCobra()) CobraStarted?.Invoke();
 
             Vector3 from = Model.Position;
             Model.Step(dt, move);
@@ -457,6 +523,21 @@ namespace DragonRecipe.Flight
             if (touching)
             {
                 if (_groundTime <= 0f) _skidStartSpeed = Model.Speed;
+                if (_groundTime <= 0f && _airTime >= ReimpactDelay && Model.CanBounce
+                    && FlightRules.GroundImpactDamage(touchVelocity, touchNormal, Model.Params) > Model.Params.touchDamage + 0.5f)
+                {
+                    // 튕겨 오르기 (업그레이드): 세게 부딪히면 다치지 않고 위로 튕긴다. 흙은 튀지만 미끄러지지 않는다
+                    Model.Bounce();
+                    TouchedGround?.Invoke(touchPoint, touchNormal, 1f);
+                    to = Model.Position + Vector3.up * 0.3f;
+                    Model.Position = to;
+                    _rb.MovePosition(to);
+                    _launchTime = Time.time; // 막 튕긴 순간은 땅 가까이 있어도 닿은 것으로 치지 않는다
+                    _groundTime = 0f;
+                    _airTime = 0f;
+                    Model.Grounded = false;
+                    return;
+                }
                 if (_groundTime <= 0f && _airTime >= ReimpactDelay)
                 {
                     // 새로 닿음: 각도·속도만큼 피해 + 감속 + 흙 이펙트
@@ -476,7 +557,9 @@ namespace DragonRecipe.Flight
                 // 속도가 남아 있는 한 미끄러지며 계속 난다. 완전히 멈춰야 착지로 끝난다
                 if (Model.Stopped)
                 {
-                    EndFlight(ImpactType.Landed, Model.Velocity);
+                    // 들판 착지 (업그레이드): 다시 날기 횟수가 남았으면 그 자리에 서서 달려 다시 난다
+                    if (Model.CanReflight) LandInField();
+                    else EndFlight(ImpactType.Landed, Model.Velocity);
                     return;
                 }
             }
@@ -564,12 +647,61 @@ namespace DragonRecipe.Flight
         {
             IsSinking = false;
             IsFlying = false;
+            InField = false;
             IsUnderwater = false;
             Model.Submerged = false;
             _groundTime = 0f;
             if (type == ImpactType.Landed)
                 _rb.MoveRotation(Quaternion.Euler(0, Model.Yaw, 0));
             Impacted?.Invoke(type, velocity);
+        }
+
+        /// <summary>들판에 내려앉아 선다: 비행은 이어지고(결과는 아직), 도움닫기로 다시 날 수 있다</summary>
+        void LandInField()
+        {
+            IsFlying = false;
+            InField = true;
+            _groundTime = 0f;
+            _flapHeldFor = 0f;
+            Model.Speed = 0f;
+            Model.VerticalSpeed = 0f;
+            Model.Pitch = 0f;
+            Model.Bank = 0f;
+            Model.WantHover = false;
+            Model.Grounded = true;
+            RunUp = new RunUpModel(FieldRunUpDistance);
+            _runStart = Model.Position;
+            _parkPosition = Model.Position;
+            _rb.MoveRotation(Quaternion.Euler(0, Model.Yaw, 0));
+            input?.ConsumeFlap();
+            FieldLanded?.Invoke();
+        }
+
+        /// <summary>들판에 서 있는 동안: 쉬고(스태미나·피로), 달리기 전에는 몸을 돌릴 수 있고, 달리면 앞으로 나간다</summary>
+        void StepField(float dt)
+        {
+            Model.Rest(dt);
+            if (RunUp == null) return;
+            if (!RunUp.Started && input)
+            {
+                float turn = input.Move.x;
+                if (Mathf.Abs(turn) > 0.1f)
+                {
+                    Model.Yaw += turn * FieldTurnRate * dt;
+                    _rb.MoveRotation(Quaternion.Euler(0, Model.Yaw, 0));
+                }
+                _runStart = Model.Position;
+                return;
+            }
+            StepRunUp(dt);
+        }
+
+        /// <summary>들판에서 발이 닿는 높이 (지형을 따라)</summary>
+        float FieldStandY(Vector3 pos)
+        {
+            return Physics.Raycast(pos + Vector3.up * 6f, Vector3.down, out var hit, 30f, ~0, QueryTriggerInteraction.Ignore)
+                ? hit.point.y + GroundClearance
+                : pos.y;
         }
 
         /// <summary>둥지에서 절벽 끝 방향으로 달린다 (땅 위, 높이 고정)</summary>
@@ -579,7 +711,7 @@ namespace DragonRecipe.Flight
             RunUp.Step(dt, Model.Params);
             Vector3 forward = Quaternion.Euler(0, Model.Yaw, 0) * Vector3.forward;
             Vector3 pos = _runStart + forward * RunUp.Distance;
-            pos.y = StandY(RunUp.Distance); // 발판 바닥을 딛고 달린다
+            pos.y = InField ? FieldStandY(pos) : StandY(RunUp.Distance); // 발판 바닥(들판이면 지형)을 딛고 달린다
             Model.Position = pos;
             _rb.MovePosition(pos);
         }

@@ -55,6 +55,10 @@ namespace DragonRecipe.Care
                 // 들판 업그레이드: 동물이 더 많이 (비행 씬이 열릴 때 = 먹이를 만들기 전에 정해진다), 희귀 동물이 더 자주
                 session.spawner.countScale = DragonCare.Upgrades.preyCount;
                 session.spawner.rareScale = DragonCare.Upgrades.preyRare;
+                session.spawner.sizeScale = DragonCare.Upgrades.preySize;
+                // 무르익는 들판: 비행이 길어질수록 동물이 늘어난다 (R-347)
+                session.spawner.ripenPerMinute = DragonCare.Upgrades.ripenPerMinute;
+                session.spawner.ripenCap = DragonCare.Upgrades.ripenCap;
             }
             // 드래곤 피어: 일정 시간마다 퍼지는 파동에 휩쓸린 동물·유닛이 겁에 질려 느려진다 (세기만 넘긴다)
             DragonFear.SpeedScale = Mathf.Clamp(DragonCare.Upgrades.fearSpeed, 0.2f, 1f);

@@ -188,5 +188,10 @@ namespace DragonRecipe.Skills
         /// <summary>밀어내는 속도 (방향 × 세기). 0이면 밀지 않음</summary>
         public Vector3 push;
         public bool clearArrows;
+        /// <summary>약점 공격 (업그레이드): 이미 기절·잠·화상에 걸린 대상에게 피해를 이 비율만큼 더 준다</summary>
+        public float weak;
+
+        /// <summary>이미 묶여 있는(기절·잠·화상) 대상에게 들어가는 피해</summary>
+        public float DamageTo(bool alreadyHeld) => alreadyHeld ? damage * (1f + Mathf.Max(0f, weak)) : damage;
     }
 }

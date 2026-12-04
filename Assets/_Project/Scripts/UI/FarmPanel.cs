@@ -116,6 +116,8 @@ namespace DragonRecipe.UI
         // 텃밭 탭
         RectTransform _gardenRoot;
         RectTransform _plots;
+        /// <summary>고른 칸에 심을 식물 (지금 자라는 식물이 밝게)</summary>
+        RectTransform _gardenSeeds;
         IconFlow _gardenInfo;
         Button _gardenBoostButton;
         RectTransform _gardenMats;
@@ -453,8 +455,14 @@ namespace DragonRecipe.UI
             h.childForceExpandWidth = h.childForceExpandHeight = false;
             h.spacing = 20f;
 
-            // 자라는 중인 칸을 골랐을 때: 줄어드는 시간 · 넣기 버튼 · 넣을 수 있는 것
-            _gardenInfo = Flow("GardenInfo", _gardenRoot, new Vector2(48, -450), new Vector2(700, 80), TextAnchor.MiddleLeft, 40f);
+            // 자라는 중인 칸을 골랐을 때: 심을 식물 · 줄어드는 시간 · 넣기 버튼 · 넣을 수 있는 것
+            _gardenSeeds = Rect("GardenSeeds", _gardenRoot, new Vector2(40, -440), new Vector2(660, 90));
+            var seeds = _gardenSeeds.gameObject.AddComponent<HorizontalLayoutGroup>();
+            seeds.childAlignment = TextAnchor.MiddleLeft;
+            seeds.childControlWidth = seeds.childControlHeight = true;
+            seeds.childForceExpandWidth = seeds.childForceExpandHeight = false;
+            seeds.spacing = 8f;
+            _gardenInfo = Flow("GardenInfo", _gardenRoot, new Vector2(720, -450), new Vector2(250, 80), TextAnchor.MiddleLeft, 40f);
             _gardenInfo.fontSize = 32;
             _gardenBoostButton = ActionButton("GardenBoost", _gardenRoot, new Vector2(980, -440), new Vector2(280, 90), icons.clock, OnGardenBoost);
             _gardenMats = Grid("GardenMaterials", _gardenRoot, new Vector2(40, -560), new Vector2(1220, 320), 84f, 13);
@@ -1018,9 +1026,34 @@ namespace DragonRecipe.UI
             _gardenInfo.Clear();
             _gardenBoostButton.gameObject.SetActive(boosting);
             _gardenMats.gameObject.SetActive(boosting);
+            _gardenSeeds.gameObject.SetActive(boosting);
             _gardenBoostMinutes = 0f;
             ClearChildren(_gardenMats);
+            ClearChildren(_gardenSeeds);
             if (!boosting) return;
+
+            // 심을 식물: 누르면 그 칸이 새 식물로 처음부터 다시 자란다 (거둔 뒤에도 그 식물)
+            string current = GardenLogic.Active(f, settings, _plotPick) ? f.garden[_plotPick].foodId : null;
+            foreach (var plant in settings.gardenPlants)
+            {
+                if (plant == null) continue;
+                var seedFood = DragonCare.FindFood(plant.foodId);
+                bool on = plant.foodId == current;
+                var seed = SlotButton(_gardenSeeds, on ? SelectedColor : SlotColor, out var seedRt);
+                var le = seed.gameObject.AddComponent<LayoutElement>();
+                le.preferredWidth = le.preferredHeight = 74;
+                var icon = FarmIcons.Layer(seedRt, seedFood && seedFood.icon ? seedFood.icon : icons.sprout,
+                    new Vector2(0.1f, 0.1f), new Vector2(0.9f, 0.9f), on ? Color.white : new Color(1f, 1f, 1f, 0.75f));
+                icon.preserveAspect = true;
+                icon.raycastTarget = false;
+                string seedId = plant.foodId;
+                int plotIndex = _plotPick;
+                seed.onClick.AddListener(() =>
+                {
+                    DragonCare.ReplantGarden(plotIndex, seedId);
+                    _key = null;
+                });
+            }
 
             var feed = PickAnimal(_gardenFeed, 0);
             _gardenBoostMinutes = feed != null ? settings.BoostMinutes(feed) : 0f;

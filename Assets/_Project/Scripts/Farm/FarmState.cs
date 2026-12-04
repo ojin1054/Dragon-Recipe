@@ -108,6 +108,8 @@ namespace DragonRecipe.Farm
         public bool success;
         /// <summary>실패했을 때 돌아오는 재료 (0 = A, 1 = B, -1 = 없음). 시작할 때 정한다</summary>
         public int returnedInput = -1;
+        /// <summary>영감 (업그레이드): 시작하자마자 끝났다</summary>
+        public bool inspired;
 
         public bool IsReady(DateTime nowUtc) => nowUtc.Ticks >= readyUtcTicks;
 

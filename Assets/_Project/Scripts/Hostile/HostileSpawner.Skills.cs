@@ -159,13 +159,15 @@ namespace DragonRecipe.Hostile
         void Apply(SkillStatus s, SkillHit hit)
         {
             float now = Time.time;
+            // 약점 공격: 맞기 전부터 기절·잠·화상에 걸려 있었으면 더 아프다
+            bool held = now < s.stunUntil || now < s.sleepUntil || now < s.burnUntil;
             if (hit.stun > 0f) s.stunUntil = Mathf.Max(s.stunUntil, now + hit.stun);
             if (hit.slow > 0f) s.slowUntil = Mathf.Max(s.slowUntil, now + hit.slow);
             if (hit.burn > 0f) s.burnUntil = Mathf.Max(s.burnUntil, now + hit.burn);
             if (hit.sleep > 0f) s.sleepUntil = Mathf.Max(s.sleepUntil, now + hit.sleep);
             else if (hit.damage > 0f) s.sleepUntil = -1f; // 맞으면 깬다
             if (hit.push.sqrMagnitude > 0f) s.push = hit.push;
-            Damage(s, hit.damage);
+            Damage(s, hit.DamageTo(held));
         }
 
         void Damage(SkillStatus s, float amount)

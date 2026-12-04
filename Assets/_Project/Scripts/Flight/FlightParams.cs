@@ -104,6 +104,8 @@ namespace DragonRecipe.Flight
         [Header("코브라 기동 (기수를 빠르게 두 번 당기면 몸을 세워 급제동)")]
         [Tooltip("선회 버프·업그레이드가 쌓인 배율 (1 = 없음). 코브라 기동을 쓸 수 있는지 가른다")]
         public float agility = 1f;
+        [Tooltip("코브라 기동을 배웠다 (업그레이드). 배우지 않아도 선회 배율이 cobraMinAgility 이상이면 쓸 수 있다")]
+        public bool allowCobra;
         [Tooltip("선회 배율이 이 이상이어야 코브라 기동을 쓸 수 있다")]
         public float cobraMinAgility = 1.15f;
         [Tooltip("이 속도 이상에서만 코브라 기동이 나온다 (m/s)")]
@@ -115,6 +117,12 @@ namespace DragonRecipe.Flight
         [Tooltip("기동이 끝났을 때 남는 속도 비율")]
         [Range(0.1f, 1f)] public float cobraSpeedKeep = 0.45f;
         public float cobraStaminaCost = 18f;
+
+        [Header("선회 탄력 (업그레이드로 열림)")]
+        [Tooltip("크게 돌고 몸을 펴면 붙는 추가 속도 (m/s, 반 바퀴 돌았을 때). 0이면 없다")]
+        public float turnSlingshot;
+        [Tooltip("선회 탄력이 붙는 시간 (초)")]
+        public float turnSlingshotTime = 1.6f;
 
         [Header("정지 비행 (날갯짓을 꾹 누름, 업그레이드로 열림)")]
         public bool allowHover;
@@ -149,6 +157,8 @@ namespace DragonRecipe.Flight
         public float airFatiguePerSecond = 0.6f;
         [Tooltip("공중에서 먹이를 먹어 회복한 스태미나 중 이 비율만큼 피로가 풀린다")]
         [Range(0f, 1f)] public float eatFatigueRecovery = 0.5f;
+        [Tooltip("배고파서 줄어든 스태미나 비율 (0 = 배부름, 0.5 = 절반). 비행을 시작할 때 이만큼 피로가 쌓인 채로 출발한다. 둥지 상태(CareLogic)가 정한다")]
+        [Range(0f, 1f)] public float hungerStaminaLoss;
 
         [Header("날갯짓 리듬")]
         [Tooltip("가장 효율적인 날갯짓 간격 (초)")]
@@ -192,6 +202,14 @@ namespace DragonRecipe.Flight
         public float groundImpactLoss = 0.5f;
         [Tooltip("이 각도(deg) 이상으로 내리꽂듯 닿으면 감속이 최대. 스치듯 얕게 닿을수록 덜 감속")]
         public float groundImpactMaxAngle = 20f;
+
+        /// <summary>업그레이드로 연 비행 기술 (R-347). 저장하지 않고 비행 수치를 만들 때마다 채운다</summary>
+        [System.NonSerialized] FlightTricks _tricks;
+        public FlightTricks Tricks
+        {
+            get => _tricks ??= new FlightTricks();
+            set => _tricks = value;
+        }
 
         public FlightParams Clone() => (FlightParams)MemberwiseClone();
     }

@@ -32,6 +32,8 @@ namespace DragonRecipe.Food
         [System.NonSerialized] public float countScale = 1f;
         /// <summary>희귀 확률 배율 (황금빛 들판 업그레이드)</summary>
         [System.NonSerialized] public float rareScale = 1f;
+        /// <summary>야생 동물 크기 배율 (업그레이드). 먹이 양도 같은 배율로 커진다. 종족 가축은 그대로</summary>
+        [System.NonSerialized] public float sizeScale = 1f;
 
         // ───────── 야생 구역 (고른 둥지 둘레) ─────────
         // 종족 마을·가축은 늘 areaCenter / areaSize(고향 구역)에 있고, 야생 동물은 고른 둥지 둘레의 구역에 산다
@@ -81,6 +83,72 @@ namespace DragonRecipe.Food
         [Header("드래곤 성장")]
         [Tooltip("동물이 드래곤을 알아채는 거리 배율 (성장 단계에서 받아 옴)")]
         public float awarenessScale = 1f;
+        /// <summary>활공 은신 (업그레이드): 드래곤이 날갯짓 없이 활공하는 동안 알아채는 거리 배율</summary>
+        [System.NonSerialized] public float glideStealth = 1f;
+        /// <summary>드래곤이 지금 날갯짓 없이 활공 중 (비행 쪽이 매 프레임 알려 준다)</summary>
+        [System.NonSerialized] public bool threatGliding;
+        /// <summary>지금 동물이 드래곤을 알아채는 거리 배율 (성장 단계·인기척 업그레이드 · 활공 은신)</summary>
+        public float AwarenessNow => awarenessScale * (threatGliding ? Mathf.Clamp(glideStealth, 0.05f, 1f) : 1f);
+
+        /// <summary>무르익는 들판 (업그레이드): 비행 1분마다 늘어나는 들판 동물 비율과 상한 (0 = 없음)</summary>
+        [System.NonSerialized] public float ripenPerMinute, ripenCap;
+        float _ripenTime;
+        /// <summary>무르익어 더 나온 동물 (다음 비행에는 쉬게 두었다가 다시 쓴다)</summary>
+        readonly List<Prey> _extra = new List<Prey>();
+        readonly HashSet<Prey> _extraSet = new HashSet<Prey>();
+        int _extraActive;
+        /// <summary>무르익어 지금 더 나와 있는 동물 수</summary>
+        public int RipenedCount => _extraActive;
+
+        /// <summary>무르익는 들판: 이번 비행에서 흐른 분만큼 더 나와야 하는 동물 수</summary>
+        public static int RipenExtra(int wild, float perMinute, float cap, float seconds)
+        {
+            if (perMinute <= 0f || cap <= 0f || wild <= 0) return 0;
+            float bonus = Mathf.Min(cap, perMinute * Mathf.Max(0f, seconds) / 60f);
+            return Mathf.FloorToInt(wild * bonus + 1e-4f);
+        }
+
+        /// <summary>비행 중 매 프레임: 무르익는 들판이면 시간이 갈수록 동물이 더 나온다</summary>
+        public void TickRipen(float dt)
+        {
+            if (ripenPerMinute <= 0f || foods == null || foods.Length == 0) return;
+            _ripenTime += dt;
+            int want = RipenExtra(WildCount, ripenPerMinute, ripenCap, _ripenTime);
+            while (_extraActive < want)
+            {
+                var food = PickFood();
+                if (!food) return;
+                int size = Mathf.Max(1, Random.Range(food.herdMin, Mathf.Max(food.herdMin, food.herdMax) + 1));
+                size = Mathf.Min(size, want - _extraActive);
+                int herd = size > 1 ? _nextHerd++ : -1;
+                for (int i = 0; i < size; i++)
+                {
+                    var prey = TakeParkedExtra(food);
+                    prey.HerdId = herd;
+                    PlaceRandom(prey);
+                    _extraActive++;
+                }
+            }
+        }
+
+        /// <summary>쉬고 있는 무르익은 동물 중 같은 먹이를 다시 쓰고, 없으면 새로 만든다</summary>
+        Prey TakeParkedExtra(FoodData food)
+        {
+            foreach (var p in _extra)
+                if (p && !p.IsAvailable && p.Data == food && !_busy.Contains(p))
+                {
+                    _busy.Add(p);
+                    return p;
+                }
+            var made = Create(food);
+            _extra.Add(made);
+            _extraSet.Add(made);
+            _busy.Add(made);
+            return made;
+        }
+
+        /// <summary>이번 비행에서 나와 있는(잡혀서 다시 나올 차례인 것 포함) 무르익은 동물</summary>
+        readonly HashSet<Prey> _busy = new HashSet<Prey>();
 
         readonly List<Prey> _prey = new List<Prey>();
         int _nextHerd;
@@ -286,7 +354,12 @@ namespace DragonRecipe.Food
         {
             StopAllCoroutines();
             foreach (var p in _prey) p.MarkCaught();
-            foreach (var p in _prey) PlaceRandom(p);
+            // 무르익어 더 나왔던 동물은 쉬게 둔다 (새 비행은 다시 기본 수에서 시작)
+            foreach (var p in _prey)
+                if (!_extraSet.Contains(p)) PlaceRandom(p);
+            _busy.Clear();
+            _extraActive = 0;
+            _ripenTime = 0f;
         }
 
         IEnumerator RespawnLater(Prey prey)

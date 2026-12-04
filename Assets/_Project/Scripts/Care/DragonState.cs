@@ -75,6 +75,8 @@ namespace DragonRecipe.Care
         public GrowthStage stage = GrowthStage.Hatchling;
         /// <summary>마지막으로 시간 경과를 반영한 시각 (UTC ticks)</summary>
         public long lastTickUtc;
+        /// <summary>든든한 한 끼 (업그레이드): 이 시각(UTC ticks)까지는 배가 꺼지지 않는다. 0 = 없음</summary>
+        public long fullUntilUtc;
         /// <summary>추락으로 다친 상태. 물약, 성장, 시간 경과(injuryHealHours)로 낫는다</summary>
         public bool injured;
         /// <summary>다친 채로 지난 실제 시간 (시간 단위). 다치지 않았으면 0</summary>

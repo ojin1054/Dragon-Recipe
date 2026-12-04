@@ -65,6 +65,26 @@ namespace DragonRecipe.Tribes
         [Tooltip("엘프 땅(마을 둘레)에서 먹이를 사냥하면 엘프가 잃는 호감도")]
         public float elfLandHuntLoss = 2f;
 
+        [Header("마을 도움 요청 (봉화, R-338)")]
+        [Tooltip("비행 한 번에 그 구역 마을 하나가 봉화를 올릴 확률 (적대 종족은 청하지 않는다)")]
+        [Range(0f, 1f)] public float questChance = 0.6f;
+        [Tooltip("도움을 마치면 그 종족이 주는 호감도 (공격 상한과 따로)")]
+        public float questRepGain = 10f;
+        [Tooltip("도움을 마치면 받는 경험치")]
+        public float questXp = 80f;
+        [Tooltip("퀘스트 자리를 알리는 땅 위 원의 반지름 (m)")]
+        public float questRingRadius = 14f;
+        [Tooltip("원 안에서 이 높이(지면 위, m) 아래로 내려오면 도움을 청하는 인물이 나온다")]
+        public float questTalkAltitude = 25f;
+        [Tooltip("정지 비행으로 이야기를 듣는 시간 (초)")]
+        public float questTalkTime = 4.5f;
+        [Tooltip("쫓아낼 사냥꾼 수")]
+        public int questHunters = 4;
+        [Tooltip("사냥꾼 무리가 자리 잡는 거리 (마을 가장자리에서, m)")]
+        public float questHunterDistance = 70f;
+        [Tooltip("가져다줄 먹이 수")]
+        public int questFoodCount = 2;
+
         [Header("시간이 지나면")]
         [Tooltip("비행 한 번마다 호감도가 0 쪽으로 돌아가는 양")]
         public float decayPerFlight = 2f;

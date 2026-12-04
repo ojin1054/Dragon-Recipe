@@ -55,5 +55,5 @@ MonoBehaviour:
   tipFollow: 12
   rootAnchor: 0.07
   showMotion: 1
-  preview: 1
+  preview: 0
   previewFold: 0.993

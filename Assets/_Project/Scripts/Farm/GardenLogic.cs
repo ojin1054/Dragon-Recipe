@@ -34,7 +34,7 @@ namespace DragonRecipe.Farm
 
     /// <summary>
     /// 둥지 텃밭 규칙. 식물(버섯 · 멜론 …)은 비행 맵이 아니라 여기서 거둔다.
-    /// 칸마다 식물이 정해져 있고(설정 순서대로 돌아가며), 다 자라면 거둬서 바구니에 넣는다.
+    /// 칸마다 식물이 정해져 있고(처음에는 설정 순서대로 돌아가며, 플레이어가 칸마다 바꿀 수 있다), 다 자라면 거둬서 바구니에 넣는다.
     /// 자라는 중인 칸에 동물이나 식물을 넣으면 조합처럼 남은 시간이 줄어든다 (등급에 따라 다름).
     /// </summary>
     public static class GardenLogic
@@ -98,6 +98,20 @@ namespace DragonRecipe.Farm
             plot.foodId = p.foodId;
             plot.startUtcTicks = nowUtc.Ticks;
             plot.readyUtcTicks = nowUtc.Ticks + TimeSpan.FromMinutes(GrowMinutes(p, growScale)).Ticks;
+        }
+
+        /// <summary>
+        /// 칸에 심을 식물을 바꾼다: 자라던 것은 버리고 지금부터 새 식물이 자란다. 거둔 뒤에도 그 식물이 다시 자란다.
+        /// 같은 식물이거나 설정에 없는 식물, 다 자란 칸(먼저 거둔다)이면 false
+        /// </summary>
+        public static bool Replant(FarmState f, FarmSettings s, int index, string foodId, DateTime nowUtc, float growScale)
+        {
+            if (!Active(f, s, index)) return false;
+            var plot = f.garden[index];
+            var p = Plant(s, foodId);
+            if (p == null || plot.foodId == foodId || plot.IsReady(nowUtc)) return false;
+            Sow(plot, p, nowUtc, growScale);
+            return true;
         }
 
         /// <summary>그 칸이 지금 쓰이는가 (칸 수가 줄어든 뒤 남은 칸은 쉰다)</summary>

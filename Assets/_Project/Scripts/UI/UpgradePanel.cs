@@ -417,6 +417,9 @@ namespace DragonRecipe.UI
 
         Sprite IconOf(UpgradeNode n)
         {
+            // 내용에 맞춘 업그레이드 아이콘이 먼저 (R-342), 없으면 예전 UIIconSet 아이콘
+            var own = UpgradeIcons.Of(n);
+            if (own) return own;
             if (!_icons) return null;
             var f = typeof(UIIconSet).GetField(n.icon);
             var sp = f != null ? f.GetValue(_icons) as Sprite : null;

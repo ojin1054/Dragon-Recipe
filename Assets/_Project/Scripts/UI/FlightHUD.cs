@@ -68,6 +68,9 @@ namespace DragonRecipe.UI
         Image _flashOverlay;
         /// <summary>스태미나 바 오른쪽 끝의 어두운 칸: 피로가 쌓여 더는 차지 않는 몫</summary>
         RectTransform _fatigueShade;
+        /// <summary>넘치는 스태미나 (완벽한 도약·두 번째 숨): 지금 스태미나 끝에서 흰색으로 이어 붙는다. 바 밖으로 넘쳐도 된다</summary>
+        RectTransform _overflow;
+        static readonly Color OverflowColor = new Color(1f, 1f, 1f, 0.95f);
         static readonly Color FatigueColor = new Color(0.08f, 0.06f, 0.1f, 0.78f);
         float _hurt; // 1 → 0
         float _hurtStrength;
@@ -134,6 +137,17 @@ namespace DragonRecipe.UI
                 shadeImg.sprite = SquareSprite();
                 shadeImg.raycastTarget = false;
                 shadeImg.color = FatigueColor;
+
+                var over = new GameObject("StaminaOverflow", typeof(RectTransform));
+                over.transform.SetParent(staminaFill.transform, false);
+                _overflow = (RectTransform)over.transform;
+                _overflow.offsetMin = Vector2.zero;
+                _overflow.offsetMax = Vector2.zero;
+                var overImg = over.AddComponent<Image>();
+                overImg.sprite = SquareSprite();
+                overImg.raycastTarget = false;
+                overImg.color = OverflowColor;
+                over.SetActive(false);
 
                 // 번뜩임용 흰 덮개 (바 위에 겹쳐서 순간적으로 밝힘)
                 var go = new GameObject("PerfectFlash", typeof(RectTransform));
@@ -340,6 +354,19 @@ namespace DragonRecipe.UI
                 // 이륙한 뒤에만: 내려간 상한부터 바 끝까지 어둡게 (문구 없이 게이지로만 보여 준다)
                 float ceil = run == null && p.maxStamina > 0 ? Mathf.Clamp01(m.StaminaCeiling / p.maxStamina) : 1f;
                 _fatigueShade.anchorMin = new Vector2(ceil, 0f);
+            }
+            if (_overflow)
+            {
+                // 넘친 몫: 지금 스태미나 끝에서 이어 흰색으로 (먼저 닳는다)
+                bool show = run == null && p.maxStamina > 0f && m.Overflow > 0.01f;
+                if (_overflow.gameObject.activeSelf != show) _overflow.gameObject.SetActive(show);
+                if (show)
+                {
+                    float from = Mathf.Clamp01(m.Stamina / p.maxStamina);
+                    float to = Mathf.Min(from + m.Overflow / p.maxStamina, 1.6f);
+                    _overflow.anchorMin = new Vector2(from, 0f);
+                    _overflow.anchorMax = new Vector2(to, 1f);
+                }
             }
             UpdatePerfectFlash();
             UpdateHealth(m);

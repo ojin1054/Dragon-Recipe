@@ -36,6 +36,8 @@ namespace DragonRecipe.Food
         static readonly Color RareColor = new Color(1f, 0.82f, 0.2f);
         static readonly Color CookedColor = new Color(0.5f, 0.26f, 0.12f);
         public const float RareScale = 1.25f;
+        /// <summary>업그레이드로 커진 배율 (희귀 크기와 별개). 먹이 양도 이만큼 커진다</summary>
+        public float SizeScale { get; private set; } = 1f;
 
         Transform _threat;
         PreySpawner _spawner;
@@ -153,7 +155,9 @@ namespace DragonRecipe.Food
             _inHabitat = null;
             _waterDepth = null;
             IsRare = rare;
-            _scale = rare ? RareScale : 1f;
+            // 야생 동물은 업그레이드(살찐 사냥감)만큼 크다. 종족 가축은 그대로
+            SizeScale = Owner == null && _spawner ? Mathf.Max(0.1f, _spawner.sizeScale) : 1f;
+            _scale = (rare ? RareScale : 1f) * SizeScale;
             transform.localScale = Vector3.one * _scale;
             IsCooked = false;
             ApplyLook();
@@ -230,7 +234,7 @@ namespace DragonRecipe.Food
         }
 
         /// <summary>드래곤을 알아채는 거리 (성장 단계 배율 반영)</summary>
-        public float AwarenessRadius => Data ? Data.fleeRadius * (_spawner ? _spawner.awarenessScale : 1f) : 0f;
+        public float AwarenessRadius => Data ? Data.fleeRadius * (_spawner ? _spawner.AwarenessNow : 1f) : 0f;
 
         void Update()
         {

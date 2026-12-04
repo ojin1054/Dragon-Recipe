@@ -656,5 +656,26 @@ namespace DragonRecipe.Tests
             Assert.AreEqual(T0.AddMinutes(20).Ticks, loaded.jobs[0].readyUtcTicks);
             Assert.AreEqual(1.3f, loaded.buffs[0].effects[0].multiplier, 1e-4f);
         }
+    
+        [Test]
+        public void Inspire_FinishesCombineAtOnce_ByChance()
+        {
+            var t = Table();
+            var s = Settings();
+            var f = new FarmState();
+            var a = Add(f, s, "boar", FoodTrait.Earth);
+            var b = Add(f, s, "sheep", FoodTrait.Earth);
+            var job = FarmLogic.StartCombine(f, s, t, a.uid, b.uid, T0, new FixedRandom(0, 0.0, 0.05), 1f, 0.1f);
+            Assert.IsTrue(job.inspired, "영감 (R-347)");
+            Assert.IsTrue(job.IsReady(T0), "바로 끝난다");
+            Assert.IsTrue(job.success, "성공 여부는 그대로");
+
+            var g = new FarmState();
+            var c = Add(g, s, "boar", FoodTrait.Earth);
+            var d = Add(g, s, "sheep", FoodTrait.Earth);
+            var slow = FarmLogic.StartCombine(g, s, t, c.uid, d.uid, T0, new FixedRandom(0, 0.0, 0.5), 1f, 0.1f);
+            Assert.IsFalse(slow.inspired);
+            Assert.IsFalse(slow.IsReady(T0));
+        }
     }
 }

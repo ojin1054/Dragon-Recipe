@@ -40,6 +40,23 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void Replant_ChangesThePlant_StartsOver_AndKeepsItAfterHarvest()
+        {
+            var s = TwoPlants();
+            var f = new FarmState();
+            GardenLogic.Ensure(f, s, T0, 1f);
+            Assert.IsFalse(GardenLogic.Replant(f, s, 0, "mushroom", T0, 1f), "같은 식물이면 그대로");
+            Assert.IsFalse(GardenLogic.Replant(f, s, 0, "unknown", T0, 1f), "설정에 없는 식물은 못 심는다");
+            Assert.IsTrue(GardenLogic.Replant(f, s, 0, "golden_melon", T0.AddMinutes(10), 1f));
+            Assert.AreEqual("golden_melon", f.garden[0].foodId);
+            Assert.AreEqual(T0.AddMinutes(50).Ticks, f.garden[0].readyUtcTicks, "지금부터 처음부터 자란다");
+            Assert.IsTrue(GardenLogic.Harvest(f, s, 0, T0.AddMinutes(50), 1f, 0f, () => 1f, out var id, out _));
+            Assert.AreEqual("golden_melon", id);
+            Assert.AreEqual("golden_melon", f.garden[0].foodId, "거둔 뒤에도 고른 식물이 다시 자란다");
+            Assert.IsFalse(GardenLogic.Replant(f, s, 1, "mushroom", T0.AddMinutes(41), 1f), "다 자란 칸은 먼저 거둔다");
+        }
+
+        [Test]
         public void Harvest_OnlyWhenGrown_ThenTheSamePlantGrowsAgain()
         {
             var s = TwoPlants();
@@ -123,8 +140,9 @@ namespace DragonRecipe.Tests
             foreach (var id in new[] { "n_combine_fast1", "n_combine_fast2" })
                 for (int i = 0; i < 3; i++) st.upgrades.owned.Add(id); // 각 3레벨
             var b = UpgradeLogic.BonusOf(st, ts);
-            float t = 0.95f * 0.93f * 0.91f * 0.93f * 0.91f * 0.89f;
-            Assert.AreEqual(t, b.combineTime, 1e-4f, "레벨마다 커진다: 5 · 7 · 9% 와 7 · 9 · 11%");
+            float t = 0.92f * 0.9f * 0.88f;
+            Assert.AreEqual(t, b.combineTime, 1e-4f, "레벨마다 커진다: 8 · 10 · 12% (대연금술사의 손은 영감, R-347)");
+            Assert.AreEqual(0.2f, b.inspire, 1e-4f, "영감 10% + 5%p + 5%p");
             var recipe = new CombineRecipe { durationMinutes = 30f };
             Assert.AreEqual(30f * t, FarmLogic.CombineMinutes(recipe, b.combineTime), 1e-2f);
 

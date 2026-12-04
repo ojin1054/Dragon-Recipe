@@ -164,6 +164,9 @@ namespace DragonRecipe.Care
             // 데리고 나온 펫 (화물·유틸 펫의 효과. 공격 펫은 따로 공격한다)
             p = FarmBuffs.Apply(p, new[] { PetLogic.Buff(PetLogic.Active(State.pets, Upgrades.petSlots)) });
             p.allowHover = Upgrades.hover; // 정지 비행 업그레이드
+            p.allowCobra = Upgrades.cobra; // 코브라 기동 업그레이드
+            p.turnSlingshot = Upgrades.turnSlingshot; // 선회 탄력
+            p.Tricks = Upgrades.tricks.Clone(); // 두 번째 숨·튕겨 오르기·들판 착지 등 (R-347)
             return p;
         }
 
@@ -195,6 +198,7 @@ namespace DragonRecipe.Care
                 {
                     report.eaten.Add(c.food);
                     var o = CareLogic.Feed(State, Config.care, c.satiety, c.food.trait);
+                    CareLogic.BigMeal(State, c.satiety, c.rare, Upgrades.bigMealHours, Upgrades.bigMealRare, Clock()); // 든든한 한 끼
                     report.absorbed += o.absorbed;
                     report.wasted += o.wasted;
                     report.xpGained += o.xpGained;
@@ -208,6 +212,10 @@ namespace DragonRecipe.Care
                 else if (c.dropped)
                 {
                     report.dropped.Add(c.food);
+                }
+                else if (c.given)
+                {
+                    // 마을 도움 요청으로 준 먹이 (R-338): 창고에 들어가지 않는다
                 }
                 else if (CareLogic.Store(State, StoreCare, c.food.id, c.satiety, c.food.trait, c.rare))
                 {
@@ -300,7 +308,9 @@ namespace DragonRecipe.Care
                 if (ho.feed.stageChanged) StageChanged?.Invoke(ho.feed.newStage);
                 return true;
             }
+            var food = index >= 0 && index < State.storage.Count ? State.storage[index] : null;
             if (!CareLogic.FeedFromStorage(State, Config.care, index, out var o)) return false;
+            if (food != null) CareLogic.BigMeal(State, food.satiety, food.rare, Upgrades.bigMealHours, Upgrades.bigMealRare, Clock()); // 든든한 한 끼
             Save();
             Fed?.Invoke(o);
             if (o.stageChanged) StageChanged?.Invoke(o.newStage);
@@ -417,6 +427,16 @@ namespace DragonRecipe.Care
             return true;
         }
 
+        /// <summary>텃밭 칸(index)에 심을 식물을 바꾼다 (자라던 것은 버리고 새로 자란다)</summary>
+        public static bool ReplantGarden(int index, string foodId)
+        {
+            if (!FarmReady) return false;
+            if (!GardenLogic.Replant(State.farm, Config.farm, index, foodId, Clock(), GardenGrowScale)) return false;
+            Save();
+            FarmChanged?.Invoke();
+            return true;
+        }
+
         /// <summary>
         /// 자라는 중인 텃밭 칸(index)에 우리 동물(uid)이나 바구니 먹이(창고 index)를 넣어 시간을 줄인다.
         /// uid가 null이면 창고 index를 쓴다
@@ -455,7 +475,7 @@ namespace DragonRecipe.Care
         public static bool StartCombine(string uidA, string uidB)
         {
             if (!FarmReady || !Config.combineTable) return false;
-            if (FarmLogic.StartCombine(State.farm, Config.farm, Config.combineTable, uidA, uidB, Clock(), null, CombineTimeScale) == null) return false;
+            if (FarmLogic.StartCombine(State.farm, Config.farm, Config.combineTable, uidA, uidB, Clock(), null, CombineTimeScale, Upgrades.inspire) == null) return false;
             Save();
             FarmChanged?.Invoke();
             return true;
@@ -479,7 +499,7 @@ namespace DragonRecipe.Care
             if (uidA == null && uidB == null && storageA == storageB) return false;
             var a = uidA != null ? FarmLogic.Find(State.farm, uidA) : StorageAnimal(storageA);
             var b = uidB != null ? FarmLogic.Find(State.farm, uidB) : StorageAnimal(storageB);
-            if (FarmLogic.StartCombine(State.farm, Config.farm, Config.combineTable, a, b, Clock(), null, CombineTimeScale) == null) return false;
+            if (FarmLogic.StartCombine(State.farm, Config.farm, Config.combineTable, a, b, Clock(), null, CombineTimeScale, Upgrades.inspire) == null) return false;
             // 창고에서 뺀다 (뒤쪽 index부터 빼야 앞쪽 index가 안 밀린다)
             var used = new List<int>();
             if (uidA == null) used.Add(storageA);
@@ -710,6 +730,14 @@ namespace DragonRecipe.Care
         {
             if (!IsLoaded) return;
             TribeLogic.RegisterBreach(State.tribes, TribeSettings);
+            TribesChanged?.Invoke();
+        }
+
+        /// <summary>마을의 도움 요청(봉화)을 마침: 그 종족 호감도가 오른다 (R-338)</summary>
+        public static void ReportQuestDone(Tribe tribe)
+        {
+            if (!IsLoaded) return;
+            TribeQuests.Complete(State.tribes, TribeSettings, tribe);
             TribesChanged?.Invoke();
         }
 

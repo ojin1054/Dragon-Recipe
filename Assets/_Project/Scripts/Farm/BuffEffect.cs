@@ -67,7 +67,17 @@ namespace DragonRecipe.Farm
         /// <summary>완벽한 도약으로 치는 거리 (perfectJumpDistance)</summary>
         JumpZone,
         /// <summary>먹이를 들었을 때 둔해지는 정도 (payloadLift/Flap/TurnPenalty, 1보다 작을수록 덜 둔해짐)</summary>
-        Payload
+        Payload,
+        /// <summary>공중에서 쌓이는 피로 (airFatiguePerSecond, 1보다 작을수록 덜 지친다)</summary>
+        Fatigue,
+        /// <summary>배고픔으로 줄어드는 스태미나 (hungerStaminaLoss, 1보다 작을수록 덜 준다)</summary>
+        HungerFatigue,
+        /// <summary>공중에서 먹을 때 풀리는 피로 (eatFatigueRecovery, 1까지)</summary>
+        EatRecovery,
+        /// <summary>코브라 기동 스태미나 소모 (cobraStaminaCost)</summary>
+        CobraCost,
+        /// <summary>코브라 기동 뒤 남는 속도 (cobraSpeedKeep, 1까지)</summary>
+        CobraKeep
     }
 
     /// <summary>버프 하나가 주는 효과. multiplier 1.2 = 20% 증가</summary>
@@ -171,6 +181,11 @@ namespace DragonRecipe.Farm
                     p.payloadFlapPenalty *= m;
                     p.payloadTurnPenalty *= m;
                     break;
+                case BuffStat.Fatigue: p.airFatiguePerSecond *= m; break;
+                case BuffStat.HungerFatigue: p.hungerStaminaLoss *= m; break;
+                case BuffStat.EatRecovery: p.eatFatigueRecovery = Mathf.Min(1f, p.eatFatigueRecovery * m); break;
+                case BuffStat.CobraCost: p.cobraStaminaCost *= m; break;
+                case BuffStat.CobraKeep: p.cobraSpeedKeep = Mathf.Min(0.95f, p.cobraSpeedKeep * m); break;
             }
         }
     }

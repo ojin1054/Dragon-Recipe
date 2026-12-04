@@ -123,7 +123,7 @@ namespace DragonRecipe.Farm
         /// 시작하지 못하면 우리는 그대로 두고 null. timeScale = 조합 시간 배율 (업그레이드)
         /// </summary>
         public static CombineJob StartCombine(FarmState f, FarmSettings s, CombineTable t, FarmAnimal a, FarmAnimal b,
-            DateTime nowUtc, Random rng = null, float timeScale = 1f)
+            DateTime nowUtc, Random rng = null, float timeScale = 1f, float instantChance = 0f)
         {
             if (a == null || b == null || a == b) return null;
             if (string.IsNullOrEmpty(a.uid)) a.uid = NewUid();
@@ -132,7 +132,7 @@ namespace DragonRecipe.Farm
             bool addB = !f.animals.Contains(b);
             if (addA) f.animals.Add(a);
             if (addB) f.animals.Add(b);
-            var job = StartCombine(f, s, t, a.uid, b.uid, nowUtc, rng, timeScale);
+            var job = StartCombine(f, s, t, a.uid, b.uid, nowUtc, rng, timeScale, instantChance);
             if (job == null)
             {
                 if (addA) f.animals.Remove(a);
@@ -169,10 +169,11 @@ namespace DragonRecipe.Farm
 
         /// <summary>
         /// 두 동물을 우리에서 꺼내 조합을 시작한다. 성공 여부와 실패 시 돌아올 재료는 지금 정해 저장한다.
-        /// 시작할 수 없으면 null. timeScale = 조합 시간 배율 (업그레이드)
+        /// 시작할 수 없으면 null. timeScale = 조합 시간 배율 (업그레이드).
+        /// instantChance = 영감 (업그레이드): 이 확률로 시작하자마자 끝난다
         /// </summary>
         public static CombineJob StartCombine(FarmState f, FarmSettings s, CombineTable t, string uidA, string uidB,
-            DateTime nowUtc, Random rng = null, float timeScale = 1f)
+            DateTime nowUtc, Random rng = null, float timeScale = 1f, float instantChance = 0f)
         {
             if (CanCombine(f, s, t, uidA, uidB, out var recipe) != CombineBlock.None) return null;
             rng ??= SharedRandom;
@@ -196,6 +197,12 @@ namespace DragonRecipe.Farm
                 success = success,
                 returnedInput = returned
             };
+            // 영감: 바로 끝난다 (성공 여부는 위에서 정한 그대로)
+            if (instantChance > 0f && rng.NextDouble() < instantChance)
+            {
+                job.readyUtcTicks = nowUtc.Ticks;
+                job.inspired = true;
+            }
             f.jobs.Add(job);
             return job;
         }

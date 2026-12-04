@@ -69,6 +69,18 @@ namespace DragonRecipe.Skills
         /// <summary>브레스를 뿜기 시작한 뒤 흐른 시간 (앞머리가 어디까지 뻗었는지)</summary>
         float _breathTime;
 
+        /// <summary>모아 쏘기 (업그레이드): 구체를 누르고 있는 중</summary>
+        public bool IsCharging { get; private set; }
+        /// <summary>모은 정도 0~1</summary>
+        public float Charge01 { get; private set; }
+        float _chargeTime;
+        float _nextChargeFx;
+        /// <summary>모아 쏘기를 다 모으는 데 걸리는 기본 시간 (초)</summary>
+        public const float ChargeFullTime = 1f;
+
+        /// <summary>모아 쏘기: 모은 정도(0~1)에 따른 폭발 배율 (1 ~ 1 + bonus)</summary>
+        public static float ChargeScale(float bonus, float charge01) => 1f + Mathf.Max(0f, bonus) * Mathf.Clamp01(charge01);
+
         /// <summary>브레스가 지금 닿아 있는 거리 (m). 뿜기 시작하면 0에서 빠르게 늘어 스킬 거리에서 멈춘다</summary>
         public float BreathReachNow { get; private set; }
         readonly List<Transform> _hits = new List<Transform>();
@@ -224,11 +236,48 @@ namespace DragonRecipe.Skills
             if (!CanAct)
             {
                 StopBreath();
+                IsCharging = false;
+                Charge01 = 0f;
                 return;
             }
 
             // 구체 (브레스를 뿜는 중에도 쏠 수 있다)
-            if (Orb != null && pressed && SkillRules.CanFireOrb(Orb, Charges, dragon.Model.Stamina) && Charges.TryUse())
+            float chargeBonus = DragonCare.IsLoaded ? DragonCare.Upgrades.chargeShot : 0f;
+            if (Orb != null && chargeBonus > 0f)
+            {
+                // 모아 쏘기: 누르고 있는 동안 모으고, 떼는 순간 쏜다 (오래 모을수록 크게 터진다)
+                if (pressed && !IsCharging && SkillRules.CanFireOrb(Orb, Charges, dragon.Model.Stamina))
+                {
+                    IsCharging = true;
+                    _chargeTime = 0f;
+                }
+                if (IsCharging)
+                {
+                    float full = ChargeFullTime * Mathf.Max(0.1f, DragonCare.Upgrades.chargeTime);
+                    _chargeTime += dt;
+                    Charge01 = Mathf.Clamp01(_chargeTime / full);
+                    ChargeGlow(Orb);
+                    if (!_orbAction.IsPressed())
+                    {
+                        IsCharging = false;
+                        if (SkillRules.CanFireOrb(Orb, Charges, dragon.Model.Stamina) && Charges.TryUse())
+                        {
+                            dragon.Model.Stamina -= Orb.staminaCost;
+                            var shot = Orb;
+                            float scale = ChargeScale(chargeBonus, Charge01);
+                            if (scale > 1.001f)
+                            {
+                                shot = Orb.Clone();
+                                shot.burstRadius *= scale;
+                            }
+                            FireOrb(shot);
+                            Used?.Invoke(Orb);
+                        }
+                        Charge01 = 0f;
+                    }
+                }
+            }
+            else if (Orb != null && pressed && SkillRules.CanFireOrb(Orb, Charges, dragon.Model.Stamina) && Charges.TryUse())
             {
                 dragon.Model.Stamina -= Orb.staminaCost;
                 FireOrb(Orb);
@@ -249,6 +298,17 @@ namespace DragonRecipe.Skills
                 Breathe(Breath, dt);
             }
             else StopBreath();
+        }
+
+        /// <summary>모으는 동안 입가에 속성 빛이 모여든다 (다 모으면 더 크게)</summary>
+        void ChargeGlow(SkillSpec s)
+        {
+            if (Time.time < _nextChargeFx) return;
+            _nextChargeFx = Time.time + 0.06f;
+            var at = Mouth;
+            float size = s.BoltDiameter * Mathf.Lerp(0.4f, 1.3f, Charge01);
+            var from = at + UnityEngine.Random.onUnitSphere * (size * 2.5f);
+            SkillFx.Puff(from, (at - from) * 6f, size * 0.5f, size * 0.15f, 0.18f, Charge01 >= 1f ? Color.Lerp(s.color, Color.white, 0.5f) : s.color);
         }
 
         void StopBreath()
@@ -504,6 +564,7 @@ namespace DragonRecipe.Skills
         {
             var hit = SkillRules.EnemyHit(s, pushDir, scale * strength);
             hit.push *= strength;
+            hit.weak = DragonCare.IsLoaded ? DragonCare.Upgrades.weakPoint : 0f; // 약점 공격 (업그레이드)
             foreach (var t in SkillTargets.All)
             {
                 _hits.Clear();

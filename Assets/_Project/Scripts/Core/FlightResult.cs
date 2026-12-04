@@ -28,11 +28,13 @@ namespace DragonRecipe.Core
         public bool eaten;
         /// <summary>추락하면서 떨어뜨림 → 잃어버림</summary>
         public bool dropped;
+        /// <summary>마을 도움 요청으로 가져다줌 → 창고에 들어가지 않는다 (R-338)</summary>
+        public bool given;
         /// <summary>잡은 자리가 속한 둥지 구역 id (성장 관문 사냥으로 센다). 어느 구역도 아니면 null</summary>
         public string nestId;
 
         /// <summary>아직 발톱에 매달고 있는지 (끝까지 들고 오면 먹이 창고로)</summary>
-        public bool Carried => !eaten && !dropped;
+        public bool Carried => !eaten && !dropped && !given;
     }
 
     /// <summary>

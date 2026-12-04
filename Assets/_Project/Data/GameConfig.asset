@@ -21,7 +21,7 @@ MonoBehaviour:
     xpToJuvenile: 600
     xpToAdult: 2400
     starvationRecovery: 20
-    starvingStaminaMultiplier: 0.6
+    hungerStaminaLossMax: 0.5
     starvingFlapLiftMultiplier: 0.8
     injuredRunMultiplier: 0.6
     injuredSpeedMultiplier: 0.75
@@ -111,6 +111,15 @@ MonoBehaviour:
     elfSideGain: 3
     attackGainPerFlight: 15
     elfLandHuntLoss: 2
+    questChance: 0.6
+    questRepGain: 10
+    questXp: 80
+    questRingRadius: 14
+    questTalkAltitude: 25
+    questTalkTime: 4.5
+    questHunters: 4
+    questHunterDistance: 70
+    questFoodCount: 2
     decayPerFlight: 2
     elfGrudgeDecay: 0.4
     friendlyOfferingChance: 0.5

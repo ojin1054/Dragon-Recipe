@@ -11,6 +11,23 @@ namespace DragonRecipe.Flight
         Perfect
     }
 
+    /// <summary>업그레이드 비행 기술이 터진 순간 (연출용, R-347)</summary>
+    public enum FlightTrick
+    {
+        /// <summary>두 번째 숨: 바닥난 스태미나가 다시 차오름</summary>
+        SecondWind,
+        /// <summary>땅에 부딪혀 튕겨 오름</summary>
+        Bounce,
+        /// <summary>배럴 롤 한 바퀴로 가속</summary>
+        RollBoost,
+        /// <summary>리듬 날갯짓: 다음 날갯짓이 공짜가 됨</summary>
+        FreeFlapReady,
+        /// <summary>공짜 날갯짓을 씀</summary>
+        FreeFlap,
+        /// <summary>완벽한 도약: 스태미나가 넘치게 참</summary>
+        PerfectLaunch
+    }
+
     /// <summary>
     /// 드래곤 비행 계산 (MonoBehaviour 없음 → 테스트 가능).
     /// - 기수를 내리면 중력이 속도로 바뀌어 빨라지고, 올리면 속도를 잃는다.
@@ -32,6 +49,25 @@ namespace DragonRecipe.Flight
         /// <summary>양력 부족/날갯짓으로 생기는 추가 수직 속도 (m/s)</summary>
         public float VerticalSpeed;
         public float Stamina;
+        /// <summary>
+        /// 넘치는 스태미나 (완벽한 도약·두 번째 숨). 스태미나 상한 위에 따로 쌓여 있다가, 스태미나가 줄면 먼저 들어가 채운다
+        /// → 넘친 몫이 먼저 닳는다. HUD는 스태미나 바 끝에 흰색으로 덧붙여 보인다
+        /// </summary>
+        public float Overflow;
+        /// <summary>이번 비행에서 쓴 두 번째 숨 횟수</summary>
+        public int SecondWindsUsed { get; private set; }
+        /// <summary>이번 비행에서 땅에 내려앉았다 다시 난 횟수 (들판 착지)</summary>
+        public int ReflightsUsed { get; private set; }
+        /// <summary>들판 착지로 다시 날 수 있는 횟수가 남았다</summary>
+        public bool CanReflight => ReflightsUsed < Tricks.reflights;
+        /// <summary>리듬 날갯짓: 다음 날갯짓은 스태미나를 쓰지 않는다</summary>
+        public bool FreeFlapReady { get; private set; }
+        /// <summary>기술이 터짐 (연출용). 컨트롤러가 이어 준다</summary>
+        public System.Action<FlightTrick> OnTrick;
+        FlightTricks Tricks => Params.Tricks;
+        int _perfectChain;
+        float _rollAccum;
+        float _lastBounce = float.NegativeInfinity;
         /// <summary>
         /// 공중에 오래 있을수록 쌓이는 피로 (스태미나 단위). 스태미나는 최대치에서 피로를 뺀 만큼까지만 찬다.
         /// 활공으로 아무리 아껴도 비행은 언젠가 끝난다. 먹이를 공중에서 먹으면 조금 풀린다
@@ -78,8 +114,10 @@ namespace DragonRecipe.Flight
         float _cobraDecel;
         const float PoseReturnRate = 240f;
 
+        /// <summary>외골수 사냥: 지금 들고 있는 마리 수에 따른 드는 힘 배율 (사냥 쪽이 매단 먹이가 바뀔 때 넣어 준다)</summary>
+        public float CarryBonus = 1f;
         /// <summary>매단 무게 / 드는 힘 (0 = 빈 발톱)</summary>
-        public float LoadFactor => Mathf.Max(0f, Payload) / Mathf.Max(0.01f, Params.carryStrength);
+        public float LoadFactor => Mathf.Max(0f, Payload) / Mathf.Max(0.01f, Params.carryStrength * Mathf.Max(0.01f, CarryBonus));
         public float LiftLoadMultiplier => 1f - Mathf.Min(0.8f, LoadFactor * Params.payloadLiftPenalty);
         public float FlapLoadMultiplier => 1f - Mathf.Min(0.7f, LoadFactor * Params.payloadFlapPenalty);
         public float TurnLoadMultiplier => 1f - Mathf.Min(0.6f, LoadFactor * Params.payloadTurnPenalty);
@@ -87,6 +125,8 @@ namespace DragonRecipe.Flight
         float _lastFlapTime = float.NegativeInfinity;
         /// <summary>지금 옆으로 도는 속도 (deg/s). 계속 밀면 빨라진다</summary>
         float _rollRate;
+        /// <summary>선회 탄력: 크게 기울인 채 돈 각도 (deg)</summary>
+        float _turnAccum;
         const float RollInputDeadzone = 0.05f;
 
         const float StallNoseDownPitch = -30f;
@@ -95,8 +135,12 @@ namespace DragonRecipe.Flight
         public FlightModel(FlightParams p)
         {
             Params = p;
-            Stamina = p.maxStamina;
+            Fatigue = HungerFatigue(p);
+            Stamina = StaminaCeiling;
         }
+
+        /// <summary>배고파서 처음부터 쌓여 있는 피로 (최대 스태미나의 hungerStaminaLoss, 절반까지)</summary>
+        public static float HungerFatigue(FlightParams p) => p.maxStamina * Mathf.Clamp(p.hungerStaminaLoss, 0f, 0.5f);
 
         public Vector3 Forward => ForwardOf(Pitch, Yaw);
         public Vector3 Velocity => Forward * Speed + Vector3.up * VerticalSpeed;
@@ -247,11 +291,30 @@ namespace DragonRecipe.Flight
             else
             {
                 _rollRate = 0f;
+                _rollAccum = 0f;
                 return;
             }
 
-            Bank = Mathf.DeltaAngle(0f, Bank + _rollRate * turnLoad * dt);
+            float step = _rollRate * turnLoad * dt;
+            Bank = Mathf.DeltaAngle(0f, Bank + step);
+            StepRollBoost(step);
         }
+
+        /// <summary>회전 가속: 손을 떼지 않고 한 바퀴(360도)를 돌 때마다 속도가 붙는다. 겹쳐 쌓기를 배웠으면 붙어 있는 가속 위에 더한다 (3번까지)</summary>
+        void StepRollBoost(float step)
+        {
+            float boost = Tricks.rollBoost;
+            if (boost <= 0f) return;
+            if (_rollAccum != 0f && Mathf.Sign(step) != Mathf.Sign(_rollAccum)) _rollAccum = 0f;
+            _rollAccum += step;
+            if (Mathf.Abs(_rollAccum) < 360f) return;
+            _rollAccum -= Mathf.Sign(_rollAccum) * 360f;
+            float extra = Tricks.rollStack && IsBoosting ? Mathf.Min(BoostSpeed + boost, boost * 3f) : boost;
+            Boost(extra, RollBoostTime);
+            OnTrick?.Invoke(FlightTrick.RollBoost);
+        }
+
+        public const float RollBoostTime = 1.6f;
 
         /// <summary>
         /// 기수 각도 정리. 공중제비를 허용하면 (-180, 180]로 감기만 한다 (위로도 아래로도 한 바퀴).
@@ -271,18 +334,30 @@ namespace DragonRecipe.Flight
 
         public void Reset(Vector3 position, float yaw, float speed)
         {
+            ScriptHover = false;
+            ScriptHoverHeight = float.NaN;
             Position = position;
             Yaw = yaw;
             Pitch = 0f;
             Bank = 0f;
             Speed = speed;
             VerticalSpeed = 0f;
-            Stamina = Params.maxStamina;
-            Fatigue = 0f;
+            // 배고프면 그만큼 지친 채로 출발한다 (스태미나 상한이 낮다)
+            Fatigue = HungerFatigue(Params);
+            Stamina = StaminaCeiling;
+            _turnAccum = 0f;
+            Overflow = 0f;
+            SecondWindsUsed = 0;
+            ReflightsUsed = 0;
+            FreeFlapReady = false;
+            _perfectChain = 0;
+            _rollAccum = 0f;
+            _lastBounce = float.NegativeInfinity;
             Health = Params.maxHealth;
             Time = 0f;
             PerfectFlapCount = 0;
             Payload = 0f;
+            CarryBonus = 1f;
             BoostSpeed = 0f;
             BoostTimeLeft = 0f;
             Submerged = false;
@@ -300,7 +375,7 @@ namespace DragonRecipe.Flight
 
         /// <summary>지금 코브라 기동을 쓸 수 있는지: 선회 배율이 충분하고, 똑바로 빠르게 나는 중이고, 스태미나가 있다</summary>
         public bool CanCobra => !Submerged && !InCobra && !Hovering && !IsInverted && !IsRolledOver
-                                && Params.agility >= Params.cobraMinAgility - 1e-4f
+                                && (Params.allowCobra || Params.agility >= Params.cobraMinAgility - 1e-4f)
                                 && Speed >= Params.cobraMinSpeed && Stamina >= Params.cobraStaminaCost;
 
         /// <summary>
@@ -351,7 +426,16 @@ namespace DragonRecipe.Flight
         // ───────── 정지 비행 ─────────
 
         /// <summary>정지 비행을 시작할 수 있는 자세인지 (업그레이드를 배웠고, 물 밖에서 똑바로 나는 중)</summary>
-        public bool CanHover => Params.allowHover && !Submerged && !InCobra && !IsInverted && !IsRolledOver;
+        public bool CanHover => Params.allowHover && HoverPoseOk;
+
+        bool HoverPoseOk => !Submerged && !InCobra && !IsInverted && !IsRolledOver;
+
+        /// <summary>
+        /// 연출용 정지 비행 (마을 사람의 이야기를 들을 때, R-338). 업그레이드가 없어도 떠 있고, 스태미나·피로가 닳지 않는다.
+        /// 켜 두는 동안 ScriptHoverHeight(지면이 아니라 월드 높이)로 천천히 높이를 맞춘다 (NaN이면 그대로)
+        /// </summary>
+        public bool ScriptHover;
+        public float ScriptHoverHeight = float.NaN;
 
         /// <summary>
         /// 정지 비행 한 걸음. 제자리에서 날갯짓해 떠 있는다: 스태미나가 계속 닳고, 다 닳으면 풀린다.
@@ -362,12 +446,13 @@ namespace DragonRecipe.Flight
         bool StepHover(float dt, Vector2 stick)
         {
             var p = Params;
+            bool script = ScriptHover;
             if (!Hovering)
             {
-                if (!WantHover || !CanHover || Stamina < p.hoverMinStamina) return false;
+                if (script ? !HoverPoseOk : (!WantHover || !CanHover || Stamina < p.hoverMinStamina)) return false;
                 Hovering = true;
             }
-            else if (!WantHover || !p.allowHover || Stamina <= 0f)
+            else if (!script && (!WantHover || !p.allowHover || Stamina <= 0f))
             {
                 EndHover();
                 return false;
@@ -384,11 +469,13 @@ namespace DragonRecipe.Flight
 
             // 제동: 속도에 비례 (지수 감속) + 끝에서 완전히 멈추게 조금 더
             Speed = Mathf.Max(0f, Speed - (p.hoverBrake * Speed + 2f) * dt);
-            VerticalSpeed = Mathf.MoveTowards(VerticalSpeed, 0f, 20f * dt);
+            float wantVs = script && !float.IsNaN(ScriptHoverHeight)
+                ? Mathf.Clamp((ScriptHoverHeight - Position.y) * 0.8f, -6f, 4f) : 0f;
+            VerticalSpeed = Mathf.MoveTowards(VerticalSpeed, wantVs, 20f * dt);
             float lean = p.hoverBrakeLean * Mathf.Clamp01(Speed / Mathf.Max(1f, p.maxSpeed * 0.5f));
             PoseAngle = Mathf.MoveTowards(PoseAngle, lean, PoseReturnRate * dt);
 
-            Stamina = Mathf.Max(0f, Stamina - p.hoverStaminaPerSecond * dt);
+            if (!script) Stamina = Mathf.Max(0f, Stamina - p.hoverStaminaPerSecond * dt);
             _lastFlapTime = Time; // 날갯짓하는 중이라 회복하지 않는다
             if (BoostTimeLeft > 0f) BoostTimeLeft = Mathf.Max(0f, BoostTimeLeft - dt);
 
@@ -413,6 +500,29 @@ namespace DragonRecipe.Flight
             Speed = Mathf.Min(Speed + extraSpeed, Params.maxSpeed + BoostSpeed);
         }
 
+        /// <summary>
+        /// 선회 탄력: 크게 기울여(최대 기울기의 60% 이상) 90도 넘게 돈 뒤 몸을 펴면(12도 안쪽) 돈 만큼 속도가 붙는다 (반 바퀴에서 최대).
+        /// 뒤집혀 있을 때는 세지 않는다
+        /// </summary>
+        void StepSlingshot(float yawStep)
+        {
+            var p = Params;
+            if (p.turnSlingshot <= 0f) return;
+            float bank = Mathf.Abs(Mathf.DeltaAngle(0f, Bank));
+            if (!IsInverted && bank >= p.maxBank * 0.6f)
+            {
+                _turnAccum += Mathf.Abs(yawStep);
+                return;
+            }
+            if (bank > 12f) return;
+            if (_turnAccum >= 90f) Boost(SlingshotSpeed(p.turnSlingshot, _turnAccum), p.turnSlingshotTime);
+            _turnAccum = 0f;
+        }
+
+        /// <summary>선회 탄력으로 붙는 속도: 90도부터 붙기 시작해 반 바퀴(180도)에서 최대</summary>
+        public static float SlingshotSpeed(float max, float turned) =>
+            turned < 90f ? 0f : max * Mathf.Clamp01(turned / 180f);
+
         /// <summary>매달린 먹이가 버둥거려 몸이 흔들린다</summary>
         public void Jolt(float bankDelta, float pitchDelta, float staminaCost)
         {
@@ -421,6 +531,82 @@ namespace DragonRecipe.Flight
                 : Mathf.Clamp(Bank + bankDelta, -Params.maxBank, Params.maxBank);
             Pitch = ClampPitch(Pitch, Pitch + pitchDelta, Params);
             Stamina = Mathf.Max(0f, Stamina - staminaCost);
+        }
+
+        /// <summary>넘친 스태미나를 상한까지 스태미나로 옮긴다 (넘친 몫이 먼저 닳는다)</summary>
+        public void FeedOverflow()
+        {
+            if (Overflow <= 0f) return;
+            float room = StaminaCeiling - Stamina;
+            if (room <= 0f) return;
+            float move = Mathf.Min(room, Overflow);
+            Stamina += move;
+            Overflow -= move;
+        }
+
+        /// <summary>두 번째 숨: 공중에서 스태미나가 바닥나면 최대치의 일부가 (넘치는 스태미나로) 다시 차오른다</summary>
+        void CheckSecondWind()
+        {
+            var t = Tricks;
+            if (t.secondWind <= 0f || SecondWindsUsed >= t.secondWindCount || Grounded || Submerged) return;
+            if (Stamina > Params.flapStaminaCost * 0.5f || Overflow > 0f) return;
+            SecondWindsUsed++;
+            Overflow += Params.maxStamina * t.secondWind;
+            FeedOverflow();
+            OnTrick?.Invoke(FlightTrick.SecondWind);
+        }
+
+        /// <summary>튕겨 오르기를 쓸 수 있다 (배웠고, 다시 튕길 시간이 지났다)</summary>
+        public bool CanBounce => Tricks.bounceCooldown > 0f && !Submerged && Time - _lastBounce >= Tricks.bounceCooldown;
+
+        /// <summary>
+        /// 튕겨 오르기: 땅에 세게 부딪히는 순간 다치지 않고 위로 튕긴다. 속도는 bounceKeep만큼 남는다 (실속하지 않을 만큼은 챙긴다)
+        /// </summary>
+        public void Bounce()
+        {
+            _lastBounce = Time;
+            if (IsInverted)
+            {
+                Yaw += 180f;
+                Bank = -Bank;
+            }
+            if (IsRolledOver) Bank = 0f;
+            _rollRate = 0f;
+            Pitch = Mathf.Clamp(Mathf.Max(Pitch, BouncePitch), -Params.maxPitchDown, Params.maxPitchUp);
+            Speed = Mathf.Max(Params.stallSpeed * 1.2f, Speed * Mathf.Clamp01(Tricks.bounceKeep));
+            VerticalSpeed = Mathf.Min(Params.maxRiseSpeed, Mathf.Max(VerticalSpeed, BounceRise));
+            Grounded = false;
+            OnTrick?.Invoke(FlightTrick.Bounce);
+        }
+
+        public const float BouncePitch = 12f, BounceRise = 9f;
+
+        /// <summary>
+        /// 들판 착지 뒤 다시 날아오른다: 스태미나·피로·체력·매단 먹이는 그대로 두고 출발 속도와 높이만 새로 받는다
+        /// </summary>
+        public void Relaunch(Vector3 position, float yaw, LaunchPlan plan)
+        {
+            ReflightsUsed++;
+            Position = position;
+            Yaw = yaw;
+            Bank = 0f;
+            Grounded = false;
+            _rollRate = 0f;
+            _rollAccum = 0f;
+            _turnAccum = 0f;
+            PoseAngle = 0f;
+            _cobraLeft = 0f;
+            Hovering = false;
+            WantHover = false;
+            ApplyLaunch(plan);
+        }
+
+        /// <summary>땅에 서 있는 동안: 스태미나가 차고, 배웠으면 피로가 풀린다</summary>
+        public void Rest(float dt)
+        {
+            Fatigue = Mathf.Max(0f, Fatigue - Mathf.Max(0f, Tricks.groundRest) * dt);
+            Stamina = Mathf.Min(StaminaCeiling, Stamina + Params.staminaRegen * dt);
+            FeedOverflow();
         }
 
         /// <summary>공중에서 먹이를 먹어 스태미나를 회복한다</summary>
@@ -451,9 +637,15 @@ namespace DragonRecipe.Flight
         /// </summary>
         public void Launch(Vector3 position, float yaw, LaunchPlan plan)
         {
+            Reset(position, yaw, 0f);
+            ApplyLaunch(plan);
+        }
+
+        /// <summary>도약 판정 → 출발 속도·기수·상승 속도. 완벽한 도약이면 넘치는 스태미나와 잠깐의 가속 (업그레이드)</summary>
+        void ApplyLaunch(LaunchPlan plan)
+        {
             var p = Params;
-            float speed = Mathf.Min(Mathf.Lerp(p.launchSpeed, p.launchMaxSpeed, Mathf.Clamp01(plan.power)), p.maxSpeed);
-            Reset(position, yaw, speed);
+            Speed = Mathf.Min(Mathf.Lerp(p.launchSpeed, p.launchMaxSpeed, Mathf.Clamp01(plan.power)), p.maxSpeed);
 
             if (plan.grade == LaunchGrade.Stumble)
             {
@@ -468,7 +660,16 @@ namespace DragonRecipe.Flight
             float bonus = plan.grade == LaunchGrade.Perfect ? p.launchPerfectBonus : 1f;
             Pitch = Mathf.Clamp(Mathf.Lerp(0f, p.launchMaxPitch, h) * bonus, -p.maxPitchDown, p.maxPitchUp);
             VerticalSpeed = Mathf.Min(Mathf.Lerp(p.launchRise, p.launchMaxRise, h), p.maxRiseSpeed);
+
+            if (plan.grade == LaunchGrade.Perfect && (Tricks.launchOverflow > 0f || Tricks.launchBoost > 0f))
+            {
+                Overflow += p.maxStamina * Mathf.Max(0f, Tricks.launchOverflow);
+                if (Tricks.launchBoost > 0f) Boost(Tricks.launchBoost, LaunchBoostTime);
+                OnTrick?.Invoke(FlightTrick.PerfectLaunch);
+            }
         }
+
+        public const float LaunchBoostTime = 2.5f;
 
         /// <summary>현재 속도에서 중력을 상쇄하는 비율 (0~1)</summary>
         public float LiftFraction(float speed)
@@ -494,11 +695,35 @@ namespace DragonRecipe.Flight
 
         public FlapOutcome TryFlap()
         {
-            if (Stamina < Params.flapStaminaCost)
+            FeedOverflow();
+            bool free = FreeFlapReady;
+            if (!free && Stamina < Params.flapStaminaCost)
                 return FlapOutcome.Failed;
 
             var outcome = JudgeFlapTiming(TimeSinceLastFlap, Params, out float eff);
-            Stamina -= Params.flapStaminaCost;
+            if (free)
+            {
+                // 리듬 날갯짓으로 얻은 공짜 날갯짓: 스태미나를 쓰지 않고 더 세게 친다
+                FreeFlapReady = false;
+                _perfectChain = 0;
+                eff *= Mathf.Max(1f, Tricks.rhythmPower);
+                OnTrick?.Invoke(FlightTrick.FreeFlap);
+            }
+            else
+            {
+                Stamina -= Params.flapStaminaCost;
+                FeedOverflow();
+                if (Tricks.rhythmChain > 0)
+                {
+                    _perfectChain = outcome == FlapOutcome.Perfect ? _perfectChain + 1 : 0;
+                    if (_perfectChain >= Tricks.rhythmChain)
+                    {
+                        _perfectChain = 0;
+                        FreeFlapReady = true;
+                        OnTrick?.Invoke(FlightTrick.FreeFlapReady);
+                    }
+                }
+            }
             _lastFlapTime = Time;
 
             VerticalSpeed = Mathf.Min(VerticalSpeed + Params.flapLift * eff * FlapLoadMultiplier, Params.maxRiseSpeed);
@@ -570,7 +795,9 @@ namespace DragonRecipe.Flight
         {
             var p = Params;
             stick = Vector2.ClampMagnitude(stick, 1f);
-            if (!Grounded && !Submerged) Tire(dt);
+            if (!Grounded && !Submerged && !ScriptHover) Tire(dt); // 이야기를 듣는 동안은 지치지 않는다
+            FeedOverflow();
+            CheckSecondWind();
             if (Submerged)
             {
                 if (Hovering) EndHover();
@@ -579,7 +806,7 @@ namespace DragonRecipe.Flight
                 Swim(dt, stick);
                 return;
             }
-            if ((Hovering || WantHover) && StepHover(dt, stick)) return;
+            if ((Hovering || WantHover || ScriptHover) && StepHover(dt, stick)) return;
 
             // 기수: 스틱은 기수를 "돌리는" 입력. 손을 떼면 그 각도를 그대로 유지한다 (자동 수평 복귀 없음)
             // 몸 기준: 기울인 채 당기면 등 쪽으로 돈다 (왼쪽 90도 기울이고 당기면 왼쪽으로 꺾임)
@@ -604,7 +831,9 @@ namespace DragonRecipe.Flight
             UprightIfDoublyFlipped();
             // 뒤집혀 있을 때(공중제비 윗부분)는 같은 쪽으로 기울여도 진행 방향이 반대로 돈다
             float upright = IsInverted ? -1f : 1f;
-            Yaw += upright * TurnFactor(Bank, p.maxBank) * p.turnRate * turnLoad * dt;
+            float yawStep = upright * TurnFactor(Bank, p.maxBank) * p.turnRate * turnLoad * dt;
+            Yaw += yawStep;
+            StepSlingshot(yawStep);
 
             // 속도: 내려가면 가속, 올라가면 감속
             // 하강: 숙인 만큼(dive 0~1) 중력을 더 크게 받고, 날개를 접어 공기 저항이 줄고, 최고 속도도 더 열린다

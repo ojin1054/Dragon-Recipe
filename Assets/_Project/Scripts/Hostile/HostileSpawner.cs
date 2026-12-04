@@ -39,6 +39,9 @@ namespace DragonRecipe.Hostile
             public BeastShot shot;
             public Transform muzzle, body;
             public Vector3 bodyRest;
+            /// <summary>마을 도움 요청으로 세운 무리 번호 (0 = 보통 사냥꾼). 겁먹으면 돌아오지 않고 떠난다</summary>
+            public int quest;
+            public bool scared;
         }
 
         class Monster
@@ -148,6 +151,7 @@ namespace DragonRecipe.Hostile
             foreach (var a in _arrows)
                 if (a.t) Destroy(a.t.gameObject);
             _arrows.Clear();
+            ClearQuestHunters();
             ResetSkillStatus();
             foreach (var h in _hunters)
             {
@@ -182,6 +186,7 @@ namespace DragonRecipe.Hostile
             Vector3 near = dragon ? dragon.transform.position : target;
             foreach (var h in _hunters)
             {
+                if (!h.root) continue; // 떠나 버린 퀘스트 사냥꾼
                 if (h.shot != null && FarAway(h.root.position, near)) continue;
                 float hd = dt;
                 if (!SkillHoldHunter(h, ref hd)) UpdateHunter(h, hd, active, target, targetVel); // 스킬 기절·잠·쓰러짐·둔화
@@ -220,6 +225,14 @@ namespace DragonRecipe.Hostile
                 h.fleeDir = away.sqrMagnitude > 0.01f ? away.normalized : new Vector3(rnd.x, 0f, rnd.y);
                 h.fleeUntil = Time.time + p.hunterFleeTime;
                 h.aim = 0f;
+                h.scared = true;
+            }
+            if (h.quest > 0 && h.scared && Time.time >= h.fleeUntil)
+            {
+                // 마을 도움 요청의 사냥꾼: 한 번 겁먹고 달아나면 돌아오지 않는다
+                Destroy(h.root.gameObject);
+                h.root = null;
+                return;
             }
 
             Vector3 move = Vector3.zero;
@@ -522,7 +535,7 @@ namespace DragonRecipe.Hostile
             return false;
         }
 
-        void MakeCamp(Vector3 at)
+        Transform MakeCamp(Vector3 at)
         {
             var camp = new GameObject("HunterCamp").transform;
             camp.SetParent(transform, false);
@@ -532,6 +545,7 @@ namespace DragonRecipe.Hostile
                 .transform.localRotation = Quaternion.Euler(0, 45f, 0);
             var tent = Part(PrimitiveType.Cube, "Tent", camp, new Vector3(3f, 0.9f, 2f), new Vector3(2.2f, 2.2f, 3f), new Color(0.75f, 0.68f, 0.5f));
             tent.transform.localRotation = Quaternion.Euler(0, 20f, 45f);
+            return camp;
         }
 
         Hunter MakeHunter(Vector3 at, float groundY)

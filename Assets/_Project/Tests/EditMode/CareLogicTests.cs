@@ -16,7 +16,7 @@ namespace DragonRecipe.Tests
             feedXpScale = 1f, // 먹어서 자라는 예전 규칙으로 성장 계산을 본다 (게임 기본값은 0: 비행 경험치로만 자란다)
             maxHunger = 100f, startingHunger = 50f, hungerDecayPerHour = 20f, offlineCapHours = 8f,
             xpToJuvenile = 150f, xpToAdult = 450f, starvationRecovery = 20f,
-            starvingStaminaMultiplier = 0.6f, starvingFlapLiftMultiplier = 0.8f
+            hungerStaminaLossMax = 0.5f, starvingFlapLiftMultiplier = 0.8f
         };
 
         [Test]
@@ -218,12 +218,19 @@ namespace DragonRecipe.Tests
             var original = new FlightParams();
             float stamina = original.maxStamina, lift = original.flapLift;
 
+            s.hunger = c.maxHunger;
             var normal = CareLogic.FlightParamsFor(original, s, c);
             Assert.AreEqual(stamina, normal.maxStamina);
+            Assert.AreEqual(0f, normal.hungerStaminaLoss, 1e-4f, "배부르면 줄지 않는다");
+
+            s.hunger = c.maxHunger * 0.5f;
+            Assert.AreEqual(0.25f, CareLogic.FlightParamsFor(original, s, c).hungerStaminaLoss, 1e-4f, "반쯤 배고프면 4분의 1");
 
             s.hunger = 0f;
             var weak = CareLogic.FlightParamsFor(original, s, c);
-            Assert.AreEqual(stamina * 0.6f, weak.maxStamina, 0.01f);
+            Assert.AreEqual(0.5f, weak.hungerStaminaLoss, 1e-4f, "배가 텅 비어도 절반까지만");
+            var model = new FlightModel(weak);
+            Assert.AreEqual(stamina * 0.5f, model.StaminaCeiling, 0.01f, "스태미나 상한이 절반에서 출발한다");
             Assert.AreEqual(lift * 0.8f, weak.flapLift, 0.01f);
             Assert.AreEqual(stamina, original.maxStamina, "원본 에셋 값이 바뀌면 안 됨");
         }

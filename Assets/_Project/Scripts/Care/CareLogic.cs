@@ -39,9 +39,38 @@ namespace DragonRecipe.Care
 
             double hours = TimeSpan.FromTicks(now - s.lastTickUtc).TotalHours;
             hours = Math.Min(hours, c.offlineCapHours);
-            s.hunger = Mathf.Max(0f, s.hunger - (float)(hours * c.hungerDecayPerHour));
+            // 든든한 한 끼: 그 시각까지 지난 시간은 배가 꺼지지 않는다
+            double hungerHours = Math.Max(0.0, hours - FullHours(s, s.lastTickUtc, now));
+            s.hunger = Mathf.Max(0f, s.hunger - (float)(hungerHours * c.hungerDecayPerHour));
             HealOverTime(s, c, hours);
             s.lastTickUtc = now;
+        }
+
+        /// <summary>이 정도 포만도 넘게 주는 먹이는 "큰 먹이" (든든한 한 끼)</summary>
+        public const float BigMealSatiety = 18f;
+
+        /// <summary>from~to(UTC ticks) 사이에 든든한 한 끼로 배가 꺼지지 않은 시간</summary>
+        public static double FullHours(DragonState s, long from, long to)
+        {
+            if (s.fullUntilUtc <= from || to <= from) return 0.0;
+            return TimeSpan.FromTicks(Math.Min(to, s.fullUntilUtc) - from).TotalHours;
+        }
+
+        /// <summary>지금 든든한 한 끼로 배가 꺼지지 않는 중인지</summary>
+        public static bool IsFull(DragonState s, DateTime nowUtc) => s.fullUntilUtc > nowUtc.Ticks;
+
+        /// <summary>
+        /// 든든한 한 끼 (업그레이드): 큰 먹이(포만도 BigMealSatiety 이상)를 먹으면 hours 동안 배가 꺼지지 않는다.
+        /// 희귀 먹이는 rareScale배 오래. 이미 걸려 있으면 더 늦게 끝나는 쪽. 걸었으면 true
+        /// </summary>
+        public static bool BigMeal(DragonState s, float satiety, bool rare, float hours, float rareScale, DateTime nowUtc)
+        {
+            if (hours <= 0f || satiety < BigMealSatiety) return false;
+            float h = hours * (rare ? Mathf.Max(1f, rareScale) : 1f);
+            long until = nowUtc.Ticks + TimeSpan.FromHours(h).Ticks;
+            if (until <= s.fullUntilUtc) return false;
+            s.fullUntilUtc = until;
+            return true;
         }
 
         /// <summary>다친 채로 injuryHealHours가 지나면 저절로 낫는다. 나았으면 true</summary>
@@ -305,15 +334,21 @@ namespace DragonRecipe.Care
             }
         }
 
+        /// <summary>배고픔으로 줄어드는 스태미나 비율: 배부르면 0, 배가 텅 비면 hungerStaminaLossMax(절반까지). 포만도에 비례한다</summary>
+        public static float HungerStaminaLoss(DragonState s, CareSettings c)
+        {
+            if (s == null || c == null || c.maxHunger <= 0f) return 0f;
+            float empty = 1f - Mathf.Clamp01(s.hunger / c.maxHunger);
+            return Mathf.Clamp(c.hungerStaminaLossMax, 0f, 0.5f) * empty;
+        }
+
         /// <summary>현재 상태(굶주림)를 반영한 비행 수치. 원본은 건드리지 않는다.</summary>
         public static FlightParams FlightParamsFor(FlightParams stageParams, DragonState s, CareSettings c)
         {
             var p = stageParams.Clone();
-            if (IsStarving(s))
-            {
-                p.maxStamina *= c.starvingStaminaMultiplier;
-                p.flapLift *= c.starvingFlapLiftMultiplier;
-            }
+            // 배고픈 만큼 지친 채 출발한다 (배가 텅 비면 스태미나 절반)
+            p.hungerStaminaLoss = HungerStaminaLoss(s, c);
+            if (IsStarving(s)) p.flapLift *= c.starvingFlapLiftMultiplier;
             if (s.injured)
             {
                 // 다친 몸: 달리기가 느려 도약이 약하고, 날아도 속도가 안 난다

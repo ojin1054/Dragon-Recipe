@@ -29,8 +29,8 @@ namespace DragonRecipe.Care
         [Header("굶주림 패널티")]
         [Tooltip("굶주린 상태에서 먹으면, 처음 이만큼의 포만도는 회복에만 쓰이고 경험치가 되지 않는다")]
         public float starvationRecovery = 20f;
-        [Tooltip("굶주린 채 비행하면 최대 스태미나 배율")]
-        [Range(0.1f, 1f)] public float starvingStaminaMultiplier = 0.6f;
+        [Tooltip("배고픈 만큼 스태미나가 줄어 출발한다: 배가 텅 비면 최대 스태미나의 이만큼(절반까지)이 처음부터 피로로 쌓여 있다")]
+        [Range(0f, 0.5f)] public float hungerStaminaLossMax = 0.5f;
         [Tooltip("굶주린 채 비행하면 날갯짓 상승력 배율")]
         [Range(0.1f, 1f)] public float starvingFlapLiftMultiplier = 0.8f;
         [Tooltip("다친 채 비행하면 도움닫기(달리기) 속도 배율")]

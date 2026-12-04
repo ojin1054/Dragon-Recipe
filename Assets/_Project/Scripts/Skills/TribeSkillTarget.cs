@@ -75,6 +75,7 @@ namespace DragonRecipe.Skills
             {
                 if (!area.Contains(BodyOf(m), 0.6f)) continue;
                 var k = MarkOf(m);
+                bool held = m.IsStunned || Time.time < k.burnUntil; // 약점 공격: 이미 묶여 있었는지
                 float stop = Mathf.Max(hit.stun, hit.sleep, hit.slow * slowAsStun);
                 if (stop > 0f) world.Stun(m, stop);
                 if (hit.push.sqrMagnitude > 0f && Time.time - k.lastPush >= pushInterval)
@@ -83,7 +84,7 @@ namespace DragonRecipe.Skills
                     k.lastPush = Time.time;
                 }
                 if (hit.burn > 0f) k.burnUntil = Mathf.Max(k.burnUntil, Time.time + hit.burn);
-                Damage(m, k, hit.damage);
+                Damage(m, k, hit.DamageTo(held));
                 hits?.Add(m.transform);
                 n++;
             }

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using DragonRecipe.Care;
 using DragonRecipe.Farm;
+using DragonRecipe.Flight;
 using DragonRecipe.Food;
 using DragonRecipe.Skills;
 using DragonRecipe.Tribes;
@@ -76,10 +77,32 @@ namespace DragonRecipe.Upgrades
         public bool spiralTips;
         /// <summary>정지 비행을 배웠다</summary>
         public bool hover;
+        /// <summary>야생 동물 크기 배율 (먹이 양도 같은 배율)</summary>
+        public float preySize = 1f;
+        /// <summary>코브라 기동을 배웠다</summary>
+        public bool cobra;
+        /// <summary>선회 탄력 추가 속도 (m/s)</summary>
+        public float turnSlingshot;
         /// <summary>둥지가 높아진 만큼 (m)</summary>
         public float nestLift;
         /// <summary>펫 둥지 칸 수 (0 = 펫을 못 기른다)</summary>
         public int petSlots;
+        /// <summary>비행 기술 (두 번째 숨·튕겨 오르기·회전 가속·리듬 날갯짓·들판 착지·넘치는 스태미나·외골수 사냥, R-347)</summary>
+        public readonly FlightTricks tricks = new FlightTricks();
+        /// <summary>활공 은신: 날갯짓 없이 활공하는 동안 인기척 배율 (1 = 없음)</summary>
+        public float glideStealth = 1f;
+        /// <summary>급강하 위압: 굳는 시간 (초, 0 = 없음)과 범위 (m)</summary>
+        public float diveFear, diveFearRadius;
+        /// <summary>든든한 한 끼: 큰 먹이를 먹으면 배가 꺼지지 않는 시간 (시간, 0 = 없음)과 희귀 먹이 배율</summary>
+        public float bigMealHours, bigMealRare = 1f;
+        /// <summary>무르익는 들판: 비행 1분마다 늘어나는 들판 동물 비율과 상한</summary>
+        public float ripenPerMinute, ripenCap;
+        /// <summary>모아 쏘기: 다 모았을 때 더 커지는 폭발 비율 (0 = 없음)과 모으는 시간 배율</summary>
+        public float chargeShot, chargeTime = 1f;
+        /// <summary>약점 공격: 기절·잠·화상 걸린 적에게 더 주는 피해 비율</summary>
+        public float weakPoint;
+        /// <summary>영감: 조합이 바로 끝날 확률</summary>
+        public float inspire;
         /// <summary>종족별 정기 제물 주기 (시간, 0 = 없음). Tribe 순서</summary>
         public readonly float[] offeringHours = new float[3];
 
@@ -187,6 +210,12 @@ namespace DragonRecipe.Upgrades
                 case UpgradeEffectKind.OfferingInterval:
                 case UpgradeEffectKind.PreyCount:
                 case UpgradeEffectKind.PreyRare:
+                case UpgradeEffectKind.SoloCarry:
+                case UpgradeEffectKind.SoloCarryCount:
+                case UpgradeEffectKind.GlideStealth:
+                case UpgradeEffectKind.RipenField:
+                case UpgradeEffectKind.RipenCap:
+                case UpgradeEffectKind.Inspire:
                     return true;
                 default: return false;
             }
@@ -374,6 +403,37 @@ namespace DragonRecipe.Upgrades
                         case UpgradeEffectKind.PreyCount: b.preyCount *= e.value; break;
                         case UpgradeEffectKind.PreyRare: b.preyRare *= e.value; break;
                         case UpgradeEffectKind.Hover: b.hover = true; break;
+                        case UpgradeEffectKind.PreySize: b.preySize *= e.value; break;
+                        case UpgradeEffectKind.Cobra: b.cobra = true; break;
+                        case UpgradeEffectKind.TurnSlingshot: b.turnSlingshot += e.value; break;
+                        case UpgradeEffectKind.SecondWind: b.tricks.secondWind += e.value; break;
+                        case UpgradeEffectKind.SecondWindCount: b.tricks.secondWindCount += Mathf.RoundToInt(e.value); break;
+                        case UpgradeEffectKind.GroundBounce: b.tricks.bounceCooldown = b.tricks.bounceCooldown > 0f ? Mathf.Min(b.tricks.bounceCooldown, e.value) : e.value; break;
+                        case UpgradeEffectKind.BounceKeep: b.tricks.bounceKeep = Mathf.Max(b.tricks.bounceKeep, e.value); break;
+                        case UpgradeEffectKind.RollBoost: b.tricks.rollBoost += e.value; break;
+                        case UpgradeEffectKind.RollStack: b.tricks.rollStack = true; break;
+                        case UpgradeEffectKind.RhythmFlap:
+                            int chain = Mathf.Max(1, Mathf.RoundToInt(e.value));
+                            b.tricks.rhythmChain = b.tricks.rhythmChain > 0 ? Mathf.Min(b.tricks.rhythmChain, chain) : chain;
+                            break;
+                        case UpgradeEffectKind.RhythmPower: b.tricks.rhythmPower *= e.value; break;
+                        case UpgradeEffectKind.Reflight: b.tricks.reflights += Mathf.RoundToInt(e.value); break;
+                        case UpgradeEffectKind.GroundRest: b.tricks.groundRest += e.value; break;
+                        case UpgradeEffectKind.LaunchOverflow: b.tricks.launchOverflow += e.value; break;
+                        case UpgradeEffectKind.LaunchBoost: b.tricks.launchBoost += e.value; break;
+                        case UpgradeEffectKind.SoloCarry: b.tricks.soloCarry += e.value; break;
+                        case UpgradeEffectKind.SoloCarryCount: b.tricks.soloCarryCount += Mathf.RoundToInt(e.value); break;
+                        case UpgradeEffectKind.GlideStealth: b.glideStealth *= e.value; break;
+                        case UpgradeEffectKind.DiveFear: b.diveFear += e.value; break;
+                        case UpgradeEffectKind.DiveFearRadius: b.diveFearRadius += e.value; break;
+                        case UpgradeEffectKind.BigMeal: b.bigMealHours += e.value; break;
+                        case UpgradeEffectKind.BigMealRare: b.bigMealRare *= e.value; break;
+                        case UpgradeEffectKind.RipenField: b.ripenPerMinute += e.value; break;
+                        case UpgradeEffectKind.RipenCap: b.ripenCap += e.value; break;
+                        case UpgradeEffectKind.ChargeShot: b.chargeShot += e.value; break;
+                        case UpgradeEffectKind.ChargeTime: b.chargeTime *= e.value; break;
+                        case UpgradeEffectKind.WeakPoint: b.weakPoint += e.value; break;
+                        case UpgradeEffectKind.Inspire: b.inspire = Mathf.Clamp01(b.inspire + e.value); break;
                         case UpgradeEffectKind.ExtraWings: b.extraWings = true; break;
                         case UpgradeEffectKind.BladeFin: b.bladeFin = true; break;
                         case UpgradeEffectKind.SpiralTips: b.spiralTips = true; break;
