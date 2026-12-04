@@ -486,53 +486,20 @@ namespace DragonRecipe.Flight
             public static FlapMix One => new FlapMix(1f, 1f, 1f, 1f);
         }
 
-        /// <summary><see cref="FlapPose(int,int,float,float,float,float,float)"/>에 마디별 참여(<paramref name="mix"/>)를 곱한 것</summary>
         /// <summary>
-        /// 날갯짓 막 뭉개짐 시안 (비교용, 고르면 나머지는 지운다). 0 = 지금,
-        /// 1 = 부채 유지(올릴 때 접기를 줄이고 손목 꺾임을 막아 깃대가 늘 펼쳐져 있음),
-        /// 2 = 손 통째로 접기(손목 너머 깃대가 한 덩어리로 같이 접혀 깃대끼리 모이지 않음, 손목 꺾임 제한),
-        /// 3 = 고르게 휘기(한 관절에서 꺾지 않고 어깨에서 끝까지 활처럼 나눠 휘고, 접기는 관절마다 조금씩)
+        /// <see cref="FlapPose(int,int,float,float,float,float,float)"/>에 마디별 참여(<paramref name="mix"/>)를 곱한 것.
+        /// 손목 너머 깃대(첫째·바깥·안쪽 깃과 끝)는 한 덩어리로 같은 각도만큼 접히고 휘어 부채가 오므라들지 않는다 (R-328).
+        /// 손목 꺾임은 ±26°까지, 올릴 때 접기는 위팔·아래팔 0.7배, 손 0.6배로 줄여 막이 겹쳐 구겨지지 않게 한다.
+        /// <paramref name="tipBend"/>는 손이 통째로 움직여 쓰지 않는다 (호환을 위해 남겨 둠).
         /// </summary>
-        public static int CrumpleDraft;
-
         public static Quaternion FlapPose(int i, int side, float elbowBend, float wristBend, float tipBend, float flex, float elbowStroke, FlapMix mix)
         {
             // 어깨 대신 팔꿈치에서 꺾는 날갯짓 (+ = 위로): 팔꿈치 너머 마디가 모두 같이 돈다
             float zx = i == Elbow || i == Shoulder || i == RootBack ? 0f : elbowStroke;
-            // 관절마다 꺾는 비율 (위아래, 앞뒤 축 둘레, + = 위로). 위팔은 앞서 가고(−), 손목 너머는 늦게 따라와(+) 손목이 꼭짓점이 된다
-            float zs = -0.4f * elbowBend * mix.upperArm, ze = 0.15f * elbowBend * mix.forearm, zw = 1f * wristBend * mix.hand, zh = 0.5f * tipBend * mix.finger;
+            // 관절마다 꺾는 비율 (위아래, 앞뒤 축 둘레, + = 위로). 위팔은 앞서 가고(−), 손은 늦게 따라와(+) 손목이 꼭짓점이 된다
+            float zs = -0.4f * elbowBend * mix.upperArm, ze = 0.15f * elbowBend * mix.forearm, zw = Mathf.Clamp(wristBend, -26f, 26f) * mix.hand;
             // 관절마다 접는 각도 (+ = 뒤로, 위 축 둘레). 위팔 뒤로 → 아래팔 앞으로 → 손 뒤로 (Z자의 일부)
-            float ys = 25f * flex * mix.upperArm, ye = -80f * flex * mix.forearm, yw = 130f * flex * mix.hand;
-            if (CrumpleDraft == 1)
-            {
-                // 부채 유지: 접기는 1/3, 손목 꺾임은 ±18°까지
-                zs = -0.2f * elbowBend * mix.upperArm;
-                zw = Mathf.Clamp(wristBend, -18f, 18f) * mix.hand;
-                zh = 0.3f * Mathf.Clamp(tipBend, -18f, 18f) * mix.finger;
-                ys *= 0.35f; ye *= 0.35f; yw *= 0.3f;
-            }
-            else if (CrumpleDraft == 2)
-            {
-                // 손 통째로: 손목 너머 깃대는 모두 같은 각도로 접히고 휜다 (부채가 오므라들지 않는다)
-                zw = Mathf.Clamp(wristBend, -26f, 26f) * mix.hand;
-                zh = 0f;
-                ys *= 0.7f; ye *= 0.7f; yw *= 0.6f;
-                float zh2 = zs + ze + zw, yh = ys + ye + 0.7f * yw;
-                switch (i)
-                {
-                    case InnerMid: case InnerEnd: case OuterMid: case OuterEnd: case LeadMid: case Tip:
-                        return Quaternion.AngleAxis(side * (zh2 + zx), Vector3.forward) * Quaternion.AngleAxis(side * yh, Vector3.up);
-                }
-            }
-            else if (CrumpleDraft == 3)
-            {
-                // 고르게 휘기: 휘는 양을 관절마다 같은 방향으로 나눠 활 모양 (꼭짓점 없이), 접기는 작게 고르게
-                zs = 0.12f * elbowBend * mix.upperArm;
-                ze = 0.18f * elbowBend * mix.forearm;
-                zw = 0.3f * wristBend * mix.hand;
-                zh = 0.3f * tipBend * mix.finger;
-                ys = 10f * flex * mix.upperArm; ye = -20f * flex * mix.forearm; yw = 30f * flex * mix.hand;
-            }
+            float ys = 17.5f * flex * mix.upperArm, ye = -56f * flex * mix.forearm, yw = 78f * flex * mix.hand;
             float z, y;
             switch (i)
             {
@@ -540,12 +507,9 @@ namespace DragonRecipe.Flight
                 case ElbowMid: z = zs + 0.4f * ze; y = ys + 0.35f * ye; break;
                 case ElbowEnd: z = zs + 0.6f * ze; y = ys + 0.45f * ye; break;
                 case Wrist: z = zs + ze; y = ys + ye; break;
-                case InnerMid: z = zs + ze + 0.4f * zw; y = ys + ye + 0.45f * yw; break;
-                case InnerEnd: z = zs + ze + 0.55f * zw + 0.35f * zh; y = ys + ye + 0.55f * yw; break;
-                case OuterMid: z = zs + ze + 0.8f * zw; y = ys + ye + 0.8f * yw; break;
-                case OuterEnd: z = zs + ze + 0.85f * zw + 0.7f * zh; y = ys + ye + 0.85f * yw; break;
-                case LeadMid: z = zs + ze + zw; y = ys + ye + yw; break;
-                case Tip: z = zs + ze + zw + zh; y = ys + ye + yw; break;
+                // 손: 깃대가 모두 같은 회전 (깃대 사이 막의 모양이 그대로 유지된다)
+                case InnerMid: case InnerEnd: case OuterMid: case OuterEnd: case LeadMid: case Tip:
+                    z = zs + ze + zw; y = ys + ye + 0.7f * yw; break;
                 default: return Quaternion.identity; // 몸에 고정된 뿌리
             }
             // 날개는 바깥(x)으로 뻗어 있다: 위 축 둘레로 앞뒤를 접고, 그다음 앞뒤 축 둘레로 위아래로 휜다

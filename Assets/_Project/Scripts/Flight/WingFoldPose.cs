@@ -57,9 +57,9 @@ namespace DragonRecipe.Flight
         [Range(0f, 2f)] public float upperArmMove = 1f;
         [Tooltip("아래팔(팔꿈치 → 손목)이 휘고 접히는 정도. 0 = 고정, 1 = 기본, 2 = 두 배")]
         [Range(0f, 2f)] public float forearmMove = 1f;
-        [Tooltip("손(손목 → 깃 가운데)이 휘고 접히는 정도. 0 = 고정, 1 = 기본, 2 = 두 배")]
+        [Tooltip("손(손목 너머 깃대 전체)이 휘고 접히는 정도. 0 = 고정, 1 = 기본, 2 = 두 배")]
         [Range(0f, 2f)] public float handMove = 1f;
-        [Tooltip("날개 끝(깃 가운데 → 끝)이 휘는 정도. 0 = 고정, 1 = 기본, 2 = 두 배")]
+        [Tooltip("지금은 쓰지 않음 (R-328: 손목 너머 깃대가 한 덩어리로 움직여 날개 끝만 따로 휘지 않는다)")]
         [Range(0f, 2f)] public float fingerMove = 1f;
         [Tooltip("손목이 팔꿈치를 따라오는 빠르기 (1/s). 작을수록 늦게 따라와 채찍처럼 휜다")]
         [Range(1f, 60f)] public float wristFollow = 32f;

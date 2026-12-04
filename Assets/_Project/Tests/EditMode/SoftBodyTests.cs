@@ -179,10 +179,10 @@ namespace DragonRecipe.Tests
                 float Up(int i, float bend) => (BirdWing.FlapPose(i, side, bend, bend, bend, 0f) * (Vector3.right * side)).y;
                 Assert.Less(Up(BirdWing.Elbow, 30f), 0f, "내려칠 때 위팔은 앞서 아래로");
                 Assert.Greater(Up(BirdWing.LeadMid, 30f), 0f, "내려칠 때 손은 늦게 따라와 위로");
-                Assert.Greater(Up(BirdWing.Tip, 30f), Up(BirdWing.LeadMid, 30f), "끝으로 갈수록 더 꺾인다");
+                Assert.AreEqual(Up(BirdWing.LeadMid, 30f), Up(BirdWing.Tip, 30f), 1e-4f, "손은 한 덩어리로 꺾인다");
                 Assert.Greater(Up(BirdWing.Elbow, -30f), 0f, "올릴 때 위팔은 앞서 위로");
                 Assert.Less(Up(BirdWing.LeadMid, -30f), 0f, "올릴 때 손은 아래로 처진다");
-                Assert.Less(Up(BirdWing.Tip, -30f), Up(BirdWing.LeadMid, -30f));
+                Assert.AreEqual(Up(BirdWing.LeadMid, -30f), Up(BirdWing.Tip, -30f), 1e-4f);
             }
             // 올릴 때만 손목을 접는다
             Assert.Greater(BirdWing.UpstrokeFlex(700f, 700f, 0.3f), 0.29f);
@@ -213,6 +213,25 @@ namespace DragonRecipe.Tests
                 var forearmDir = BirdWing.FlapPose(BirdWing.Wrist, side, 0f, 0f, 0f, 1f) * Vector3.right * side;
                 Assert.Greater(forearmDir.z, elbowDir.z, "아래팔은 앞으로 꺾인다");
             }
+        }
+
+        [Test]
+        public void Flap_HandDigitsMoveTogether_SoTheFanNeverCloses()
+        {
+            // R-328: 손목 너머 깃대가 따로 접히면 부채가 오므라들어 막이 겹쳐 구겨진다
+            int[] hand = { BirdWing.LeadMid, BirdWing.Tip, BirdWing.OuterMid, BirdWing.OuterEnd, BirdWing.InnerMid, BirdWing.InnerEnd };
+            foreach (int side in new[] { -1, 1 })
+            foreach (float flex in new[] { 0f, 0.42f })
+            foreach (float bend in new[] { -45f, 0f, 45f })
+            {
+                var lead = BirdWing.FlapPose(BirdWing.LeadMid, side, bend, bend, bend, flex);
+                foreach (int i in hand)
+                    Assert.AreEqual(0f, Quaternion.Angle(lead, BirdWing.FlapPose(i, side, bend, bend, bend, flex)), 1e-3f, $"깃대 {i}");
+            }
+            // 손목 꺾임은 26°까지만
+            var a = BirdWing.FlapPose(BirdWing.LeadMid, 1, 0f, 26f, 0f, 0f);
+            var b = BirdWing.FlapPose(BirdWing.LeadMid, 1, 0f, 80f, 0f, 0f);
+            Assert.AreEqual(0f, Quaternion.Angle(a, b), 1e-3f);
         }
 
         [Test]
