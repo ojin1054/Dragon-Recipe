@@ -83,7 +83,7 @@
 - 상태: ✅ 완료
 - 요청일: 2026-12-04
 - 요청: 게임 exe를 만들 수 있는지. 빌드가 끝나면 exe 폴더를 열어 달라.
-- 처리: Dragon Recipe 메뉴에 "Build Windows exe"(`Editor/WindowsBuilder.cs`), 에디터 없이 쓰는 `Tools/build-exe.ps1`을 추가했다. 스크립트는 마지막 커밋의 Assets·Packages·ProjectSettings를 `%LOCALAPPDATA%\DragonRecipeExe` 복사본으로 꺼내 빌드한다(원래 프로젝트의 Android 플랫폼을 바꾸지 않고, 열린 에디터·다른 세션이 고치는 중인 파일과 부딪히지 않게). `-WorkingCopy`면 커밋 안 한 변경까지, `-Background`면 숨은 창에서 빌드하고 알림. 결과는 `Builds/Windows/DragonRecipe_날짜_시각_커밋/DragonRecipe.exe`(폴더째 있어야 실행됨)와 같은 이름의 .zip(다른 PC로 보낼 때). 처음에는 작업 폴더를 그대로 복사했다가 다른 세션이 반쯤 고친 `UpgradeLogicTests.cs` 때문에 컴파일이 깨져, 기본을 커밋 기준으로 바꿨다.
+- 처리: Dragon Recipe 메뉴에 "Build Windows exe"(`Editor/WindowsBuilder.cs`), 에디터 없이 쓰는 `Tools/build-exe.ps1`을 추가했다. 스크립트는 마지막 커밋의 Assets·Packages·ProjectSettings를 `%LOCALAPPDATA%\DragonRecipeExe` 복사본으로 꺼내 빌드한다(원래 프로젝트의 Android 플랫폼을 바꾸지 않고, 열린 에디터·다른 세션이 고치는 중인 파일과 부딪히지 않게). `-WorkingCopy`면 커밋 안 한 변경까지, `-Background`면 숨은 창에서 빌드하고 알림. 결과는 `Builds/Windows/DragonRecipe_날짜_시각_커밋/DragonRecipe.exe`(폴더째 있어야 실행됨)와 같은 이름의 .zip(다른 PC로 보낼 때). 처음에는 작업 폴더를 그대로 복사했다가 다른 세션이 반쯤 고친 `UpgradeLogicTests.cs` 때문에 컴파일이 깨져, 기본을 커밋 기준으로 바꿨다. zip은 Compress-Archive가 백신 검사 등으로 잠깐 열린 파일에서 실패해서 Windows 내장 tar로 묶는다. 첫 빌드 0df134e 기준: 폴더 166.7 MB, zip 50.2 MB, 빌드 2분 9초(복사본 첫 임포트 제외). 띄워 보니 창이 뜨고 Player.log에 오류 없음(게임 안을 직접 플레이해 보지는 않음).
 - 커밋: (이 항목을 완료로 바꾼 커밋과 같음)
 - 남은 일: 아이콘·창 모드·해상도 같은 PC용 설정은 손대지 않음(Android 설정 그대로). Steam 배포 준비는 별도.
 

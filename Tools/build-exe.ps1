@@ -115,7 +115,9 @@ try {
 
     $zip = "$dest.zip"
     if (Test-Path $zip) { Remove-Item $zip -Force }
-    Compress-Archive -Path $dest -DestinationPath $zip -CompressionLevel Optimal
+    # Compress-Archive는 다른 프로그램(백신 검사 등)이 잠깐 열어 둔 파일이 있으면 실패해서 Windows 내장 tar로 묶는다
+    & "$env:SystemRoot\System32\tar.exe" -a -c -f $zip -C $outDir $built.Name
+    if ($LASTEXITCODE -ne 0) { throw "zip으로 묶지 못했어요 (exe 폴더는 그대로 있어요, tar $LASTEXITCODE)" }
     $mb = [math]::Round((Get-Item $zip).Length / 1MB, 1)
 
     Write-Host "빌드 완료: $(Join-Path $dest 'DragonRecipe.exe')" -ForegroundColor Green
