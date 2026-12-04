@@ -96,6 +96,8 @@ namespace DragonRecipe.EditorTools
             }
 
             ApplyPcSettings();
+            // 지난 빌드가 남긴 Burst 출력 폴더(읽기 전용이 붙으면 Burst가 못 지워 빌드가 실패한다)를 미리 정리
+            AndroidBuilder.ClearStaleGradleLibs();
             var name = BuildName();
             var folder = Path.Combine(OutputDir, name);
             if (Directory.Exists(folder)) Directory.Delete(folder, true);

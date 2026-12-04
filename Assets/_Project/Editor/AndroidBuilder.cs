@@ -77,11 +77,12 @@ namespace DragonRecipe.EditorTools
         /// 빌드마다 다시 만드는 출력이라 지워도 된다. 못 지우면 그대로 빌드한다.
         /// 원인: 이 프로젝트의 Library·Temp 폴더들에 '읽기 전용' 속성이 붙어 있으면 Gradle(Java)·Burst·.NET이 폴더를 못 지운다.
         /// 그래서 먼저 빌드 폴더 아래 모든 폴더의 읽기 전용을 푼다.
+        /// Windows 빌드도 Temp/BurstOutput에서 같은 일이 생겨 <see cref="WindowsBuilder"/>가 빌드 전에 부른다.
         /// </summary>
-        static void ClearStaleGradleLibs()
+        internal static void ClearStaleGradleLibs()
         {
             int cleared = 0;
-            foreach (var root in new[] { "Library/Bee/Android", "Temp" })
+            foreach (var root in new[] { "Library/Bee", "Temp" }) // Android·Windows 빌드 출력 모두
             {
                 if (!Directory.Exists(root)) continue;
                 try
