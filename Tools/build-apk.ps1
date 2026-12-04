@@ -89,7 +89,7 @@ try {
 
     Write-Host "빌드 중 (Unity $ver)... 로그: $log"
     $p = Start-Process -FilePath $unity -Wait -PassThru -NoNewWindow -ArgumentList @(
-        '-batchmode', '-quit',
+        '-batchmode', '-quit', '-force-d3d11',
         '-projectPath', "`"$project`"",
         '-buildTarget', 'Android',
         '-executeMethod', 'DragonRecipe.EditorTools.AndroidBuilder.BuildApkBatch',
