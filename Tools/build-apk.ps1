@@ -1,20 +1,21 @@
-﻿# APK를 빌드하고 구글 드라이브에 올린다.
+﻿# 테스트용 APK를 빌드하고 구글 드라이브에 올린다. (이 게임의 본 플랫폼은 Steam PC: Tools/build-exe.ps1)
 #
 # 사용:
-#   .\Tools\build-apk.ps1 -Background   # 뒤에서 조용히: 프로젝트 복사본으로 빌드 -> 업로드 -> 끝나면 알림
-#                                       # (에디터를 열어 둔 채로 계속 작업해도 된다)
-#   .\Tools\build-apk.ps1               # 이 창에서 바로 (에디터가 이 프로젝트를 열고 있으면 못 씀)
-#   .\Tools\build-apk.ps1 -NoUpload     # 빌드만
+#   .\Toolsuild-apk.ps1 -Background   # 뒤에서 조용히 빌드 -> 업로드 -> 끝나면 알림
+#   .\Toolsuild-apk.ps1               # 이 창에서
+#   .\Toolsuild-apk.ps1 -NoUpload     # 빌드만
 #
-# 복사본 빌드(-Mirror / -Background):
-#   Assets, Packages, ProjectSettings를 %LOCALAPPDATA%\DragonRecipeBuild 로 복사해서 거기서 빌드한다.
+# 늘 프로젝트 복사본에서 빌드한다:
+#   Assets, Packages, ProjectSettings를 %LOCALAPPDATA%\DragonRecipeBuild 로 복사해서 거기서 빌드한다 (복사본은 늘 Android).
+#   원래 프로젝트는 Windows(PC)로 두므로 Android로 바꾸지 않는다 → 플랫폼을 오가며 다시 임포트하는 일이 없고,
+#   에디터를 열어 둔 채로 빌드할 수 있다.
 #   저장 안 한 씬은 빠지니 먼저 저장할 것. 처음 한 번은 임포트 때문에 오래 걸리고, 다음부터는 빠르다.
 
 param(
     [switch]$NoUpload,
-    # 숨은 창에서 -Mirror -Notify로 다시 실행하고 바로 끝난다
+    # 숨은 창에서 -Notify로 다시 실행하고 바로 끝난다
     [switch]$Background,
-    # 프로젝트 복사본에서 빌드한다 (에디터가 열려 있어도 됨)
+    # 예전 옵션 (이제 늘 복사본에서 빌드한다)
     [switch]$Mirror,
     # 끝나면 작업 표시줄 알림
     [switch]$Notify
@@ -27,7 +28,7 @@ New-Item -ItemType Directory -Force $outDir | Out-Null
 
 if ($Background) {
     $args2 = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden',
-        '-File', "`"$PSCommandPath`"", '-Mirror', '-Notify')
+        '-File', "`"$PSCommandPath`"", '-Notify')
     if ($NoUpload) { $args2 += '-NoUpload' }
     Start-Process powershell.exe -WindowStyle Hidden -ArgumentList $args2
     Write-Host "뒤에서 빌드를 시작했어요. 끝나면 알림이 떠요. 진행 기록: $(Join-Path $outDir 'background.log')"
@@ -60,6 +61,7 @@ try {
     # 파일 이름에 붙일 커밋 (복사본에는 .git이 없어서 여기서 넘긴다)
     try { $env:DRAGON_COMMIT = (& git -C $root rev-parse --short HEAD 2>$null) } catch { }
 
+    $Mirror = $true # 원래 프로젝트(PC)를 Android로 바꾸지 않게 늘 복사본에서
     $project = $root
     if ($Mirror) {
         $project = Join-Path $env:LOCALAPPDATA 'DragonRecipeBuild'

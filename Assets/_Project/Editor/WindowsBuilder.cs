@@ -11,7 +11,8 @@ using Debug = UnityEngine.Debug;
 namespace DragonRecipe.EditorTools
 {
     /// <summary>
-    /// 상단 메뉴 Dragon Recipe에서 Windows용 실행 파일(exe)을 뽑는다.
+    /// 상단 메뉴 Dragon Recipe에서 Windows용 실행 파일(exe)을 뽑는다. 이 게임은 Steam(PC)용이라 본 플랫폼이 Windows다:
+    /// 에디터는 늘 Windows로 두고, 테스트용 APK는 <see cref="AndroidBuilder"/>가 복사본에서 따로 빌드한다.
     /// 결과물은 Builds/Windows/DragonRecipe_날짜_시각_커밋/ 폴더 (DragonRecipe.exe와 함께 쓰는 파일들, 폴더째 옮겨야 실행된다).
     /// git에는 올라가지 않는다.
     /// 에디터 없이: Tools/build-exe.ps1 (BuildExeBatch를 -executeMethod로 부르고, 폴더를 같은 이름의 .zip으로도 묶는다)
@@ -21,14 +22,21 @@ namespace DragonRecipe.EditorTools
         const string OutputDir = "Builds/Windows";
         const string ExeName = "DragonRecipe.exe";
 
+        [MenuItem("Dragon Recipe/PC(Windows)로 전환", priority = 109)]
+        public static void SwitchToPc()
+        {
+            ApplyPcSettings();
+            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneWindows64)
+                EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Standalone, BuildTarget.StandaloneWindows64);
+        }
+
+        [MenuItem("Dragon Recipe/PC(Windows)로 전환", true)]
+        static bool CanSwitchToPc() => EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneWindows64;
+
         [MenuItem("Dragon Recipe/Build Windows exe", priority = 110)]
         public static void BuildExe()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneWindows64 &&
-                !EditorUtility.DisplayDialog("Windows 빌드", "지금 플랫폼이 Windows가 아니라서 전환해야 합니다 (처음 한 번은 다시 임포트하느라 오래 걸립니다).\n" +
-                                             "에디터를 계속 쓰려면 Tools/build-exe.ps1 -Background 로 복사본에서 빌드할 수 있습니다.", "전환하고 빌드", "취소"))
-                return;
             var path = Build(out var error);
             if (path == null)
             {
@@ -36,6 +44,22 @@ namespace DragonRecipe.EditorTools
                 return;
             }
             EditorUtility.RevealInFinder(path);
+        }
+
+        /// <summary>
+        /// Steam PC 게임의 창·화면 설정. 처음에는 모니터 해상도의 전체 화면(창 테두리 없는 전체 화면)으로 뜨고,
+        /// Alt+Enter로 창 모드로 바꾸면 1280×720 창이 되며 크기를 늘리고 줄일 수 있다. 두 번 실행해도 창이 하나만 뜬다.
+        /// 빌드할 때마다 맞추니 ProjectSettings를 따로 고치지 않아도 된다.
+        /// </summary>
+        public static void ApplyPcSettings()
+        {
+            PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
+            PlayerSettings.defaultIsNativeResolution = true;
+            PlayerSettings.defaultScreenWidth = 1280;
+            PlayerSettings.defaultScreenHeight = 720;
+            PlayerSettings.resizableWindow = true;
+            PlayerSettings.allowFullscreenSwitch = true;
+            PlayerSettings.forceSingleInstance = true;
         }
 
         /// <summary>
@@ -71,6 +95,7 @@ namespace DragonRecipe.EditorTools
                 return null;
             }
 
+            ApplyPcSettings();
             var name = BuildName();
             var folder = Path.Combine(OutputDir, name);
             if (Directory.Exists(folder)) Directory.Delete(folder, true);

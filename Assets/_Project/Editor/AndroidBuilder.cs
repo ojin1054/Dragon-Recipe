@@ -11,63 +11,30 @@ using Debug = UnityEngine.Debug;
 namespace DragonRecipe.EditorTools
 {
     /// <summary>
-    /// 상단 메뉴 Dragon Recipe에서 안드로이드 APK를 바로 뽑는다.
+    /// 테스트용 안드로이드 APK를 뽑는다 (본 플랫폼은 Steam PC, <see cref="WindowsBuilder"/>).
+    /// 메뉴는 Tools/build-apk.ps1을 숨은 창에서 돌려 프로젝트 복사본에서 빌드한다: 에디터의 플랫폼(Windows)은 그대로.
     /// 결과물은 프로젝트 폴더의 Builds/Android/ 아래에 생긴다 (git에는 올라가지 않음).
     /// 파일 이름에 날짜와 커밋을 붙인다: DragonRecipe_20261129_2130_0a875e4.apk
-    ///
-    /// 자동화:
-    /// - 에디터 메뉴 "Build APK + 드라이브 업로드": 빌드 후 Tools/upload-apk.ps1로 구글 드라이브에 올린다
-    /// - 에디터 없이: Tools/build-apk.ps1 (BuildApkBatch를 -executeMethod로 부른다)
+    /// "Build APK + 드라이브 업로드"는 빌드 후 Tools/upload-apk.ps1로 구글 드라이브에 올린다.
     /// </summary>
     public static class AndroidBuilder
     {
         const string OutputDir = "Builds/Android";
-        const string UploadScript = "Tools/upload-apk.ps1";
         const string BuildScript = "Tools/build-apk.ps1";
 
-        [MenuItem("Dragon Recipe/Build Android APK", priority = 100)]
-        public static void BuildApk()
-        {
-            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-            var path = Build(out var error);
-            if (path == null)
-            {
-                if (error != null) EditorUtility.DisplayDialog("APK 빌드", error, "확인");
-                return;
-            }
-            EditorUtility.RevealInFinder(path);
-        }
+        // 이 게임은 Steam(PC)용이라 에디터는 늘 Windows로 둔다. APK는 테스트용이라 에디터를 Android로 바꾸지 않고
+        // 프로젝트 복사본(%LOCALAPPDATA%\DragonRecipeBuild, 늘 Android)에서 뒤에서 빌드한다: 플랫폼 전환·재임포트가 없다.
+
+        [MenuItem("Dragon Recipe/Build Android APK (테스트용)", priority = 100)]
+        public static void BuildApk() => StartBackground(upload: false);
 
         [MenuItem("Dragon Recipe/Build APK + 드라이브 업로드", priority = 101)]
-        public static void BuildAndUpload()
-        {
-            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-            var path = Build(out var error);
-            if (path == null)
-            {
-                if (error != null) EditorUtility.DisplayDialog("APK 빌드", error, "확인");
-                return;
-            }
-            // 업로드는 따로 뜨는 PowerShell 창에서 한다 (에디터를 붙잡지 않게)
-            var script = Path.GetFullPath(UploadScript);
-            if (!File.Exists(script))
-            {
-                EditorUtility.DisplayDialog("업로드", $"업로드 스크립트가 없습니다: {script}", "확인");
-                return;
-            }
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = "powershell.exe",
-                Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{script}\" -Apk \"{Path.GetFullPath(path)}\" -Pause",
-                UseShellExecute = true,
-            });
-        }
+        public static void BuildAndUpload() => StartBackground(upload: true);
 
         /// <summary>
-        /// 뒤에서 빌드 + 업로드: 프로젝트 복사본으로 빌드하니 에디터는 계속 쓸 수 있다. 끝나면 작업 표시줄 알림.
+        /// 뒤에서 빌드(+ 업로드): 프로젝트 복사본으로 빌드하니 에디터는 계속 쓸 수 있다. 끝나면 작업 표시줄 알림.
         /// </summary>
-        [MenuItem("Dragon Recipe/백그라운드 빌드 + 드라이브 업로드", priority = 102)]
-        public static void BuildInBackground()
+        static void StartBackground(bool upload)
         {
             // 복사본은 디스크의 파일을 가져가니 먼저 저장한다
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
@@ -75,17 +42,18 @@ namespace DragonRecipe.EditorTools
             var script = Path.GetFullPath(BuildScript);
             if (!File.Exists(script))
             {
-                EditorUtility.DisplayDialog("백그라운드 빌드", $"빌드 스크립트가 없습니다: {script}", "확인");
+                EditorUtility.DisplayDialog("APK 빌드", $"빌드 스크립트가 없습니다: {script}", "확인");
                 return;
             }
             Process.Start(new ProcessStartInfo
             {
                 FileName = "powershell.exe",
-                Arguments = $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{script}\" -Mirror -Notify",
+                Arguments = $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{script}\" -Notify" + (upload ? "" : " -NoUpload"),
                 UseShellExecute = false,
                 CreateNoWindow = true,
             });
-            Debug.Log($"[AndroidBuilder] 백그라운드 빌드를 시작했습니다. 끝나면 알림이 뜹니다. 기록: {Path.GetFullPath(Path.Combine(OutputDir, "background.log"))}");
+            Debug.Log($"[AndroidBuilder] APK 빌드를 뒤에서 시작했습니다{(upload ? " (끝나면 드라이브 업로드)" : "")}. 끝나면 알림이 뜹니다. " +
+                      $"결과: {Path.GetFullPath(OutputDir)} · 기록: {Path.GetFullPath(Path.Combine(OutputDir, "background.log"))}");
         }
 
         /// <summary>
