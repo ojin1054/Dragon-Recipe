@@ -2,18 +2,48 @@
 
 게임에 필요한 효과음을 영역별로 정리한 목록입니다. ElevenLabs 효과음 생성(MCP `text_to_sound_effects`)으로 만들고, 만든 것은 상태를 ✅로 바꿉니다.
 
-- 현재 게임에는 소리가 하나도 없습니다(`AudioSource`·오디오 파일 없음, 설정에 볼륨 항목 없음).
-- 파일 위치: `Assets/_Project/Audio/SFX/` 아래 영역 폴더(`Flight/`, `Skills/` …)
+- 지금 게임에서 나는 소리: 드래곤 날갯짓·이륙, 구슬 발사·명중(2026-12-04). 설정에 볼륨 항목은 아직 없습니다.
+- 파일 위치: `Assets/_Project/Resources/Audio/<영역>/` (예: `Resources/Audio/Dragon/`). 코드가 이름으로 불러오도록 Resources 아래에 둡니다.
+- 재생: `Core/Sfx.cs`(AudioSource 16개를 돌려 씀), 어떤 소리를 낼지는 규칙 클래스(예: `Core/DragonSfxRules.cs`)가 정합니다.
 - 파일 이름: 묶음 소리는 `sfx_<묶음>_<번호>` 예) `sfx_wing_leather_01`, 단독 소리는 `sfx_<ID>` 예) `sfx_amb_meadow`
 - 생성 단위는 아래 "공용 소리 묶음"입니다. 영역별 표는 게임 이벤트 목록이고, 각 행의 "묶음" 칸이 그 이벤트가 쓰는 소리입니다.
 - 종류: **1회** = 한 번 재생, **루프** = 반복 재생(앞뒤가 이어지게 다듬어야 함), **반복** = 짧은 1회 소리를 주기적으로 재생
-- 우선순위: 아래 "생성 순서"의 1차~4차를 따릅니다.
-- 생성 프롬프트는 영어로 적습니다(생성 품질이 더 좋음). 성장 단계 변형(새끼·청소년·성체)은 같은 소리를 피치·무게만 바꿔 만듭니다.
+- 우선순위: 아래 "생성 순서"의 1차~5차를 따릅니다. 1차는 드래곤 소리입니다.
+- 생성 프롬프트는 영어로 적습니다(생성 품질이 더 좋음). 성장 단계 변형(새끼·청소년·성체)은 드래곤 피격·날갯짓만 따로 생성하고, 나머지는 피치·무게만 바꿉니다.
 - 상태: ⬜ 미생성 / 🎧 생성함(검토 중) / ✅ 확정
+
+## 드래곤 소리 (최우선)
+
+플레이어가 조종하는 드래곤이 내는 소리입니다. 게임 내내 가장 많이 듣는 소리라서 **가장 먼저 만듭니다(생성 순서 1차).**
+
+드래곤은 성장 단계마다 몸집이 크게 달라서, 존재감이 큰 소리(피격·날갯짓)는 **단계별로 따로 생성**합니다. 나머지는 한 번 만들고 단계별로 피치·무게만 바꿉니다.
+
+| 분류 | 묶음 | 쓰는 이벤트 | 단계 변형 |
+|---|---|---|---|
+| 날기 | `wing_leather` | 날갯짓(일반·박자 맞춤·실패) · 정지 비행 · 무료 날갯짓 · 과적 날갯짓 | **따로 생성** |
+| 이륙 | `gust` | 이륙(등급 4) · 완벽한 이륙 · SecondWind · 날개 돌풍 | 피치 |
+| 발·착지 | `step_heavy` | 도움닫기 · 지상전 걷기 · 웅크리기 | 피치 |
+| | `body_thud` | 착지 · 들판 착지 · 땅 스침 · 튕기기 | 피치 |
+| 숨 | `sleep_breath` | 쉬는 숨 · 계속 쓰다듬기(그르릉) | 피치 |
+| 아픔 | `dragon_hurt` | 피격 · 익사 피해 · 번개 피해 | **따로 생성** |
+| 먹기·잡기 | `chomp` | 공중에서 먹기 · 둥지에서 먹기 · 물약 | 피치 |
+| | `grab` | 먹이 낚아채기 · 너무 무거움 | 피치 |
+| 스킬 | `magic_shot` | 구슬 발사(불·물·바위·씨앗) | 청소년부터라 단계 없음 |
+| | `magic_impact` | 구슬 명중 | – |
+| | `water_jet` | 물 브레스 시작·유지·끝·맞는 곳 | 성체 전용 |
+
+### 단계별로 따로 만드는 소리의 프롬프트
+
+| 묶음 | 새끼 | 청소년 | 성체 |
+|---|---|---|---|
+| `wing_leather` | Small leathery wing flap, light quick flutter | Medium leathery dragon wing flap, firm whoosh | Huge leathery dragon wing beat, deep heavy whoosh of air |
+| `dragon_hurt` | Tiny baby dragon yelp of pain | Young dragon pained snarl | Large dragon pained roar with heavy breath |
+
+드래곤 목소리(`dragon_voice`: 쓰다듬기·부화·성장·성체 형태 공개)는 **보류**입니다. 만들게 되면 단계별 프롬프트는 새끼 `Cute tiny baby dragon chirp, squeaky and happy` / 청소년 `Young dragon growling chirp, playful and rough` / 성체 `Majestic large dragon roar, deep and resonant`를 씁니다.
 
 ## 공용 소리 묶음
 
-비슷한 소리는 **한 번 생성해서 여러 효과음이 같이 씁니다.** 묶음마다 기본 소리를 2~3개 테이크로 만들고(`sfx_<묶음>_01~03`), 게임에서는 테이크를 무작위로 고르고 피치·볼륨을 조금씩 바꿔 재생합니다. 효과음마다 다른 점은 "구분 방법" 칸처럼 피치·길이·볼륨으로 조절하거나 다른 묶음의 소리를 한 겹 더 얹어서(레이어) 만듭니다.
+드래곤 소리를 포함해, 비슷한 소리는 **한 번 생성해서 여러 효과음이 같이 씁니다.** 묶음마다 기본 소리를 2~3개 테이크로 만들고(`sfx_<묶음>_01~03`), 게임에서는 테이크를 무작위로 고르고 피치·볼륨을 조금씩 바꿔 재생합니다. 효과음마다 다른 점은 "구분 방법" 칸처럼 피치·길이·볼륨으로 조절하거나 다른 묶음의 소리를 한 겹 더 얹어서(레이어) 만듭니다.
 
 이렇게 하면 따로 만들어야 할 소리가 약 200개에서 **묶음 44개 + 단독 소리 약 50개**로 줄어듭니다. 아래 영역별 표의 "묶음" 칸이 각 효과음이 쓰는 묶음이고, "단독"은 따로 만드는 소리입니다.
 
@@ -110,12 +140,14 @@
 
 | 차수 | 무엇 | 묶음 | 단독 |
 |---|---|---|---|
-| **1차** | 매 비행마다 계속 들리는 소리. 비행 한 판을 소리 있게 만드는 최소 묶음 | wing_leather · wind_loop · gust · step_heavy · body_thud · crash_break · dragon_hurt · grab · struggle · chomp · splash · ui_click · ui_swoosh | ui_result |
-| **2차** | 청소년부터 매번 쓰는 스킬, 자주 만나는 적, 성장 같은 큰 순간 | magic_shot · magic_impact · puff · tone_negative · magic_hum · air_boom · water_jet · ranged_fire · arrow_hit · crowd_panic · wing_feather · bite · whoosh_pass · animal_herd · bubbles · dragon_voice · chime_bright | griffin_screech · flight_skid · water_underwater · amb_meadow |
-| **3차** | 특정 장소·시스템에서만 들리는 소리 | fanfare · lava · goo · wing_buzz · wing_bat · dizzy · warn_pulse · sleep_breath · soil · water_small · fire_crackle | 네임드 울음 6종 · 둥지 몬스터 울음 6종 · 지형 환경음 7종 · farm_animal_in · farm_pen_expand · care_armor · ui_gauge_fill |
-| **4차** | 늦게 열리는 종족 전쟁과 세부 | horn · crowd_cheer · shout | soldier_melee · status_bind · amb_birds · amb_flag · 먹이 동물 울음 20종 |
+| **1차** | **드래곤 소리 전부** (위 "드래곤 소리" 표) | wing_leather · gust · step_heavy · body_thud · sleep_breath · dragon_hurt · chomp · grab · magic_shot · magic_impact · water_jet | – |
+| **2차** | 나머지 매 비행마다 들리는 소리 | wind_loop · crash_break · struggle · splash · ui_click · ui_swoosh | ui_result |
+| **3차** | 자주 만나는 적과 보상·알림 | puff · tone_negative · magic_hum · air_boom · ranged_fire · arrow_hit · crowd_panic · wing_feather · bite · whoosh_pass · animal_herd · bubbles · chime_bright | griffin_screech · flight_skid · water_underwater · amb_meadow |
+| **4차** | 특정 장소·시스템에서만 들리는 소리 | fanfare · lava · goo · wing_buzz · wing_bat · dizzy · warn_pulse · soil · water_small · fire_crackle | 네임드 울음 6종 · 둥지 몬스터 울음 6종 · 지형 환경음 7종 · farm_animal_in · farm_pen_expand · care_armor · ui_gauge_fill |
+| **5차** | 늦게 열리는 종족 전쟁과 세부 | horn · crowd_cheer · shout | soldier_melee · status_bind · amb_birds · amb_flag · 먹이 동물 울음 20종 |
+| ⏸ 보류 | 사용자가 일단 뺌 | dragon_voice | – |
 
-변형(성장 단계·원소·종족)이 테이크로 나뉘는 묶음은 기본형 하나를 먼저 만들고, 나머지 테이크는 다음 차수에 채워도 됩니다.
+1차 안에서는 날갯짓 → 피격 → 이륙·착지·발소리 → 먹기·잡기·숨 → 스킬 순으로 만듭니다. 드래곤 소리는 단계별 변형까지 1차에서 모두 만들고, 다른 묶음의 변형(원소·종족)은 기본형 하나를 먼저 만든 뒤 나머지 테이크를 다음 차수에 채워도 됩니다.
 
 ## 변형 기준
 
@@ -131,13 +163,13 @@
 
 | 상태 | ID | 묶음 | 이벤트 | 종류 | 변형 | 위치 | 프롬프트 |
 |---|---|---|---|---|---|---|---|
-| ⬜ | flight_flap | `wing_leather` | 날갯짓 | 1회 | 단계 3 | `DragonFlightController.Flapped` | Single powerful leathery dragon wing flap, deep whoosh of air |
-| ⬜ | flight_flap_perfect | `wing_leather` | 박자 맞춘 날갯짓 | 1회 | – | `FlapOutcome.Perfect` | Crisp strong wing flap with a bright airy accent, satisfying |
-| ⬜ | flight_flap_fail | `wing_leather` | 기력 없는 날갯짓 | 1회 | – | `FlapOutcome.Failed` | Weak tired wing flutter, limp and breathy |
-| ⬜ | flight_hover_beat | `wing_leather` | 정지 비행 날갯짓 | 반복 | – | `HoverBeat` | Short quick wing beat, light buzzing flutter |
+| 🎧 | flight_flap | `wing_leather` | 날갯짓 | 1회 | 단계 3 | `DragonFlightController.Flapped` | Single powerful leathery dragon wing flap, deep whoosh of air |
+| 🎧 | flight_flap_perfect | `wing_leather` | 박자 맞춘 날갯짓 | 1회 | – | `FlapOutcome.Perfect` | Crisp strong wing flap with a bright airy accent, satisfying |
+| 🎧 | flight_flap_fail | `wing_leather` | 기력 없는 날갯짓 | 1회 | – | `FlapOutcome.Failed` | Weak tired wing flutter, limp and breathy |
+| 🎧 | flight_hover_beat | `wing_leather` | 정지 비행 날갯짓 | 반복 | – | `HoverBeat` | Short quick wing beat, light buzzing flutter |
 | ⬜ | flight_runup_step | `step_heavy` | 도움닫기 발소리 | 반복 | 단계 3 | `StepRunUp` | Heavy clawed footstep running on grass and dirt |
 | ⬜ | flight_crouch | `step_heavy` | 이륙 전 웅크리기 | 1회 | – | `FlightSession.UpdateRunUp` | Creature crouching, claws digging into dirt, tension |
-| ⬜ | flight_takeoff | `gust` | 이륙 | 1회 | 등급 4(Stumble·Weak·Good·Perfect) | `Launched` | Dragon leaping into the air with a big wing push and gust |
+| 🎧 | flight_takeoff | `gust` | 이륙 | 1회 | 등급 4(Stumble·Weak·Good·Perfect) | `Launched` | Dragon leaping into the air with a big wing push and gust |
 | ⬜ | flight_wind | `wind_loop` | 비행 바람 | 루프 | 속도로 볼륨·피치 조절 | `SpeedJuice` | Steady wind rushing past at high speed, smooth, loopable |
 | ⬜ | flight_speed_pop | `air_boom` | 속도 단계 돌파(44 m/s) | 1회 | – | `SpeedJuice.UpdateTiers` | Sharp air pop with a rising whoosh |
 | ⬜ | flight_sonic_boom | `air_boom` | 음속 돌파(61 m/s) | 1회 | – | `SpeedJuice.UpdateTiers` | Deep sonic boom crack with rolling thunder tail |
@@ -186,9 +218,9 @@
 
 | 상태 | ID | 묶음 | 이벤트 | 종류 | 변형 | 위치 | 프롬프트 |
 |---|---|---|---|---|---|---|---|
-| ⬜ | skill_orb_fire | `magic_shot` | 구슬 발사 | 1회 | 불·물·바위·씨앗 | `DragonSkills.FireOrb` | (불) Fireball launched with a whooshing burst of flame |
+| 🎧 | skill_orb_fire | `magic_shot` | 구슬 발사 | 1회 | 불·물·바위·씨앗 | `DragonSkills.FireOrb` | (불) Fireball launched with a whooshing burst of flame |
 | ⬜ | skill_orb_fly | `whoosh_pass` | 구슬 비행 | 루프 | 원소 4 | 투사체 | Small magical projectile whooshing through the air, loopable |
-| ⬜ | skill_orb_impact | `magic_impact` | 구슬 명중 | 1회 | 불·물·바위·씨앗 | `BoltBlast.Impact` | (바위) Rock projectile smashing and shattering on impact |
+| 🎧 | skill_orb_impact | `magic_impact` | 구슬 명중 | 1회 | 불·물·바위·씨앗 | `BoltBlast.Impact` | (바위) Rock projectile smashing and shattering on impact |
 | ⬜ | skill_orb_fizzle | `puff` | 구슬 소멸 | 1회 | – | 수명 끝 | Small magic fizzling out, soft puff |
 | ⬜ | skill_charge | `magic_hum` | 충전 시작·충전 | 1회 + 루프 | – | 메가 블래스트 | Magical energy charging up, rising hum, loopable sustain |
 | ⬜ | skill_charge_release | `air_boom` | 충전 발사 | 1회 | 충전량 대·소 | `ReleaseShakeNow` | Massive magical blast release, deep boom |
@@ -407,8 +439,18 @@
 | ⬜ | hud_low_breath | `warn_pulse` | 숨 부족 깜빡임 | 반복 | `FlightHUD` | Muffled tense heartbeat-like pulse |
 | ⬜ | hud_hp_hit | 단독 | 체력바 흔들림 | 1회 | `FlightHUD` | (flight_hurt와 함께 재생, 따로 안 만들어도 됨) |
 
-## 소리를 넣기 전에 필요한 것
+## 생성 기록
 
-- 효과음을 재생할 공용 시스템(`AudioSource` 풀, 3D 위치 소리, 루프 관리)이 아직 없습니다.
+| 날짜 | 묶음 | 파일 (`Assets/_Project/Resources/Audio/Dragon/`) | 상태 |
+|---|---|---|---|
+| 2026-12-04 | `wing_leather` | `sfx_wing_leather_{hatchling,juvenile,adult}_{01,02}.mp3` (단계 3 × 테이크 2, 0.8·1.0·1.3초) | 🎧 게임 연결 · 01=평소 비행 날갯짓·정지 비행·실패, 02=빠르게 연달아 칠 때(0.4초 안)·이륙 |
+| 2026-12-04 | `magic_shot` | `sfx_magic_shot_{fire,water,rock,seed}.mp3` (0.9초) | 🎧 게임 연결 · 모아 쏘면 크고 낮게 |
+| 2026-12-04 | `magic_impact` | `sfx_magic_impact_{fire,water,rock,seed}.mp3` (1.2초) | 🎧 게임 연결 · 맞은 자리에서 3D로 |
+
+생성 방법: ElevenLabs Sound Generation API(`/v1/sound-generation`, prompt_influence 0.6, mp3 44.1kHz 128kbps). 프롬프트 끝에 `isolated game sound effect, no music`을 붙임.
+
+## 남은 준비
+
+- 1회 재생은 `Core/Sfx.cs`로 됩니다. 루프 소리(바람·브레스 유지 등)를 켜고 끄는 기능은 아직 없습니다.
 - 설정 메뉴에 볼륨 항목(전체·효과음·환경음)이 없습니다.
 - 위 "위치" 칸의 이벤트·메서드가 소리를 연결할 지점입니다.

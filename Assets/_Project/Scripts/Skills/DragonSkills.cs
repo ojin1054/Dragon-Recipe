@@ -445,6 +445,7 @@ namespace DragonRecipe.Skills
                 : DownTilted(freeAimDown) * speed;
 
             BoltBlast.Muzzle(from, vel, s, book, dragon.Model != null ? dragon.Model.Velocity : Vector3.zero);
+            Sfx.Play(DragonSfxRules.OrbShot(BoltBlast.ElementOf(s, book), pushOut > 0f ? Charge01 : 0f, UnityEngine.Random.Range(-1f, 1f)));
             DragonMorphs.Pulse(dragon, s.color); // 목 결정이 속성 색으로 번쩍인다
             var go = SkillFx.Bolt(from, vel, s, book);
             var orb = go.AddComponent<SkillOrb>();
@@ -557,6 +558,7 @@ namespace DragonRecipe.Skills
             HitPrey(s, area, at);
             HitEnemies(s, area, travelDir, 1f);
             BoltBlast.Impact(at, travelDir, s, book);
+            Sfx.Play(DragonSfxRules.OrbImpact(BoltBlast.ElementOf(s, book), UnityEngine.Random.Range(-1f, 1f)), at);
         }
 
         // ───────── 브레스 ─────────

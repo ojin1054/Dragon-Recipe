@@ -264,6 +264,7 @@ namespace DragonRecipe.Flight
             // [임시] 이미 만들어 둔 씬에도 흙 이펙트가 붙도록
             if (!GetComponent<GroundImpactFx>()) gameObject.AddComponent<GroundImpactFx>().controller = this;
             if (!GetComponent<WaterSplashFx>()) gameObject.AddComponent<WaterSplashFx>().controller = this;
+            if (!GetComponent<DragonSfx>()) gameObject.AddComponent<DragonSfx>(); // 날갯짓·이륙 소리 (R-357)
         }
 
         /// <param name="flightOverride">굶주림 등이 반영된 수치. null이면 단계 기본값</param>
@@ -398,7 +399,8 @@ namespace DragonRecipe.Flight
             Model.WantHover = held && !_hoverSpent && _flapHeldFor >= HoverHoldTime;
 
             // 기수를 빠르게 두 번 당기면 코브라 기동
-            if (!scripted && _cobraTap.Feed(move.y, Time.time) && Model.TryCobra()) CobraStarted?.Invoke();
+            // 좌우를 넣어 주면 뒤 → 옆 → 뒤는 두 번으로 치지 않는다
+            if (!scripted && _cobraTap.Feed(move.y, Time.time, move.x) && Model.TryCobra()) CobraStarted?.Invoke();
 
             Vector3 from = Model.Position;
             Model.Step(dt, move);

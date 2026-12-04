@@ -364,6 +364,32 @@ namespace DragonRecipe.Tests
             Assert.IsFalse(slow.Feed(1f, 1f), "느리게 두 번은 아니다");
         }
 
+        /// <summary>코브라: 뒤 → 오른쪽 → 뒤는 두 번 누른 것이 아니다 (뒤·뒤만 인정)</summary>
+        [Test]
+        public void DoubleTap_SideStickBetweenTaps_DoesNotFire()
+        {
+            var d = new DoubleTap();
+            d.Feed(1f, 0f, 0f);            // 뒤
+            d.Feed(0f, 0.08f, 1f);         // 오른쪽
+            d.Feed(0f, 0.14f, 0f);         // 놓음
+            Assert.IsFalse(d.Feed(1f, 0.2f, 0f), "뒤 → 오른쪽 → 뒤");
+
+            var roll = new DoubleTap();
+            roll.Feed(1f, 0f, 0f);          // 뒤
+            roll.Feed(0.2f, 0.08f, 0.9f);   // 뒤에서 오른쪽으로 굴림
+            Assert.IsFalse(roll.Feed(1f, 0.16f, 0f), "스틱을 오른쪽으로 굴렸다가 뒤");
+
+            var diag = new DoubleTap();
+            diag.Feed(1f, 0f, 0f);          // 뒤
+            diag.Feed(0f, 0.08f, 0f);
+            Assert.IsFalse(diag.Feed(1f, 0.16f, 1f), "두 번째가 뒤+오른쪽 대각선");
+
+            var clean = new DoubleTap();
+            clean.Feed(1f, 0f, 0.2f);       // 약간 옆으로 흔들린 것은 괜찮다
+            clean.Feed(0f, 0.08f, 0f);
+            Assert.IsTrue(clean.Feed(1f, 0.16f, 0.1f), "뒤 · 뒤");
+        }
+
         [Test]
         public void MouseSteer_CenterIsNeutral_EdgesAreFullStick()
         {
