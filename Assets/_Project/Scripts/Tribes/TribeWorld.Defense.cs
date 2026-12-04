@@ -22,8 +22,12 @@ namespace DragonRecipe.Tribes
         int _wave;
         float _raidTimer;
 
-        /// <summary>지금 방어전 중 (참전한 전쟁이 있음)</summary>
-        public bool DefenseActive => State != null && State.war.status == WarStatus.Joined;
+        /// <summary>
+        /// 지금 방어전 중 (참전한 전쟁이 있음). 평소 맵에서는 편든 종족과 적 종족 마을이 둘 다
+        /// 이 둥지 구역에 있을 때만 (R-334: 맞닿지 않은 구역에서는 적 무리가 오지 않으니 방어 칸도 숨긴다)
+        /// </summary>
+        public bool DefenseActive => State != null && State.war.status == WarStatus.Joined
+            && (_warMap || (_villages[(int)State.war.joined] != null && _villages[(int)State.war.Enemy(State.war.joined)] != null));
         /// <summary>이번 비행에서 남은 방어 칸</summary>
         public int DefenseLeft { get; private set; }
         public int DefenseMax => Settings.villageDefense;
@@ -81,6 +85,8 @@ namespace DragonRecipe.Tribes
             _nestRaidTimer = Settings.nestRaidDelay;
             if (_warMap || State == null) return;
             _nestRaidPlan.AddRange(TribeLogic.NestRaiders(State, Settings, () => Random.value));
+            // 이 둥지 구역에 마을이 없는 종족은 습격대를 보내지 않는다 (R-334)
+            _nestRaidPlan.RemoveAll(t => _villages[(int)t] == null);
         }
 
         /// <summary>이륙하고 조금 뒤, 적대 종족의 마을에서 습격대가 둥지로 떠난다</summary>

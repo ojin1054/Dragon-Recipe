@@ -577,6 +577,7 @@ namespace DragonRecipe.Nests
                     var p = site.areaCenter + new Vector3(Range(rng, -half.x - 40f, half.x + 40f), 0f, Range(rng, -half.y - 40f, half.y + 40f));
                     if (InPond(p, margin)) continue;
                     if ((new Vector2(p.x - foot.x, p.z - foot.z)).magnitude < 45f || NestCave.Near(p, 15f)) continue; // 바위산 둘레와 동굴은 비워 둔다
+                    if (DragonRecipe.Tribes.TribeLands.Contains(p, DragonRecipe.Tribes.TribeLands.VillageRadius + margin)) continue; // 종족 마을 자리 (R-334)
                     return p;
                 }
                 return site.areaCenter + new Vector3(half.x + 30f, 0f, 0f);

@@ -408,17 +408,36 @@ namespace DragonRecipe.Tests
         [Test]
         public void TribeLands_AreFarApart()
         {
-            var all = new[] { TribeLands.Human, TribeLands.Orc, TribeLands.Elf };
-            for (int i = 0; i < all.Length; i++)
-            for (int j = i + 1; j < all.Length; j++)
-                Assert.Greater((all[i] - all[j]).magnitude, TribeLands.Radius * 2f, "종족 땅끼리 겹치지 않는다");
-            foreach (var c in all)
+            var sites = TribeLands.Sites;
+            for (int i = 0; i < sites.Count; i++)
+            for (int j = i + 1; j < sites.Count; j++)
+                Assert.Greater((TribeLands.CenterOf(sites[i]) - TribeLands.CenterOf(sites[j])).magnitude, TribeLands.Radius * 2f,
+                    $"종족 땅끼리 겹치지 않는다 ({sites[i].name} · {sites[j].name})");
+            foreach (var v in sites)
             {
+                var c = TribeLands.CenterOf(v);
+                var nest = DragonRecipe.Nests.NestCatalog.Find(v.nestId);
+                Assert.IsNotNull(nest, v.nestId);
                 Assert.IsTrue(TribeLands.Contains(c));
                 Assert.IsFalse(DragonRecipe.Nests.NestRivers.NearHomeWater(c, TribeLands.VillageRadius), "마을이 강·바다에 걸치지 않는다");
                 Assert.IsTrue(DragonRecipe.Nests.NestScatterLogic.Blocked(c), "마을 자리에는 평지 풍경을 놓지 않는다");
+                if (!nest.IsHome && nest.HasStorm)
+                    Assert.Less(nest.FlatDistanceToArea(c) + TribeLands.VillageRadius, nest.stormInner, $"{v.name}: 마을이 폭풍 띠 안쪽에 있다");
             }
             Assert.IsFalse(TribeLands.Contains(new UnityEngine.Vector3(0f, 0f, 200f)), "고향 구역 한가운데는 종족 땅이 아니다");
+            for (int t = 0; t < 3; t++)
+                Assert.IsTrue(TribeLands.CapitalOf((Tribe)t, out _), "종족마다 수도가 하나 있다");
+        }
+
+        [Test]
+        public void TribeLands_Frontlines_MeetWhereVillagesShareANest()
+        {
+            string home = DragonRecipe.Nests.NestCatalog.HomeId;
+            CollectionAssert.AreEquivalent(new[] { home, "mirror_lake" }, TribeLands.Frontlines(Tribe.Human, Tribe.Orc));
+            CollectionAssert.AreEquivalent(new[] { "mist_forest", "mirror_lake" }, TribeLands.Frontlines(Tribe.Human, Tribe.Elf));
+            CollectionAssert.AreEquivalent(new[] { "mirror_lake", "moon_highland" }, TribeLands.Frontlines(Tribe.Orc, Tribe.Elf));
+            Assert.AreEqual(3, TribeLands.In("mirror_lake").Count, "거울 호수에는 세 종족이 모두 산다");
+            Assert.AreEqual(VillageKind.Capital, TribeLands.In("mist_forest")[0].kind, "수도가 먼저 온다");
         }
 
         [Test]
