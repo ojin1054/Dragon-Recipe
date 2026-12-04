@@ -14,7 +14,7 @@ namespace DragonRecipe.UI
     /// 설정 화면 (일시정지 메뉴와 둥지 화면이 같이 쓴다). 단계별로 들어간다:
     /// <code>
     /// 설정        조작 / 그래픽 / 돌아가기
-    /// ├ 조작      상/하 반전 / 조이스틱 / 키 설정(PC) / 진동 / 돌아가기
+    /// ├ 조작      상/하 반전 / 조이스틱 / 키 설정(PC) / 진동 / 에임 표시 / 돌아가기
     /// │ ├ 조이스틱 (<see cref="JoystickSettingsPanel"/>)
     /// │ └ 키 설정  키 10개 (두 줄) / 기본값으로 / 돌아가기 (<see cref="KeyBindings"/>)
     /// └ 그래픽    성능 − + / 시야 거리 − + / 화면 흔들림 / 기본값으로 / 돌아가기
@@ -39,7 +39,7 @@ namespace DragonRecipe.UI
         RectTransform _boxLike;
         Page _settings, _controls, _graphics, _keys;
         readonly Stack<Page> _stack = new Stack<Page>();
-        Text _invertLabel, _qualityLabel, _viewLabel, _shakeLabel, _vibrationLabel;
+        Text _invertLabel, _qualityLabel, _viewLabel, _shakeLabel, _vibrationLabel, _aimLabel;
         readonly List<(KeyBindings.Key key, Text label)> _keyLabels = new List<(KeyBindings.Key, Text)>();
         static int _captureEndFrame = -1;
         static int _capturers;
@@ -70,12 +70,16 @@ namespace DragonRecipe.UI
         public Button ViewMore { get; private set; }
         public Button ShakeButton { get; private set; }
         public Button VibrationButton { get; private set; }
+        /// <summary>에임 표시 켜기/끄기 (R-356)</summary>
+        public Button AimButton { get; private set; }
         /// <summary>마우스 조작 켜기/끄기 (모바일에는 없다)</summary>
         /// <summary>키 설정 화면을 여는 버튼 (PC에서만)</summary>
         public Button KeysButton { get; private set; }
 
         void OnEnable()
         {
+            // 꺼져 있던 캔버스를 켤 때 덮어쓰기 설정이 풀릴 수 있어 켤 때마다 다시 건다
+            BringToFront((RectTransform)transform);
             GameOptions.Changed += Refresh;
             Refresh();
         }
@@ -164,11 +168,28 @@ namespace DragonRecipe.UI
         /// </summary>
         public static SettingsMenu Build(RectTransform root, Button template, RectTransform boxLike)
         {
+            BringToFront(root);
             var menu = root.gameObject.AddComponent<SettingsMenu>();
             menu._template = template;
             menu._boxLike = boxLike;
             menu.BuildPages(root);
             return menu;
+        }
+
+        /// <summary>설정 화면을 그리는 순서: 화면의 모든 버튼·HUD(0~500) 위, 종료 팝업(1000)·로딩 화면(2000) 아래</summary>
+        public const int SortingOrder = 900;
+
+        /// <summary>
+        /// 설정을 덮는 판에 따로 캔버스를 달아 맨 앞에 그린다. 같은 캔버스 안 형제 순서만으로는
+        /// 다른 캔버스에 있는 버튼(펫·종족·조이스틱 등)이 설정 위로 올라오기 때문이다.
+        /// </summary>
+        static void BringToFront(RectTransform root)
+        {
+            var canvas = root.GetComponent<Canvas>();
+            if (!canvas) canvas = root.gameObject.AddComponent<Canvas>();
+            canvas.overrideSorting = true;
+            canvas.sortingOrder = SortingOrder;
+            if (!root.GetComponent<GraphicRaycaster>()) root.gameObject.AddComponent<GraphicRaycaster>();
         }
 
         void BuildPages(RectTransform root)
@@ -188,6 +209,8 @@ namespace DragonRecipe.UI
                 KeysButton = NewButton(Box(_controls), "KeyBindings", "키 설정", null);
             VibrationButton = NewButton(Box(_controls), "Vibration", "", null);
             _vibrationLabel = VibrationButton.GetComponentInChildren<Text>(true);
+            AimButton = NewButton(Box(_controls), "AimMark", "", null);
+            _aimLabel = AimButton.GetComponentInChildren<Text>(true);
             var controlsBack = NewButton(Box(_controls), "Back", "돌아가기", BackColor);
             _controls.first = InvertButton;
 
@@ -211,7 +234,7 @@ namespace DragonRecipe.UI
             StickPanel = JoystickSettingsPanel.Build(root, Box(_controls), _template);
 
             Layout(Box(_settings), ControlsButton, GraphicsButton, settingsBack);
-            Layout(Box(_controls), InvertButton, StickButton, KeysButton, VibrationButton, controlsBack);
+            Layout(Box(_controls), InvertButton, StickButton, KeysButton, VibrationButton, AimButton, controlsBack);
             if (KeysButton)
             {
                 BuildKeysPage(root);
@@ -235,6 +258,7 @@ namespace DragonRecipe.UI
                 GameOptions.Vibration = !GameOptions.Vibration;
                 if (GameOptions.Vibration) Haptics.Pulse(0.5f); // 켜면 한 번 울려 확인
             });
+            AimButton.onClick.AddListener(() => GameOptions.AimMark = !GameOptions.AimMark);
             qLess.onClick.AddListener(() => GameOptions.Quality--);
             qMore.onClick.AddListener(() => GameOptions.Quality++);
             vLess.onClick.AddListener(() => GameOptions.ViewDistance--);
@@ -455,6 +479,7 @@ namespace DragonRecipe.UI
             foreach (var (key, label) in _keyLabels)
                 if (label) label.text = $"{KeyBindings.Label(key)}: " + (_capturing == key ? "..." : KeyBindings.Display(KeyBindings.Path(key)));
             if (_vibrationLabel) _vibrationLabel.text = GameOptions.Vibration ? "진동: 켜짐" : "진동: 꺼짐";
+            if (_aimLabel) _aimLabel.text = GameOptions.AimMark ? "에임 표시: 켜짐" : "에임 표시: 꺼짐";
             if (_shakeLabel) _shakeLabel.text = GameOptions.CameraShake ? "화면 흔들림: 켜짐" : "화면 흔들림: 꺼짐";
         }
 

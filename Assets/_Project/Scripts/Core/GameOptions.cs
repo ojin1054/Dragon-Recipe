@@ -4,7 +4,7 @@ using UnityEngine;
 namespace DragonRecipe.Core
 {
     /// <summary>
-    /// 기기에 저장되는 그래픽 설정 (성능 단계, 시야 거리, 화면 흔들림)과 진동 설정. 조작 설정은 <c>DragonInput.InvertPitch</c>와 <c>StickSettings</c>.
+    /// 기기에 저장되는 그래픽 설정 (성능 단계, 시야 거리, 화면 흔들림)과 진동·에임 표시 설정. 조작 설정은 <c>DragonInput.InvertPitch</c>와 <c>StickSettings</c>.
     /// </summary>
     public static class GameOptions
     {
@@ -64,6 +64,21 @@ namespace DragonRecipe.Core
         }
 
         static bool? _vibration;
+
+        /// <summary>비행 중 드래곤 에임 표시 (조준점·자동 조준 잠금, R-356). 조작 설정에서 끈다</summary>
+        public static bool AimMark
+        {
+            // 에임 표시가 매 프레임 읽으므로 한 번 읽어 둔다
+            get => _aimMark ??= PlayerPrefs.GetInt(Key + "AimMark", 1) == 1;
+            set
+            {
+                _aimMark = value;
+                PlayerPrefs.SetInt(Key + "AimMark", value ? 1 : 0);
+                Save();
+            }
+        }
+
+        static bool? _aimMark;
 
         // ───── 성능 (그래픽 품질) ─────
 

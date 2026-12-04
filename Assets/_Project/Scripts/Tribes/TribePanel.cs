@@ -72,14 +72,30 @@ namespace DragonRecipe.Tribes
             bool flight = FindAnyObjectByType<FlightSession>();
             bool nest = FindAnyObjectByType<DragonRecipe.UI.NestUI>();
             if (!flight && !nest) return;
-            Canvas canvas = null;
-            foreach (var c in FindObjectsByType<Canvas>(FindObjectsSortMode.None))
-                if (c.isRootCanvas && c.renderMode != RenderMode.WorldSpace) { canvas = c; break; }
+            var canvas = HostCanvas();
             if (!canvas) return;
             var go = new GameObject("TribePanel", typeof(RectTransform));
             go.transform.SetParent(canvas.transform, false);
             var p = go.AddComponent<TribePanel>();
             p._compact = flight;
+        }
+
+        /// <summary>
+        /// 붙을 캔버스: 둥지·비행 HUD의 캔버스. 아무 캔버스나 고르면 씬을 넘어 살아 있는 로딩 화면(맨 위에 그림)에 붙어
+        /// 불러오는 동안 호감도가 로딩 화면 위에 보인다.
+        /// </summary>
+        static Canvas HostCanvas()
+        {
+            Component host = FindAnyObjectByType<DragonRecipe.UI.NestUI>();
+            if (!host) host = FindAnyObjectByType<DragonRecipe.UI.FlightHUD>();
+            var hud = host ? host.GetComponentInParent<Canvas>() : null;
+            if (hud) return hud.rootCanvas;
+            var active = SceneManager.GetActiveScene();
+            foreach (var c in FindObjectsByType<Canvas>(FindObjectsSortMode.None))
+                if (c.isRootCanvas && c.renderMode != RenderMode.WorldSpace && c.gameObject.scene == active
+                    && !c.GetComponent<DragonRecipe.UI.LoadingScreen>())
+                    return c;
+            return null;
         }
 
         // ───────── 만들기 ─────────
