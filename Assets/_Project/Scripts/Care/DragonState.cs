@@ -111,6 +111,9 @@ namespace DragonRecipe.Care
         /// <summary>펫 둥지 (하늘에서 데려온 펫들). 새 알을 부화시켜도 이어진다</summary>
         public PetState pets = new PetState();
 
+        /// <summary>네임드 몬스터를 데려간 기록 (몇 번 날면 새 개체가 돌아오는지, R-346)</summary>
+        public List<NamedCapture> named = new List<NamedCapture>();
+
         /// <summary>돌 고리 길 도전 기록 (길마다 최고 기록, 하루 한 번 보상). 새 알을 부화시켜도 이어진다</summary>
         public DragonRecipe.Nests.RingTrailState ringTrails = new DragonRecipe.Nests.RingTrailState();
 

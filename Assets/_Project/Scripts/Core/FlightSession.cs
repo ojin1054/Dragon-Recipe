@@ -61,6 +61,35 @@ namespace DragonRecipe.Core
         public float DragonStrength => dragon && dragon.Model != null ? dragon.Model.Params.carryStrength * dragon.Model.CarryBonus : 0f;
         /// <summary>드래곤의 공격력</summary>
         public float DragonAttack => dragon && dragon.Stats != null ? dragon.Stats.attack : 0f;
+        /// <summary>먹이 말고 따로 매단 무게 (들고 가는 네임드 몬스터, R-346)</summary>
+        public float ExtraPayload { get; private set; }
+
+        /// <summary>먹이 말고 따로 매단 무게를 바꾼다 (0 = 내려놓음)</summary>
+        public void SetExtraPayload(float weight)
+        {
+            ExtraPayload = Mathf.Max(0f, weight);
+            UpdatePayload();
+        }
+
+        /// <summary>
+        /// 사냥 펫이 대신 잡은 먹이를 더한다 (R-346): 발톱에 매달리지 않고 창고로 간다. 연속 사냥·무게와 상관없다
+        /// </summary>
+        public void AddPetCatch(Prey prey)
+        {
+            if (Current != State.Flying || !prey || !prey.Data) return;
+            Result.caught.Add(new CaughtFood
+            {
+                food = prey.Data,
+                satiety = prey.Data.satiety * (prey.IsRare ? hunt.rareSatietyMultiplier : 1f) * prey.SizeScale,
+                rare = prey.IsRare,
+                combo = 1,
+                byPet = true,
+                nestId = DragonRecipe.Nests.NestLogic.SiteAt(prey.transform.position)?.id
+            });
+            spawner.OnCaught(prey);
+            CarryChanged?.Invoke();
+        }
+
         /// <summary>매단 동물 힘의 합</summary>
         public float CarriedStrength => dragon && dragon.Model != null ? dragon.Model.Payload : 0f;
         /// <summary>힘이 얼마나 넘치는지 0~1 (0 = 감당할 만함)</summary>
@@ -201,6 +230,7 @@ namespace DragonRecipe.Core
         public void ResetFlight()
         {
             Result = new FlightResult();
+            ExtraPayload = 0f;
             _nearInside = false;
             _nearReadyAt = 0f;
             _nearXp = 0f;
@@ -347,7 +377,7 @@ namespace DragonRecipe.Core
             for (int i = Result.caught.Count - 1; i >= 0; i--)
             {
                 var c = Result.caught[i];
-                if (!c.Carried) continue;
+                if (!c.InClaws) continue;
                 c.eaten = true;
                 Result.caught[i] = c;
                 dragon.BeginEat(hunt.eatFreezeTime);
@@ -367,7 +397,7 @@ namespace DragonRecipe.Core
             for (int i = 0; i < Result.caught.Count && given < max; i++)
             {
                 var c = Result.caught[i];
-                if (!c.Carried) continue;
+                if (!c.InClaws) continue;
                 c.given = true;
                 Result.caught[i] = c;
                 given++;
@@ -385,7 +415,7 @@ namespace DragonRecipe.Core
             for (int i = Result.caught.Count - 1; i >= 0 && drop > 0; i--)
             {
                 var c = Result.caught[i];
-                if (!c.Carried) continue;
+                if (!c.InClaws) continue;
                 c.dropped = true;
                 Result.caught[i] = c;
                 drop--;
@@ -398,7 +428,7 @@ namespace DragonRecipe.Core
         {
             if (dragon && dragon.Model != null)
             {
-                dragon.Model.Payload = HuntRules.Payload(Result.caught, hunt);
+                dragon.Model.Payload = HuntRules.Payload(Result.caught, hunt) + ExtraPayload;
                 dragon.Model.CarryBonus = dragon.Model.Params.Tricks.CarryBonus(Result.CarriedCount);
             }
         }
@@ -411,7 +441,7 @@ namespace DragonRecipe.Core
             float strength = DragonStrength;
             foreach (var c in Result.caught)
             {
-                if (!c.Carried || !c.food || !c.food.struggles) continue;
+                if (!c.InClaws || !c.food || !c.food.struggles) continue;
                 // 공격력으로 제압한 동물은 약하게 버둥거린다
                 // 그리고 드래곤이 힘으로 압도할수록 발버둥이 약해지다가, 충분히 세면 아무 효과도 없다
                 float weight = HuntRules.CarryWeight(c, hunt);

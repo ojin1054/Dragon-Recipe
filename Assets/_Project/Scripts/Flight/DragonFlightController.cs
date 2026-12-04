@@ -59,6 +59,19 @@ namespace DragonRecipe.Flight
         /// 들판 착지 중 (R-347): 비행 중 땅에 멈췄지만 다시 날기 횟수가 남아 서 있다. IsFlying은 false이고, 도움닫기(RunUp)로 다시 난다
         /// </summary>
         public bool InField { get; private set; }
+        /// <summary>
+        /// 지상전 (R-352): 종족 전쟁 맵에서 참전 중이면 켜진다. 둥지 둘레가 아닌 들판에 내려앉으면 업그레이드 없이도 서서 싸우고,
+        /// 땅 위를 걸어 다니며 스킬을 쓰고, 다시 달려 날아오른다
+        /// </summary>
+        public static bool GroundCombat;
+        /// <summary>지상전에서 들판 착지로 치지 않는 둥지 둘레 반지름 (m): 여기 내려앉으면 비행이 끝난다</summary>
+        public const float NestLandingRadius = 60f;
+        /// <summary>지상전에서 걷는 빠르기 (m/s, 몸 크기 배율을 곱한다)와 뒷걸음 비율</summary>
+        public const float WalkSpeed = 7f, BackWalk = 0.45f;
+        /// <summary>지금 들판에 서서 싸우는 중 (지상전)</summary>
+        public bool GroundFighting => InField && GroundCombat;
+        Vector3 _nestPark;
+
         /// <summary>들판에서 다시 날 때 도움닫기 길이 (m). 끝 무렵이 도약 구간이다</summary>
         public const float FieldRunUpDistance = 12f;
         /// <summary>들판에 서 있는 동안 몸을 돌리는 속도 (도/초)</summary>
@@ -130,7 +143,7 @@ namespace DragonRecipe.Flight
         /// <summary>땅 밖에서 피해를 입는다 (걷어차임 등). 체력이 다하면 추락</summary>
         public void ApplyDamage(float damage)
         {
-            if (!IsFlying || damage <= 0f) return;
+            if ((!IsFlying && !GroundFighting) || damage <= 0f) return;
             Model.TakeDamage(damage);
             Damaged?.Invoke(damage);
             if (Model.IsDead) EndFlight(ImpactType.Crashed, Model.Velocity);
@@ -279,6 +292,7 @@ namespace DragonRecipe.Flight
             IsUnderwater = false;
             IsInLava = false;
             RunUp = new RunUpModel(runUpDistance);
+            _nestPark = position;
             Stand(position, yaw);
         }
 
@@ -558,7 +572,7 @@ namespace DragonRecipe.Flight
                 if (Model.Stopped)
                 {
                     // 들판 착지 (업그레이드): 다시 날기 횟수가 남았으면 그 자리에 서서 달려 다시 난다
-                    if (Model.CanReflight) LandInField();
+                    if (Model.CanReflight || CanGroundFight(Model.Position)) LandInField();
                     else EndFlight(ImpactType.Landed, Model.Velocity);
                     return;
                 }
@@ -677,7 +691,14 @@ namespace DragonRecipe.Flight
             FieldLanded?.Invoke();
         }
 
-        /// <summary>들판에 서 있는 동안: 쉬고(스태미나·피로), 달리기 전에는 몸을 돌릴 수 있고, 달리면 앞으로 나간다</summary>
+        /// <summary>지상전: 둥지 둘레가 아닌 곳이면 들판에 내려앉아 싸울 수 있다</summary>
+        bool CanGroundFight(Vector3 p) =>
+            GroundCombat && new Vector2(p.x - _nestPark.x, p.z - _nestPark.z).magnitude > NestLandingRadius;
+
+        /// <summary>
+        /// 들판에 서 있는 동안: 쉬고(스태미나·피로), 달리기 전에는 몸을 돌릴 수 있고, 달리면 앞으로 나간다.
+        /// 지상전이면 막대기 앞뒤로 땅 위를 걸어 다닌다 (지형을 따라, 가파른 데는 못 오른다)
+        /// </summary>
         void StepField(float dt)
         {
             Model.Rest(dt);
@@ -690,10 +711,29 @@ namespace DragonRecipe.Flight
                     Model.Yaw += turn * FieldTurnRate * dt;
                     _rb.MoveRotation(Quaternion.Euler(0, Model.Yaw, 0));
                 }
+                if (GroundCombat) Walk(input.Move.y, dt);
                 _runStart = Model.Position;
                 return;
             }
             StepRunUp(dt);
+        }
+
+        /// <summary>지상전 걷기: 앞(+)·뒤(-)로 걷는다. 앞이 막혔거나 너무 가파르면 멈춘다</summary>
+        void Walk(float move, float dt)
+        {
+            if (Mathf.Abs(move) < 0.15f) return;
+            float scale = Mathf.Max(1f, transform.localScale.x);
+            float speed = WalkSpeed * scale * (move > 0f ? move : move * BackWalk);
+            Vector3 forward = Quaternion.Euler(0, Model.Yaw, 0) * Vector3.forward;
+            Vector3 pos = Model.Position + forward * (speed * dt);
+            float y = FieldStandY(pos);
+            if (y - Model.Position.y > 1.2f * scale) return; // 벽·바위
+            if (Physics.Raycast(Model.Position + Vector3.up * collisionRadius, forward * Mathf.Sign(speed), collisionRadius * 1.5f + Mathf.Abs(speed) * dt,
+                    ~0, QueryTriggerInteraction.Ignore))
+                return;
+            pos.y = y;
+            Model.Position = pos;
+            _rb.MovePosition(pos);
         }
 
         /// <summary>들판에서 발이 닿는 높이 (지형을 따라)</summary>

@@ -30,11 +30,15 @@ namespace DragonRecipe.Core
         public bool dropped;
         /// <summary>마을 도움 요청으로 가져다줌 → 창고에 들어가지 않는다 (R-338)</summary>
         public bool given;
+        /// <summary>사냥 펫이 대신 잡아 온 먹이 (R-346): 드래곤 발톱에 매달리지 않아 무게·먹기·추락에 상관없이 창고로 간다</summary>
+        public bool byPet;
         /// <summary>잡은 자리가 속한 둥지 구역 id (성장 관문 사냥으로 센다). 어느 구역도 아니면 null</summary>
         public string nestId;
 
         /// <summary>아직 발톱에 매달고 있는지 (끝까지 들고 오면 먹이 창고로)</summary>
         public bool Carried => !eaten && !dropped && !given;
+        /// <summary>드래곤 발톱에 매달려 있는지 (사냥 펫이 잡은 것은 아니다)</summary>
+        public bool InClaws => Carried && !byPet;
     }
 
     /// <summary>
@@ -58,7 +62,7 @@ namespace DragonRecipe.Core
         public int nearMisses;
         /// <summary>쓰러뜨린 적 수</summary>
         public int kills;
-        /// <summary>기절시켜 낚아챈 하늘 동물 (종 id). 둥지로 돌아오면 펫이 된다</summary>
+        /// <summary>둥지 착지대로 데려온 네임드 몬스터 (종 id, R-346). 비행이 끝나면 펫 창고에 들어간다</summary>
         public List<string> capturedPets = new List<string>();
 
         public bool Injured => reason != FlightEndReason.Landed;
@@ -79,7 +83,7 @@ namespace DragonRecipe.Core
             {
                 int n = 0;
                 foreach (var c in caught)
-                    if (c.Carried) n++;
+                    if (c.InClaws) n++;
                 return n;
             }
         }
@@ -248,7 +252,7 @@ namespace DragonRecipe.Core
         {
             float w = 0f;
             foreach (var c in caught)
-                if (c.Carried) w += CarryWeight(c, h);
+                if (c.InClaws) w += CarryWeight(c, h);
             return w;
         }
     }

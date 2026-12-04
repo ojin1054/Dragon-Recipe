@@ -189,6 +189,7 @@ namespace DragonRecipe.Tribes
         void OnDestroy()
         {
             if (Instance == this) Instance = null;
+            DragonFlightController.GroundCombat = false;
             if (session)
             {
                 session.StateChanged -= OnStateChanged;
@@ -363,6 +364,28 @@ namespace DragonRecipe.Tribes
             return best < float.MaxValue;
         }
 
+        /// <summary>
+        /// 지상전: 땅에 선 드래곤 발밑·몸에 닿은 적 병사는 짓밟혀 쓰러지고 튕겨 나간다 (편든 쪽 병사는 비켜 선다)
+        /// </summary>
+        void Trample(DragonFlightController dragon)
+        {
+            var st = State;
+            if (st == null || st.war.status != WarStatus.Joined) return;
+            Tribe ally = st.war.joined;
+            var p = dragon.Model.Position;
+            float r = dragon.collisionRadius * Mathf.Max(1f, dragon.transform.localScale.x) + 1.8f;
+            foreach (var m in _members)
+            {
+                if (!m || m.IsDown || m.Tribe == ally) continue;
+                var d = m.transform.position - p;
+                d.y = 0f;
+                if (d.sqrMagnitude > r * r) continue;
+                if (!KnockDown(m)) continue;
+                m.push = (d.sqrMagnitude > 0.01f ? d.normalized : Random.insideUnitSphere) * 9f;
+                DragonRecipe.Skills.SkillFx.Burst(m.transform.position, new Color(0.7f, 0.62f, 0.5f), 1.2f);
+            }
+        }
+
         bool KnockDown(TribeMember m)
         {
             if (!m || m.IsDown) return false;
@@ -383,7 +406,10 @@ namespace DragonRecipe.Tribes
             if (st == null) return;
 
             var dragon = session.dragon;
-            bool flying = session.Current == FlightSession.State.Flying && dragon && dragon.IsFlying;
+            // 지상전 (R-352): 참전한 전쟁 맵에서는 드래곤이 들판에 내려와 싸울 수 있다. 땅에 선 드래곤도 쏘고 맞는다
+            DragonFlightController.GroundCombat = _warMap && st.war.status == WarStatus.Joined;
+            bool flying = session.Current == FlightSession.State.Flying && dragon && (dragon.IsFlying || dragon.GroundFighting);
+            if (flying && dragon.GroundFighting) Trample(dragon);
             Vector3 target = dragon ? dragon.Model.Position : Vector3.zero;
             Vector3 targetVel = dragon ? dragon.Model.Velocity : Vector3.zero;
             float hitRadius = dragon ? dragon.collisionRadius * dragon.transform.localScale.x + 0.5f : 1f;

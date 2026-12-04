@@ -114,8 +114,8 @@ namespace DragonRecipe.Tests
         {
             var a = SkillArea.Of(_book.waterJet, Vector3.zero, Vector3.right);
             Assert.IsTrue(a.Contains(new Vector3(30, 0, 0)));
-            Assert.IsTrue(a.Contains(new Vector3(20, 1, 0)));
-            Assert.IsFalse(a.Contains(new Vector3(20, 4, 0)));
+            Assert.IsTrue(a.Contains(new Vector3(20, 3, 0)));
+            Assert.IsFalse(a.Contains(new Vector3(20, 6, 0)));
             Assert.IsFalse(a.Contains(new Vector3(-3, 0, 0)));
         }
 

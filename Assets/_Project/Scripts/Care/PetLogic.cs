@@ -13,7 +13,9 @@ namespace DragonRecipe.Care
         /// <summary>짐을 거든다: 드래곤이 더 무거운 먹이를 든다</summary>
         Cargo,
         /// <summary>비행을 돕는다 (스태미나·속도·선회 중 하나)</summary>
-        Utility
+        Utility,
+        /// <summary>드래곤을 따라다니며 가까운 야생 먹이를 대신 잡아 온다 (비행 한 번에 value마리, R-346)</summary>
+        Hunter
     }
 
     /// <summary>하늘에서 데려온 펫 한 마리. 효과는 데려올 때 무작위로 정해진다</summary>
@@ -25,8 +27,18 @@ namespace DragonRecipe.Care
         public PetKind kind;
         /// <summary>Cargo·Utility: 올려 주는 비행 수치</summary>
         public BuffStat stat;
-        /// <summary>Attack: 한 번 쪼는 피해. Cargo·Utility: 수치 배율 (1.1 = +10%)</summary>
+        /// <summary>Attack: 한 번 쪼는 피해. Cargo·Utility: 수치 배율 (1.1 = +10%). Hunter: 비행 한 번에 잡아 오는 수</summary>
         public float value;
+        /// <summary>네임드 개체 등급 1~5 (0 = 예전 하늘 동물 펫, R-346)</summary>
+        public int grade;
+        /// <summary>새로 데려와 아직 둥지 펫 창고에서 개체 수치를 확인하지 않음 (?로 보인다)</summary>
+        public bool hidden;
+        /// <summary>개체 수치가 보이는지</summary>
+        public bool revealed => !hidden;
+        /// <summary>배고픔 0~100 (낮으면 따라 나오지 않는다)</summary>
+        public float hunger = NamedLogic.HungerFull;
+        /// <summary>새 규칙(R-346)으로 한 번 정리했는지 (예전 저장 파일 구분용)</summary>
+        public bool init;
     }
 
     /// <summary>펫 둥지 (DragonState에 저장. 새 알을 부화시켜도 이어진다)</summary>
@@ -53,7 +65,7 @@ namespace DragonRecipe.Care
         /// </summary>
         public static readonly string[] Species = { "sky_ray", "storm_roc", "cloud_wyvern", "moon_bat" };
 
-        public static Color SpeciesColor(string species) => species switch
+        public static Color SpeciesColor(string species) => NamedLogic.Of(species) is NamedSpecies n ? n.color : species switch
         {
             "storm_roc" => new Color(0.95f, 0.8f, 0.55f),
             "cloud_wyvern" => new Color(0.7f, 0.9f, 0.8f),
@@ -62,7 +74,7 @@ namespace DragonRecipe.Care
         };
 
         /// <summary>야생에서의 크기 (모습 배율. 1이면 몸길이 2m쯤). 드래곤보다 작고 만만해 보이는 크기</summary>
-        public static float SpeciesSize(string species) => species switch
+        public static float SpeciesSize(string species) => NamedLogic.Of(species) is NamedSpecies n ? n.size : species switch
         {
             "storm_roc" => 2.2f,
             "cloud_wyvern" => 2.4f,
@@ -80,15 +92,18 @@ namespace DragonRecipe.Care
         };
 
         /// <summary>펫이 되어 드래곤을 따라다닐 때의 크기 (야생보다 조금 작다)</summary>
-        public static float PetSize(string species) => SpeciesSize(species) * PetSizeScale;
+        public static float PetSize(string species) => SpeciesSize(species) * (NamedLogic.IsNamed(species) ? NamedPetScale : PetSizeScale);
         public const float PetSizeScale = 0.75f;
+        /// <summary>큰 네임드가 펫이 되어 따라다닐 때의 크기 배율 (야생의 절반쯤)</summary>
+        public const float NamedPetScale = 0.5f;
 
-        /// <summary>데려온 하늘 동물의 효과를 무작위로 정한다</summary>
+        /// <summary>데려온 하늘 동물의 효과를 무작위로 정한다 (네임드면 NamedLogic.Roll: 등급이 붙고 수치가 숨겨진다)</summary>
         public static Pet Roll(string species, System.Random rng)
         {
+            if (NamedLogic.IsNamed(species)) return NamedLogic.Roll(species, rng);
             float Range(float a, float b) => a + (float)rng.NextDouble() * (b - a);
             float Round(float v, float step) => Mathf.Round(v / step) * step;
-            var pet = new Pet { species = species, kind = (PetKind)rng.Next(3) };
+            var pet = new Pet { species = species, kind = (PetKind)rng.Next(3), init = true };
             switch (pet.kind)
             {
                 case PetKind.Attack:
@@ -130,6 +145,13 @@ namespace DragonRecipe.Care
             return s.pets[s.active];
         }
 
+        /// <summary>이번 비행에 실제로 따라 나오는 펫: 고른 펫이 배가 고프면 둥지에 남는다 (null)</summary>
+        public static Pet Sortie(PetState s, int slots)
+        {
+            var p = Active(s, slots);
+            return NamedLogic.CanSortie(p) ? p : null;
+        }
+
         /// <summary>데리고 나갈 펫을 고른다 (이미 고른 펫을 다시 누르면 쉬게 한다)</summary>
         public static void Select(PetState s, int index)
         {
@@ -149,7 +171,7 @@ namespace DragonRecipe.Care
         /// <summary>펫이 주는 비행 버프 (공격 펫이나 펫이 없으면 null)</summary>
         public static ActiveBuff Buff(Pet pet)
         {
-            if (pet == null || pet.kind == PetKind.Attack) return null;
+            if (pet == null || pet.kind == PetKind.Attack || pet.kind == PetKind.Hunter) return null;
             return new ActiveBuff
             {
                 sourceId = "pet",
@@ -158,11 +180,17 @@ namespace DragonRecipe.Care
             };
         }
 
-        /// <summary>효과 크기를 숫자로 (공격 = 피해량, 그 밖 = +몇 %)</summary>
+        /// <summary>효과 크기를 숫자로 (공격 = 피해량, 사냥 = ×마리, 그 밖 = +몇 %). 둥지에서 확인 전이면 ?</summary>
         public static string EffectText(Pet pet)
         {
             if (pet == null) return "";
-            return pet.kind == PetKind.Attack ? $"{pet.value:0.#}" : $"+{(pet.value - 1f) * 100f:0}%";
+            if (!pet.revealed) return "?";
+            return pet.kind switch
+            {
+                PetKind.Attack => $"{pet.value:0.#}",
+                PetKind.Hunter => $"×{pet.value:0}",
+                _ => $"+{(pet.value - 1f) * 100f:0}%"
+            };
         }
     }
 }

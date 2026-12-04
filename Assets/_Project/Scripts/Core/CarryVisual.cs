@@ -110,7 +110,7 @@ namespace DragonRecipe.Core
             float y = 0f;
             foreach (var c in session.Result.caught)
             {
-                if (!c.Carried || !c.food) continue;
+                if (!c.InClaws || !c.food) continue;
                 var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 // 드래곤 SphereCast / 낚아채기에 걸리지 않게. 낚아채기(트리거 콜백) 중에 불리므로
                 // DestroyImmediate는 쓸 수 없다 → 바로 끄고 프레임 끝에 지운다

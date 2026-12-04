@@ -134,28 +134,28 @@ namespace DragonRecipe.Skills
         {
             id = "breath_fire", kind = SkillKind.Breath, shape = SkillShape.Cone, color = new Color(1f, 0.45f, 0.12f),
             preyEffects = SkillEffect.Cook | SkillEffect.Scatter, enemyEffects = SkillEffect.Burn,
-            range = 45f, width = 32f, damage = 2.5f, effectDuration = 3.5f
+            range = 65f, width = 40f, damage = 2.5f, effectDuration = 3.5f
         };
 
         public SkillSpec waterJet = new SkillSpec
         {
             id = "breath_water", kind = SkillKind.Breath, shape = SkillShape.Line, color = new Color(0.35f, 0.72f, 1f),
             preyEffects = SkillEffect.Stun, enemyEffects = SkillEffect.Push | SkillEffect.ClearArrows,
-            range = 110f, width = 3f, damage = 1.2f, effectDuration = 1.5f, pushForce = 30f, staminaPerSecond = 20f
+            range = 160f, width = 4.4f, damage = 1.2f, effectDuration = 1.5f, pushForce = 30f, staminaPerSecond = 20f
         };
 
         public SkillSpec pollenMist = new SkillSpec
         {
             id = "breath_pollen", kind = SkillKind.Breath, shape = SkillShape.Cone, color = new Color(1f, 0.92f, 0.5f),
             preyEffects = SkillEffect.Sleep, enemyEffects = SkillEffect.Sleep,
-            range = 38f, width = 48f, damage = 0f, effectDuration = 6f, staminaPerSecond = 22f
+            range = 55f, width = 56f, damage = 0f, effectDuration = 6f, staminaPerSecond = 22f
         };
 
         public SkillSpec roar = new SkillSpec
         {
             id = "breath_roar", kind = SkillKind.Breath, shape = SkillShape.Ring, color = new Color(0.95f, 0.85f, 0.75f),
             preyEffects = SkillEffect.Stun, enemyEffects = SkillEffect.Stun | SkillEffect.ClearArrows,
-            range = 24f, damage = 1f, effectDuration = 3f, staminaPerSecond = 30f, minStamina = 20f
+            range = 32f, damage = 1f, effectDuration = 3f, staminaPerSecond = 30f, minStamina = 20f
         };
 
         public SkillSpec rainbowBreath = new SkillSpec
@@ -163,7 +163,7 @@ namespace DragonRecipe.Skills
             id = "breath_rainbow", kind = SkillKind.Breath, shape = SkillShape.Cone, color = new Color(0.85f, 0.7f, 1f),
             preyEffects = SkillEffect.Cook | SkillEffect.Stun,
             enemyEffects = SkillEffect.Burn | SkillEffect.Push | SkillEffect.Slow | SkillEffect.ClearArrows,
-            range = 40f, width = 34f, damage = 1.4f, effectDuration = 2f, pushForce = 12f
+            range = 58f, width = 42f, damage = 1.4f, effectDuration = 2f, pushForce = 12f
         };
 
         public SkillSpec Orb(FoodTrait t) => t switch

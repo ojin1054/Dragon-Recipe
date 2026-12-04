@@ -237,6 +237,35 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void ChargeShot_OrbGrowsToHatchlingSize_WhenFullyLearned()
+        {
+            Assert.AreEqual(1f, DragonSkills.ChargeSize(0.7f, 0f), 1e-5f, "모으지 않으면 그대로");
+            Assert.AreEqual(3f, DragonSkills.ChargeSize(0.7f, 1f), 1e-5f, "다 배우고 끝까지 모으면 3배 (R-348)");
+            Assert.AreEqual(3f, DragonSkills.ChargeSize(1.2f, 1f), 1e-5f, "그 위로는 커지지 않는다");
+            Assert.AreEqual(1f + 2f * (0.4f / 0.7f), DragonSkills.ChargeSize(0.4f, 1f), 1e-4f, "1레벨만이면 약 2.1배");
+            Assert.AreEqual(2f, DragonSkills.ChargeSize(0.7f, 0.5f), 1e-5f);
+            Assert.AreEqual(1f, DragonSkills.ChargeSize(0f, 1f), 1e-5f, "안 배웠으면 그대로");
+
+            var fire = new SkillBook().fireOrb;
+            float d = fire.BoltDiameter * DragonSkills.ChargeSize(0.7f, 1f);
+            Assert.That(d, Is.InRange(3.4f, 4f), "해츨링 몸(코~꼬리 5 m)과 엇비슷한 지름");
+            Assert.AreEqual(fire.BoltDiameter, DragonSkills.ChargePushOut(fire.BoltDiameter, 3f), 1e-5f, "커진 반지름만큼 앞에서 나간다");
+            Assert.AreEqual(0f, DragonSkills.ChargePushOut(fire.BoltDiameter, 1f), 1e-5f);
+        }
+
+        [Test]
+        public void ChargeShot_ShakeGrowsWithCharge()
+        {
+            Assert.AreEqual(0f, DragonSkills.ChargeRumble(0.7f, 0f), 1e-5f);
+            Assert.Less(DragonSkills.ChargeRumble(0.7f, 0.3f), DragonSkills.ChargeRumble(0.7f, 0.8f), "모을수록 세게 떤다");
+            Assert.AreEqual(1f, DragonSkills.ChargeRumble(0.7f, 1f), 1e-5f);
+            Assert.Less(DragonSkills.ChargeRumble(0.4f, 1f), 1f, "덜 배웠으면 덜 떤다");
+            Assert.AreEqual(1f, DragonSkills.ReleaseKick(0.7f, 1f), 1e-5f, "다 모아 쏘면 반동이 가장 크다");
+            Assert.AreEqual(0f, DragonSkills.ReleaseKick(0.7f, 0f), 1e-5f, "톡 쏘면 반동 없음");
+            Assert.Less(DragonSkills.ReleaseKick(0.7f, 0.5f), DragonSkills.ReleaseKick(0.7f, 1f));
+        }
+
+        [Test]
         public void WeakPoint_HitsHeldEnemiesHarder()
         {
             var hit = new SkillHit { damage = 10f, weak = 0.3f };

@@ -144,6 +144,9 @@ namespace DragonRecipe.Skills
         /// 맞은 대상 위에 상태 표시를 붙인다 (기절 별, 덩굴, 잠, 불꽃, 둔화).
         /// 같은 대상에 같은 표시가 있으면 시간만 늘린다.
         /// </summary>
+        /// <summary>대상에 붙은 상태 표시를 모두 지운다 (기절에서 풀려남 등)</summary>
+        public static void Clear(Transform target) => FxMarker.Clear(target);
+
         public static void Mark(Transform target, SkillEffect kind, float duration)
         {
             if (!target || duration <= 0f) return;
@@ -249,6 +252,13 @@ namespace DragonRecipe.Skills
                 }
             }
             return false;
+        }
+
+        /// <summary>대상에 붙은 표시를 모두 끝낸다</summary>
+        public static void Clear(Transform target)
+        {
+            foreach (var m in _live)
+                if (m && m._target == target) m._until = 0f;
         }
 
         public void Init(Transform target, SkillEffect kind, float duration)

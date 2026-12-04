@@ -220,6 +220,8 @@ namespace DragonRecipe.Tribes
         public int warMaxRaiders = 90;
         [Tooltip("성채에서 적 진영까지 거리 중 라인 마을이 서는 자리 (0 성채 ~ 1 적 진영)")]
         [Range(0.2f, 0.8f)] public float warLaneVillageAt = 0.45f;
+        [Tooltip("적 전진기지가 서는 자리: 적 진영에서 성채 쪽으로 거리 비율 (0 적 진영 ~ 1 성채, R-352)")]
+        [Range(0.1f, 0.5f)] public float warEnemyBaseAt = 0.3f;
         [Tooltip("가운데 라인에서 좌우 라인 마을까지 거리")]
         public float warLaneSpread = 85f;
         [Tooltip("라인 마을 하나를 무너뜨리는 데 닿아야 하는 침입자 수")]

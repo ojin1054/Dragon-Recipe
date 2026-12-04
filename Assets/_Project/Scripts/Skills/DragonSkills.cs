@@ -81,6 +81,37 @@ namespace DragonRecipe.Skills
         /// <summary>모아 쏘기: 모은 정도(0~1)에 따른 폭발 배율 (1 ~ 1 + bonus)</summary>
         public static float ChargeScale(float bonus, float charge01) => 1f + Mathf.Max(0f, bonus) * Mathf.Clamp01(charge01);
 
+        /// <summary>거대 폭발을 다 배웠을 때의 모아 쏘기 보너스 (0.4 + 0.3). 이때 다 모으면 구체가 가장 크다</summary>
+        public const float FullChargeBonus = 0.7f;
+        /// <summary>다 배우고 끝까지 모은 구체 지름 배율 (R-348: 불 구체 1.2 m → 3.7 m, 해츨링 몸만 하다)</summary>
+        public const float MaxChargeOrbSize = 3f;
+
+        /// <summary>모아 쏘기: 모은 정도에 따른 구체 크기 배율 (1 ~ 3). 배운 만큼 최대 크기가 커진다 (1레벨만이면 약 2.1배)</summary>
+        public static float ChargeSize(float bonus, float charge01) =>
+            1f + (MaxChargeOrbSize - 1f) * Mathf.Clamp01(Mathf.Max(0f, bonus) / FullChargeBonus) * Mathf.Clamp01(charge01);
+
+        /// <summary>커진 구체가 머리를 덮지 않게 입에서 앞으로 밀어내는 거리 (커진 반지름만큼)</summary>
+        public static float ChargePushOut(float baseDiameter, float size) => Mathf.Max(0f, baseDiameter * (size - 1f) * 0.5f);
+
+        /// <summary>모으는 동안 화면이 떠는 세기 (0~1): 모을수록, 커질수록 세다</summary>
+        public static float ChargeRumble(float bonus, float charge01)
+        {
+            float grow = (ChargeSize(bonus, charge01) - 1f) / (MaxChargeOrbSize - 1f);
+            return Mathf.Clamp01(0.15f + 0.85f * grow) * Mathf.Clamp01(charge01 * 4f);
+        }
+
+        /// <summary>쏘는 순간 반동 세기 (0~1): 다 모아 가장 크게 쏘면 1</summary>
+        public static float ReleaseKick(float bonus, float charge01) =>
+            Mathf.Clamp01((ChargeSize(bonus, charge01) - 1f) / (MaxChargeOrbSize - 1f));
+
+        /// <summary>쏘는 반동 최대 크기 (카메라 흔들림 · 시야각 펀치)</summary>
+        public const float ReleaseShake = 0.55f, ReleaseFov = 6f;
+
+        CameraRig.SpeedJuice _juice;
+        float _nextChargeBuzz;
+
+        CameraRig.SpeedJuice Juice => _juice ? _juice : (_juice = FindAnyObjectByType<CameraRig.SpeedJuice>());
+
         /// <summary>브레스가 지금 닿아 있는 거리 (m). 뿜기 시작하면 0에서 빠르게 늘어 스킬 거리에서 멈춘다</summary>
         public float BreathReachNow { get; private set; }
         readonly List<Transform> _hits = new List<Transform>();
@@ -222,7 +253,7 @@ namespace DragonRecipe.Skills
         }
 
         bool CanAct =>
-            session && session.Current == FlightSession.State.Flying && dragon && dragon.IsFlying && !dragon.IsEating;
+            session && session.Current == FlightSession.State.Flying && dragon && (dragon.IsFlying || dragon.GroundFighting) && !dragon.IsEating;
 
         void Update()
         {
@@ -256,7 +287,8 @@ namespace DragonRecipe.Skills
                     float full = ChargeFullTime * Mathf.Max(0.1f, DragonCare.Upgrades.chargeTime);
                     _chargeTime += dt;
                     Charge01 = Mathf.Clamp01(_chargeTime / full);
-                    ChargeGlow(Orb);
+                    ChargeGlow(Orb, chargeBonus);
+                    ChargeShake(chargeBonus);
                     if (!_orbAction.IsPressed())
                     {
                         IsCharging = false;
@@ -265,12 +297,16 @@ namespace DragonRecipe.Skills
                             dragon.Model.Stamina -= Orb.staminaCost;
                             var shot = Orb;
                             float scale = ChargeScale(chargeBonus, Charge01);
-                            if (scale > 1.001f)
+                            float size = ChargeSize(chargeBonus, Charge01);
+                            if (scale > 1.001f || size > 1.001f)
                             {
+                                // 폭발 범위와 함께 구체 자체(보이는 크기·맞는 판정)도 커진다
                                 shot = Orb.Clone();
                                 shot.burstRadius *= scale;
+                                shot.projectileSize *= size;
                             }
-                            FireOrb(shot);
+                            FireOrb(shot, ChargePushOut(Orb.BoltDiameter, size));
+                            ReleaseShakeNow(chargeBonus);
                             Used?.Invoke(Orb);
                         }
                         Charge01 = 0f;
@@ -300,15 +336,46 @@ namespace DragonRecipe.Skills
             else StopBreath();
         }
 
-        /// <summary>모으는 동안 입가에 속성 빛이 모여든다 (다 모으면 더 크게)</summary>
-        void ChargeGlow(SkillSpec s)
+        /// <summary>
+        /// 모으는 동안 입 앞에 속성 빛이 모여든다. 모일 자리는 쏠 구체의 가운데(커진 만큼 앞)이고,
+        /// 모일수록 그 크기에 가까워진다 (다 모이면 하얗게 달아오른다)
+        /// </summary>
+        void ChargeGlow(SkillSpec s, float bonus)
         {
             if (Time.time < _nextChargeFx) return;
             _nextChargeFx = Time.time + 0.06f;
-            var at = Mouth;
-            float size = s.BoltDiameter * Mathf.Lerp(0.4f, 1.3f, Charge01);
+            float grow = ChargeSize(bonus, Charge01);
+            float final = s.BoltDiameter * grow;
+            var at = Mouth + AimForward * ChargePushOut(s.BoltDiameter, grow);
+            float size = final * Mathf.Lerp(0.3f, 0.9f, Charge01);
+            Color c = Charge01 >= 1f ? Color.Lerp(s.color, Color.white, 0.5f) : s.color;
             var from = at + UnityEngine.Random.onUnitSphere * (size * 2.5f);
-            SkillFx.Puff(from, (at - from) * 6f, size * 0.5f, size * 0.15f, 0.18f, Charge01 >= 1f ? Color.Lerp(s.color, Color.white, 0.5f) : s.color);
+            SkillFx.Puff(from, (at - from) * 6f, size * 0.5f, size * 0.15f, 0.18f, c);
+            // 가운데 뭉치는 덩어리 (모일수록 커진다)
+            SkillFx.Puff(at, Vector3.zero, size * 0.7f, size * 0.8f, 0.09f, c);
+        }
+
+        /// <summary>모으는 동안: 화면이 점점 세게 떨리고, 패드는 잘게 웅웅거린다</summary>
+        void ChargeShake(float bonus)
+        {
+            float level = ChargeRumble(bonus, Charge01);
+            var juice = Juice;
+            if (juice) juice.Rumble(level);
+            if (Time.time >= _nextChargeBuzz)
+            {
+                _nextChargeBuzz = Time.time + Mathf.Lerp(0.3f, 0.12f, Charge01);
+                Haptics.Pulse(Mathf.Lerp(0.08f, 0.35f, level));
+            }
+        }
+
+        /// <summary>쏘는 순간: 모은 만큼 화면이 툭 튀고 시야가 넓어졌다 돌아온다</summary>
+        void ReleaseShakeNow(float bonus)
+        {
+            float kick = ReleaseKick(bonus, Charge01);
+            if (kick <= 0.01f) return;
+            var juice = Juice;
+            if (juice) juice.Kick(ReleaseShake * kick, ReleaseFov * kick);
+            Haptics.Pulse(Mathf.Lerp(0.3f, 1f, kick));
         }
 
         void StopBreath()
@@ -348,6 +415,7 @@ namespace DragonRecipe.Skills
         Vector3 DownTilted(float degrees)
         {
             var fwd = AimForward;
+            if (dragon && dragon.GroundFighting) degrees = Mathf.Min(degrees, 1.5f); // 땅에 서서 쏘면 거의 앞으로 (발밑을 치지 않게)
             var flatRight = Vector3.Cross(Vector3.up, fwd);
             if (flatRight.sqrMagnitude < 1e-4f) flatRight = dragon.transform.right;
             return Quaternion.AngleAxis(degrees, flatRight.normalized) * fwd;
@@ -357,10 +425,10 @@ namespace DragonRecipe.Skills
 
         // ───────── 구체 ─────────
 
-        void FireOrb(SkillSpec s)
+        void FireOrb(SkillSpec s, float pushOut = 0f)
         {
-            Vector3 from = Mouth;
             Vector3 fwd = AimForward;
+            Vector3 from = Mouth + fwd * pushOut; // 모아 커진 구체는 그 반지름만큼 앞에서 나간다
 
             // 바라보는 쪽 먹이·적 중 가장 가운데 있는 것을 겨눈다
             _aimPoints.Clear();
@@ -381,8 +449,38 @@ namespace DragonRecipe.Skills
             var go = SkillFx.Bolt(from, vel, s, book);
             var orb = go.AddComponent<SkillOrb>();
             orb.Init(this, s, vel);
+            // 추적 볼트 (업그레이드): 겨눈 대상이 있으면 그쪽으로 휘며 따라간다
+            float homing = DragonCare.IsLoaded ? DragonCare.Upgrades.homingTurn : 0f;
+            if (homing > 0f && pick >= 0) orb.Track(_aimPoints[pick], homing);
 
         }
+
+        /// <summary>
+        /// 추적 중인 대상의 지금 자리: 지난 자리(last)에서 within m 안의 겨눌 점 중 가장 가까운 것.
+        /// 대상이 쓰러졌거나 너무 멀리 움직였으면 false (구체는 그대로 곧게 날아간다)
+        /// </summary>
+        internal bool TrackPoint(Vector3 last, float within, out Vector3 point)
+        {
+            _trackPoints.Clear();
+            if (Spawner)
+                foreach (var p in Spawner.All)
+                    if (p && p.IsAvailable && !p.IsHeld) _trackPoints.Add(p.transform.position);
+            foreach (var t in SkillTargets.All) t.CollectAimPoints(_trackPoints);
+            point = last;
+            float best = within * within;
+            bool found = false;
+            foreach (var p in _trackPoints)
+            {
+                float d = (p - last).sqrMagnitude;
+                if (d >= best) continue;
+                best = d;
+                point = p;
+                found = true;
+            }
+            return found;
+        }
+
+        readonly List<Vector3> _trackPoints = new List<Vector3>();
 
         /// <summary>날아가는 구체(from→to)가 먹이·적·땅에 닿았는지</summary>
         /// <summary>구체 길 위 땅·나무 판정에 다시 쓰는 버퍼 (RaycastAll은 부를 때마다 배열을 새로 만든다)</summary>
@@ -587,12 +685,42 @@ namespace DragonRecipe.Skills
         SkillSpec _spec;
         Vector3 _vel;
         float _age;
+        // 추적 볼트: 따라가는 대상의 마지막 자리와 휘는 힘 (도/초). 놓치면 다시 따라가지 않는다
+        Vector3 _target;
+        float _turn;
+        bool _tracking;
 
         public void Init(DragonSkills owner, SkillSpec spec, Vector3 velocity)
         {
             _owner = owner;
             _spec = spec;
             _vel = velocity;
+        }
+
+        /// <summary>대상을 따라 휜다 (turnDeg = 초당 도). 휘는 힘보다 대상이 빨리 틀면 빗나간다</summary>
+        public void Track(Vector3 target, float turnDeg)
+        {
+            _target = target;
+            _turn = turnDeg;
+            _tracking = turnDeg > 0f;
+        }
+
+        /// <summary>대상 자리를 새로 읽고 그쪽으로 휜다. 지나쳤거나 크게 벗어나면 놓친다</summary>
+        void Home(Vector3 from, float dt)
+        {
+            // 한 프레임에 대상이 움직일 수 있는 만큼만 찾는다 (다른 대상으로 갈아타지 않게)
+            if (!_owner.TrackPoint(_target, 6f + _vel.magnitude * dt, out var p))
+            {
+                _tracking = false;
+                return;
+            }
+            _target = p;
+            if (SkillRules.HomingLost(_vel, from, _target, SkillRules.HomingLostAngle))
+            {
+                _tracking = false;
+                return;
+            }
+            _vel = SkillRules.HomingSteer(_vel, from, _target, _turn, dt);
         }
 
         void Update()
@@ -606,7 +734,8 @@ namespace DragonRecipe.Skills
             float dt = Time.deltaTime;
             _age += dt;
             Vector3 from = transform.position;
-            _vel += Vector3.down * (_spec.gravity * dt);
+            if (_tracking) Home(from, dt); // 따라가는 동안은 떨어지지 않는다
+            else _vel += Vector3.down * (_spec.gravity * dt);
             Vector3 to = from + _vel * dt;
 
             if (_owner.OrbCollides(_spec, from, to, out var point))

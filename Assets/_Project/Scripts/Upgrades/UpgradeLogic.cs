@@ -103,6 +103,8 @@ namespace DragonRecipe.Upgrades
         public float weakPoint;
         /// <summary>영감: 조합이 바로 끝날 확률</summary>
         public float inspire;
+        /// <summary>추적 볼트: 구체가 겨눈 대상을 따라 휘는 힘 (도/초, 0 = 곧게 날아간다)</summary>
+        public float homingTurn;
         /// <summary>종족별 정기 제물 주기 (시간, 0 = 없음). Tribe 순서</summary>
         public readonly float[] offeringHours = new float[3];
 
@@ -434,6 +436,7 @@ namespace DragonRecipe.Upgrades
                         case UpgradeEffectKind.ChargeTime: b.chargeTime *= e.value; break;
                         case UpgradeEffectKind.WeakPoint: b.weakPoint += e.value; break;
                         case UpgradeEffectKind.Inspire: b.inspire = Mathf.Clamp01(b.inspire + e.value); break;
+                        case UpgradeEffectKind.HomingBolt: b.homingTurn = Mathf.Max(b.homingTurn, e.value); break;
                         case UpgradeEffectKind.ExtraWings: b.extraWings = true; break;
                         case UpgradeEffectKind.BladeFin: b.bladeFin = true; break;
                         case UpgradeEffectKind.SpiralTips: b.spiralTips = true; break;

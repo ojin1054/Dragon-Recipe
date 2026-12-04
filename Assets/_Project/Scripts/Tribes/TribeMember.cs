@@ -47,6 +47,10 @@ namespace DragonRecipe.Tribes
         internal int lane = -1;
         /// <summary>전쟁 맵: 라인 마을을 지나 성채로 가는 중</summary>
         internal bool pastVillage;
+        /// <summary>전쟁 맵 (R-352): 편든 쪽 병사가 적 전진기지를 지나 적 성채로 가는 중</summary>
+        internal bool pastBase;
+        /// <summary>전쟁 맵 (R-352): 적 병사가 빼앗긴 제 전진기지를 되찾으러 가는 중</summary>
+        internal bool baseRetake;
         /// <summary>전쟁 맵: 편든 쪽 병사가 성채에서 라인을 따라 행군 중 (라인 마을을 지키거나 되찾으러)</summary>
         internal bool marcher;
         /// <summary>전쟁 맵: 점령한 라인 마을을 지키는 적 수비대</summary>

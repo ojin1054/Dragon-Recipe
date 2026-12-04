@@ -6,7 +6,10 @@ namespace DragonRecipe.Tribes
 {
     /// <summary>
     /// 전쟁 맵(WarMap이 있는 씬)일 때의 배치.
-    /// - 편든 쪽: 절벽 아래 성채 하나 + 성채에서 적 진영 쪽으로 세 갈래(왼쪽·가운데·오른쪽) 라인, 라인마다 마을 하나.
+    /// - 두 종족 모두 방어기지(성채) 하나와 전진기지 셋을 가진다 (R-352). 세 갈래(왼쪽·가운데·오른쪽) 라인마다 편든 쪽 전진기지(라인 마을)와 적 전진기지가 마주 선다.
+    /// - 편든 쪽: 절벽 아래 성채 하나 + 성채에서 적 진영 쪽으로 세 갈래 라인, 라인마다 마을 하나.
+    /// - 적: 반대편 끝 성채 하나 + 라인마다 전진기지 하나 (수비대가 지키며 드래곤을 쏜다). 적 무리는 제 전진기지에서 나온다.
+    ///   편든 쪽 병사가 적 전진기지를 쳐서 빼앗으면 승률이 오르고, 적은 그 전진기지를 먼저 되찾으러 온다.
     /// - 적 무리는 세 라인으로 나뉘어 내려온다. 먼저 그 라인의 마을을 치고, 마을이 무너지면 적이 점령한다.
     ///   점령한 마을에는 적 수비대가 서고, 그 라인의 다음 무리는 거기서 나와 곧장 성채로 간다.
     ///   적은 드래곤과 편든 종족을 함께 상대하니 수가 훨씬 많고, 드래곤이 멀면 마을 병사·주민을 쏜다.
@@ -31,10 +34,15 @@ namespace DragonRecipe.Tribes
             public int retake;
             /// <summary>라인 마을 앞 편든 쪽 탑, 적 진영 앞 적 탑 (비행마다 새로 선다)</summary>
             public WarTower allyTower, enemyTower;
+            /// <summary>그 라인의 적 전진기지 (R-352). 편든 쪽이 빼앗으면 enemyFallen</summary>
+            public Village enemyBase;
+            public bool enemyFallen;
+            /// <summary>적 전진기지에 닿은 편든 쪽 병사 수 / 빼앗긴 기지에 닿은 적 병사 수 (warVillageHits가 되면 넘어간다)</summary>
+            public int enemyHits, enemyRetake;
         }
 
         readonly List<Lane> _lanes = new List<Lane>();
-        Transform _fortressRoot;
+        Transform _fortressRoot, _enemyFortressRoot;
 
         /// <summary>지금 전쟁 맵에서 날고 있는지</summary>
         public bool OnWarMap => _warMap;
@@ -58,7 +66,8 @@ namespace DragonRecipe.Tribes
             Tribe enemy = war.Enemy(ally);
             BuildVillage(ally, _warMap.allyCamp);
             BuildVillage(enemy, _warMap.enemyCamp);
-            BuildFortress(ally);
+            BuildFortress(ally, _villages[(int)ally], _warMap.enemyCamp, ref _fortressRoot);
+            BuildFortress(enemy, _villages[(int)enemy], _warMap.allyCamp, ref _enemyFortressRoot);
             BuildLanes(ally);
             _warMap.Paint(ally, enemy);
             foreach (var v in _villages)
@@ -68,21 +77,21 @@ namespace DragonRecipe.Tribes
 
         // ───────── 성채 · 라인 만들기 ─────────
 
-        /// <summary>편든 쪽 진영 둘레의 돌 성벽과 망루. 세 라인이 들어오는 자리는 문으로 비워 둔다</summary>
-        void BuildFortress(Tribe ally)
+        /// <summary>진영(방어기지) 둘레의 돌 성벽과 망루. 맞은편 진영(toward) 쪽 세 라인이 들어오는 자리는 문으로 비워 둔다</summary>
+        void BuildFortress(Tribe ally, Village a, Vector3 toward, ref Transform root)
         {
-            if (_fortressRoot) Destroy(_fortressRoot.gameObject);
-            var a = _villages[(int)ally];
+            if (root) Destroy(root.gameObject);
             if (a == null) return;
-            _fortressRoot = new GameObject($"Fortress_{ally}").transform;
-            _fortressRoot.SetParent(transform, false);
-            _fortressRoot.position = a.center;
+            root = new GameObject($"Fortress_{ally}").transform;
+            root.SetParent(transform, false);
+            root.position = a.center;
+            var _fortressRoot = root;
 
             var stone = new Color(0.55f, 0.55f, 0.58f);
             var dark = new Color(0.4f, 0.4f, 0.43f);
             const float radius = 30f;
             const int segments = 28;
-            Vector3 toEnemy = FlatDir(a.center, _warMap.enemyCamp);
+            Vector3 toEnemy = FlatDir(a.center, toward);
             for (int i = 0; i < segments; i++)
             {
                 float ang = (i + 0.5f) / segments * Mathf.PI * 2f;
@@ -132,10 +141,17 @@ namespace DragonRecipe.Tribes
                 lane.root = v.root;
                 lane.flagPole = lane.root ? lane.root.Find("FlagPivot") : null;
                 if (v.flag) Tint(v.flag, TribeLook.Skin(ally));
+
+                // 적 전진기지: 적 성채에서 같은 라인을 따라 나온 자리 (편든 쪽 마을과 마주 본다)
+                Tribe enemy = State.war.Enemy(ally);
+                Vector3 baseAt = _warMap.enemyCamp - fwd * (length * s.warEnemyBaseAt) + side * (i * s.warLaneSpread * 0.8f);
+                lane.enemyBase = BuildVillage(enemy, baseAt, register: false, name: $"EnemyBase_{i + 1}");
+                if (lane.enemyBase.flag) Tint(lane.enemyBase.flag, TribeLook.Skin(enemy));
                 _lanes.Add(lane);
 
-                // 길: 적 출발점 → 마을 → 성채 문 (짓밟힌 흙, 콜라이더 없음)
-                Road(lane.root, start, v.center, 14f);
+                // 길: 적 출발점 → 적 전진기지 → 마을 → 성채 문 (짓밟힌 흙, 콜라이더 없음)
+                Road(lane.root, start, lane.enemyBase.center, 14f);
+                Road(lane.root, lane.enemyBase.center, v.center, 14f);
                 Road(lane.root, v.center, gate, 12f);
             }
         }
@@ -164,13 +180,26 @@ namespace DragonRecipe.Tribes
                 for (int i = 0; i < 3; i++) Spawn(v, Around(v.center, 9f), false, false);
                 for (int i = 0; i < s.warLaneSoldiers; i++) Spawn(v, Around(v.center, 12f), true, false);
 
-                // 라인 탑: 길 옆에 편든 쪽 탑(마을 앞)과 적 탑(적 진영 앞)이 서로를 바라본다
+                // 적 전진기지: 되살리고 수비대를 세운다 (드래곤과 편든 쪽 병사를 쏜다)
+                l.enemyFallen = false;
+                l.enemyHits = 0;
+                l.enemyRetake = 0;
+                var b = l.enemyBase;
+                if (b != null)
+                {
+                    if (b.flag) Tint(b.flag, TribeLook.Skin(b.tribe));
+                    for (int i = 0; i < 2; i++) Spawn(b, Around(b.center, 9f), false, false);
+                    GarrisonBase(b, b.tribe, s.warLaneSoldiers);
+                }
+
+                // 라인 탑: 길 옆에 편든 쪽 탑(마을 앞)과 적 탑(적 전진기지 앞)이 서로를 바라본다
                 var st = State;
                 if (st == null || st.war.status != WarStatus.Joined) continue;
-                Vector3 dir = FlatDir(v.center, l.start);
+                Vector3 far = b != null ? b.center : l.start;
+                Vector3 dir = FlatDir(v.center, far);
                 Vector3 side = Vector3.Cross(Vector3.up, dir) * 6f;
-                l.allyTower = BuildTower(v.tribe, Vector3.Lerp(v.center, l.start, s.warAllyTowerAt) + side, dir);
-                l.enemyTower = BuildTower(st.war.Enemy(v.tribe), Vector3.Lerp(v.center, l.start, s.warEnemyTowerAt) + side, -dir);
+                l.allyTower = BuildTower(v.tribe, Vector3.Lerp(v.center, far, s.warAllyTowerAt) + side, dir);
+                l.enemyTower = BuildTower(st.war.Enemy(v.tribe), Vector3.Lerp(v.center, far, s.warEnemyTowerAt) + side, -dir);
             }
         }
 
@@ -189,9 +218,10 @@ namespace DragonRecipe.Tribes
             {
                 var lane = _lanes[li];
                 int n = total / _lanes.Count + (li < total % _lanes.Count ? 1 : 0);
-                // 점령한 마을이 있으면 거기서 곧장 성채 문으로
+                // 점령한 마을이 있으면 거기서 곧장 성채 문으로. 제 전진기지를 빼앗겼으면 먼저 되찾으러 간다
                 Vector3 from = LaneSpawn(lane);
-                Vector3 target = lane.fallen ? lane.gate : lane.village.center;
+                bool retake = lane.enemyFallen && lane.enemyBase != null;
+                Vector3 target = retake ? lane.enemyBase.center : lane.fallen ? lane.gate : lane.village.center;
                 Vector3 dir = FlatDir(from, target);
                 Vector3 side = Vector3.Cross(Vector3.up, dir);
                 for (int i = 0; i < n; i++)
@@ -204,7 +234,8 @@ namespace DragonRecipe.Tribes
                     if (!m) continue;
                     MakeRaider(m, target + side * (lateral * 0.4f));
                     m.lane = li;
-                    m.pastVillage = lane.fallen;
+                    m.baseRetake = retake;
+                    m.pastVillage = !retake && lane.fallen;
                 }
             }
         }
@@ -215,7 +246,20 @@ namespace DragonRecipe.Tribes
         /// </summary>
         bool LaneArrive(TribeMember m)
         {
-            if (m.lane < 0 || m.lane >= _lanes.Count || m.pastVillage) return false;
+            if (m.lane < 0 || m.lane >= _lanes.Count) return false;
+            if (m.baseRetake)
+            {
+                // 빼앗긴 제 전진기지에 닿음: 쳐서 되찾는다 (이미 되찾았으면 편든 쪽 마을로 향한다)
+                var l = _lanes[m.lane];
+                if (l.enemyFallen)
+                {
+                    m.pendingVanish = true;
+                    if (++l.enemyRetake >= Mathf.Max(1, Settings.warVillageHits)) RetakeEnemyBase(l);
+                }
+                else ToVillage(m, l);
+                return true;
+            }
+            if (m.pastVillage) return false;
             var lane = _lanes[m.lane];
             if (lane.fallen)
             {
@@ -230,9 +274,89 @@ namespace DragonRecipe.Tribes
         /// <summary>길을 가는 동안 마을이 무너졌으면 곧장 성채 문으로</summary>
         void LaneRetarget(TribeMember m)
         {
-            if (m.lane < 0 || m.lane >= _lanes.Count || m.pastVillage) return;
+            if (m.lane < 0 || m.lane >= _lanes.Count) return;
             var lane = _lanes[m.lane];
+            if (m.baseRetake)
+            {
+                if (!lane.enemyFallen) ToVillage(m, lane); // 다른 병사들이 먼저 되찾았다
+                return;
+            }
+            if (m.pastVillage) return;
             if (lane.fallen) ToGate(m, lane);
+        }
+
+        /// <summary>되찾기를 마친 적 병사: 편든 쪽 마을로 (마을이 무너졌으면 성채 문으로)</summary>
+        void ToVillage(TribeMember m, Lane lane)
+        {
+            m.baseRetake = false;
+            if (lane.fallen)
+            {
+                ToGate(m, lane);
+                return;
+            }
+            Vector3 side = Vector3.Cross(Vector3.up, FlatDir(lane.enemyBase.center, lane.village.center));
+            m.home = lane.village.center + side * Random.Range(-3f, 3f);
+        }
+
+        /// <summary>전진기지 수비대: 기지에 남아 쳐들어오는 상대와 드래곤을 쏜다</summary>
+        void GarrisonBase(Village b, Tribe tribe, int count)
+        {
+            var who = _villages[(int)tribe];
+            for (int i = 0; i < count; i++)
+            {
+                var g = Spawn(who ?? b, Around(b.center, 10f), true, false);
+                if (!g) continue;
+                g.villageCenter = b.center;
+                g.home = g.transform.position;
+                // 적 수비대는 garrison (편든 쪽 병사·탑이 노린다). 편든 쪽이 빼앗은 기지의 수비대는 보통 병사처럼 지킨다
+                var st = State;
+                g.garrison = st != null && st.war.status == WarStatus.Joined && tribe != st.war.joined;
+            }
+        }
+
+        /// <summary>
+        /// 편든 쪽이 적 전진기지를 빼앗음: 적 수비대가 쓰러지고, 깃발이 편든 쪽 색으로 바뀌고, 편든 쪽 수비대가 선다.
+        /// 승률이 오르고, 그 라인의 적 무리는 이 기지를 먼저 되찾으러 온다
+        /// </summary>
+        void CaptureEnemyBase(Lane lane)
+        {
+            var b = lane.enemyBase;
+            if (lane.enemyFallen || b == null) return;
+            lane.enemyFallen = true;
+            lane.enemyHits = 0;
+            lane.enemyRetake = 0;
+            foreach (var m in _members)
+            {
+                if (!m || m.villageCenter != b.center || m.IsRaider) continue;
+                KnockDown(m);
+                m.downUntil = float.MaxValue;
+                m.garrison = false;
+            }
+            var st = State;
+            if (st == null || st.war.status != WarStatus.Joined) return;
+            if (b.flag) Tint(b.flag, TribeLook.Skin(st.war.joined));
+            GarrisonBase(b, st.war.joined, Settings.warOccupyGarrison);
+            DragonRecipe.Care.DragonCare.ReportWarGain(Settings.warPushGain);
+            var e = _villages[(int)b.tribe];
+            if (e != null) e.flash = 1f;
+        }
+
+        /// <summary>적이 빼앗긴 전진기지를 되찾음: 편든 쪽 수비대가 쓰러지고 적 수비대가 다시 선다</summary>
+        void RetakeEnemyBase(Lane lane)
+        {
+            var b = lane.enemyBase;
+            if (!lane.enemyFallen || b == null) return;
+            lane.enemyFallen = false;
+            lane.enemyHits = 0;
+            lane.enemyRetake = 0;
+            if (b.flag) Tint(b.flag, TribeLook.Skin(b.tribe));
+            foreach (var m in _members)
+            {
+                if (!m || m.villageCenter != b.center || m.IsRaider || m.Tribe == b.tribe) continue;
+                KnockDown(m);
+                m.downUntil = float.MaxValue;
+            }
+            GarrisonBase(b, b.tribe, Settings.warOccupyGarrison);
         }
 
         void ToGate(TribeMember m, Lane lane)
@@ -360,11 +484,26 @@ namespace DragonRecipe.Tribes
                 return;
             }
             var lane = _lanes[m.lane];
-            if (m.pastVillage)
+            if (m.pastBase || (m.pastVillage && lane.enemyBase == null))
             {
+                // 적 성채에 닿음 (역습)
                 m.pendingVanish = true;
                 var st = State;
                 if (st != null && st.war.status == WarStatus.Joined) PushReached(st.war.Enemy(st.war.joined));
+                return;
+            }
+            if (m.pastVillage)
+            {
+                // 적 전진기지에 닿음: 버티면 치고 사라진다 (warVillageHits명이면 빼앗는다), 이미 빼앗았으면 지나서 적 성채로
+                if (!lane.enemyFallen)
+                {
+                    m.pendingVanish = true;
+                    if (++lane.enemyHits >= Mathf.Max(1, Settings.warVillageHits)) CaptureEnemyBase(lane);
+                    return;
+                }
+                m.pastBase = true;
+                Vector3 toCamp = Vector3.Cross(Vector3.up, FlatDir(lane.enemyBase.center, lane.start));
+                m.home = lane.start + toCamp * Random.Range(-4f, 4f);
                 return;
             }
             if (lane.fallen)
@@ -373,10 +512,12 @@ namespace DragonRecipe.Tribes
                 if (++lane.retake >= Mathf.Max(1, Settings.warVillageHits)) RetakeVillage(lane);
                 return;
             }
-            // 마을을 지나 적 진영으로 (가는 길의 적 탑부터 부순다)
+            // 마을을 지나 적 전진기지로 (가는 길의 적 탑부터 부순다). 빼앗은 기지면 곧장 적 진영으로
             m.pastVillage = true;
-            Vector3 side = Vector3.Cross(Vector3.up, FlatDir(lane.village.center, lane.start));
-            m.home = lane.start + side * Random.Range(-4f, 4f);
+            Vector3 next = lane.enemyBase != null && !lane.enemyFallen ? lane.enemyBase.center : lane.start;
+            if (lane.enemyBase != null && lane.enemyFallen) m.pastBase = true;
+            Vector3 side = Vector3.Cross(Vector3.up, FlatDir(lane.village.center, next));
+            m.home = next + side * Random.Range(-4f, 4f);
         }
 
         /// <summary>점령된 라인 마을을 되찾음: 깃발이 편든 쪽 색으로 돌아오고, 수비대가 쓰러지고, 적 무리는 다시 적 진영에서 나온다</summary>
@@ -399,7 +540,12 @@ namespace DragonRecipe.Tribes
 
         /// <summary>그 라인의 적 무리가 나오는 자리: 점령한 마을(성채 쪽 끝), 아니면 적 진영 앞</summary>
         Vector3 LaneSpawn(Lane lane)
-            => lane.fallen ? lane.village.center + FlatDir(lane.village.center, lane.gate) * 10f : lane.start;
+        {
+            if (lane.fallen) return lane.village.center + FlatDir(lane.village.center, lane.gate) * 10f;
+            // 제 전진기지가 서 있으면 거기서 나온다 (빼앗겼으면 성채 앞에서 나와 되찾으러 간다)
+            if (lane.enemyBase != null && !lane.enemyFallen) return lane.enemyBase.center + FlatDir(lane.enemyBase.center, lane.village.center) * 10f;
+            return lane.start;
+        }
 
         /// <summary>침입자가 성채에 닿음. 전쟁 맵은 군대가 크니 여러 명이 닿아야 한 번 뚫린 것으로 센다</summary>
         void RaiderReached(Tribe ally)

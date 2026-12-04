@@ -226,6 +226,13 @@ namespace DragonRecipe.Nests
         void AttachLiving()
         {
             Physics.SyncTransforms(); // 먹이·풍경 배치 레이가 방금 세운 산·바위에 걸리게
+            // 둥지 착지대 (R-346): 지형을 다 세운 뒤 평지를 찾아 놓는다 (네임드를 데려와 내려앉는 곳)
+            NestPads.Clear();
+            var pads = new GameObject("LandingPads").transform;
+            pads.SetParent(transform, false);
+            foreach (var site in NestCatalog.All)
+                NestPads.Build(site, pads, Tint, (c, k) => NestLava.Glowing(_base, c, k));
+            Physics.SyncTransforms();
             Routes = gameObject.AddComponent<NestRoutes>();
             Routes.Setup(_session);
             Fauna = gameObject.AddComponent<NestFauna>();

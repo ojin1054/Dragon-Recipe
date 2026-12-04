@@ -149,7 +149,9 @@ namespace DragonRecipe.Upgrades
         /// <summary>약점 공격: 기절·잠·화상 걸린 적에게 피해 + value 비율 (더한다)</summary>
         WeakPoint,
         /// <summary>영감: 조합을 시작하면 value 확률로 바로 끝난다 (더한다)</summary>
-        Inspire
+        Inspire,
+        /// <summary>추적 볼트 (R-350): 구체가 겨눈 대상을 초당 value도까지 휘며 따라간다 (가장 큰 것)</summary>
+        HomingBolt
     }
 
     [Serializable]
@@ -410,6 +412,11 @@ namespace DragonRecipe.Upgrades
             N("s_blast", "거대 폭발", "모아 쏘기 · 최대 크기 · 모으는 시간", UpgradeBranch.Skill, "boom", -120, 2, "s_burst")
                 .Steps("모아 쏘기: 구체를 누르고 있다가 떼면 최대 1.4배로 터진다", "모아 쏘기 최대 크기 +0.3배", "모으는 시간 -40%")
                 .Stage(GrowthStage.Juvenile).Cost(Fire, 3).Cost(Earth, 2).FxAt(0, UpgradeEffectKind.ChargeShot, 0.4f).FxAt(1, UpgradeEffectKind.ChargeShot, 0.3f).FxAt(2, UpgradeEffectKind.ChargeTime, 0.6f),
+            // 추적 볼트: 겨눈 대상을 따라 휘지만 휘는 힘에 한계가 있어 빠르게 방향을 트는 대상은 빗나간다
+            N("s_homing", "추적 볼트", "추적 · 재충전 · 스킬 피해", UpgradeBranch.Skill, "target", -120, 3, "s_blast")
+                .Steps("추적 볼트: 구체가 겨눈 대상을 따라 휜다 (초당 45도)", "휘는 힘 초당 70도, 구체가 5% 빨리 찬다", "휘는 힘 초당 100도, 스킬 피해 +6%")
+                .Stage(GrowthStage.Juvenile).Cost(Wind, 3).Cost(Fire, 2).FxLv(UpgradeEffectKind.HomingBolt, 45f, 70f, 100f)
+                .FxAt(1, UpgradeEffectKind.OrbCooldown, 0.95f).FxAt(2, UpgradeEffectKind.SkillDamage, 1.06f),
             N("s_breath_range", "천리 숨결", "브레스 거리 · 브레스 소모 · 스킬 피해", UpgradeBranch.Skill, "flame", -200, 2, "s_charge")
                 .Steps("브레스 거리 +6%", "브레스 거리 +8%, 브레스 스태미나 소모 -5%", "브레스 거리 +10%, 스킬 피해 +6%")
                 .Stage(GrowthStage.Adult).Cost(Fire, 3).Cost(Water, 2).FxLv(UpgradeEffectKind.BreathRange, 1.06f, 1.08f, 1.1f).FxAt(1, UpgradeEffectKind.BreathCost, 0.95f).FxAt(2, UpgradeEffectKind.SkillDamage, 1.06f),

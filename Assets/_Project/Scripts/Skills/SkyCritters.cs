@@ -2,6 +2,9 @@ using DragonRecipe.Nests;
 using System.Collections.Generic;
 using DragonRecipe.Care;
 using DragonRecipe.Core;
+using DragonRecipe.Flight;
+using DragonRecipe.Food;
+using DragonRecipe.Hostile;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -44,8 +47,8 @@ namespace DragonRecipe.Skills
     /// <summary>
     /// 하늘 동물: 비행 맵 하늘을 뒤뚱뒤뚱 도는 어수룩한 하늘 생물들 (둥실가오리 · 뚱보새 · 꼬마 와이번 · 졸린박쥐).
     /// 공격(구체·브레스)을 받아 체력이 다하면 기절해 돌멩이처럼 빠르게 떨어져 땅에 널브러지고,
-    /// 조금 뒤 깨어나 다시 날아오른다. 떨어지는 중이든 땅에 누워 있든, 기절해 있는 동안 드래곤이 낚아채면(몸이 닿으면) 펫 둥지로 데려간다
-    /// (펫 둥지 업그레이드로 자리가 있어야 한다). 씬에 없으면 비행 씬이 열릴 때 스스로 생긴다.
+    /// 조금 뒤 깨어나 다시 날아오른다. 펫으로 데려가지는 못한다 (펫은 둥지마다 사는 네임드 몬스터로 얻는다, R-346).
+    /// 씬에 없으면 비행 씬이 열릴 때 스스로 생긴다.
     /// </summary>
     public class SkyCritters : MonoBehaviour, ISkillTarget
     {
@@ -81,9 +84,6 @@ namespace DragonRecipe.Skills
 
         FlightSession _session;
         readonly List<Bird> _birds = new List<Bird>();
-
-        /// <summary>기절한 새를 데려감</summary>
-        public event System.Action<string> Captured;
         public int BirdCount => _birds.Count;
         public int StunnedCount
         {
@@ -206,12 +206,7 @@ namespace DragonRecipe.Skills
                     Place(b);
                     // 날개는 축 늘어져 가끔 움찔한다
                     SkyBirdLook.Flap(b.wingL, b.wingR, Time.time * 2f + b.phase, b.landed ? 6f : 70f);
-                    float reach = catchReach + body + b.Reach;
-                    if (flying && (dragon.Model.Position - Body(b)).sqrMagnitude <= reach * reach && HasRoom())
-                    {
-                        Capture(b);
-                        _birds.RemoveAt(i);
-                    }
+                    // 펫은 이제 네임드 몬스터로만 얻는다 (R-346): 하늘 동물은 낚아채 데려가지 못한다
                     continue;
                 }
                 if (b.hp <= 0f)
@@ -232,23 +227,6 @@ namespace DragonRecipe.Skills
                 // 짧은 날개로 허둥지둥 퍼덕인다
                 SkyBirdLook.Flap(b.wingL, b.wingR, Time.time * 13f + b.phase, 38f);
             }
-        }
-
-        /// <summary>펫 둥지에 자리가 남았는지 (이번 비행에서 잡아 둔 것까지 센다)</summary>
-        bool HasRoom()
-        {
-            if (!DragonCare.IsLoaded || !_session) return false;
-            DragonCare.State.pets ??= new PetState();
-            return PetLogic.HasRoom(DragonCare.State.pets, DragonCare.Upgrades.petSlots, _session.Result.capturedPets.Count);
-        }
-
-        void Capture(Bird b)
-        {
-            _session.Result.capturedPets.Add(b.species);
-            SkillFx.Burst(Body(b), PetLogic.SpeciesColor(b.species), b.size);
-            Haptics.Pulse(0.5f);
-            Captured?.Invoke(b.species);
-            Destroy(b.root.gameObject);
         }
 
         void Stun(Bird b)
@@ -313,24 +291,38 @@ namespace DragonRecipe.Skills
     }
 
     /// <summary>
-    /// 데리고 나온 펫: 드래곤 뒤를 한 박자 늦게 따라 난다. 공격 펫은 가까운 적을 쪼고,
-    /// 화물·유틸 펫의 효과는 비행 수치(DragonCare.CurrentFlightParams)에 이미 들어가 있다.
-    /// 씬에 없으면 비행 씬이 열릴 때 스스로 생긴다.
+    /// 데리고 나온 펫: 드래곤 뒤를 한 박자 늦게 따라 난다 (배가 고픈 펫은 둥지에 남는다).
+    /// - 버프형(화물·유틸): 효과는 비행 수치(DragonCare.CurrentFlightParams)에 이미 들어가 있다.
+    /// - 싸움 펫: 가까운 적(사냥꾼·둥지 몬스터·그리핀·네임드)을 쪼고, 드래곤이 참전한 전쟁이면 적 편 사람도 친다. 평소 마을 사람은 건드리지 않는다.
+    /// - 사냥 펫: 가까운 야생 먹이(주인 없는 것, 물고기 아님)에 날아들어 비행 한 번에 value마리까지 대신 잡아 온다 (창고로).
+    /// 네임드 펫은 네임드 모습을 작게, 예전 하늘 동물 펫은 그 모습으로 난다. 씬에 없으면 비행 씬이 열릴 때 스스로 생긴다.
     /// </summary>
     public class PetFollower : MonoBehaviour
     {
+        /// <summary>사냥 펫이 먹이를 찾는 거리 (펫에서, m)와 한 번 잡고 다음까지 (초)</summary>
+        public const float HuntRange = 45f, HuntInterval = 4f;
+        const float SwoopTime = 0.6f;
+
         FlightSession _session;
         Pet _pet;
         Transform _body, _wingL, _wingR;
+        NamedBody _named;
         Vector3 _vel;
         float _size = 1f;
-        float _attackAt;
+        float _attackAt, _huntAt;
+        int _hunted;
+        FlightResult _huntFlight;
+        Prey _swoop;
+        float _swoopT;
+        Vector3 _swoopFrom;
         readonly List<Vector3> _aim = new List<Vector3>();
         readonly List<Transform> _hits = new List<Transform>();
 
         /// <summary>지금 따라다니는 펫 (없으면 null)</summary>
         public Pet Pet => _pet;
         public int Attacks { get; private set; }
+        /// <summary>이번 비행에서 사냥 펫이 잡아 온 수</summary>
+        public int Hunted => _hunted;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Install()
@@ -353,15 +345,25 @@ namespace DragonRecipe.Skills
         void Refresh()
         {
             Pet want = null;
+            // 비행 중에는 나올 때 고른 펫을 그대로 둔다 (배고픔은 비행이 끝날 때 줄어든다)
             if (DragonCare.IsLoaded && DragonCare.State.pets != null)
-                want = PetLogic.Active(DragonCare.State.pets, DragonCare.Upgrades.petSlots);
+                want = _session && _session.Current == FlightSession.State.Flying && _pet != null
+                    ? _pet
+                    : PetLogic.Sortie(DragonCare.State.pets, DragonCare.Upgrades.petSlots);
             if (want == _pet) return;
             _pet = want;
             if (_body) Destroy(_body.gameObject);
             _body = null;
+            _named = null;
+            _swoop = null;
             if (_pet == null || !_session || !_session.dragon) return;
             _size = PetLogic.PetSize(_pet.species);
-            _body = SkyBirdLook.Build(transform, _pet.species, _size, out _wingL, out _wingR);
+            if (NamedLogic.IsNamed(_pet.species))
+            {
+                _named = NamedLook.Build(_pet.species, transform, _size);
+                _body = _named.root;
+            }
+            else _body = SkyBirdLook.Build(transform, _pet.species, _size, out _wingL, out _wingR);
             _body.position = Seat(_session.dragon.transform, _size);
         }
 
@@ -377,24 +379,42 @@ namespace DragonRecipe.Skills
             Refresh();
             if (!_body || _pet == null) return;
             var dragon = _session.dragon;
-            Vector3 seat = Seat(dragon.transform, _size);
-            _body.position = Vector3.SmoothDamp(_body.position, seat, ref _vel, 0.35f);
-            if (_vel.sqrMagnitude > 0.5f) _body.rotation = Quaternion.Slerp(_body.rotation, Quaternion.LookRotation(_vel), 6f * Time.deltaTime);
-            else _body.rotation = Quaternion.Slerp(_body.rotation, dragon.transform.rotation, 4f * Time.deltaTime);
-            SkyBirdLook.Flap(_wingL, _wingR, Time.time * 13f, 38f);
+            if (_session.Result != _huntFlight)
+            {
+                _huntFlight = _session.Result;
+                _hunted = 0;
+            }
 
-            if (_pet.kind != PetKind.Attack || GamePause.IsPaused) return;
-            if (!dragon.IsFlying || _session.Current != FlightSession.State.Flying || Time.time < _attackAt) return;
-            _attackAt = Time.time + PetLogic.AttackInterval;
-            Peck();
+            if (_swoop) Swoop(dragon);
+            else
+            {
+                Vector3 seat = Seat(dragon.transform, _size);
+                _body.position = Vector3.SmoothDamp(_body.position, seat, ref _vel, 0.35f);
+                if (_vel.sqrMagnitude > 0.5f) _body.rotation = Quaternion.Slerp(_body.rotation, Quaternion.LookRotation(_vel), 6f * Time.deltaTime);
+                else _body.rotation = Quaternion.Slerp(_body.rotation, dragon.transform.rotation, 4f * Time.deltaTime);
+            }
+            if (_named != null) NamedLook.Animate(_named, Time.time, false);
+            else SkyBirdLook.Flap(_wingL, _wingR, Time.time * 13f, 38f);
+
+            if (GamePause.IsPaused || !dragon.IsFlying || _session.Current != FlightSession.State.Flying) return;
+            if (_pet.kind == PetKind.Attack && Time.time >= _attackAt)
+            {
+                _attackAt = Time.time + PetLogic.AttackInterval;
+                Peck();
+            }
+            else if (_pet.kind == PetKind.Hunter && !_swoop && Time.time >= _huntAt && _hunted < Mathf.RoundToInt(_pet.value))
+            {
+                _huntAt = Time.time + HuntInterval;
+                StartHunt();
+            }
         }
 
-        /// <summary>공격 펫: 가장 가까운 적 하나를 쪼아 피해를 준다 (기절한 하늘 동물은 건드리지 않는다)</summary>
+        /// <summary>싸움 펫: 가장 가까운 적 하나를 쪼아 피해를 준다 (하늘 동물·마을 사람은 빼고, 참전한 전쟁의 적 편은 친다)</summary>
         void Peck()
         {
             _aim.Clear();
             foreach (var t in SkillTargets.All)
-                if (!(t is SkyCritters)) t.CollectAimPoints(_aim);
+                if (!(t is SkyCritters) && !(t is TribeSkillTarget)) t.CollectAimPoints(_aim);
             Vector3 from = _body.position;
             float best = PetLogic.AttackRange * PetLogic.AttackRange;
             Vector3 target = default;
@@ -407,20 +427,76 @@ namespace DragonRecipe.Skills
                 target = p;
                 found = true;
             }
+            // 참전한 전쟁: 더 가까운 적 편 사람이 있으면 그쪽을 친다
+            var tribes = DragonRecipe.Tribes.TribeWorld.Instance;
+            DragonRecipe.Tribes.TribeMember foe = null;
+            if (tribes && tribes.PetTarget(from, PetLogic.AttackRange, out var m) && (m.transform.position - from).sqrMagnitude < best)
+            {
+                foe = m;
+                target = m.transform.position + Vector3.up;
+                found = true;
+            }
             if (!found) return;
 
             Attacks++;
             var color = PetLogic.SpeciesColor(_pet.species);
             SkillFx.Puff(from, (target - from) / 0.25f, 0.5f * _size, 0.2f, 0.25f, color);
-            var area = SkillArea.Sphere(target, 1.5f);
-            var hit = new SkillHit { damage = _pet.value };
-            foreach (var t in SkillTargets.All)
+            if (foe) tribes.PetStrike(foe);
+            else
             {
-                if (t is SkyCritters) continue;
-                _hits.Clear();
-                t.ApplySkill(area, hit, _hits);
+                var area = SkillArea.Sphere(target, 1.5f);
+                var hit = new SkillHit { damage = _pet.value };
+                foreach (var t in SkillTargets.All)
+                {
+                    if (t is SkyCritters || t is TribeSkillTarget) continue;
+                    _hits.Clear();
+                    t.ApplySkill(area, hit, _hits);
+                }
             }
             SkillFx.Burst(target, color, 0.9f);
+        }
+
+        /// <summary>사냥 펫: 가까운 야생 먹이 하나에 날아든다</summary>
+        void StartHunt()
+        {
+            var spawner = _session.spawner;
+            if (!spawner) return;
+            Prey best = null;
+            float bestD = HuntRange * HuntRange;
+            foreach (var p in spawner.All)
+            {
+                if (!p || !p.IsAvailable || p.Owner != null || p.IsFish) continue;
+                float d = (p.transform.position - _body.position).sqrMagnitude;
+                if (d >= bestD) continue;
+                bestD = d;
+                best = p;
+            }
+            if (!best) return;
+            _swoop = best;
+            _swoopT = 0f;
+            _swoopFrom = _body.position;
+        }
+
+        void Swoop(DragonFlightController dragon)
+        {
+            _swoopT += Time.deltaTime / SwoopTime;
+            if (!_swoop || !_swoop.IsAvailable)
+            {
+                _swoop = null;
+                return;
+            }
+            var at = _swoop.transform.position + Vector3.up * _size * 0.4f;
+            float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(_swoopT));
+            var p = Vector3.Lerp(_swoopFrom, at, k) + Vector3.up * Mathf.Sin(k * Mathf.PI) * 4f;
+            var dir = p - _body.position;
+            _body.position = p;
+            if (dir.sqrMagnitude > 0.001f) _body.rotation = Quaternion.Slerp(_body.rotation, Quaternion.LookRotation(dir), 10f * Time.deltaTime);
+            if (_swoopT < 1f) return;
+            SkillFx.Burst(_swoop.transform.position, PetLogic.SpeciesColor(_pet.species), 1.2f);
+            _session.AddPetCatch(_swoop);
+            _hunted++;
+            _swoop = null;
+            _vel = Vector3.zero;
         }
     }
 }

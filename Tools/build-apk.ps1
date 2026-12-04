@@ -87,17 +87,52 @@ try {
     $log = Join-Path $outDir 'build.log'
     $start = Get-Date
 
+    # 지난 빌드가 남긴 출력 지우기 (복사본에서만).
+    # 남은 파일(Split의 level·sharedassets, Burst 출력)이 '읽기 전용'이라 Unity가 못 지우고
+    # "이미 있음"(IOException)으로 빌드가 멈추는 일이 있다. 컴파일 캐시(ScriptAssemblies 등)는 그대로 둔다.
+    #   기본: Temp, Split, AsyncPluginsFromLinker만 / -Full: Android 빌드 산출물 전체와 Burst 캐시까지 (처음부터 다시 빌드)
+    function Clear-StaleOutput([bool]$Full) {
+        $paths = @(
+            (Join-Path $project 'Temp'),
+            (Join-Path $project 'Library\Bee\artifacts\Android\Split'),
+            (Join-Path $project 'Library\Bee\artifacts\Android\AsyncPluginsFromLinker')
+        )
+        if ($Full) {
+            $paths += (Join-Path $project 'Library\Bee\artifacts\Android')
+            $paths += (Join-Path $project 'Library\BurstCache')
+        }
+        foreach ($p in $paths) {
+            if (-not (Test-Path $p)) { continue }
+            & cmd /c "attrib -r -s -h `"$p\*`" /s /d" 2>$null | Out-Null
+            try { Remove-Item $p -Recurse -Force -ErrorAction Stop }
+            catch { Write-Host "지우지 못했어요: $p ($($_.Exception.Message))" -ForegroundColor Yellow }
+        }
+    }
+
+    function Invoke-UnityBuild {
+        $proc = Start-Process -FilePath $unity -Wait -PassThru -NoNewWindow -ArgumentList @(
+            '-batchmode', '-quit', '-force-d3d11',
+            '-projectPath', "`"$project`"",
+            '-buildTarget', 'Android',
+            '-executeMethod', 'DragonRecipe.EditorTools.AndroidBuilder.BuildApkBatch',
+            '-logFile', "`"$log`""
+        )
+        return $proc.ExitCode
+    }
+
+    if ($Mirror) { Clear-StaleOutput $false }
     Write-Host "빌드 중 (Unity $ver)... 로그: $log"
-    $p = Start-Process -FilePath $unity -Wait -PassThru -NoNewWindow -ArgumentList @(
-        '-batchmode', '-quit', '-force-d3d11',
-        '-projectPath', "`"$project`"",
-        '-buildTarget', 'Android',
-        '-executeMethod', 'DragonRecipe.EditorTools.AndroidBuilder.BuildApkBatch',
-        '-logFile', "`"$log`""
-    )
-    if ($p.ExitCode -ne 0) {
+    $exit = Invoke-UnityBuild
+    # 남은 출력 때문에 실패했으면 산출물을 통째로 비우고 한 번 더 (처음부터라 몇 분 더 걸린다)
+    if ($exit -ne 0 -and $Mirror -and (Select-String -Path $log -Pattern 'IOException' -Quiet -ErrorAction SilentlyContinue)) {
+        Write-Host "지난 빌드 출력과 부딪혀 실패했어요. 산출물을 비우고 다시 빌드합니다..." -ForegroundColor Yellow
+        Copy-Item $log (Join-Path $outDir 'build-first-try.log') -Force -ErrorAction SilentlyContinue
+        Clear-StaleOutput $true
+        $exit = Invoke-UnityBuild
+    }
+    if ($exit -ne 0) {
         Get-Content $log -Tail 40 -ErrorAction SilentlyContinue
-        throw "빌드 실패 (종료 코드 $($p.ExitCode)). 로그: $log"
+        throw "빌드 실패 (종료 코드 $exit). 로그: $log"
     }
 
     $apk = Get-ChildItem $buildDir -Filter *.apk | Where-Object { $_.LastWriteTime -ge $start } |

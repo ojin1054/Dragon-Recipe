@@ -91,6 +91,9 @@ namespace DragonRecipe.Care
         static void Migrate(DragonState s)
         {
             s.storage ??= new List<StoredFood>();
+            s.pets ??= new PetState();
+            NamedLogic.Normalize(s.pets);
+            s.named ??= new List<NamedCapture>();
             s.codexFoods ??= new List<CodexFood>();
             s.codexForms ??= new List<DragonForm>();
             s.farm ??= new FarmState();
@@ -162,7 +165,7 @@ namespace DragonRecipe.Care
             p = FarmBuffs.Apply(p, new[] { Upgrades.AsBuff() }); // 배운 업그레이드
             p = FarmBuffs.Apply(p, TribeLogic.Blessings(State.tribes, TribeSettings));
             // 데리고 나온 펫 (화물·유틸 펫의 효과. 공격 펫은 따로 공격한다)
-            p = FarmBuffs.Apply(p, new[] { PetLogic.Buff(PetLogic.Active(State.pets, Upgrades.petSlots)) });
+            p = FarmBuffs.Apply(p, new[] { PetLogic.Buff(PetLogic.Sortie(State.pets, Upgrades.petSlots)) }); // 배고픈 펫은 따라 나오지 않는다
             p.allowHover = Upgrades.hover; // 정지 비행 업그레이드
             p.allowCobra = Upgrades.cobra; // 코브라 기동 업그레이드
             p.turnSlingshot = Upgrades.turnSlingshot; // 선회 탄력
@@ -227,12 +230,16 @@ namespace DragonRecipe.Care
                 }
             }
 
-            // 펫: 기절시켜 낚아챈 하늘 동물을 펫 둥지에 들인다 (효과는 이때 무작위로 정해진다)
+            // 펫: 따라 나갔던 펫은 배가 고파진다. 착지대로 데려온 네임드는 펫 창고에 들인다 (개체 수치는 이때 무작위, 둥지에서 확인)
             State.pets ??= new PetState();
+            State.named ??= new List<NamedCapture>();
+            NamedLogic.AfterSortie(PetLogic.Sortie(State.pets, Upgrades.petSlots));
             foreach (var species in result.capturedPets)
             {
                 var pet = PetLogic.Roll(species, _petRng);
-                if (PetLogic.Add(State.pets, pet, Upgrades.petSlots)) report.newPets.Add(pet);
+                if (!PetLogic.Add(State.pets, pet, Upgrades.petSlots)) continue;
+                report.newPets.Add(pet);
+                if (NamedLogic.IsNamed(species)) NamedLogic.RecordCapture(State.named, species, State.totalFlights + 1);
             }
 
             // 둥지 습격: 비행하는 동안 습격대가 둥지에 닿았으면 창고를 털렸다
@@ -283,6 +290,36 @@ namespace DragonRecipe.Care
 
             if (report.grew) StageChanged?.Invoke(report.newStage);
             return report;
+        }
+
+        /// <summary>
+        /// 펫에게 창고 먹이 하나를 먹인다 (R-346): 조합 동물이 아닌 것 중 포만도가 가장 낮은 것부터. 창고가 비었거나 배부르면 false
+        /// </summary>
+        public static bool FeedPet(int petIndex)
+        {
+            if (!IsLoaded || State.pets == null || petIndex < 0 || petIndex >= State.pets.pets.Count) return false;
+            var pet = State.pets.pets[petIndex];
+            if (pet.hunger >= NamedLogic.HungerFull - 0.001f) return false;
+            int pick = -1;
+            for (int i = 0; i < State.storage.Count; i++)
+            {
+                var f = State.storage[i];
+                if (f.hybrid) continue;
+                if (pick < 0 || f.satiety < State.storage[pick].satiety) pick = i;
+            }
+            if (pick < 0 || !NamedLogic.Feed(pet)) return false;
+            State.storage.RemoveAt(pick);
+            Save();
+            return true;
+        }
+
+        /// <summary>둥지 펫 창고에서 처음 눌러 펫의 개체 수치를 확인한다 (R-346). 이미 확인했으면 false</summary>
+        public static bool RevealPet(int petIndex)
+        {
+            if (!IsLoaded || State.pets == null || petIndex < 0 || petIndex >= State.pets.pets.Count) return false;
+            if (!NamedLogic.Reveal(State.pets.pets[petIndex])) return false;
+            Save();
+            return true;
         }
 
         /// <summary>둥지에서 창고 먹이 하나를 먹인다. 배가 꽉 찼으면 false</summary>

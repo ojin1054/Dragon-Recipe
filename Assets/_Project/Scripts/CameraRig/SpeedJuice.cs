@@ -42,6 +42,9 @@ namespace DragonRecipe.CameraRig
         public float maxShakeRoll = 0.8f;
         public float shakeFrequency = 22f;
         public float tierKickShake = 0.35f;
+        [Tooltip("이어지는 떨림(모아 쏘기 등)이 가장 셀 때의 흔들림")]
+        public float maxRumbleShake = 0.16f;
+        public float maxRumbleRoll = 1.2f;
 
         [Header("시야각 펀치")]
         public float tierFovPunch = 7f;
@@ -105,6 +108,19 @@ namespace DragonRecipe.CameraRig
             _punch = Mathf.Max(_punch, tierFovPunch * strength);
             if (_streaks) _streaks.Emit(Mathf.RoundToInt(tierBurst * 1.5f * strength));
         }
+        /// <summary>
+        /// 이어지는 떨림 (0~1): 부르는 동안만 유지되고, 부르지 않으면 금방 가라앉는다.
+        /// 모아 쏘기처럼 힘을 모으는 동안 매 프레임 부른다
+        /// </summary>
+        public void Rumble(float level)
+        {
+            _rumbleGoal = Mathf.Max(_rumbleGoal, Mathf.Clamp01(level));
+        }
+
+        /// <summary>지금 이어지는 떨림 세기 (테스트·디버그용)</summary>
+        public float RumbleLevel => _rumble;
+        float _rumble, _rumbleGoal;
+
         /// <summary>폭발·발사 반동: 카메라가 툭 흔들리고(shake) 시야각이 fov도만큼 튄 뒤 가라앉는다</summary>
         public void Kick(float shake, float fov)
         {
@@ -204,9 +220,16 @@ namespace DragonRecipe.CameraRig
             float n1 = Mathf.PerlinNoise(t, 0.3f) * 2f - 1f;
             float n2 = Mathf.PerlinNoise(0.7f, t) * 2f - 1f;
             float n3 = Mathf.PerlinNoise(t * 0.6f, t * 0.6f + 5f) * 2f - 1f;
+            // 이어지는 떨림: 올라갈 때 빠르게, 손을 떼면 금방 가라앉는다. 더 잘게(빠르게) 떤다
+            _rumble = Mathf.MoveTowards(_rumble, _rumbleGoal, dt * (_rumbleGoal > _rumble ? 6f : 10f));
+            _rumbleGoal = 0f;
+            float tr = Time.time * shakeFrequency * 1.6f + _seed * 2f;
+            float r1 = Mathf.PerlinNoise(tr, 1.7f) * 2f - 1f;
+            float r2 = Mathf.PerlinNoise(3.1f, tr) * 2f - 1f;
+            float rumble = _rumble * _rumble;
             float amp = maxShake * Intensity * Intensity + _kick;
-            _follow.ShakeOffset = new Vector3(n1, n2, 0f) * amp;
-            _follow.ShakeRoll = n3 * (maxShakeRoll * Intensity * Intensity + _kick * 4f);
+            _follow.ShakeOffset = new Vector3(n1, n2, 0f) * amp + new Vector3(r1, r2, 0f) * (maxRumbleShake * rumble);
+            _follow.ShakeRoll = n3 * (maxShakeRoll * Intensity * Intensity + _kick * 4f) + r1 * (maxRumbleRoll * rumble);
             _follow.ExtraFov = _punch + surgeFov * SurgeLevel;
 
             _kick = Mathf.MoveTowards(_kick, 0f, dt * 1.5f);

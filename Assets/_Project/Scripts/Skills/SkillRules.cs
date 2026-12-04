@@ -312,6 +312,39 @@ namespace DragonRecipe.Skills
             return flat / x * (Mathf.Cos(ang) * speed) + Vector3.up * (Mathf.Sin(ang) * speed);
         }
 
+        // ───────── 추적 (R-350) ─────────
+
+        /// <summary>
+        /// 추적탄 방향 틀기: 속도 vel을 target 쪽으로 초당 turnDeg도까지만 돌린다 (속력은 그대로).
+        /// 휘는 힘에 한계가 있어서 빠른 탄이 급하게 방향을 바꾸는 대상을 따라가지 못하고 빗나간다
+        /// </summary>
+        public static Vector3 HomingSteer(Vector3 vel, Vector3 from, Vector3 target, float turnDeg, float dt)
+        {
+            float speed = vel.magnitude;
+            Vector3 to = target - from;
+            if (speed < 1e-4f || to.sqrMagnitude < 1e-6f || turnDeg <= 0f) return vel;
+            Vector3 v = vel / speed, goal = to.normalized;
+            float angle = Mathf.Acos(Mathf.Clamp(Vector3.Dot(v, goal), -1f, 1f));
+            float step = turnDeg * Mathf.Deg2Rad * Mathf.Max(0f, dt);
+            if (angle <= step || angle < 1e-5f) return goal * speed;
+            // v에서 goal 쪽으로 step만큼 (v와 goal이 이루는 평면 안에서) 돌린다
+            Vector3 w = goal - v * Vector3.Dot(v, goal);
+            if (w.sqrMagnitude < 1e-10f) w = Vector3.Cross(v, Mathf.Abs(v.y) < 0.9f ? Vector3.up : Vector3.right); // 정반대: 아무 옆으로
+            w.Normalize();
+            return (v * Mathf.Cos(step) + w * Mathf.Sin(step)) * speed;
+        }
+
+        /// <summary>추적탄이 대상을 놓쳤는가: 대상이 진행 방향에서 lostDeg도 넘게 벗어났다 (지나쳤거나 크게 틀었다)</summary>
+        public static bool HomingLost(Vector3 vel, Vector3 from, Vector3 target, float lostDeg)
+        {
+            Vector3 to = target - from;
+            if (vel.sqrMagnitude < 1e-6f || to.sqrMagnitude < 1e-6f) return false;
+            return Vector3.Angle(vel, to) > lostDeg;
+        }
+
+        /// <summary>추적탄이 대상을 놓치는 각도 (도): 이보다 크게 벗어나면 다시 따라가지 않는다</summary>
+        public const float HomingLostAngle = 70f;
+
         /// <summary>점 p와 선분 a-b 사이 거리</summary>
         public static float SegmentDistance(Vector3 a, Vector3 b, Vector3 p)
         {
