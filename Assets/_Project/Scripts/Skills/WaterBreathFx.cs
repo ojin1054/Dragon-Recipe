@@ -5,6 +5,13 @@ namespace DragonRecipe.Skills
     internal sealed class WaterBreathFx
     {
         const float DropsPerSecond = 760f;
+        const float BloomPerSecond = 520f;
+
+        /// <summary>
+        /// 시안 고르는 중 (R-369): 0 지금, 1 나팔(원뿔로 고르게 넓어짐), 2 끝에서 터지는 물보라, 3 납작 부채.
+        /// 고르면 나머지는 지운다
+        /// </summary>
+        internal static int Look = 1;
         readonly ParticleSystem _water;
         readonly TorrentSurface _surface;
         float _remainder;
@@ -12,6 +19,7 @@ namespace DragonRecipe.Skills
         Vector3 _previousOrigin, _previousDirection;
         bool _emitting;
         Color _tint;
+        float _castTime;
 
         public WaterBreathFx(Transform owner)
         {
@@ -67,6 +75,7 @@ namespace DragonRecipe.Skills
             _water.Stop(false, ParticleSystemStopBehavior.StopEmitting);
             _emitting = false;
             _remainder = 0f;
+            _castTime = 0f;
         }
 
         public void Emit(Vector3 origin, Vector3 direction, float speed, float range, float fullRange, float width, Color color, float dt)
@@ -74,6 +83,7 @@ namespace DragonRecipe.Skills
             if (dt <= 0f) return;
             if (range <= 0f) { Stop(); return; }
             _tint = color;
+            _castTime += dt;
             _surface.Feed(origin, direction, speed, range, fullRange, width);
             if (!_emitting)
             {
@@ -91,9 +101,17 @@ namespace DragonRecipe.Skills
                 float a = _sequence * 2.39996f;
                 float radius = Mathf.Repeat(_sequence++ * .618034f, 1f);
                 Vector3 forward = Vector3.Slerp(_previousDirection, direction, fraction);
-                Vector3 side = Quaternion.LookRotation(forward) * new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
+                bool flat = Look == 3;
+                Vector3 side = Quaternion.LookRotation(forward) * new Vector3(Mathf.Cos(a), Mathf.Sin(a) * (flat ? .22f : 1f), 0f);
                 bool mist = (_sequence % 3) == 0;
-                float spread = Mathf.Sqrt(radius) * SkillRules.WaterRadius(width, 1f) / fullRange;
+                float endRadius = Look switch
+                {
+                    1 => SkillRules.WaterHitRadius(width, 1f),
+                    2 => SkillRules.WaterRadius(width, 1f) * .35f,
+                    3 => SkillRules.WaterHitRadius(width, 1f) * 1.15f,
+                    _ => SkillRules.WaterRadius(width, 1f)
+                };
+                float spread = Mathf.Sqrt(radius) * endRadius / fullRange;
                 Vector3 velocity = speed * (forward + side * spread);
                 float variation = Mathf.Repeat(_sequence * .7548777f, 1f);
                 Color tint = Color.Lerp(color, Color.white, .15f + .65f * variation);
@@ -104,13 +122,49 @@ namespace DragonRecipe.Skills
                     position = Vector3.Lerp(_previousOrigin, origin, fraction) + velocity * age,
                     velocity = velocity, startLifetime = life,
                     startColor = tint,
-                    startSize = mist ? Mathf.Lerp(1.1f, 2.2f, variation) : Mathf.Lerp(.16f, .63f, variation)
+                    startSize = mist ? Mathf.Lerp(1.1f, 2.2f, variation) * (Look == 1 ? 1.6f : 1f) : Mathf.Lerp(.16f, .63f, variation)
                 };
                 _water.Emit(drop, 1);
             }
             _remainder = total - count;
+            if (Look == 2) Bloom(origin, direction, speed, range, fullRange, width, color, dt);
             _previousOrigin = origin;
             _previousDirection = direction;
+        }
+
+        float _bloomRemainder;
+
+        /// <summary>시안 B: 물줄기 뒤쪽 45%에서 물보라가 안개처럼 확 퍼진다</summary>
+        void Bloom(Vector3 origin, Vector3 direction, float speed, float range, float fullRange, float width, Color color, float dt)
+        {
+            float reach = Mathf.Min(range, speed * _castTime);
+            float start = fullRange * .42f;
+            if (reach <= start) return;
+            float total = _bloomRemainder + dt * BloomPerSecond * Mathf.Clamp01((reach - start) / (fullRange * .3f));
+            int count = Mathf.FloorToInt(total);
+            _bloomRemainder = total - count;
+            var frame = Quaternion.LookRotation(direction);
+            float endRadius = SkillRules.WaterHitRadius(width, 1f);
+            for (int i = 0; i < count; i++)
+            {
+                _sequence++;
+                float u = Mathf.Repeat(_sequence * .618034f, 1f);
+                float v = Mathf.Repeat(_sequence * .7548777f, 1f);
+                float a = _sequence * 2.39996f;
+                float d = Mathf.Lerp(start, reach, Mathf.Sqrt(u));
+                float f = d / fullRange;
+                Vector3 side = frame * new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
+                float r = Mathf.Sqrt(v) * SkillRules.WaterHitRadius(width, f) * .7f;
+                Color tint = Color.Lerp(color, Color.white, .45f + .4f * v);
+                tint.a = .4f;
+                _water.Emit(new ParticleSystem.EmitParams {
+                    position = origin + direction * d + side * r,
+                    velocity = direction * (speed * .1f) + side * (endRadius * (.5f + .5f * v)),
+                    startLifetime = .5f + .3f * u,
+                    startColor = tint,
+                    startSize = Mathf.Lerp(5f, 12f, v)
+                }, 1);
+            }
         }
 
         public void Splash(Vector3 at, Vector3 normal, Vector3 incoming, float radius, float strength, Color color)
