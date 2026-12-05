@@ -647,10 +647,12 @@ namespace DragonRecipe.Tests
             Assert.AreEqual(0, UpgradeLogic.PricedOwnedCount(s.upgrades));
             Assert.AreEqual(1f, UpgradeLogic.CostScale(speed, s.upgrades), 1e-5f);
 
-            // 강해지는 업그레이드는 하나 배울 때마다 오른다
-            foreach (var id in new[] { "f_glide", "f_stamina1", "f_regen", "f_crouch1", "f_run1", "f_roll1", "f_agility" }) s.upgrades.owned.Add(id);
-            Assert.AreEqual(7, UpgradeLogic.PricedOwnedCount(s.upgrades));
-            float scale = 1f + UpgradeCatalog.CostRisePerUpgrade * 7;
+            // 강해지는 업그레이드는 하나 배울 때마다 오른다.
+            // 첫 레벨 값이 1(불 2 × 0.6)이라 5%씩 오르면 11개(×1.55)는 배워야 반올림으로 2가 된다 (R-332)
+            foreach (var id in new[] { "f_glide", "f_stamina1", "f_regen", "f_crouch1", "f_run1", "f_roll1", "f_agility",
+                                       "f_stamina2", "f_agility2", "f_run2", "f_crouch2" }) s.upgrades.owned.Add(id);
+            Assert.AreEqual(11, UpgradeLogic.PricedOwnedCount(s.upgrades));
+            float scale = 1f + UpgradeCatalog.CostRisePerUpgrade * 11;
             Assert.AreEqual(scale, UpgradeLogic.CostScale(speed, s.upgrades), 1e-5f);
             int first = UpgradeLogic.LevelCount(speed, 2, 0); // 첫 레벨 값
             Assert.AreEqual(UpgradeLogic.ScaledCount(first, scale), UpgradeLogic.CostNow(speed, speed.costs[0], s));
