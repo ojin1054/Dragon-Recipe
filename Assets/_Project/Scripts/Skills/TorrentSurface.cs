@@ -132,18 +132,8 @@ namespace DragonRecipe.Skills
         {
             float spread = 1f - Mathf.Exp(-distance * .09f);
             float fraction = Mathf.Clamp01(distance / s.fullRange);
-            float width = WaterBreathFx.Look switch
-            {
-                // 나팔: 판정 반경을 따라 굵게 넓어진다
-                1 => SkillRules.WaterHitRadius(s.width, fraction) * Mathf.Lerp(.96f, .78f, spread),
-                // 끝에서 터지는 물보라: 뒤쪽에서 물기둥이 가늘어지며 안개로 풀린다
-                2 => SkillRules.WaterRadius(s.width, fraction) * Mathf.Lerp(.96f, .34f, spread)
-                     * (1f - .65f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.5f, .95f, fraction))),
-                // 납작 부채: 옆으로 넓다
-                3 => SkillRules.WaterHitRadius(s.width, fraction) * Mathf.Lerp(.96f, .9f, spread),
-                _ => SkillRules.WaterRadius(s.width, fraction) * Mathf.Lerp(.96f, .34f, spread)
-            };
-            float flatten = WaterBreathFx.Look == 3 ? Mathf.Lerp(1f, .14f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, .3f, fraction))) : 1f;
+            // 나팔: 판정 반경을 따라 원뿔처럼 굵게 넓어진다 (R-369)
+            float width = SkillRules.WaterHitRadius(s.width, fraction) * Mathf.Lerp(.96f, .78f, spread);
             float phase = s.birth * 31f - distance * .15f;
             float release = s.releaseWeight * Mathf.SmoothStep(0f, 1f, (Time.time - s.releasedAt) / .075f);
             width *= 1f - .7f * release;
@@ -157,8 +147,7 @@ namespace DragonRecipe.Skills
                 float swell = Mathf.Sin(phase + 2f*a) * .23f + Mathf.Sin(phase*1.63f - 3f*a) * .12f
                     + Mathf.Sin(phase*.59f + a) * .17f;
                 Vector3 radial = rotation * new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
-                Vector3 reachOut = rotation * new Vector3(Mathf.Cos(a), Mathf.Sin(a) * flatten, 0f);
-                _vertices.Add(local.MultiplyPoint3x4(center + reachOut * (width * (1f + spread * swell))));
+                _vertices.Add(local.MultiplyPoint3x4(center + radial * (width * (1f + spread * swell))));
                 _normals.Add(local.MultiplyVector(radial).normalized);
                 _uv.Add(new Vector4(phase, v, fraction, release));
                 if (!join || j == 0) continue;
