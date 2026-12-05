@@ -74,7 +74,6 @@ namespace DragonRecipe.Skills
         /// <summary>모은 정도 0~1</summary>
         public float Charge01 { get; private set; }
         float _chargeTime;
-        float _nextChargeFx;
         /// <summary>모아 쏘기를 다 모으는 데 걸리는 기본 시간 (초)</summary>
         public const float ChargeFullTime = 1f;
 
@@ -342,23 +341,18 @@ namespace DragonRecipe.Skills
         }
 
         /// <summary>
-        /// 모으는 동안 입 앞에 속성 빛이 모여든다. 모일 자리는 쏠 구체의 가운데(커진 만큼 앞)이고,
-        /// 모일수록 그 크기에 가까워진다 (다 모이면 하얗게 달아오른다)
+        /// 모으는 동안 입 앞에 속성 기운이 모여든다 (<see cref="ChargeFx"/>, R-368). 모일 자리는 쏠 구체의 가운데(커진 만큼 앞)이고,
+        /// 모일수록 그 크기에 가까워진다 (다 모이면 충격 고리가 퍼지고 하얗게 달아오른다)
         /// </summary>
         void ChargeGlow(SkillSpec s, float bonus)
         {
-            if (Time.time < _nextChargeFx) return;
-            _nextChargeFx = Time.time + 0.06f;
             float grow = ChargeSize(bonus, Charge01);
-            float final = s.BoltDiameter * grow;
             var at = Mouth + AimForward * ChargePushOut(s.BoltDiameter, grow);
-            float size = final * Mathf.Lerp(0.3f, 0.9f, Charge01);
-            Color c = Charge01 >= 1f ? Color.Lerp(s.color, Color.white, 0.5f) : s.color;
-            var from = at + UnityEngine.Random.onUnitSphere * (size * 2.5f);
-            SkillFx.Puff(from, (at - from) * 6f, size * 0.5f, size * 0.15f, 0.18f, c);
-            // 가운데 뭉치는 덩어리 (모일수록 커진다)
-            SkillFx.Puff(at, Vector3.zero, size * 0.7f, size * 0.8f, 0.09f, c);
+            if (!_chargeFx) _chargeFx = ChargeFx.Create();
+            _chargeFx.Tick(at, AimForward, s.BoltDiameter * grow, Charge01, BoltBlast.ElementOf(s, book));
         }
+
+        ChargeFx _chargeFx;
 
         /// <summary>모으는 동안: 화면이 점점 세게 떨리고, 패드는 잘게 웅웅거린다</summary>
         void ChargeShake(float bonus)
