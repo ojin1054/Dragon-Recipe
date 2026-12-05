@@ -72,5 +72,55 @@ namespace DragonRecipe.Core
 
         public static SfxCue OrbImpact(BoltElement e, float jitter)
             => new SfxCue($"{Folder}sfx_magic_impact_{ElementName(e)}", 0.9f, 1f + jitter * PitchJitter);
+
+        // ───────── 볼트 기 모으기 ─────────
+
+        public static SfxCue ChargeStart => new SfxCue(Folder + "sfx_magic_hum_charge_start", 0.8f);
+        public const string ChargeLoopClip = Folder + "sfx_magic_hum_charge_loop";
+        /// <summary>다 모은 순간 (묵직한 소리, R-357에서 B를 0.8초로 다듬음)</summary>
+        public static SfxCue ChargeFull => new SfxCue(Folder + "sfx_magic_hum_charge_full", 1f);
+
+        /// <summary>모으는 소리: 모을수록 커지고 높아진다</summary>
+        public static SfxCue ChargeLoop(float charge01)
+        {
+            float c = charge01 < 0f ? 0f : charge01 > 1f ? 1f : charge01;
+            return new SfxCue(ChargeLoopClip, 0.25f + 0.75f * c, 0.9f + 0.25f * c);
+        }
+
+        // ───────── 브레스 ─────────
+        // 뿜는 소리는 속성마다 따로 만든다(쿠오오옹). 지금은 성체 브레스가 모두 물줄기라 물만 있다.
+
+        public static SfxCue BreathStart => new SfxCue(Folder + "sfx_water_jet_start", 0.9f);
+        public const string BreathLoopClip = Folder + "sfx_water_jet_loop";
+        public const string BreathHitClip = Folder + "sfx_water_jet_hit";
+        public const float BreathLoopVolume = 0.85f;
+
+        /// <summary>물줄기가 맞는 곳 소리 크기: 멀리서 약하게 닿으면 작다 (<paramref name="strength"/> 0~1)</summary>
+        public static float BreathHitVolume(float strength) => 0.3f + 0.5f * (strength < 0f ? 0f : strength > 1f ? 1f : strength);
+
+        // ───────── 속도별 바람 ─────────
+
+        public const string WindSlowClip = Folder + "sfx_wind_loop_slow";
+        public const string WindMidClip = Folder + "sfx_wind_loop_mid";
+        public const string WindFastClip = Folder + "sfx_wind_loop_fast";
+        /// <summary>바람이 들리기 시작하는 속도와 가장 센 속도 (m/s)</summary>
+        public const float WindQuietSpeed = 4f, WindSlowSpeed = 12f, WindTopSpeed = 70f;
+
+        /// <summary>
+        /// 속도별 바람 세 소리(느림·중간·빠름)의 크기. 속도가 오를수록 느림 → 중간 → 빠름으로 넘어가며 섞이고,
+        /// 전체도 커진다. 거의 멈춰 있으면 조용하다. 새끼(최고 30 m/s)는 느림·중간, 성체 급강하는 빠름까지 들린다.
+        /// </summary>
+        public static (float slow, float mid, float fast) WindMix(float speed)
+        {
+            float v = Clamp01((speed - WindSlowSpeed) / (WindTopSpeed - WindSlowSpeed));
+            float fadeIn = Clamp01((speed - WindQuietSpeed) / (WindSlowSpeed - WindQuietSpeed));
+            float all = (0.25f + 0.65f * v) * fadeIn;
+            float slow = Clamp01(1f - v * 2f);
+            float mid = Clamp01(1f - System.Math.Abs(v - 0.5f) * 2f);
+            float fast = Clamp01(v * 2f - 1f);
+            return (slow * all, mid * all, fast * all);
+        }
+
+        static float Clamp01(float x) => x < 0f ? 0f : x > 1f ? 1f : x;
     }
 }

@@ -114,6 +114,10 @@ namespace DragonRecipe.Skills
 
         /// <summary>브레스가 지금 닿아 있는 거리 (m). 뿜기 시작하면 0에서 빠르게 늘어 스킬 거리에서 멈춘다</summary>
         public float BreathReachNow { get; private set; }
+        /// <summary>브레스가 마지막으로 무언가에 맞은 자리·세기·시각 (맞는 곳 소리용, R-357)</summary>
+        public Vector3 BreathHitPoint { get; private set; }
+        public float BreathHitStrength { get; private set; }
+        public float BreathHitTime { get; private set; } = float.NegativeInfinity;
         readonly List<Transform> _hits = new List<Transform>();
         readonly List<Vector3> _aimPoints = new List<Vector3>();
 
@@ -208,6 +212,7 @@ namespace DragonRecipe.Skills
             // 종족 마을 주민·병사도 스킬을 맞게
             var tribes = Tribes.TribeWorld.Instance ? Tribes.TribeWorld.Instance : FindAnyObjectByType<Tribes.TribeWorld>();
             TribeSkillTarget.EnsureFor(tribes);
+            if (!GetComponent<DragonSkillSfx>()) gameObject.AddComponent<DragonSkillSfx>().skills = this; // 기 모으기·브레스 소리 (R-357)
             Refresh();
         }
 
@@ -605,6 +610,9 @@ namespace DragonRecipe.Skills
                     HitPrey(pulse.spec, area, contact, strength);
                     HitEnemies(pulse.spec, area, pulse.direction, pulse.hitScale, strength);
                     _water.Splash(contact, normal, pulse.direction, radius, strength, pulse.spec.color);
+                    BreathHitPoint = contact;
+                    BreathHitStrength = strength;
+                    BreathHitTime = Time.time;
                     _pulses.RemoveAt(i);
                     continue;
                 }

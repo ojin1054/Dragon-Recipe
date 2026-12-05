@@ -30,7 +30,7 @@
 | | `grab` | 먹이 낚아채기 · 너무 무거움 | 피치 |
 | 스킬 | `magic_shot` | 구슬 발사(불·물·바위·씨앗) | 청소년부터라 단계 없음 |
 | | `magic_impact` | 구슬 명중 | – |
-| | `water_jet` | 물 브레스 시작·유지·끝·맞는 곳 | 성체 전용 |
+| | `water_jet` | 브레스 시작·뿜는 중·맞는 곳 (뿜는 중은 속성별로 따로, 끝 소리는 뺌) | 성체 전용 |
 
 ### 단계별로 따로 만드는 소리의 프롬프트
 
@@ -170,7 +170,7 @@
 | ⬜ | flight_runup_step | `step_heavy` | 도움닫기 발소리 | 반복 | 단계 3 | `StepRunUp` | Heavy clawed footstep running on grass and dirt |
 | ⬜ | flight_crouch | `step_heavy` | 이륙 전 웅크리기 | 1회 | – | `FlightSession.UpdateRunUp` | Creature crouching, claws digging into dirt, tension |
 | 🎧 | flight_takeoff | `gust` | 이륙 | 1회 | 등급 4(Stumble·Weak·Good·Perfect) | `Launched` | Dragon leaping into the air with a big wing push and gust |
-| ⬜ | flight_wind | `wind_loop` | 비행 바람 | 루프 | 속도로 볼륨·피치 조절 | `SpeedJuice` | Steady wind rushing past at high speed, smooth, loopable |
+| 🎧 | flight_wind | `wind_loop` | 비행 바람 | 루프 | 속도로 볼륨·피치 조절 | `SpeedJuice` | Steady wind rushing past at high speed, smooth, loopable |
 | ⬜ | flight_speed_pop | `air_boom` | 속도 단계 돌파(44 m/s) | 1회 | – | `SpeedJuice.UpdateTiers` | Sharp air pop with a rising whoosh |
 | ⬜ | flight_sonic_boom | `air_boom` | 음속 돌파(61 m/s) | 1회 | – | `SpeedJuice.UpdateTiers` | Deep sonic boom crack with rolling thunder tail |
 | ⬜ | flight_cobra | `whoosh_pass` | 코브라 기동 | 1회 | – | `CobraStarted` | Wings flaring hard against the air, abrupt braking whoosh |
@@ -222,14 +222,14 @@
 | ⬜ | skill_orb_fly | `whoosh_pass` | 구슬 비행 | 루프 | 원소 4 | 투사체 | Small magical projectile whooshing through the air, loopable |
 | 🎧 | skill_orb_impact | `magic_impact` | 구슬 명중 | 1회 | 불·물·바위·씨앗 | `BoltBlast.Impact` | (바위) Rock projectile smashing and shattering on impact |
 | ⬜ | skill_orb_fizzle | `puff` | 구슬 소멸 | 1회 | – | 수명 끝 | Small magic fizzling out, soft puff |
-| ⬜ | skill_charge | `magic_hum` | 충전 시작·충전 | 1회 + 루프 | – | 메가 블래스트 | Magical energy charging up, rising hum, loopable sustain |
+| 🎧 | skill_charge | `magic_hum` | 충전 시작·충전 | 1회 + 루프 | – | 메가 블래스트 | Magical energy charging up, rising hum, loopable sustain |
 | ⬜ | skill_charge_release | `air_boom` | 충전 발사 | 1회 | 충전량 대·소 | `ReleaseShakeNow` | Massive magical blast release, deep boom |
 | ⬜ | skill_unlock | `chime_bright` | 새 스킬 열림 | 1회 | – | `SkillHUD.UpdateSparkles` | Sparkling magical unlock chime |
 | ⬜ | skill_empty | `tone_negative` | 충전 횟수 없음 | 1회 | – | `SkillHUD` | Dull empty click, muted |
-| ⬜ | breath_water_start | `water_jet` | 물 브레스 시작 | 1회 | – | `DragonSkills` | High pressure water jet bursting out |
-| ⬜ | breath_water_loop | `water_jet` | 물 브레스 유지 | 루프 | – | `Breathe` | Continuous powerful water jet spray, loopable |
-| ⬜ | breath_water_stop | `water_jet` | 물 브레스 끝 | 1회 | – | `StopBreath` | Water jet cutting off, trailing splatter |
-| ⬜ | breath_water_hit | `water_jet` | 물줄기 맞는 곳 | 루프 | – | `WaterBreathFx` | Water jet splashing hard against a surface |
+| 🎧 | breath_water_start | `water_jet` | 물 브레스 시작 | 1회 | – | `DragonSkills` | High pressure water jet bursting out |
+| 🎧 | breath_water_loop | `water_jet` | 물 브레스 유지 | 루프 | – | `Breathe` | Continuous powerful water jet spray, loopable |
+| ⏸ | breath_water_stop | `water_jet` | 물 브레스 끝 | 1회 | – | `StopBreath` | (사용자가 일단 뺌, 2026-12-05) |
+| 🎧 | breath_water_hit | `water_jet` | 물줄기 맞는 곳 | 루프 | – | `WaterBreathFx` | Water jet splashing hard against a surface |
 | ⬜ | fx_fear_pulse | `air_boom` | 공포 오라 파동 | 반복 | – | `DragonFearPulse` | Low ominous pulse, deep throb |
 
 기획만 되어 있고 아직 코드에 연결되지 않은 브레스(불·꽃가루·포효·무지개)는 연결할 때 추가합니다.
@@ -446,11 +446,14 @@
 | 2026-12-04 | `wing_leather` | `sfx_wing_leather_{hatchling,juvenile,adult}_{01,02}.mp3` (단계 3 × 테이크 2, 0.8·1.0·1.3초) | 🎧 게임 연결 · 01=평소 비행 날갯짓·정지 비행·실패, 02=빠르게 연달아 칠 때(0.4초 안)·이륙 |
 | 2026-12-04 | `magic_shot` | `sfx_magic_shot_{fire,water,rock,seed}.mp3` (0.9초) | 🎧 게임 연결 · 모아 쏘면 크고 낮게 |
 | 2026-12-04 | `magic_impact` | `sfx_magic_impact_{fire,water,rock,seed}.mp3` (1.2초) | 🎧 게임 연결 · 맞은 자리에서 3D로 |
+| 2026-12-05 | `magic_hum` | `sfx_magic_hum_charge_{start,loop}.mp3` (시작 0.8초, 모으는 중 3초 루프), `sfx_magic_hum_charge_full.wav` (0.8초) | 🎧 확정 대기 · 다 모음은 "너무 얇다"는 의견으로 묵직한 시안 B를 골라 1.5초 → 0.8초로 다듬음(끝 0.3초 페이드아웃, 재생성 없이 편집해서 wav) · 🎧 게임 연결: 모으기 시작에 시작 소리, 모으는 동안 루프가 커지고 높아짐, 다 모은 순간 한 번 · 쏘면 루프를 끊고 발사 소리가 이어 받음 |
+| 2026-12-05 | `water_jet` | `sfx_water_jet_{start,loop,hit}.mp3` (시작 1초, 뿜는 중·맞는 곳 3초 루프) | 🎧 확정 대기 · 뿜는 중은 "쿠오오옹" 시안 A로 교체 · 끝 소리(`stop`)는 뺌 · 🎧 게임 연결: 시작 소리 뒤 뿜는 중 루프, 물줄기가 닿는 동안 닿은 자리에서 맞는 곳 루프(3D, 세게 닿을수록 크게), 멈추면 0.2초에 잦아듦 |
+| 2026-12-05 | `wind_loop` | `sfx_wind_loop_{slow,mid,fast}.mp3` (각 4초 루프, 속도에 따라 섞어 씀) | 🎧 게임 연결 · 비행 중 속도로 세 소리를 섞음(4 m/s부터 들리고 12 m/s 느림 → 41 m/s 중간 → 70 m/s 빠름), 물속·땅에서는 잦아듦 |
 
-생성 방법: ElevenLabs Sound Generation API(`/v1/sound-generation`, prompt_influence 0.6, mp3 44.1kHz 128kbps). 프롬프트 끝에 `isolated game sound effect, no music`을 붙임.
+생성 방법: ElevenLabs Sound Generation API(`/v1/sound-generation`, prompt_influence 0.6, mp3 44.1kHz 128kbps). 루프 소리는 `loop: true`(모델 `eleven_text_to_sound_v2`)로 앞뒤가 이어지게 만듦. 길이만 바꿀 때는 다시 생성하지 않고 편집함: Windows 미디어 변환(WinRT MediaTranscoder)으로 mp3 → wav, 잘라서 끝을 페이드아웃한 뒤 16비트 wav로 저장(Unity는 wav를 같은 이름으로 불러옴). 프롬프트 끝에 `isolated game sound effect, no music`을 붙임.
 
 ## 남은 준비
 
-- 1회 재생은 `Core/Sfx.cs`로 됩니다. 루프 소리(바람·브레스 유지 등)를 켜고 끄는 기능은 아직 없습니다.
+- 1회 재생은 `Sfx.Play`, 이어지는 소리는 `Sfx.Loop`(`Core/SfxLoop.cs`: 볼륨을 부드럽게 올리고 내림, 일시정지 따라 멈춤, 3D 위치)로 냅니다.
 - 설정 메뉴에 볼륨 항목(전체·효과음·환경음)이 없습니다.
 - 위 "위치" 칸의 이벤트·메서드가 소리를 연결할 지점입니다.

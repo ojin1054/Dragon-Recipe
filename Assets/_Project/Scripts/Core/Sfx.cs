@@ -67,6 +67,37 @@ namespace DragonRecipe.Core
             src.Play();
         }
 
+        /// <summary>
+        /// 계속 이어지는 소리를 하나 만든다 (꺼진 채로). 소리 파일이 없으면 null.
+        /// 쓰던 쪽이 사라질 때 <see cref="SfxLoop.Release"/>를 부른다.
+        /// </summary>
+        public static SfxLoop Loop(string clipPath)
+        {
+            if (string.IsNullOrEmpty(clipPath) || !Application.isPlaying) return null;
+            var clip = Load(clipPath);
+            if (!clip) return null;
+            var go = new GameObject("Loop " + clip.name);
+            go.transform.SetParent(Root, false);
+            var loop = go.AddComponent<SfxLoop>();
+            loop.Init(clip);
+            return loop;
+        }
+
+        static Transform _root;
+        static Transform Root
+        {
+            get
+            {
+                if (!_root)
+                {
+                    var go = new GameObject("Sfx");
+                    Object.DontDestroyOnLoad(go);
+                    _root = go.transform;
+                }
+                return _root;
+            }
+        }
+
         static AudioClip Load(string path)
         {
             if (Clips.TryGetValue(path, out var clip)) return clip;
@@ -85,13 +116,11 @@ namespace DragonRecipe.Core
         {
             if (_pool == null || _pool.Length == 0 || !_pool[0])
             {
-                var root = new GameObject("Sfx");
-                Object.DontDestroyOnLoad(root);
                 _pool = new AudioSource[PoolSize];
                 for (int i = 0; i < PoolSize; i++)
                 {
                     var go = new GameObject("Voice" + i);
-                    go.transform.SetParent(root.transform, false);
+                    go.transform.SetParent(Root, false);
                     var s = go.AddComponent<AudioSource>();
                     s.playOnAwake = false;
                     s.rolloffMode = AudioRolloffMode.Linear;

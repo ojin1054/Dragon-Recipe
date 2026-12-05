@@ -65,6 +65,53 @@ namespace DragonRecipe.Tests
             Assert.Less(full.pitch, plain.pitch);
         }
 
+        [Test]
+        public void ChargeLoopGrowsLouderAndHigher()
+        {
+            var start = DragonSfxRules.ChargeLoop(0f);
+            var full = DragonSfxRules.ChargeLoop(1f);
+            Assert.Greater(full.volume, start.volume);
+            Assert.Greater(full.pitch, start.pitch);
+            Assert.AreEqual(full.volume, DragonSfxRules.ChargeLoop(5f).volume, 1e-5f, "1을 넘어도 그대로");
+        }
+
+        [Test]
+        public void WindIsQuietWhenNearlyStill()
+        {
+            var (s, m, f) = DragonSfxRules.WindMix(1f);
+            Assert.AreEqual(0f, s + m + f, 1e-5f);
+        }
+
+        [Test]
+        public void WindMovesFromSlowToFastAsSpeedRises()
+        {
+            var glide = DragonSfxRules.WindMix(DragonSfxRules.WindSlowSpeed);
+            Assert.Greater(glide.slow, 0f);
+            Assert.AreEqual(0f, glide.fast, 1e-5f, "느리면 빠른 바람 없음");
+
+            float midSpeed = (DragonSfxRules.WindSlowSpeed + DragonSfxRules.WindTopSpeed) * 0.5f;
+            var cruise = DragonSfxRules.WindMix(midSpeed);
+            Assert.Greater(cruise.mid, cruise.slow);
+            Assert.Greater(cruise.mid, cruise.fast);
+
+            var dive = DragonSfxRules.WindMix(DragonSfxRules.WindTopSpeed + 10f);
+            Assert.Greater(dive.fast, 0f);
+            Assert.AreEqual(0f, dive.slow, 1e-5f, "아주 빠르면 느린 바람 없음");
+        }
+
+        [Test]
+        public void WindGetsLouderOverall()
+        {
+            float Sum((float slow, float mid, float fast) w) => w.slow + w.mid + w.fast;
+            float prev = 0f;
+            foreach (float sp in new[] { 8f, 20f, 35f, 50f, 70f })
+            {
+                float now = Sum(DragonSfxRules.WindMix(sp));
+                Assert.GreaterOrEqual(now, prev - 1e-4f, $"{sp} m/s");
+                prev = now;
+            }
+        }
+
         /// <summary>규칙이 고르는 모든 소리의 파일이 Resources에 있다</summary>
         [Test]
         public void EveryCueHasAClipFile()
@@ -83,10 +130,20 @@ namespace DragonRecipe.Tests
                 AssertClip(resources, DragonSfxRules.OrbShot(e, 0f, 0f));
                 AssertClip(resources, DragonSfxRules.OrbImpact(e, 0f));
             }
+            AssertClip(resources, DragonSfxRules.ChargeStart);
+            AssertClip(resources, DragonSfxRules.ChargeLoop(0.5f));
+            AssertClip(resources, DragonSfxRules.ChargeFull);
+            AssertClip(resources, DragonSfxRules.BreathStart);
+            foreach (var clip in new[] { DragonSfxRules.BreathLoopClip, DragonSfxRules.BreathHitClip,
+                         DragonSfxRules.WindSlowClip, DragonSfxRules.WindMidClip, DragonSfxRules.WindFastClip })
+                AssertClip(resources, new SfxCue(clip));
         }
 
         static void AssertClip(string resources, SfxCue cue)
-            => Assert.IsTrue(File.Exists(Path.Combine(resources, cue.clip + ".mp3")), "없는 효과음: " + cue.clip);
+        {
+            string p = Path.Combine(resources, cue.clip);
+            Assert.IsTrue(File.Exists(p + ".mp3") || File.Exists(p + ".wav"), "없는 효과음: " + cue.clip);
+        }
 
         static string FindResources()
         {
