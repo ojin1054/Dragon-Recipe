@@ -608,7 +608,7 @@ namespace DragonRecipe.Skills
                     var area = SkillArea.Sphere(center, reach);
                     HitPrey(pulse.spec, area, contact, strength);
                     HitEnemies(pulse.spec, area, pulse.direction, pulse.hitScale, strength);
-                    _water.Splash(contact, normal, pulse.direction, radius, strength, pulse.spec.color);
+                    _water.Splash(contact, normal, pulse.direction, hitRadius, strength, pulse.spec.color);
                     BreathHitPoint = contact;
                     BreathHitStrength = strength;
                     BreathHitTime = Time.time;
