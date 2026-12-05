@@ -400,10 +400,12 @@ namespace DragonRecipe.Flight
 
             // 기수를 빠르게 두 번 당기면 코브라 기동
             // 좌우를 넣어 주면 뒤 → 옆 → 뒤는 두 번으로 치지 않는다
-            if (!scripted && _cobraTap.Feed(move.y, Time.time, move.x) && Model.TryCobra()) CobraStarted?.Invoke();
+            bool highGHeld = !scripted && !eating && input && input.HighGHeld && Model.Params.Tricks.highGPitchBonus > 0f;
+            if (highGHeld) _cobraTap.Reset();
+            else if (!scripted && _cobraTap.Feed(move.y, Time.time, move.x) && Model.TryCobra()) CobraStarted?.Invoke();
 
             Vector3 from = Model.Position;
-            Model.Step(dt, move);
+            Model.Step(dt, move, highGHeld);
             Vector3 to = Model.Position;
 
             if (Model.Hovering)

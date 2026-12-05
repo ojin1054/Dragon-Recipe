@@ -68,6 +68,8 @@ namespace DragonRecipe.UI
             new GameObject("WatchSigns").AddComponent<WatchSigns>();
         }
 
+        bool _checkedUnseen;
+
         void Update()
         {
             if (!DragonCare.IsLoaded) return;
@@ -86,6 +88,12 @@ namespace DragonRecipe.UI
             if (slots == 0) return;
 
             Layout();
+            // 못 잡아 본 동물은 목표로 둘 수 없다 (R-361): 예전에 고른 것이 있으면 비운다
+            if (!_checkedUnseen)
+            {
+                _checkedUnseen = true;
+                if (UpgradeLogic.DropUnseenWatches(DragonCare.State)) DragonCare.Save();
+            }
             var u = DragonCare.State.upgrades;
             for (int i = 0; i < _signs.Count; i++) Refresh(_signs[i], UpgradeLogic.WatchAt(u, i));
             HandleClick();
@@ -100,33 +108,45 @@ namespace DragonRecipe.UI
         static readonly float[] Grow = { 1f, 0.92f, 1.06f, 0.95f };
 
         /// <summary>
-        /// 펫말이 서는 자리: 드래곤이 앉은 자리 기준으로 고정 (m). 둥지 왼쪽 앞, 동굴 입구 쪽.
-        /// 2026-12-01에 화면을 보며 잡은 자리에서 동굴 안쪽으로 0.6m 물린 값이다 (그때 드래곤 (0, 24.75, 0), 바닥 24.00, 펫말 크기 1.05).
-        /// 순서: 첫째(오른쪽) · 둘째(가운데 앞) · 셋째(왼쪽). 넷째는 셋째 왼쪽 뒤에 덧붙인 자리
+        /// 펫말 묶음(부모 <c>WatchSigns</c>)의 자리 (월드, m). 사용자가 둥지 화면 Inspector에서 드래곤(성체)일 때 맞춘 값을
+        /// 모든 성장 단계에 쓴다 (R-364 후속 4: 단계가 바뀌어도 펫말이 움직이지 않게)
+        /// </summary>
+        public static readonly Vector3 RootSpot = new Vector3(-0.46f, 0f, 4.32f);
+
+        static Vector3 Root => RootSpot;
+
+        /// <summary>
+        /// 펫말이 서는 자리: 묶음(<see cref="RootSpot"/>) 안의 좌표 (m). 2026-12-04에 사용자가 Inspector에서 직접 맞춘 값이다
+        /// (R-364: WatchSign_0 (2.66, 24, -7.96) · _1 (1.44, 24, -8.73) · _2 (0.04, 24, -8.69)). 넷째는 셋째 왼쪽 옆에 덧붙인 자리
         /// </summary>
         public static readonly Vector3[] FixedSpots =
         {
-            new Vector3(1.54f, -0.75f, -4.79f),
-            new Vector3(0.82f, -0.75f, -5.81f),
-            new Vector3(-0.58f, -0.75f, -5.77f),
-            new Vector3(-1.72f, -0.75f, -5.01f)
+            new Vector3(2.66f, 24f, -7.96f),
+            new Vector3(1.44f, 24f, -8.73f),
+            new Vector3(0.04f, 24f, -8.69f),
+            new Vector3(-1.3f, 24f, -8.2f)
         };
 
-        /// <summary>i번째 펫말의 자리 (월드)</summary>
-        public Vector3 SpotOf(int i) => _dragon.transform.position + FixedSpots[i % FixedSpots.Length];
+        /// <summary>펫말 판이 보는 방향 (도, 월드 y): 사용자가 맞출 때의 방향 (R-364). 여기에 펫말마다 Turn만큼 삐뚤다</summary>
+        public const float FixedYaw = -26.565f;
 
-        /// <summary>정해 둔 자리에 세운다. 판은 카메라 쪽을 보되 제각각 살짝 삐뚤다</summary>
+        /// <summary>i번째 펫말의 자리 (월드)</summary>
+        public Vector3 SpotOf(int i) => Root + FixedSpots[i % FixedSpots.Length];
+
+        /// <summary>정해 둔 자리·방향에 세운다. 판은 제각각 살짝 삐뚤다</summary>
         void Layout()
         {
-            Vector3 toCam = _cam.transform.position - _dragon.transform.position;
-            toCam.y = 0f;
-            toCam = toCam.sqrMagnitude > 1e-4f ? toCam.normalized : Vector3.back;
+            // 묶음(부모)은 사용자가 맞춘 자리에 둔다 (R-364 후속 2). Inspector의 펫말 좌표는 맞출 때처럼 묶음 안 좌표로 보인다
+            var rootAt = Root;
+            if (transform.position != rootAt || transform.rotation != Quaternion.identity)
+                transform.SetPositionAndRotation(rootAt, Quaternion.identity);
+            transform.localScale = Vector3.one;
             for (int i = 0; i < _signs.Count; i++)
             {
                 var s = _signs[i];
                 int k = i % Turn.Length;
                 s.root.position = SpotOf(i);
-                s.root.rotation = Quaternion.LookRotation(-toCam) * Quaternion.Euler(Tilt[k], Turn[k], Lean[k]);
+                s.root.rotation = Quaternion.Euler(Tilt[k], FixedYaw + Turn[k], Lean[k]);
                 s.pop = Mathf.MoveTowards(s.pop, 0f, Time.deltaTime * 4f);
                 s.root.localScale = Vector3.one * size * Grow[k] * (1f + Mathf.Sin(s.pop * Mathf.PI) * 0.18f);
             }

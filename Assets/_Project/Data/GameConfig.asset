@@ -20,11 +20,13 @@ MonoBehaviour:
     hungryThreshold: 0.3
     xpToJuvenile: 600
     xpToAdult: 2400
+    feedXpScale: 0
     starvationRecovery: 20
     hungerStaminaLossMax: 0.5
     starvingFlapLiftMultiplier: 0.8
     injuredRunMultiplier: 0.6
     injuredSpeedMultiplier: 0.75
+    injuryHealHours: 3
     storageCapacity: 12
     formDominance: 0.4
   stages:
@@ -116,7 +118,7 @@ MonoBehaviour:
     questXp: 80
     questRingRadius: 14
     questTalkAltitude: 25
-    questTalkTime: 4.5
+    questTalkTime: 6.5
     questHunters: 4
     questHunterDistance: 70
     questFoodCount: 2
@@ -162,12 +164,23 @@ MonoBehaviour:
     requestFrom: 3
     declineLoss: 5
     joinEnemyLoss: 10
+    allianceBreakAt: 40
+    pleaRetryFlights: 10
+    rivalAllianceLoss: 15
+    betrayalLoss: 30
+    betrayalCooldown: 20
+    allyExtraOfferingChance: 0.5
     baseWinChance: 0.5
     winChancePerAttack: 0.04
     breachPenalty: 0.08
     minWinChance: 0.05
     maxWinChance: 0.95
     breachRepLoss: 2
+    nestRaidChance: 0.6
+    nestRaidDelay: 15
+    nestRaidSize: 4
+    nestRaidReach: 12
+    nestRaidLootPerRaider: 1
     raidWaves: 3
     raidFirstDelay: 6
     raidInterval: 25
@@ -187,8 +200,9 @@ MonoBehaviour:
     warGrowth: 6
     warRankWidth: 6
     warMaxRaiders: 90
-    warLaneVillageAt: 0.45
-    warLaneSpread: 85
+    warLaneVillageAt: 0.4
+    warEnemyBaseAt: 0.3
+    warLaneSpread: 300
     warVillageHits: 6
     warLaneSoldiers: 4
     warOccupyGarrison: 4
@@ -198,6 +212,22 @@ MonoBehaviour:
     warRaidSpeed: 4.5
     warRaidersPerBreach: 5
     warSpawnAhead: 25
+    warPushesPerGain: 5
+    warPushGain: 1
+    towerHp: 30
+    towerSkillScale: 4
+    towerRange: 42
+    towerReload: 2.6
+    towerBoltSpeed: 60
+    towerDamage: 10
+    towerSiegeRange: 9
+    towerRazeGain: 2
+    warAllyTowerAt: 0.3
+    warEnemyTowerAt: 0.78
+    villageWarTowers: 2
+    warMarchStart: 45
+    warMarchSpeed: 2.4
+    warFallChance: 0.35
     winGain: 25
     loseLoss: 10
     winOfferings: 3

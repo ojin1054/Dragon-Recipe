@@ -277,12 +277,12 @@ namespace DragonRecipe.Tests
             s.upgrades.owned.AddRange(new[] { "f_glide", "f_speed", "f_agility" });
             Own(s, "f_roll1", "f_roll2");
             var p = FarmBuffs.Apply(basic, new[] { UpgradeLogic.BonusOf(s, _ts).AsBuff() });
-            float roll = 1.11f * 1.13f * 1.15f; // 용오름은 회전 가속으로 바뀌었다 (R-347)
+            float roll = 1.11f * 1.13f * 1.15f; // 용오름은 하이 G 턴을 강화한다 (R-347)
             Assert.AreEqual(basic.rollResponse * roll, p.rollResponse, 1e-2f);
             Assert.AreEqual(basic.rollAcceleration * roll, p.rollAcceleration, 1e-2f);
             var t = UpgradeLogic.BonusOf(s, _ts).tricks;
-            Assert.AreEqual(4f, t.rollBoost, 1e-4f, "용오름: 회전 가속 2 + 2 m/s");
-            Assert.IsTrue(t.rollStack, "3레벨: 이어 돌면 겹쳐 쌓인다");
+            Assert.AreEqual(1.5f, t.highGPitchBonus, 1e-4f, "용오름: 기수 회전 2.5배");
+            Assert.IsTrue(t.highGHandling, "3레벨: 급선회 감속 감소");
         }
 
         [Test]
@@ -791,6 +791,24 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void WatchTargets_OnlyCaughtAnimals()
+        {
+            // R-361: 목표 동물은 도감에 모은(한 번이라도 잡은) 동물만
+            var s = new DragonState();
+            Assert.IsFalse(UpgradeLogic.CanWatch(s, "rabbit"), "못 잡아 본 동물");
+            s.codexFoods.Add(new CodexFood { id = "rabbit", caught = 1 });
+            s.codexFoods.Add(new CodexFood { id = "deer", caught = 0 });
+            Assert.IsTrue(UpgradeLogic.CanWatch(s, "rabbit"));
+            Assert.IsFalse(UpgradeLogic.CanWatch(s, "deer"), "도감에 있어도 잡은 적 없으면 안 된다");
+            Assert.IsFalse(UpgradeLogic.CanWatch(s, ""));
+            // 예전에 고른 못 잡은 동물은 비우고, 칸 자리는 그대로
+            s.upgrades.watched = new System.Collections.Generic.List<string> { "deer", "rabbit", "boar" };
+            Assert.IsTrue(UpgradeLogic.DropUnseenWatches(s));
+            CollectionAssert.AreEqual(new[] { "", "rabbit", "" }, s.upgrades.watched);
+            Assert.IsFalse(UpgradeLogic.DropUnseenWatches(s), "더 비울 게 없다");
+        }
+
+        [Test]
         public void WatchSigns_EachSlotHoldsItsOwnTarget()
         {
             var u = new UpgradeState();
@@ -996,7 +1014,7 @@ namespace DragonRecipe.Tests
             Assert.AreEqual(1f, UpgradeLogic.BonusOf(none, _ts).preySize, 1e-4f);
             var s = NewState();
             Own(s, "h_carry1", "h_herd1", "h_bigprey");
-            Assert.AreEqual(1.12f * 1.1f, UpgradeLogic.BonusOf(s, _ts).preySize, 1e-4f, "1레벨 +12%, 3레벨 +10%");
+            Assert.AreEqual(2f * 1.5f, UpgradeLogic.BonusOf(s, _ts).preySize, 1e-4f, "1레벨 +100%, 3레벨 +50%");
         }
     }
 }

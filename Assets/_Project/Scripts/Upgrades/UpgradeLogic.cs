@@ -87,7 +87,7 @@ namespace DragonRecipe.Upgrades
         public float nestLift;
         /// <summary>펫 둥지 칸 수 (0 = 펫을 못 기른다)</summary>
         public int petSlots;
-        /// <summary>비행 기술 (두 번째 숨·튕겨 오르기·회전 가속·리듬 날갯짓·들판 착지·넘치는 스태미나·외골수 사냥, R-347)</summary>
+        /// <summary>비행 기술 (두 번째 숨·튕겨 오르기·하이 G 턴·리듬 날갯짓·들판 착지·넘치는 스태미나·외골수 사냥, R-347)</summary>
         public readonly FlightTricks tricks = new FlightTricks();
         /// <summary>활공 은신: 날갯짓 없이 활공하는 동안 인기척 배율 (1 = 없음)</summary>
         public float glideStealth = 1f;
@@ -412,8 +412,8 @@ namespace DragonRecipe.Upgrades
                         case UpgradeEffectKind.SecondWindCount: b.tricks.secondWindCount += Mathf.RoundToInt(e.value); break;
                         case UpgradeEffectKind.GroundBounce: b.tricks.bounceCooldown = b.tricks.bounceCooldown > 0f ? Mathf.Min(b.tricks.bounceCooldown, e.value) : e.value; break;
                         case UpgradeEffectKind.BounceKeep: b.tricks.bounceKeep = Mathf.Max(b.tricks.bounceKeep, e.value); break;
-                        case UpgradeEffectKind.RollBoost: b.tricks.rollBoost += e.value; break;
-                        case UpgradeEffectKind.RollStack: b.tricks.rollStack = true; break;
+                        case UpgradeEffectKind.HighGPitchBonus: b.tricks.highGPitchBonus += e.value; break;
+                        case UpgradeEffectKind.HighGHandling: b.tricks.highGHandling = true; break;
                         case UpgradeEffectKind.RhythmFlap:
                             int chain = Mathf.Max(1, Mathf.RoundToInt(e.value));
                             b.tricks.rhythmChain = b.tricks.rhythmChain > 0 ? Mathf.Min(b.tricks.rhythmChain, chain) : chain;
@@ -500,6 +500,24 @@ namespace DragonRecipe.Upgrades
                 if (u.watched[i] == foodId) u.watched[i] = "";
             u.watched[slot] = foodId;
             return true;
+        }
+
+        /// <summary>목표 동물로 고를 수 있는지: 한 번이라도 잡아 도감에 모은 동물만 (R-361)</summary>
+        public static bool CanWatch(DragonState s, string foodId)
+            => s != null && !string.IsNullOrEmpty(foodId) && (s.Codex(foodId)?.caught ?? 0) > 0;
+
+        /// <summary>
+        /// 아직 잡아 본 적 없는 동물이 펫말에 걸려 있으면 비운다 (R-361 전에 고른 것).
+        /// 칸 자리는 그대로 두고 빈 문자열로. 하나라도 비웠으면 true
+        /// </summary>
+        public static bool DropUnseenWatches(DragonState s)
+        {
+            var w = s?.upgrades?.watched;
+            if (w == null) return false;
+            bool changed = false;
+            for (int i = 0; i < w.Count; i++)
+                if (!string.IsNullOrEmpty(w[i]) && !CanWatch(s, w[i])) { w[i] = ""; changed = true; }
+            return changed;
         }
 
         /// <summary>지금 천리안으로 보이는 동물인지 (칸이 줄었으면 최근에 지정한 것부터 칸 수만큼)</summary>

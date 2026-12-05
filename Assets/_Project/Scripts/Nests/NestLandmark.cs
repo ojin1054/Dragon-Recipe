@@ -350,12 +350,11 @@ namespace DragonRecipe.Nests
             if (_plumeMat) SetColor(_plumeMat, found ? Color.Lerp(_plumeColor, Gold, 0.45f) : _plumeColor);
         }
 
-        /// <summary>찾은 순간: 둥지 둘레로 금빛 고리가 퍼지고 화로에 불이 붙는다</summary>
+        /// <summary>찾은 순간: 화로에 불이 붙는다. 둥지 둘레로 퍼지던 금빛 고리는 뺐다 (R-363: 바람길이 걷히는 것이 둥지를 얻은 표시)</summary>
         public void Celebrate()
         {
             SetDiscovered(true);
             _flash = 1f;
-            _ring.gameObject.SetActive(true);
         }
 
         // ───────── 움직임 ─────────

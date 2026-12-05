@@ -1008,7 +1008,7 @@ namespace DragonRecipe.Nests
             if (_session.Current != FlightSession.State.Flying || !_session.dragon || !DragonCare.IsLoaded) return;
             var near = NestLogic.FindNear(DragonCare.Nests, _session.dragon.transform.position);
             if (near == null || !DragonCare.DiscoverNest(near.id)) return;
-            // 찾은 순간: 둥지 둘레로 금빛 고리가 퍼지고 화로에 불이 붙는다
+            // 찾은 순간(바람길을 뚫고 안쪽에 들어섬, R-363): 바람길이 걷히고(NestStorm) 화로에 불이 붙는다
             foreach (var lm in _landmarks)
                 if (lm.Site == near) lm.Celebrate();
         }

@@ -35,7 +35,7 @@ namespace DragonRecipe.Core
     /// 업그레이드 비행·사냥 기술을 씬에 잇는다 (R-347). 비행 씬이 열리면 세션에 스스로 붙는다.
     /// - 활공 은신: 날갯짓 없이 활공하는 동안 동물이 늦게 알아챈다 (먹이 쪽에 알려 줌)
     /// - 급강하 위압: 높은 데서 빠르게 내리꽂으면 주변 동물이 잠깐 굳는다
-    /// - 연출: 두 번째 숨·튕겨 오르기·회전 가속·공짜 날갯짓·완벽한 도약·들판 착지를 문구 없이 입자로 보인다
+    /// - 연출: 두 번째 숨·튕겨 오르기·하이 G 턴·공짜 날갯짓·완벽한 도약·들판 착지를 문구 없이 입자로 보인다
     /// </summary>
     public class FlightTrickDriver : MonoBehaviour
     {
@@ -47,6 +47,7 @@ namespace DragonRecipe.Core
         float _diveTop = float.NegativeInfinity;
         float _fearReadyAt;
         float _nextGlow;
+        float _nextTurnWake;
 
         static readonly Color WindColor = new Color(0.85f, 0.97f, 1f, 0.85f);
         static readonly Color BreathColor = new Color(1f, 1f, 1f, 0.9f);
@@ -114,6 +115,17 @@ namespace DragonRecipe.Core
                 return;
             }
 
+            if (m.InHighGTurn && Time.time >= _nextTurnWake)
+            {
+                _nextTurnWake = Time.time + 0.09f;
+                var t = _dragon.transform;
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    var tip = t.position + t.right * (side * 1.8f * Scale);
+                    SkillFx.Puff(tip, -t.forward * 5f, 0.32f * Scale, 0.04f, 0.4f, WindColor);
+                }
+            }
+
             // 공짜 날갯짓이 준비되면 날개 끝에 바람이 맺힌다
             if (m.FreeFlapReady && Time.time >= _nextGlow)
             {
@@ -176,7 +188,7 @@ namespace DragonRecipe.Core
                     }
                     SkillFx.Ring(t.position + Vector3.down * (0.5f * s), DustColor, 2.4f * s, 0.35f);
                     break;
-                case FlightTrick.RollBoost:
+                case FlightTrick.HighGTurn:
                     for (int i = 0; i < 6; i++)
                     {
                         float a = i / 6f * Mathf.PI * 2f;

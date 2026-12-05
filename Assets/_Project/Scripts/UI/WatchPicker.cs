@@ -189,7 +189,9 @@ namespace DragonRecipe.UI
             button.targetGraphic = card;
             button.transition = Selectable.Transition.None;
             string id = f.id;
-            button.onClick.AddListener(() => Toggle(id));
+            // 못 잡아 본 동물(검은 실루엣)은 고를 수 없다 (R-361). 이미 걸려 있던 것은 비우기만 된다
+            button.interactable = seen || anywhere;
+            if (button.interactable) button.onClick.AddListener(() => Toggle(id));
             Cards[id] = button;
             return anywhere;
         }
@@ -200,6 +202,7 @@ namespace DragonRecipe.UI
             if (!DragonCare.IsLoaded) return;
             int slots = DragonCare.Upgrades.watchSlots;
             if (slots <= 0) return;
+            if (!UpgradeLogic.CanWatch(DragonCare.State, foodId) && !UpgradeLogic.IsWatched(DragonCare.State.upgrades, foodId, slots)) return;
             if (Slot >= 0)
             {
                 // 펫말의 목표를 정하고 (같은 동물이면 비우고) 창을 닫는다

@@ -359,7 +359,9 @@ namespace DragonRecipe.Nests
         }
 
         /// <summary>
-        /// 이 자리에서 새로 찾은 둥지 (없으면 null). 아직 못 찾은 둥지 가운데 수평 거리가 discoverRadius 안인 것
+        /// 이 자리에서 새로 찾은 둥지 (없으면 null). 아직 못 찾은 둥지 가운데
+        /// 바람길(폭풍 장벽)이 있는 둥지는 장벽을 뚫고 안쪽(구역 가운데에서 stormInner 안)에 들어선 순간 — 그때 바람길이 걷힌다 (R-363),
+        /// 바람길이 없는 둥지는 둥지에서 수평 거리 discoverRadius 안인 것
         /// </summary>
         public static NestSite FindNear(NestState s, Vector3 dragon, IReadOnlyList<NestSite> all = null)
         {
@@ -368,7 +370,7 @@ namespace DragonRecipe.Nests
                 if (IsDiscovered(s, site.id)) continue;
                 // 동굴 둥지: 산 위를 지나가는 것으로는 안 되고 굴 안(천장 아래)까지 들어와야 한다
                 if (site.discoverCeiling > 0f && dragon.y > site.discoverCeiling) continue;
-                if (site.FlatDistance(dragon) <= site.discoverRadius) return site;
+                if (site.HasStorm ? site.FlatDistanceToArea(dragon) <= site.stormInner : site.FlatDistance(dragon) <= site.discoverRadius) return site;
             }
             return null;
         }

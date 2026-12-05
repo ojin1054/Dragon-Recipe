@@ -120,8 +120,12 @@ namespace DragonRecipe.Tests
             Assert.IsNull(NestLogic.FindNear(st, HomeFloor));
             var above = lake.nestFloor + new Vector3(10f, 80f, 0f); // 높이는 상관없다 (수평 거리)
             Assert.AreEqual("mirror_lake", NestLogic.FindNear(st, above)?.id);
-            var outside = lake.nestFloor + new Vector3(lake.discoverRadius + 5f, 0f, 0f);
-            Assert.IsNull(NestLogic.FindNear(st, outside));
+            // R-363: 바람길이 있는 둥지는 바람길을 뚫고 안쪽에 들어선 순간 얻는다 (둥지까지 가지 않아도)
+            Assert.IsTrue(lake.HasStorm);
+            var justInside = lake.areaCenter + new Vector3(lake.stormInner - 5f, 30f, 0f);
+            Assert.AreEqual("mirror_lake", NestLogic.FindNear(st, justInside)?.id, "바람길 안쪽에 들어서면 얻는다");
+            var inBelt = lake.areaCenter + new Vector3(lake.stormInner + lake.stormWidth * 0.5f, 30f, 0f);
+            Assert.IsNull(NestLogic.FindNear(st, inBelt), "바람길 띠 속에서는 아직");
             NestLogic.Discover(st, "mirror_lake");
             Assert.IsNull(NestLogic.FindNear(st, above), "이미 찾은 둥지는 다시 찾지 않는다");
         }

@@ -118,6 +118,25 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void QuestText_TellsWhatEachTribeAsks()
+        {
+            // R-362: 이야기 카드와 진행 칸에 퀘스트 내용이 글로 나온다. 목표 수가 들어가고, 종족마다 말이 다르다
+            foreach (TribeQuestKind kind in System.Enum.GetValues(typeof(TribeQuestKind)))
+            {
+                StringAssert.Contains("4", TribeQuests.Title(kind, 4));
+                var seen = new System.Collections.Generic.HashSet<string>();
+                foreach (Tribe t in System.Enum.GetValues(typeof(Tribe)))
+                {
+                    var plea = TribeQuests.Plea(t, kind, 4);
+                    StringAssert.Contains("4", plea, t + " " + kind);
+                    Assert.IsTrue(seen.Add(plea), "종족마다 말투가 다르다");
+                }
+            }
+            StringAssert.Contains("사냥꾼", TribeQuests.Title(TribeQuestKind.DriveOffHunters, 3));
+            StringAssert.Contains("먹이", TribeQuests.Title(TribeQuestKind.BringFood, 3));
+        }
+
+        [Test]
         public void ScriptHover_SettlesToTheGivenHeight()
         {
             var m = new FlightModel(new FlightParams());

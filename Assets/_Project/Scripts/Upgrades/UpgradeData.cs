@@ -108,10 +108,10 @@ namespace DragonRecipe.Upgrades
         GroundBounce,
         /// <summary>튕겨 오를 때 남는 속도 비율 (가장 큰 것)</summary>
         BounceKeep,
-        /// <summary>회전 가속: 배럴 롤 한 바퀴마다 붙는 속도 (m/s, 더한다)</summary>
-        RollBoost,
-        /// <summary>회전 가속이 이어 돌면 겹쳐 쌓인다</summary>
-        RollStack,
+        /// <summary>하이 G 턴 중 추가 기수 회전 배율</summary>
+        HighGPitchBonus,
+        /// <summary>하이 G 턴의 추가 감속을 줄인다</summary>
+        HighGHandling,
         /// <summary>리듬 날갯짓: 완벽한 날갯짓을 value번 이으면 다음 날갯짓은 스태미나를 쓰지 않는다 (가장 적은 것)</summary>
         RhythmFlap,
         /// <summary>리듬으로 얻은 공짜 날갯짓의 힘 배율</summary>
@@ -362,9 +362,9 @@ namespace DragonRecipe.Upgrades
             N("f_roll1", "소용돌이 날개", "회전 · 최대 기울기 · 기수 반응", UpgradeBranch.Flight, "wind", 0, 0, "f_agility")
                 .Steps("회전 속도 +11%", "회전 속도 +13%, 최대 기울기 +8%", "회전 속도 +15%, 기수 반응 +10%")
                 .Cost(Wind, 2).Cost(Water, 1).StatLv(BuffStat.Roll, 1.11f, 1.13f, 1.15f).StatAt(1, BuffStat.Bank, 1.08f).StatAt(2, BuffStat.Pitch, 1.1f),
-            N("f_roll2", "용오름", "회전 가속 · 가속 크기 · 연속 회전", UpgradeBranch.Flight, "wind", 0, 0, "f_roll1")
-                .Steps("회전 가속: 한 바퀴 돌 때마다 속도 +2 m/s", "회전 가속 +2 m/s", "이어서 돌면 회전 가속이 겹쳐 쌓인다")
-                .Cost(Wind, 3).Cost(Water, 2).Rare(1).FxAt(0, UpgradeEffectKind.RollBoost, 2f).FxAt(1, UpgradeEffectKind.RollBoost, 2f).FxAt(2, UpgradeEffectKind.RollStack, 1f),
+            N("f_roll2", "용오름", "하이 G 턴 · 급선회 강화 · 속도 보존", UpgradeBranch.Flight, "wind", 0, 0, "f_roll1")
+                .Steps("하이 G 턴: 속도를 써서 기수를 2배 빠르게 돌린다", "하이 G 턴 기수 회전 2.5배", "하이 G 턴 추가 감속 40% 감소")
+                .Cost(Wind, 3).Cost(Water, 2).Rare(1).FxAt(0, UpgradeEffectKind.HighGPitchBonus, 1f).FxAt(1, UpgradeEffectKind.HighGPitchBonus, 0.5f).FxAt(2, UpgradeEffectKind.HighGHandling, 1f),
             // 줄 끝에서 몸이 바뀐다 (R-326): 선회 줄(채찍 꼬리 → 폭풍 선회) 끝은 칼날 꼬리깃, 회전 줄(소용돌이 날개 → 용오름) 끝은 회오리 날개끝
             N("f_finblade", "칼날 꼬리깃", "꼬리 끝에 칼날 지느러미가 돋는다: 선회 +10%, 최대 기울기 +12%", UpgradeBranch.Flight, "target", 0, 0, "f_agility2")
                 .Stage(GrowthStage.Juvenile).Cost(Water, 4).Cost(Wind, 3).Rare(2)
@@ -534,9 +534,9 @@ namespace DragonRecipe.Upgrades
                 .FxAt(1, UpgradeEffectKind.RipenField, 0.03f).FxAt(2, UpgradeEffectKind.RipenCap, 0.25f),
             // 살찐 사냥감: 들판의 동물이 크게 자라 잡으면 배가 더 부르다 (힘·무게는 그대로)
             N("h_bigprey", "살찐 사냥감", "동물 크기 · 큰 무리 · 짐 무게", UpgradeBranch.Hunt, "sprout", 0, 0, "h_herd1")
-                .Steps("동물이 12% 크게 자란다 (먹이 양 +12%)", "들판의 동물 +6%", "동물이 10% 더 크게 자란다, 매단 먹이 무게 -10%")
-                .Cost(Earth, 3).Cost(Water, 2).Rare(1).FxAt(0, UpgradeEffectKind.PreySize, 1.12f).FxAt(1, UpgradeEffectKind.PreyCount, 1.06f)
-                .FxAt(2, UpgradeEffectKind.PreySize, 1.1f).StatAt(2, BuffStat.Payload, 0.9f),
+                .Steps("동물이 100% 크게 자란다 (먹이 양 +100%)", "들판의 동물 +6%", "동물이 50% 더 크게 자란다, 매단 먹이 무게 -10%")
+                .Cost(Earth, 3).Cost(Water, 2).Rare(1).FxAt(0, UpgradeEffectKind.PreySize, 2f).FxAt(1, UpgradeEffectKind.PreyCount, 1.06f)
+                .FxAt(2, UpgradeEffectKind.PreySize, 1.5f).StatAt(2, BuffStat.Payload, 0.9f),
             N("h_rare", "황금 사냥터", "희귀 동물 · 들판의 동물 · 황금빛 열매", UpgradeBranch.Hunt, "star", 0, 0, "h_herd1")
                 .Steps("희귀 동물이 11% 더 자주 나온다", "희귀 동물 15% 더 자주, 들판의 동물 +4%", "희귀 동물 19% 더 자주, 황금빛 열매 +5%p")
                 .Cost(Fire, 2).Cost(Water, 2).Rare(1).FxLv(UpgradeEffectKind.PreyRare, 1.11f, 1.15f, 1.19f).FxAt(1, UpgradeEffectKind.PreyCount, 1.04f).FxAt(2, UpgradeEffectKind.GardenRare, 0.05f),

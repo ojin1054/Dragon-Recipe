@@ -63,8 +63,10 @@ namespace DragonRecipe.Flight
             }
         }
 
-        /// <summary>웅크리기 버튼(이륙 전용)을 지금 누르고 있는지</summary>
+        /// <summary>웅크리기 / 공중 하이 G 턴 버튼을 지금 누르고 있는지</summary>
         public bool CrouchHeld => !GamePause.IsPaused && _crouch != null && _crouch.IsPressed();
+
+        public bool HighGHeld => CrouchHeld || (!GamePause.IsPaused && Keyboard.current != null && Keyboard.current.shiftKey.isPressed);
 
         /// <summary>날갯짓 버튼을 지금 누르고 있는지 (꾹 누르면 정지 비행)</summary>
         public bool FlapHeld

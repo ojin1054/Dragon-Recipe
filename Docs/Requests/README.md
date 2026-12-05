@@ -12,15 +12,15 @@
 | 영역 | 문서 | 항목 | 완료 | 완료했지만 남은 일 | 열린 항목 |
 |---|---|---|---|---|---|
 | 비행 | [Flight.md](Flight.md) | 42 | 36 | 17 | – |
-| 둥지 | [Nests.md](Nests.md) | 25 | 24 | 23 | 💬 1 |
+| 둥지 | [Nests.md](Nests.md) | 26 | 25 | 24 | 💬 1 |
 | 돌보기(허기·성장·부상) | [Care.md](Care.md) | 19 | 16 | 9 | ⏸ 1 |
 | 사냥·먹이·도감 | [Food.md](Food.md) | 20 | 17 | 8 | 💬 1 |
 | 동물 농장 | [Farm.md](Farm.md) | 20 | 17 | 8 | – |
 | 적(사냥꾼·몬스터) | [Hostile.md](Hostile.md) | 11 | 10 | 8 | – |
-| 종족·전쟁 | [Tribes.md](Tribes.md) | 30 | 27 | 19 | – |
+| 종족·전쟁 | [Tribes.md](Tribes.md) | 32 | 29 | 21 | – |
 | 드래곤 스킬·원소 | [Skills.md](Skills.md) | 23 | 21 | 10 | 💬 1 |
-| 업그레이드 | [Upgrades.md](Upgrades.md) | 38 | 33 | 25 | 💬 1 |
-| UI·HUD·메뉴 | [UI.md](UI.md) | 52 | 47 | 26 | – |
+| 업그레이드 | [Upgrades.md](Upgrades.md) | 40 | 35 | 27 | 💬 1 |
+| UI·HUD·메뉴 | [UI.md](UI.md) | 54 | 49 | 28 | – |
 | 카메라 | [Camera.md](Camera.md) | 3 | 3 | 0 | – |
 | 빌드·성능 | [Build.md](Build.md) | 13 | 10 | 6 | 🔧 1 |
 | 아트·모델 | [Art.md](Art.md) | 37 | 32 | 12 | 🔧 1 · 📋 1 · 💬 1 |

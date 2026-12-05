@@ -72,6 +72,7 @@ namespace DragonRecipe.CameraRig
         ParticleSystem _streaks;
         TrailRenderer _trailL;
         TrailRenderer _trailR;
+        TrailRenderer _trailL2, _trailR2; // 두 쌍의 날개일 때 둘째 쌍 끝 (R-365)
         DragonVisual _visual;
         float _kick;
         float _punch;
@@ -244,11 +245,22 @@ namespace DragonRecipe.CameraRig
             if (!_visual) return;
             if (!_trailL && _visual.leftWing) _trailL = BuildTrail(_visual.leftWing, "ContrailL");
             if (!_trailR && _visual.rightWing) _trailR = BuildTrail(_visual.rightWing, "ContrailR");
+            // 둘째 쌍 날개(두 쌍의 날개 업그레이드)도 끝에서 비행운이 나온다 (R-365)
+            if (!_trailL2 && _visual.leftWing && _visual.leftWing.parent)
+            {
+                var w = _visual.leftWing.parent.Find(DragonRecipe.Flight.RearWings.LeftName);
+                if (w) _trailL2 = BuildTrail(w, "ContrailL2", _visual.leftWing);
+            }
+            if (!_trailR2 && _visual.rightWing && _visual.rightWing.parent)
+            {
+                var w = _visual.rightWing.parent.Find(DragonRecipe.Flight.RearWings.RightName);
+                if (w) _trailR2 = BuildTrail(w, "ContrailR2", _visual.rightWing);
+            }
 
             float k = Mathf.InverseLerp(contrailFrom, 1f, Intensity);
             bool on = flying && Intensity > contrailFrom;
             float scale = Mathf.Max(0.1f, dragon.transform.localScale.x);
-            foreach (var trail in new[] { _trailL, _trailR })
+            foreach (var trail in new[] { _trailL, _trailR, _trailL2, _trailR2 })
             {
                 if (!trail) continue;
                 trail.emitting = on;
@@ -272,12 +284,18 @@ namespace DragonRecipe.CameraRig
             }
         }
 
-        TrailRenderer BuildTrail(Transform wing, string name)
+        /// <param name="like">둘째 쌍 날개처럼 끝 뼈가 없는 복제 날개면, 본뜬 앞날개: 그 끝 자리를 같은 날개 공간에 둔다</param>
+        TrailRenderer BuildTrail(Transform wing, string name, Transform like = null)
         {
             // 날개 끝 (없으면 날개 자체)
             var tip = wing.Find("Tip") ?? wing;
             var go = new GameObject(name);
             go.transform.SetParent(tip, false);
+            if (tip == wing && like)
+            {
+                var likeTip = like.Find("Tip");
+                if (likeTip) go.transform.localPosition = like.InverseTransformPoint(likeTip.position);
+            }
             var trail = go.AddComponent<TrailRenderer>();
             trail.sharedMaterial = Mat;
             trail.time = contrailTime;

@@ -77,7 +77,7 @@ namespace DragonRecipe.Tribes
         [Tooltip("원 안에서 이 높이(지면 위, m) 아래로 내려오면 도움을 청하는 인물이 나온다")]
         public float questTalkAltitude = 25f;
         [Tooltip("정지 비행으로 이야기를 듣는 시간 (초)")]
-        public float questTalkTime = 4.5f;
+        public float questTalkTime = 6.5f;
         [Tooltip("쫓아낼 사냥꾼 수")]
         public int questHunters = 4;
         [Tooltip("사냥꾼 무리가 자리 잡는 거리 (마을 가장자리에서, m)")]
@@ -219,11 +219,11 @@ namespace DragonRecipe.Tribes
         [Tooltip("한꺼번에 살아 있는 침입자 최대 수 (성능)")]
         public int warMaxRaiders = 90;
         [Tooltip("성채에서 적 진영까지 거리 중 라인 마을이 서는 자리 (0 성채 ~ 1 적 진영)")]
-        [Range(0.2f, 0.8f)] public float warLaneVillageAt = 0.45f;
+        [Range(0.2f, 0.8f)] public float warLaneVillageAt = 0.4f;
         [Tooltip("적 전진기지가 서는 자리: 적 진영에서 성채 쪽으로 거리 비율 (0 적 진영 ~ 1 성채, R-352)")]
         [Range(0.1f, 0.5f)] public float warEnemyBaseAt = 0.3f;
         [Tooltip("가운데 라인에서 좌우 라인 마을까지 거리")]
-        public float warLaneSpread = 85f;
+        public float warLaneSpread = 300f;
         [Tooltip("라인 마을 하나를 무너뜨리는 데 닿아야 하는 침입자 수")]
         public int warVillageHits = 6;
         [Tooltip("라인 마을마다 서 있는 편든 쪽 병사 수")]

@@ -29,6 +29,62 @@ namespace DragonRecipe.Tests
             }
         }
 
+        [TestCase(1f)]
+        [TestCase(-1f)]
+        public void HighGTurn_TightensBankedTurnAndBleedsSpeed(float pitchInput)
+        {
+            var normal = NewHatchling();
+            var turning = NewHatchling();
+            normal.Bank = turning.Bank = 90f;
+            normal.Params.Tricks.highGPitchBonus = turning.Params.Tricks.highGPitchBonus = 1f;
+            var input = new Vector2(0f, pitchInput);
+            normal.Step(Dt, input);
+            turning.Step(Dt, input, true);
+
+            float yawDifference = Mathf.DeltaAngle(normal.Yaw, turning.Yaw);
+            Assert.Greater(yawDifference * pitchInput, 0f);
+            Assert.Less(turning.Speed, normal.Speed);
+            Assert.IsFalse(turning.IsBoosting);
+        }
+
+        [Test]
+        public void HighGTurn_CanStartAtStallSpeedAndExitManualHover()
+        {
+            var m = NewHatchling();
+            m.Params.Tricks.highGPitchBonus = 1f;
+            m.Params.allowHover = true;
+            m.Speed = m.Params.stallSpeed;
+            int entries = 0;
+            m.OnTrick = trick => { if (trick == FlightTrick.HighGTurn) entries++; };
+            m.Step(Dt, Vector2.up, true);
+            Assert.AreEqual(1, entries);
+
+            m.WantHover = true;
+            m.Step(Dt, Vector2.zero);
+            Assert.IsTrue(m.Hovering);
+            m.Step(Dt, Vector2.down, true);
+            Assert.IsFalse(m.Hovering);
+            Assert.AreEqual(2, entries);
+            m.Step(Dt, Vector2.down, true);
+            Assert.AreEqual(2, entries);
+        }
+
+        [Test]
+        public void HighGTurn_RequiresUpgradeAndPitchInput()
+        {
+            var normal = NewHatchling();
+            var locked = NewHatchling();
+            normal.Step(Dt, Vector2.up);
+            locked.Step(Dt, Vector2.up, true);
+            Assert.AreEqual(normal.Pitch, locked.Pitch);
+            Assert.AreEqual(normal.Speed, locked.Speed);
+            locked.Params.Tricks.highGPitchBonus = 1f;
+            normal.Step(Dt, Vector2.right);
+            locked.Step(Dt, Vector2.right, true);
+            Assert.AreEqual(normal.Pitch, locked.Pitch);
+            Assert.AreEqual(normal.Speed, locked.Speed);
+        }
+
         [Test]
         public void Diving_IncreasesSpeed()
         {

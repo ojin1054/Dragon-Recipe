@@ -16,7 +16,7 @@ namespace DragonRecipe.Tribes
         [Tooltip("편든 쪽 진영 가운데 (절벽 아래). 적이 여기까지 오면 뚫린다")]
         public Vector3 allyCamp = new Vector3(0f, 0f, 45f);
         [Tooltip("적 진영 가운데 (반대편 끝). 적 무리가 여기서 출발한다")]
-        public Vector3 enemyCamp = new Vector3(0f, 0f, 320f);
+        public Vector3 enemyCamp = new Vector3(0f, 0f, 870f);
         [Tooltip("편든 종족 색으로 칠할 깃발 (절벽 위)")]
         public Renderer[] allyBanners;
         [Tooltip("적 종족 색으로 칠할 깃발 (적 진영 뒤)")]

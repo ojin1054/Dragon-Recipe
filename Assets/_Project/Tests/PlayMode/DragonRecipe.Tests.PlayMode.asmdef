@@ -3,6 +3,7 @@
     "rootNamespace": "DragonRecipe.Tests",
     "references": [
         "DragonRecipe.Runtime",
+        "Unity.InputSystem",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

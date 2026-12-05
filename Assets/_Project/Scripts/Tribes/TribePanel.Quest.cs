@@ -6,17 +6,17 @@ using UnityEngine.UI;
 namespace DragonRecipe.Tribes
 {
     /// <summary>
-    /// 마을 도움 요청(R-338) 화면 표시. 문구 없이 얼굴·아이콘·숫자로만 보여 준다.
-    /// - 이야기 중: 화면 아래 가운데 카드 (청한 종족 얼굴 → 할 일 아이콘 × 수 → 하트 +호감도)
-    /// - 도움 중: 오른쪽 위 작은 칸 (얼굴 + 할 일 아이콘 + 진행 n/m). 마치면 체크 표시가 잠깐 뜨고 사라진다
+    /// 마을 도움 요청(R-338) 화면 표시. 퀘스트 내용은 글로 보여 준다(R-362, 사용자 요청: 청하는 말과 할 일 제목. 조작법 안내는 넣지 않는다).
+    /// - 이야기 중: 화면 아래 가운데 카드 (위: "○○ 마을" + 청하는 말 / 아래: 청한 종족 얼굴 → 할 일 아이콘 × 수 → 하트 +호감도)
+    /// - 도움 중: 오른쪽 위 칸 (얼굴 + 할 일 아이콘 + 진행 n/m, 아래 줄에 할 일 제목). 마치면 체크 표시가 잠깐 뜨고 사라진다
     /// </summary>
     public partial class TribePanel
     {
         RectTransform _questCard, _questTrack;
         Image _cardFace, _cardTask, _cardReward;
-        Text _cardCount, _cardGain;
+        Text _cardCount, _cardGain, _cardSpeaker, _cardPlea;
         Image _trackFace, _trackTask;
-        Text _trackCount;
+        Text _trackCount, _trackTitle;
         float _cardPop;
         UIIconSet _icons;
         static readonly Color CardBg = new Color(0.1f, 0.09f, 0.07f, 0.82f);
@@ -25,31 +25,48 @@ namespace DragonRecipe.Tribes
         void BuildQuest()
         {
             var canvas = (RectTransform)_root.parent;
-            _questCard = Box(canvas, "QuestCard", new Vector2(0.5f, 0f), new Vector2(0f, 230f), new Vector2(560f, 150f));
+            // 위 절반: 누가(○○ 마을) 무엇을 청하는지 글로, 아래 줄: 얼굴 → 할 일 아이콘 × 수 → 하트 +호감도
+            const float row = 64f;
+            _questCard = Box(canvas, "QuestCard", new Vector2(0.5f, 0f), new Vector2(0f, 230f), new Vector2(660f, 250f));
             _questCard.pivot = new Vector2(0.5f, 0f);
             Img(_questCard, "Bg", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, CardBg);
             Img(_questCard, "Edge", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -5f), Vector2.zero, QuestGold);
 
-            _cardFace = Img(_questCard, "Face", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(80f, 0f), new Vector2(104f, 104f), Color.white);
-            Img(_questCard, "Arrow", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(168f, 0f), new Vector2(40f, 40f), QuestGold).sprite = Icons() ? Icons().arrowRight : null;
-            _cardTask = Img(_questCard, "Task", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(240f, 0f), new Vector2(76f, 76f), Color.white);
+            _cardSpeaker = Text(_questCard, "", Vector2.zero, 26, QuestGold);
+            Place(_cardSpeaker.rectTransform, new Vector2(0f, 1f), new Vector2(28f, -16f), new Vector2(600f, 34f), new Vector2(0f, 1f));
+            _cardSpeaker.alignment = TextAnchor.UpperLeft;
+            _cardSpeaker.fontStyle = FontStyle.Bold;
+            _cardPlea = Text(_questCard, "", Vector2.zero, 28, Color.white);
+            Place(_cardPlea.rectTransform, new Vector2(0f, 1f), new Vector2(28f, -52f), new Vector2(604f, 76f), new Vector2(0f, 1f));
+            _cardPlea.alignment = TextAnchor.UpperLeft;
+            _cardPlea.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _cardPlea.verticalOverflow = VerticalWrapMode.Overflow;
+            _cardPlea.lineSpacing = 1.05f;
+            Img(_questCard, "Rule", new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(24f, row * 2f - 2f), new Vector2(-24f, row * 2f), new Color(1f, 1f, 1f, 0.12f));
+
+            _cardFace = Img(_questCard, "Face", Vector2.zero, Vector2.zero, new Vector2(80f, row), new Vector2(96f, 96f), Color.white);
+            Img(_questCard, "Arrow", Vector2.zero, Vector2.zero, new Vector2(168f, row), new Vector2(40f, 40f), QuestGold).sprite = Icons() ? Icons().arrowRight : null;
+            _cardTask = Img(_questCard, "Task", Vector2.zero, Vector2.zero, new Vector2(240f, row), new Vector2(72f, 72f), Color.white);
             _cardCount = Text(_questCard, "", Vector2.zero, 38, Color.white);
-            Place(_cardCount.rectTransform, new Vector2(0f, 0.5f), new Vector2(286f, 0f), new Vector2(90f, 60f), new Vector2(0f, 0.5f));
+            Place(_cardCount.rectTransform, Vector2.zero, new Vector2(286f, row), new Vector2(90f, 60f), new Vector2(0f, 0.5f));
             _cardCount.alignment = TextAnchor.MiddleLeft;
-            _cardReward = Img(_questCard, "Reward", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(420f, 0f), new Vector2(64f, 64f), new Color(1f, 0.45f, 0.5f));
+            _cardReward = Img(_questCard, "Reward", Vector2.zero, Vector2.zero, new Vector2(440f, row), new Vector2(60f, 60f), new Color(1f, 0.45f, 0.5f));
             _cardGain = Text(_questCard, "", Vector2.zero, 34, TribeLook.FriendlyColor);
-            Place(_cardGain.rectTransform, new Vector2(0f, 0.5f), new Vector2(458f, 0f), new Vector2(100f, 60f), new Vector2(0f, 0.5f));
+            Place(_cardGain.rectTransform, Vector2.zero, new Vector2(478f, row), new Vector2(100f, 60f), new Vector2(0f, 0.5f));
             _cardGain.alignment = TextAnchor.MiddleLeft;
             _questCard.gameObject.SetActive(false);
 
-            _questTrack = Box(_root, "QuestTrack", new Vector2(1f, 0f), new Vector2(0f, -140f), new Vector2(260f, 72f));
+            _questTrack = Box(_root, "QuestTrack", new Vector2(1f, 0f), new Vector2(0f, -140f), new Vector2(330f, 104f));
             _questTrack.pivot = new Vector2(1f, 1f);
             Img(_questTrack, "Bg", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, CardBg);
-            _trackFace = Img(_questTrack, "Face", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(40f, 0f), new Vector2(54f, 54f), Color.white);
-            _trackTask = Img(_questTrack, "Task", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(102f, 0f), new Vector2(46f, 46f), Color.white);
+            _trackFace = Img(_questTrack, "Face", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -36f), new Vector2(54f, 54f), Color.white);
+            _trackTask = Img(_questTrack, "Task", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(102f, -36f), new Vector2(46f, 46f), Color.white);
             _trackCount = Text(_questTrack, "", Vector2.zero, 32, Color.white);
-            Place(_trackCount.rectTransform, new Vector2(0f, 0.5f), new Vector2(136f, 0f), new Vector2(120f, 50f), new Vector2(0f, 0.5f));
+            Place(_trackCount.rectTransform, new Vector2(0f, 1f), new Vector2(136f, -36f), new Vector2(180f, 50f), new Vector2(0f, 0.5f));
             _trackCount.alignment = TextAnchor.MiddleLeft;
+            _trackTitle = Text(_questTrack, "", Vector2.zero, 22, new Color(1f, 0.93f, 0.78f));
+            Place(_trackTitle.rectTransform, new Vector2(0f, 0f), new Vector2(16f, 18f), new Vector2(300f, 30f), new Vector2(0f, 0.5f));
+            _trackTitle.alignment = TextAnchor.MiddleLeft;
             _questTrack.gameObject.SetActive(false);
         }
 
@@ -86,6 +103,7 @@ namespace DragonRecipe.Tribes
                 _trackTask.color = TribeLook.FriendlyColor;
                 _trackCount.text = $"+{DragonCare.TribeSettings.questRepGain:0}";
                 _trackCount.color = TribeLook.FriendlyColor;
+                _trackTitle.text = TribeQuests.Title(world.QuestKind, world.QuestGoal);
                 float pulse = 1f + 0.1f * Mathf.Sin(world.QuestDoneAge * 10f) * Mathf.Clamp01(1.5f - world.QuestDoneAge);
                 _questTrack.localScale = Vector3.one * pulse;
             }
@@ -95,6 +113,7 @@ namespace DragonRecipe.Tribes
                 _trackTask.color = Color.white;
                 _trackCount.text = $"{world.QuestProgress}/{world.QuestGoal}";
                 _trackCount.color = Color.white;
+                _trackTitle.text = TribeQuests.Title(world.QuestKind, world.QuestGoal);
                 _questTrack.localScale = Vector3.one;
             }
         }
@@ -103,6 +122,8 @@ namespace DragonRecipe.Tribes
         {
             var icons = Icons();
             _cardFace.sprite = TribeLook.Face(world.QuestTribe);
+            _cardSpeaker.text = $"{TribeLook.Name(world.QuestTribe)} 마을 · {TribeQuests.Title(world.QuestKind, world.QuestGoal)}";
+            _cardPlea.text = TribeQuests.Plea(world.QuestTribe, world.QuestKind, world.QuestGoal);
             _cardTask.sprite = TaskIcon(world.QuestKind);
             _cardCount.text = $"×{world.QuestGoal}";
             _cardReward.sprite = icons ? icons.heart : null;

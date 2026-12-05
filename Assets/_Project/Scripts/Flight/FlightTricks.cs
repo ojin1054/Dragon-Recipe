@@ -17,10 +17,10 @@ namespace DragonRecipe.Flight
         public float bounceKeep = BounceKeepBase;
         public const float BounceKeepBase = 0.8f;
 
-        /// <summary>회전 가속: 배럴 롤 한 바퀴마다 붙는 속도 (m/s, 0 = 없음)</summary>
-        public float rollBoost;
-        /// <summary>이어 돌면 회전 가속이 겹쳐 쌓인다</summary>
-        public bool rollStack;
+        /// <summary>하이 G 턴 중 추가 기수 회전 배율 (0 = 미습득)</summary>
+        public float highGPitchBonus;
+        /// <summary>하이 G 턴 중 추가 감속 40% 감소</summary>
+        public bool highGHandling;
 
         /// <summary>리듬 날갯짓: 완벽한 날갯짓을 이만큼 이으면 다음 날갯짓은 스태미나를 쓰지 않는다 (0 = 없음)</summary>
         public int rhythmChain;

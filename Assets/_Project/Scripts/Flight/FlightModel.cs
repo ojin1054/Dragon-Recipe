@@ -18,8 +18,8 @@ namespace DragonRecipe.Flight
         SecondWind,
         /// <summary>땅에 부딪혀 튕겨 오름</summary>
         Bounce,
-        /// <summary>배럴 롤 한 바퀴로 가속</summary>
-        RollBoost,
+        /// <summary>하이 G 턴 진입</summary>
+        HighGTurn,
         /// <summary>리듬 날갯짓: 다음 날갯짓이 공짜가 됨</summary>
         FreeFlapReady,
         /// <summary>공짜 날갯짓을 씀</summary>
@@ -66,7 +66,7 @@ namespace DragonRecipe.Flight
         public System.Action<FlightTrick> OnTrick;
         FlightTricks Tricks => Params.Tricks;
         int _perfectChain;
-        float _rollAccum;
+        public bool InHighGTurn { get; private set; }
         float _lastBounce = float.NegativeInfinity;
         /// <summary>
         /// 공중에 오래 있을수록 쌓이는 피로 (스태미나 단위). 스태미나는 최대치에서 피로를 뺀 만큼까지만 찬다.
@@ -291,30 +291,12 @@ namespace DragonRecipe.Flight
             else
             {
                 _rollRate = 0f;
-                _rollAccum = 0f;
                 return;
             }
 
             float step = _rollRate * turnLoad * dt;
             Bank = Mathf.DeltaAngle(0f, Bank + step);
-            StepRollBoost(step);
         }
-
-        /// <summary>회전 가속: 손을 떼지 않고 한 바퀴(360도)를 돌 때마다 속도가 붙는다. 겹쳐 쌓기를 배웠으면 붙어 있는 가속 위에 더한다 (3번까지)</summary>
-        void StepRollBoost(float step)
-        {
-            float boost = Tricks.rollBoost;
-            if (boost <= 0f) return;
-            if (_rollAccum != 0f && Mathf.Sign(step) != Mathf.Sign(_rollAccum)) _rollAccum = 0f;
-            _rollAccum += step;
-            if (Mathf.Abs(_rollAccum) < 360f) return;
-            _rollAccum -= Mathf.Sign(_rollAccum) * 360f;
-            float extra = Tricks.rollStack && IsBoosting ? Mathf.Min(BoostSpeed + boost, boost * 3f) : boost;
-            Boost(extra, RollBoostTime);
-            OnTrick?.Invoke(FlightTrick.RollBoost);
-        }
-
-        public const float RollBoostTime = 1.6f;
 
         /// <summary>
         /// 기수 각도 정리. 공중제비를 허용하면 (-180, 180]로 감기만 한다 (위로도 아래로도 한 바퀴).
@@ -351,7 +333,7 @@ namespace DragonRecipe.Flight
             ReflightsUsed = 0;
             FreeFlapReady = false;
             _perfectChain = 0;
-            _rollAccum = 0f;
+            InHighGTurn = false;
             _lastBounce = float.NegativeInfinity;
             Health = Params.maxHealth;
             Time = 0f;
@@ -592,7 +574,7 @@ namespace DragonRecipe.Flight
             Bank = 0f;
             Grounded = false;
             _rollRate = 0f;
-            _rollAccum = 0f;
+            InHighGTurn = false;
             _turnAccum = 0f;
             PoseAngle = 0f;
             _cobraLeft = 0f;
@@ -791,7 +773,7 @@ namespace DragonRecipe.Flight
         }
 
         /// <param name="stick">x = 선회, y = 기수 (+ 위)</param>
-        public void Step(float dt, Vector2 stick)
+        public void Step(float dt, Vector2 stick, bool highGHeld = false)
         {
             var p = Params;
             stick = Vector2.ClampMagnitude(stick, 1f);
@@ -800,18 +782,29 @@ namespace DragonRecipe.Flight
             CheckSecondWind();
             if (Submerged)
             {
+                InHighGTurn = false;
                 if (Hovering) EndHover();
                 PoseAngle = 0f;
                 _cobraLeft = 0f;
                 Swim(dt, stick);
                 return;
             }
-            if ((Hovering || WantHover || ScriptHover) && StepHover(dt, stick)) return;
+            bool highG = highGHeld && Tricks.highGPitchBonus > 0f && Mathf.Abs(stick.y) > RollInputDeadzone
+                         && !Grounded && !ScriptHover && !InCobra;
+            if (highG && Hovering) EndHover();
+            if (!highG && (Hovering || WantHover || ScriptHover) && StepHover(dt, stick))
+            {
+                InHighGTurn = false;
+                return;
+            }
 
             // 기수: 스틱은 기수를 "돌리는" 입력. 손을 떼면 그 각도를 그대로 유지한다 (자동 수평 복귀 없음)
             // 몸 기준: 기울인 채 당기면 등 쪽으로 돈다 (왼쪽 90도 기울이고 당기면 왼쪽으로 꺾임)
+            if (highG && !InHighGTurn) OnTrick?.Invoke(FlightTrick.HighGTurn);
+            InHighGTurn = highG;
+            float pitchRate = p.pitchResponse * (highG ? 1f + Tricks.highGPitchBonus * TurnLoadMultiplier : 1f);
             float before = Pitch;
-            PitchInBody(ref Pitch, ref Yaw, ref Bank, stick.y * p.pitchResponse * dt, p.allowLoops);
+            PitchInBody(ref Pitch, ref Yaw, ref Bank, stick.y * pitchRate * dt, p.allowLoops);
             if (IsStalling)
             {
                 // 실속하면 기수가 떨어져 속도를 회복하려 한다 (유일한 자동 개입).
@@ -845,7 +838,8 @@ namespace DragonRecipe.Flight
             float pull = sinPitch < 0f ? p.gravity * diveAccel : p.gravity;
             float drag = p.drag * Mathf.Lerp(1f, Mathf.Clamp01(p.diveDragScale), dive);
             float topSpeed = p.maxSpeed + diveBonus * dive;
-            Speed += (-pull * sinPitch - drag * Speed * Speed) * dt;
+            float turnDrag = highG ? Speed * Mathf.Abs(stick.y) * (Tricks.highGHandling ? 0.27f : 0.45f) : 0f;
+            Speed += (-pull * sinPitch - drag * Speed * Speed - turnDrag) * dt;
             // 추가 속도가 붙어 있는 동안은 최고 속도를 넘을 수 있다 (끝나면 공기 저항으로 서서히 줄어듦)
             if (BoostTimeLeft > 0f)
             {

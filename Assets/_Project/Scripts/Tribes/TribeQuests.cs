@@ -70,6 +70,36 @@ namespace DragonRecipe.Tribes
         public static int Goal(TribeQuestKind kind, TribeSettings s)
             => Mathf.Max(1, kind == TribeQuestKind.DriveOffHunters ? s.questHunters : s.questFoodCount);
 
+        /// <summary>
+        /// 도움 제목 (R-362): 진행 칸에 늘 보이는 짧은 할 일. 조작법은 말하지 않는다
+        /// </summary>
+        public static string Title(TribeQuestKind kind, int goal)
+            => kind == TribeQuestKind.DriveOffHunters ? $"사냥꾼 {goal}명 쫓아내기" : $"먹이 {goal}마리 가져다주기";
+
+        /// <summary>
+        /// 청하는 사람의 말 (R-362): 이야기 카드에 뜨는 퀘스트 내용. 종족마다 말투가 다르다.
+        /// 무엇을 왜 청하는지만 말하고, 어떻게 조작하라는 말은 하지 않는다
+        /// </summary>
+        public static string Plea(Tribe tribe, TribeQuestKind kind, int goal)
+        {
+            bool hunters = kind == TribeQuestKind.DriveOffHunters;
+            switch (tribe)
+            {
+                case Tribe.Orc:
+                    return hunters
+                        ? $"크르릉! 사냥꾼 놈들 {goal}명이 우리 땅에 진을 쳤다. 놈들을 쫓아내 다오!"
+                        : $"사냥이 시원찮아 배가 고프다… 먹이 {goal}마리만 가져다 다오!";
+                case Tribe.Elf:
+                    return hunters
+                        ? $"숲 가장자리에 사냥꾼 {goal}명이 머물며 짐승을 해치고 있어요. 그들을 몰아내 주세요."
+                        : $"올해는 숲의 열매가 적어요. 먹이 {goal}마리를 나누어 주실 수 있나요?";
+                default:
+                    return hunters
+                        ? $"드래곤님, 마을 밖에 사냥꾼 {goal}명이 진을 쳤어요. 저들을 쫓아내 주세요!"
+                        : $"곳간이 텅 비었어요. 먹이 {goal}마리만 마을에 가져다주세요!";
+            }
+        }
+
         /// <summary>도움을 마침: 그 종족 호감도가 오른다 (공격 상한과 따로)</summary>
         public static void Complete(TribeState state, TribeSettings s, Tribe tribe)
             => TribeLogic.Add(state, tribe, s.questRepGain, s);

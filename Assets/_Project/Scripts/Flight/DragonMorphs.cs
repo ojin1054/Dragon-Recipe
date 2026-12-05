@@ -148,7 +148,7 @@ namespace DragonRecipe.Flight
 
         // ───────────────────────── 만들기 ─────────────────────────
 
-        Surface _tail, _wingL, _wingR, _body, _neck, _legL, _legR;
+        Surface _tail, _wingL, _wingR, _wingL2, _wingR2, _body, _neck, _legL, _legR;
 
         int Signature()
         {
@@ -162,6 +162,9 @@ namespace DragonRecipe.Flight
             _tail = Surface.Find(model.Find("TailPivot"), "M_DragonBody");
             _wingL = Surface.Find(model.Find("WingL"), "M_DragonWing");
             _wingR = Surface.Find(model.Find("WingR"), "M_DragonWing");
+            // 두 쌍의 날개 업그레이드의 둘째 쌍 (R-365): 있으면 날개 모습(회오리 날개끝 등)을 똑같이 붙인다
+            _wingL2 = Surface.Find(model.Find(RearWings.LeftName), "M_DragonWing");
+            _wingR2 = Surface.Find(model.Find(RearWings.RightName), "M_DragonWing");
             _body = Surface.Find(model.Find("Body"), "M_DragonBody");
             _neck = Surface.Find(model.Find("Neck"), "M_DragonBody", rigidOnly: true);
             _legL = Surface.Find(Leg("L"), "M_DragonBody", rigidOnly: true);
@@ -169,6 +172,8 @@ namespace DragonRecipe.Flight
             yield return _tail;
             yield return _wingL;
             yield return _wingR;
+            yield return _wingL2;
+            yield return _wingR2;
             yield return _body;
             yield return _neck;
             yield return _legL;
@@ -217,7 +222,7 @@ namespace DragonRecipe.Flight
             _root.SetParent(model, false);
             if ((want & DragonMorph.BladeFin) != 0 && _tail != null) BuildBladeFin();
             if ((want & DragonMorph.SpringTail) != 0 && _tail != null) BuildSpringTail();
-            foreach (var w in new[] { _wingL, _wingR })
+            foreach (var w in new[] { _wingL, _wingR, _wingL2, _wingR2 })
             {
                 if (w == null) continue;
                 var info = new WingInfo(w);

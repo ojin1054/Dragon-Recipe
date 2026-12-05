@@ -24,7 +24,7 @@ namespace DragonRecipe.EditorTools
     {
         const string WarScenePath = Root + "/Scenes/WarBattle.unity";
         static readonly Vector3 WarAllyCamp = new Vector3(0f, 0f, 45f);
-        static readonly Vector3 WarEnemyCamp = new Vector3(0f, 0f, 320f);
+        static readonly Vector3 WarEnemyCamp = new Vector3(0f, 0f, 870f);
 
         [MenuItem("Dragon Recipe/Build War Scene")]
         public static void BuildWarOnly()
@@ -96,8 +96,8 @@ namespace DragonRecipe.EditorTools
             RenderSettings.ambientSkyColor = new Color(0.75f, 0.68f, 0.7f);
             RenderSettings.ambientEquatorColor = new Color(0.62f, 0.52f, 0.45f);
             RenderSettings.fogColor = new Color(0.86f, 0.72f, 0.62f);
-            RenderSettings.fogStartDistance = 120f;
-            RenderSettings.fogEndDistance = 520f;
+            RenderSettings.fogStartDistance = 360f;
+            RenderSettings.fogEndDistance = 1560f;
 
             var warMap = BuildWarWorld(mats, stages[0].flight);
 
@@ -115,8 +115,8 @@ namespace DragonRecipe.EditorTools
             spawner.preyMaterial = mats.Prey;
             spawner.threat = dragon.transform;
             spawner.count = 14;
-            spawner.areaCenter = new Vector3(0f, 0f, 185f);
-            spawner.areaSize = new Vector2(240f, 330f);
+            spawner.areaCenter = new Vector3(0f, 0f, 465f);
+            spawner.areaSize = new Vector2(720f, 990f);
             spawner.keepOutRadius = 30f;
 
             var sessionGo = new GameObject("FlightSession");
@@ -166,7 +166,7 @@ namespace DragonRecipe.EditorTools
             var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
             ground.name = "Ground";
             ground.transform.SetParent(world);
-            ground.transform.localScale = new Vector3(100, 1, 100);
+            ground.transform.localScale = new Vector3(300, 1, 300);
             ground.GetComponent<Renderer>().sharedMaterial = mats.Grass;
 
             // 두 진영을 잇는 짓밟힌 흙길 (콜라이더 없음)
@@ -182,7 +182,7 @@ namespace DragonRecipe.EditorTools
                 new Vector3(14, CliffHeight, cliffLength), mats.Rock);
             // 절벽 뒤 산등성이 (뒤쪽 빈 땅 가림)
             Prim(PrimitiveType.Cube, "AllyRidge", world, new Vector3(0, 20f, CliffEdgeZ - cliffLength - 30f),
-                new Vector3(320f, 40f, 50f), mats.CaveRock);
+                new Vector3(960f, 40f, 50f), mats.CaveRock);
 
             float zone = launch.jumpZoneLength;
             Prim(PrimitiveType.Cube, "JumpZone", world, new Vector3(0, CliffHeight + 0.03f, CliffEdgeZ - zone * 0.5f),
@@ -215,7 +215,7 @@ namespace DragonRecipe.EditorTools
 
             // ── 적 진영 뒤 능선과 깃발 ──
             float ridgeZ = WarEnemyCamp.z + 60f;
-            Prim(PrimitiveType.Cube, "EnemyRidge", world, new Vector3(0, 16f, ridgeZ), new Vector3(320f, 32f, 40f), mats.CaveRock);
+            Prim(PrimitiveType.Cube, "EnemyRidge", world, new Vector3(0, 16f, ridgeZ), new Vector3(960f, 32f, 40f), mats.CaveRock);
             var enemyCamp = new GameObject("EnemyCamp").transform;
             enemyCamp.SetParent(world);
             for (int i = 0; i < 7; i++)
@@ -241,12 +241,12 @@ namespace DragonRecipe.EditorTools
             var rng = new System.Random(4321);
             for (int i = 0; i < 9; i++)
             {
-                float z = -10f + i * 45f;
+                float z = -50f + i * 130f;
                 foreach (int side in new[] { -1, 1 })
                 {
                     float h = Range(rng, 22f, 38f);
-                    Prim(PrimitiveType.Cube, "ValleyWall", world, new Vector3(side * Range(rng, 150f, 165f), h * 0.5f, z),
-                        new Vector3(Range(rng, 30f, 45f), h, Range(rng, 50f, 60f)), mats.Rock)
+                    Prim(PrimitiveType.Cube, "ValleyWall", world, new Vector3(side * Range(rng, 450f, 495f), h * 0.5f, z),
+                        new Vector3(Range(rng, 30f, 45f), h, Range(rng, 150f, 180f)), mats.Rock)
                         .transform.rotation = Quaternion.Euler(0, Range(rng, -12f, 12f), 0);
                 }
             }
@@ -256,8 +256,8 @@ namespace DragonRecipe.EditorTools
             field.SetParent(world);
             for (int i = 0; i < 16; i++)
             {
-                float x = Range(rng, 18f, 100f) * (rng.NextDouble() < 0.5 ? -1f : 1f);
-                float z = Range(rng, 85f, 270f);
+                float x = Range(rng, 54f, 300f) * (rng.NextDouble() < 0.5 ? -1f : 1f);
+                float z = Range(rng, 165f, 720f);
                 float s = Range(rng, 2.5f, 6f);
                 Prim(PrimitiveType.Cube, $"Rock_{i}", field, new Vector3(x, s * 0.4f, z),
                     new Vector3(s, s * Range(rng, 0.6f, 1.4f), s * Range(rng, 0.7f, 1.3f)), mats.Rock)
@@ -265,8 +265,8 @@ namespace DragonRecipe.EditorTools
             }
             for (int i = 0; i < 40; i++)
             {
-                float x = Range(rng, 55f, 130f) * (rng.NextDouble() < 0.5 ? -1f : 1f);
-                float z = Range(rng, 20f, 330f);
+                float x = Range(rng, 165f, 390f) * (rng.NextDouble() < 0.5 ? -1f : 1f);
+                float z = Range(rng, -30f, 900f);
                 float h = Range(rng, 5f, 10f);
                 var tree = new GameObject($"Tree_{i}").transform;
                 tree.SetParent(field);
@@ -274,7 +274,7 @@ namespace DragonRecipe.EditorTools
                 float crown = Range(rng, 3.5f, 6f);
                 Prim(PrimitiveType.Sphere, "Crown", tree, new Vector3(x, h + crown * 0.3f, z), Vector3.one * crown, mats.Leaf);
             }
-            foreach (var p in new[] { new Vector3(-80f, 0, 150f), new Vector3(85f, 0, 215f), new Vector3(-60f, 0, 265f) })
+            foreach (var p in new[] { new Vector3(-240f, 0, 360f), new Vector3(255f, 0, 555f), new Vector3(-180f, 0, 705f) })
             {
                 float h = Range(rng, 28f, 40f);
                 Prim(PrimitiveType.Cube, "Spire", field, p + Vector3.up * (h * 0.5f), new Vector3(8, h, 8), mats.Rock)
@@ -282,7 +282,7 @@ namespace DragonRecipe.EditorTools
             }
             for (int i = 0; i < 8; i++)
             {
-                float z = WarAllyCamp.z + 35f + i * 30f;
+                float z = WarAllyCamp.z + 105f + i * 90f;
                 foreach (int side in new[] { -1, 1 })
                 {
                     var at = new Vector3(side * 17f, 0f, z);

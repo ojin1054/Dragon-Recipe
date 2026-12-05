@@ -4,6 +4,8 @@ using DragonRecipe.Core;
 using DragonRecipe.Food;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
@@ -47,6 +49,50 @@ namespace DragonRecipe.Tests
             if (session.Current == FlightSession.State.Ready)
                 typeof(FlightSession).GetMethod("Launch", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
                     .Invoke(session, null);
+        }
+
+        [UnityTest]
+        public IEnumerator HighGTurn_RespondsToShiftAndPitchInFlightScene()
+        {
+            var state = DragonRecipe.Care.DragonState.CreateNew(new DragonRecipe.Care.CareSettings(), System.DateTime.UtcNow);
+            state.upgrades.owned.Add("f_roll2");
+            DragonRecipe.Care.SaveSystem.Save(state);
+            yield return SceneManager.LoadSceneAsync("FlightPrototype");
+            yield return null;
+            var session = Object.FindFirstObjectByType<FlightSession>();
+            Assert.Greater(session.dragon.Model.Params.Tricks.highGPitchBonus, 0f);
+            yield return RunToEdgeAndLaunch(session);
+            Assert.AreEqual(FlightSession.State.Flying, session.Current);
+
+            var settings = InputSystem.settings;
+            var background = settings.backgroundBehavior;
+            var editorInput = settings.editorInputBehaviorInPlayMode;
+            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                foreach (var chord in new[] { new KeyboardState(Key.LeftShift, Key.W), new KeyboardState(Key.RightShift, Key.S) })
+                {
+                    InputSystem.QueueStateEvent(keyboard, chord);
+                    InputSystem.Update();
+                    Assert.IsTrue(keyboard.shiftKey.isPressed, "Test keyboard did not receive Shift");
+                    Assert.IsTrue(session.input.HighGHeld, $"paused={GamePause.IsPaused}, current={Keyboard.current}");
+                    yield return new WaitForFixedUpdate();
+                    Assert.IsTrue(session.dragon.Model.InHighGTurn,
+                        $"modifier={session.input.HighGHeld}, stick={session.input.Move}, flight={session.Current}, grounded={session.dragon.Model.Grounded}");
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                    InputSystem.Update();
+                    yield return new WaitForFixedUpdate();
+                    Assert.IsFalse(session.dragon.Model.InHighGTurn);
+                }
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+                settings.backgroundBehavior = background;
+                settings.editorInputBehaviorInPlayMode = editorInput;
+            }
         }
 
         [UnityTest]
