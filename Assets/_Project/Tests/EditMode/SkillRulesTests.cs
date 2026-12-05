@@ -239,5 +239,34 @@ namespace DragonRecipe.Tests
             }
             Assert.AreEqual(target.z, p.z, 0.5f);
         }
+
+        [Test]
+        public void WaterHitRadius_WidensMoreTowardTheEnd()
+        {
+            float w = 4.4f;
+            Assert.AreEqual(SkillRules.WaterRadius(w, 0f), SkillRules.WaterHitRadius(w, 0f), 1e-4f);
+            Assert.AreEqual(SkillRules.WaterRadius(w, 1f) * 1.35f, SkillRules.WaterHitRadius(w, 1f), 1e-3f);
+            float midGain = SkillRules.WaterHitRadius(w, .5f) / SkillRules.WaterRadius(w, .5f);
+            Assert.Greater(midGain, 1f);
+            Assert.Less(midGain, 1.35f);
+        }
+
+        [Test]
+        public void WaterFootprint_StretchesForwardOnShallowHits()
+        {
+            Vector3 contact = new Vector3(0f, 0f, 50f);
+            // 정면으로 닿으면 그대로
+            float head = SkillRules.WaterFootprint(contact, Vector3.forward, Vector3.back, 10f, out var c0);
+            Assert.AreEqual(10f, head, 1e-4f);
+            Assert.AreEqual(contact, c0);
+            // 비스듬히(30도) 땅에 꽂히면 앞쪽으로 늘어나고 중심도 앞으로 간다
+            Vector3 dir = new Vector3(0f, -Mathf.Sin(30f * Mathf.Deg2Rad), Mathf.Cos(30f * Mathf.Deg2Rad));
+            float shallow = SkillRules.WaterFootprint(contact, dir, Vector3.up, 10f, out var c1);
+            Assert.AreEqual(20f, shallow, 1e-3f);
+            Assert.Greater(c1.z, contact.z);
+            Assert.AreEqual(0f, c1.y, 1e-4f);
+            // 입 쪽 경계는 원래 단면 경계와 같다
+            Assert.AreEqual(contact.z - 10f, c1.z - shallow, 1e-3f);
+        }
     }
 }

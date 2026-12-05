@@ -595,12 +595,17 @@ namespace DragonRecipe.Skills
                 float step = Mathf.Min(pulse.remaining, pulse.speed * dt);
                 Vector3 next = pulse.position + pulse.direction * step;
                 float traveled = pulse.spec.range - pulse.remaining;
-                float radius = SkillRules.WaterRadius(pulse.spec.width, (traveled + step * .5f) / pulse.spec.range);
-                if (StreamCollides(pulse.position, next, radius, out Vector3 contact, out Vector3 normal))
+                float fraction = (traveled + step * .5f) / pulse.spec.range;
+                float radius = SkillRules.WaterRadius(pulse.spec.width, fraction);
+                // 판정은 보이는 물줄기보다 끝으로 갈수록 넓게 (R-369)
+                float hitRadius = SkillRules.WaterHitRadius(pulse.spec.width, fraction);
+                if (StreamCollides(pulse.position, next, hitRadius, out Vector3 contact, out Vector3 normal))
                 {
                     float along = Mathf.Clamp(Vector3.Dot(contact - pulse.position, pulse.direction), 0f, step);
                     float strength = SkillRules.WaterStrength((traveled + along) / pulse.spec.range);
-                    var area = SkillArea.Sphere(contact, radius);
+                    // 비스듬히 땅에 꽂히면 물보라가 앞으로 길게 퍼지는 자리까지 맞는다
+                    float reach = SkillRules.WaterFootprint(contact, pulse.direction, normal, hitRadius, out Vector3 center);
+                    var area = SkillArea.Sphere(center, reach);
                     HitPrey(pulse.spec, area, contact, strength);
                     HitEnemies(pulse.spec, area, pulse.direction, pulse.hitScale, strength);
                     _water.Splash(contact, normal, pulse.direction, radius, strength, pulse.spec.color);
@@ -612,7 +617,7 @@ namespace DragonRecipe.Skills
                 }
                 // The swept interval also reaches effects without a solid collider (e.g. arrows).
                 var swept = SkillArea.Of(pulse.spec, pulse.position, pulse.direction).WithRange(step);
-                swept.width = radius;
+                swept.width = hitRadius;
                 if ((pulse.spec.enemyEffects & SkillEffect.ClearArrows) != 0)
                 {
                     var arrowsOnly = new SkillHit { clearArrows = true };

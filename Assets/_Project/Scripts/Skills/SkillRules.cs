@@ -276,6 +276,33 @@ namespace DragonRecipe.Skills
         public static float WaterRadius(float width, float fraction) =>
             Mathf.Lerp(Mathf.Min(.3f, width), width * 7.5f, Mathf.Clamp01(fraction));
 
+        /// <summary>
+        /// 물줄기 판정 반경: 보이는 물줄기(WaterRadius)보다 끝으로 갈수록 더 넓다.
+        /// 끝에서는 물보라·안개가 퍼져 보이는 만큼 1.35배까지 넓힌다 (입 근처는 그대로)
+        /// </summary>
+        public static float WaterHitRadius(float width, float fraction)
+        {
+            float f = Mathf.Clamp01(fraction);
+            return WaterRadius(width, f) * Mathf.Lerp(1f, 1.35f, f * f);
+        }
+
+        /// <summary>
+        /// 비스듬히 땅에 꽂힌 물줄기가 적시는 자리: 물줄기 단면(반경 radius)이 땅에 눕혀져 앞으로 길게 퍼진다.
+        /// 얕게 닿을수록 앞쪽으로 늘어나고(최대 2배), 그 자리를 덮는 구의 중심과 반경을 돌려준다.
+        /// 정면으로 닿으면(대상에 바로 맞음) 그대로 contact·radius
+        /// </summary>
+        public static float WaterFootprint(Vector3 contact, Vector3 direction, Vector3 normal, float radius, out Vector3 center)
+        {
+            center = contact;
+            if (radius <= 0f || normal.sqrMagnitude < 1e-6f || direction.sqrMagnitude < 1e-6f) return Mathf.Max(0f, radius);
+            Vector3 d = direction.normalized, n = normal.normalized;
+            float incidence = Mathf.Abs(Vector3.Dot(d, n));
+            float half = radius / Mathf.Max(.5f, incidence);
+            Vector3 along = Vector3.ProjectOnPlane(d, n);
+            if (along.sqrMagnitude > 1e-6f) center = contact + along.normalized * (half - radius);
+            return half;
+        }
+
         public static float WaterStrength(float fraction) =>
             Mathf.Lerp(1f, .25f, Mathf.SmoothStep(0f, 1f, fraction));
 
