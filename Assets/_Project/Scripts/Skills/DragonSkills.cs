@@ -13,7 +13,7 @@ namespace DragonRecipe.Skills
     /// <summary>
     /// 드래곤 속성 스킬 두 칸.
     /// - 구체: 청소년부터. 가장 많이 먹은 성질의 구체를 한 발씩 (R / 패드 RB / 화면 버튼). 성체도 그대로 이어 받는다.
-    /// - 브레스: 성체만. 누르고 있는 동안 공통 물 브레스 (F / 패드 LB / 화면 버튼).
+    /// - 브레스: 성체만. 누르고 있는 동안 공통 물 브레스 (F / 패드 LB / 화면 버튼). 모습은 성체 속성(물·불·바람·땅)을 따른다 (R-376).
     /// 둘 다 스태미나를 쓴다.
     /// 씬에 없으면 비행 씬이 열릴 때 드래곤에 스스로 붙는다.
     /// </summary>
@@ -57,7 +57,7 @@ namespace DragonRecipe.Skills
         InputAction _breathAction;
         bool _pressed;
         float _tickTimer;
-        WaterBreathFx _water;
+        BreathFx _water;
         struct WaterPulse
         {
             public SkillSpec spec;
@@ -569,7 +569,12 @@ namespace DragonRecipe.Skills
             float speed = Mathf.Max(1f, breathFrontSpeed + dragon.Model.Speed);
             _breathTime += dt;
             BreathReachNow = Mathf.Min(s.range, speed * _breathTime);
-            _water ??= new WaterBreathFx(transform);
+            var element = BreathElements.Of(DragonCare.IsLoaded ? DragonCare.State.form : DragonForm.None);
+            if (_water == null || _water.Element != element)
+            {
+                _water?.Dispose();
+                _water = new BreathFx(transform, element);
+            }
             float visibleRange = s.range;
             int count = Physics.RaycastNonAlloc(origin, dir, _rayHits, s.range, ~0, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)

@@ -5,6 +5,10 @@ using UnityEngine.Rendering;
 namespace DragonRecipe.Skills
 {
     // Cross-sections travel in world space with the water that left the mouth.
+    /// <summary>
+    /// 브레스 기둥: 입에서 나간 단면이 세계 좌표로 날아가며 이어진 관을 그린다. 진한 속심과 옅은 껍질 두 겹 (R-373).
+    /// 속성(R-376)마다 굵기·결이 다르고, 셰이더(TorrentWater)가 물·불·바람·흙먼지로 칠한다
+    /// </summary>
     internal sealed class TorrentSurface : MonoBehaviour
     {
         const int Sides = 14;
@@ -22,6 +26,7 @@ namespace DragonRecipe.Skills
         readonly List<Vector3> _vertices = new List<Vector3>(2048);
         readonly List<Vector3> _normals = new List<Vector3>(2048);
         readonly List<Vector4> _uv = new List<Vector4>(2048);
+        readonly List<Vector2> _layer = new List<Vector2>(2048); // x 0 속심 · 1 껍질, y 입에서 나간 거리
         readonly List<int> _indices = new List<int>(12288);
         Mesh _mesh;
         Material _material;
@@ -29,6 +34,17 @@ namespace DragonRecipe.Skills
         float _nextSample;
         int _cast;
         bool _feeding;
+        BreathElement _element;
+
+        public BreathElement Element
+        {
+            get => _element;
+            set
+            {
+                _element = value;
+                if (_material) _material.SetFloat("_Element", (float)value);
+            }
+        }
 
         void Awake()
         {
@@ -37,6 +53,7 @@ namespace DragonRecipe.Skills
             gameObject.AddComponent<MeshFilter>().sharedMesh = _mesh;
             var renderer = gameObject.AddComponent<MeshRenderer>();
             _material = new Material(Resources.Load<Shader>("Shaders/TorrentWater"));
+            _material.SetFloat("_Element", (float)_element);
             renderer.sharedMaterial = _material;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
@@ -105,7 +122,7 @@ namespace DragonRecipe.Skills
         void LateUpdate()
         {
             if (_sections.Count == 0 && !_feeding && _vertices.Count == 0) return;
-            _vertices.Clear(); _normals.Clear(); _uv.Clear(); _indices.Clear();
+            _vertices.Clear(); _normals.Clear(); _uv.Clear(); _layer.Clear(); _indices.Clear();
             float now = Time.time;
             var worldToLocal = transform.worldToLocalMatrix;
             int kept = 0;
@@ -121,7 +138,7 @@ namespace DragonRecipe.Skills
             AddTube(now, worldToLocal, true);
 
             _mesh.Clear();
-            _mesh.SetVertices(_vertices); _mesh.SetNormals(_normals); _mesh.SetUVs(0, _uv);
+            _mesh.SetVertices(_vertices); _mesh.SetNormals(_normals); _mesh.SetUVs(0, _uv); _mesh.SetUVs(1, _layer);
             _mesh.SetTriangles(_indices, 0);
         }
 
@@ -150,8 +167,20 @@ namespace DragonRecipe.Skills
             float phase = s.birth * 31f - distance * .15f;
             float release = s.releaseWeight * Mathf.SmoothStep(0f, 1f, (Time.time - s.releasedAt) / .075f);
             width *= 1f - .7f * release;
-            width *= sheath ? 1.2f : .42f;
-            float breakup = sheath ? .5f : 0f;
+            // 속성마다 속심·껍질 굵기, 껍질이 부서지는 정도, 겉면이 너울거리는 세기, 나선으로 감기는 정도
+            float core, shell, breakup, wobble = 1f, twist = 0f;
+            switch (_element)
+            {
+                case BreathElement.Fire: core = .4f; shell = 1.05f; breakup = .3f; wobble = 1.7f; break;      // 날름거리는 불길
+                case BreathElement.Wind:                                                                          // 서로 반대로 감기는 두 겹
+                    core = .5f; shell = 1.12f; breakup = .2f; wobble = .5f;
+                    twist = (sheath ? 1f : -1.4f) * (distance * .06f + s.birth * 5f);
+                    break;
+                case BreathElement.Earth: core = .3f; shell = 1.1f; breakup = .6f; wobble = 1.3f; break;     // 흙 줄기를 감싼 먼지
+                default: core = .42f; shell = 1.2f; breakup = .5f; break;
+            }
+            width *= sheath ? shell : core;
+            if (!sheath) breakup = 0f;
             Vector3 center = s.origin + s.direction * distance;
             var rotation = Quaternion.LookRotation(s.direction);
             int start = _vertices.Count;
@@ -159,12 +188,14 @@ namespace DragonRecipe.Skills
             {
                 float v = (float)j / Sides;
                 float a = 2f * Mathf.PI * v;
-                float swell = Mathf.Sin(phase + 2f*a) * .23f + Mathf.Sin(phase*1.63f - 3f*a) * .12f
-                    + Mathf.Sin(phase*.59f + a) * .17f;
-                Vector3 radial = rotation * new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
+                float swell = (Mathf.Sin(phase + 2f*a) * .23f + Mathf.Sin(phase*1.63f - 3f*a) * .12f
+                    + Mathf.Sin(phase*.59f + a) * .17f) * wobble;
+                if (twist != 0f) swell += Mathf.Sin(3f * (a - twist)) * .22f; // 세 갈래 나선 골
+                Vector3 radial = rotation * new Vector3(Mathf.Cos(a + twist * .15f), Mathf.Sin(a + twist * .15f), 0f);
                 _vertices.Add(local.MultiplyPoint3x4(center + radial * (width * (1f + spread * swell))));
                 _normals.Add(local.MultiplyVector(radial).normalized);
                 _uv.Add(new Vector4(phase, v, fraction, Mathf.Max(release, breakup)));
+                _layer.Add(new Vector2(sheath ? 1f : 0f, distance));
                 if (!join || j == 0) continue;
                 int b = start + j, p = b - Sides - 1;
                 _indices.Add(p-1); _indices.Add(b-1); _indices.Add(b);
