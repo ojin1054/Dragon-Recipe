@@ -5,12 +5,6 @@ namespace DragonRecipe.Skills
     internal sealed class WaterBreathFx
     {
         const float DropsPerSecond = 760f;
-
-        /// <summary>
-        /// 맞는 곳 이펙트 시안 고르는 중 (R-370): 0 지금, 1 물기둥이 솟음, 2 물결 고리가 퍼짐, 3 물보라 폭발.
-        /// 고르면 나머지는 지운다
-        /// </summary>
-        internal static int HitLook = 1;
         readonly ParticleSystem _water;
         readonly TorrentSurface _surface;
         float _remainder;
@@ -120,33 +114,11 @@ namespace DragonRecipe.Skills
             _previousDirection = direction;
         }
 
-        /// <summary>물줄기가 닿은 자리 (<paramref name="radius"/>: 그 자리 판정 반경)</summary>
+        /// <summary>
+        /// 물줄기가 닿은 자리: 물방울과 안개가 반구 모양으로 크게 터진다 (R-370).
+        /// <paramref name="radius"/>는 그 자리 판정 반경이라 터지는 크기가 맞는 범위를 따른다
+        /// </summary>
         public void Splash(Vector3 at, Vector3 normal, Vector3 incoming, float radius, float strength, Color color)
-        {
-            if (HitLook != 0) { SplashDraft(at, normal, incoming, radius, strength, color); return; }
-            Vector3 along = Vector3.ProjectOnPlane(incoming, normal);
-            Vector3 tangent = along.sqrMagnitude > .001f ? along.normalized :
-                Vector3.Cross(normal, Mathf.Abs(normal.y) < .9f ? Vector3.up : Vector3.right).normalized;
-            Vector3 side = Vector3.Cross(normal, tangent);
-            float footprint = Mathf.Clamp(radius * .25f, .12f, .9f);
-            for (int i = 0; i < 60; i++)
-            {
-                float a = (i + _sequence) * 2.39996f;
-                Vector3 radial = tangent * Mathf.Cos(a) + side * Mathf.Sin(a);
-                bool foam = i % 3 == 0;
-                float speed = (foam ? 5f : 11f) + i % 7;
-                Vector3 velocity = (radial + .85f * along) * speed * Mathf.Lerp(.55f, 1f, strength);
-                velocity += normal * (foam ? .7f : 1.8f + i % 4);
-                _water.Emit(new ParticleSystem.EmitParams {
-                    position = at + normal * .12f + radial * (footprint * (i % 5) / 5f),
-                    velocity = velocity, startLifetime = .24f + .03f * (i % 8),
-                    startColor = Color.Lerp(color, Color.white, foam ? .85f : .55f),
-                    startSize = foam ? .72f : .15f + .045f * (i % 5)
-                }, 1);
-            }
-        }
-
-        void SplashDraft(Vector3 at, Vector3 normal, Vector3 incoming, float radius, float strength, Color color)
         {
             Vector3 along = Vector3.ProjectOnPlane(incoming, normal);
             Vector3 tangent = along.sqrMagnitude > .001f ? along.normalized :
@@ -162,68 +134,22 @@ namespace DragonRecipe.Skills
                 float u = Mathf.Repeat(_sequence * .618034f, 1f);
                 float v = Mathf.Repeat(_sequence * .7548777f, 1f);
                 Vector3 radial = tangent * Mathf.Cos(a) + side * Mathf.Sin(a);
+                float up = Mathf.Lerp(.25f, 1.2f, u);
+                Vector3 burst = (radial + normal * up + along * .5f).normalized;
                 bool mist = i % 4 == 0;
-                var p = new ParticleSystem.EmitParams();
-                switch (HitLook)
-                {
-                    case 1: // 물기둥: 닿은 자리에서 물이 위로 솟고 둘레에 거품이 깔린다
-                        if (mist)
-                        {
-                            p.position = at + normal * 1f + radial * (radius * .45f * Mathf.Sqrt(u));
-                            p.velocity = radial * (radius * .15f) + normal * 2f;
-                            p.startLifetime = .6f + .25f * u;
-                            p.startSize = Mathf.Lerp(4f, 8f, v);
-                            p.startColor = new Color(foamTint.r, foamTint.g, foamTint.b, .45f);
-                        }
-                        else
-                        {
-                            p.position = at + normal * .5f + radial * (radius * .2f * Mathf.Sqrt(u));
-                            p.velocity = (normal * (radius * (1.6f + 1f * v)) + radial * (radius * .15f * u) + along * 4f) * power;
-                            p.startLifetime = .5f + .3f * u;
-                            p.startSize = Mathf.Lerp(.5f, 1.6f, v);
-                            p.startColor = Color.Lerp(dropTint, Color.white, u * .4f);
-                        }
-                        break;
-                    case 2: // 물결 고리: 판정 반경만큼 둥근 물결이 땅을 쓸며 퍼진다
-                        if (mist)
-                        {
-                            p.position = at + normal * 1.2f + radial * (radius * .8f * Mathf.Sqrt(u));
-                            p.velocity = radial * 3f + normal * 1f;
-                            p.startLifetime = .5f + .2f * u;
-                            p.startSize = Mathf.Lerp(4f, 7f, v);
-                            p.startColor = new Color(foamTint.r, foamTint.g, foamTint.b, .3f);
-                        }
-                        else
-                        {
-                            p.position = at + normal * 1f + radial * (radius * .12f);
-                            p.velocity = radial * (radius * (1.8f + .25f * v)) * power + normal * (1f + 2f * u);
-                            p.startLifetime = .42f + .08f * u;
-                            p.startSize = Mathf.Lerp(1f, 2f, v);
-                            p.startColor = foamTint;
-                        }
-                        break;
-                    default: // 물보라 폭발: 반구로 물방울과 안개가 크게 터진다
-                        float up = Mathf.Lerp(.25f, 1.2f, u);
-                        Vector3 burst = (radial + normal * up + along * .5f).normalized;
-                        if (mist)
-                        {
-                            p.position = at + normal * .5f + burst * 1.5f;
-                            p.velocity = burst * (radius * (.6f + .4f * v)) * power;
-                            p.startLifetime = .6f + .25f * u;
-                            p.startSize = Mathf.Lerp(7f, 14f, v);
-                            p.startColor = new Color(foamTint.r, foamTint.g, foamTint.b, .6f);
-                        }
-                        else
-                        {
-                            p.position = at + normal * .8f;
-                            p.velocity = burst * (radius * (1.6f + 1f * v)) * power;
-                            p.startLifetime = .45f + .25f * u;
-                            p.startSize = Mathf.Lerp(.5f, 1.4f, v);
-                            p.startColor = Color.Lerp(dropTint, Color.white, u * .4f);
-                        }
-                        break;
-                }
-                _water.Emit(p, 1);
+                _water.Emit(mist
+                    ? new ParticleSystem.EmitParams {
+                        position = at + normal * .5f + burst * 1.5f,
+                        velocity = burst * (radius * (.6f + .4f * v)) * power,
+                        startLifetime = .6f + .25f * u,
+                        startSize = Mathf.Lerp(7f, 14f, v),
+                        startColor = new Color(foamTint.r, foamTint.g, foamTint.b, .6f) }
+                    : new ParticleSystem.EmitParams {
+                        position = at + normal * .8f,
+                        velocity = burst * (radius * (1.6f + 1f * v)) * power,
+                        startLifetime = .45f + .25f * u,
+                        startSize = Mathf.Lerp(.5f, 1.4f, v),
+                        startColor = Color.Lerp(dropTint, Color.white, u * .4f) }, 1);
             }
         }
     }

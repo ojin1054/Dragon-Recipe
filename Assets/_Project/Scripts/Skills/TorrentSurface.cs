@@ -8,6 +8,12 @@ namespace DragonRecipe.Skills
     internal sealed class TorrentSurface : MonoBehaviour
     {
         const int Sides = 14;
+
+        /// <summary>
+        /// 물기둥 시안 고르는 중 (R-371): 0 지금, 1 꼬인 물줄기, 2 물결 마디, 3 속심과 물보라 껍질.
+        /// 고르면 나머지는 지운다
+        /// </summary>
+        internal static int ColumnLook = 1;
         const float SampleInterval = 1f / 90f;
 
         struct Section
@@ -108,27 +114,39 @@ namespace DragonRecipe.Skills
             _vertices.Clear(); _normals.Clear(); _uv.Clear(); _indices.Clear();
             float now = Time.time;
             var worldToLocal = transform.worldToLocalMatrix;
-            int lastCast = -1, kept = 0;
+            int kept = 0;
             for (int i = 0; i < _sections.Count; i++)
             {
                 var s = _sections[i];
-                float distance = (now - s.birth) * s.speed;
-                if (distance >= s.range) { lastCast = -1; continue; }
+                if ((now - s.birth) * s.speed >= s.range) continue;
                 _sections[kept++] = s;
-                bool contiguous = kept > 1 && s.birth - _sections[kept - 2].birth < SampleInterval * 1.5f;
-                AddRing(s, distance, worldToLocal, lastCast == s.cast && contiguous);
-                lastCast = s.cast;
             }
             _sections.RemoveRange(kept, _sections.Count - kept);
-            if (_feeding && now == _mouth.birth)
-                AddRing(_mouth, 0f, worldToLocal, lastCast == _mouth.cast);
+            if (ColumnLook == 3) { AddTube(now, worldToLocal, 1); AddTube(now, worldToLocal, 2); }
+            else AddTube(now, worldToLocal, 0);
 
             _mesh.Clear();
             _mesh.SetVertices(_vertices); _mesh.SetNormals(_normals); _mesh.SetUVs(0, _uv);
             _mesh.SetTriangles(_indices, 0);
         }
 
-        void AddRing(Section s, float distance, Matrix4x4 local, bool join)
+        /// <summary>layer 0 물기둥 하나, 1 속심, 2 바깥 물보라 껍질 (시안 3)</summary>
+        void AddTube(float now, Matrix4x4 local, int layer)
+        {
+            int lastCast = -1;
+            for (int i = 0; i < _sections.Count; i++)
+            {
+                var s = _sections[i];
+                float distance = (now - s.birth) * s.speed;
+                bool contiguous = i > 0 && s.birth - _sections[i - 1].birth < SampleInterval * 1.5f;
+                AddRing(s, distance, local, lastCast == s.cast && contiguous, layer);
+                lastCast = s.cast;
+            }
+            if (_feeding && now == _mouth.birth)
+                AddRing(_mouth, 0f, local, lastCast == _mouth.cast, layer);
+        }
+
+        void AddRing(Section s, float distance, Matrix4x4 local, bool join, int layer)
         {
             float spread = 1f - Mathf.Exp(-distance * .09f);
             float fraction = Mathf.Clamp01(distance / s.fullRange);
@@ -137,6 +155,16 @@ namespace DragonRecipe.Skills
             float phase = s.birth * 31f - distance * .15f;
             float release = s.releaseWeight * Mathf.SmoothStep(0f, 1f, (Time.time - s.releasedAt) / .075f);
             width *= 1f - .7f * release;
+            float twist = 0f, sheath = 0f;
+            switch (ColumnLook)
+            {
+                case 1: twist = distance * .05f + s.birth * 4f; break;                     // 나선으로 꼬인다
+                case 2: width *= 1f + .3f * spread * Mathf.Sin(s.birth * 38f); break;       // 물과 함께 흘러가는 마디
+                case 3:
+                    if (layer == 1) width *= .42f;                                           // 진한 속심
+                    else { width *= 1.2f; sheath = .5f; }                                 // 옅게 부서지는 껍질
+                    break;
+            }
             Vector3 center = s.origin + s.direction * distance;
             var rotation = Quaternion.LookRotation(s.direction);
             int start = _vertices.Count;
@@ -146,10 +174,11 @@ namespace DragonRecipe.Skills
                 float a = 2f * Mathf.PI * v;
                 float swell = Mathf.Sin(phase + 2f*a) * .23f + Mathf.Sin(phase*1.63f - 3f*a) * .12f
                     + Mathf.Sin(phase*.59f + a) * .17f;
+                if (ColumnLook == 1) swell = swell * .35f + Mathf.Sin(3f * (a - twist)) * .42f;
                 Vector3 radial = rotation * new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
                 _vertices.Add(local.MultiplyPoint3x4(center + radial * (width * (1f + spread * swell))));
                 _normals.Add(local.MultiplyVector(radial).normalized);
-                _uv.Add(new Vector4(phase, v, fraction, release));
+                _uv.Add(new Vector4(phase, v, fraction, Mathf.Max(release, sheath)));
                 if (!join || j == 0) continue;
                 int b = start + j, p = b - Sides - 1;
                 _indices.Add(p-1); _indices.Add(b-1); _indices.Add(b);
