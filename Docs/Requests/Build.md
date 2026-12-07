@@ -10,7 +10,7 @@
 - 🔧 [R-207](#r-207) APK 빌드·드라이브 업로드 실행 — 샌드박스 밖에서 다시 빌드하거나 사용자가 직접 `build-apk.ps1 -Background` 실행. 이 세션에서는 성공한 빌드가 없음.
 - ✅ [R-345](#r-345) Steam PC가 본 플랫폼, APK는 테스트용 — 에디터에서 "PC(Windows)로 전환"을 한 번 눌러야 함(오래 걸림), PC 입력·UI 크기 확인 필요
 - ✅ [R-221](#r-221) 빌드 오류 확인 (Gradle AccessDenied) — 해제 후 재빌드 성공 여부는 이 세션에서 확인 안 함.
-- ✅ [R-378](#r-378) 웹(WebGL) 빌드로 링크 공유 — itch.io 업로드는 사용자가 직접, 웹용 품질 낮추기·조작 확인은 안 함
+- ✅ [R-378](#r-378) 웹(WebGL) 빌드로 링크 공유 — itch.io 업로드는 사용자가 직접, 웹용 품질 낮추기·조작 확인은 안 함, CS2011이면 VBCSCompiler 끄고 재빌드
 
 ## 결정 · 규칙
 
@@ -109,8 +109,9 @@
 - 요청일: 2026-12-07
 - 요청: 웹으로 공유해서 실행할 수 있는지, 기존 게임에 영향이 가는지 물음. 이어서 "너가 알아서 해줘", 빌드가 끝나면 itch.io에 올리는 방법도 알려 달라.
 - 처리: Unity Hub CLI로 6000.3.27f1에 Web Build Support 모듈을 설치했다. `Editor/WebBuilder.cs`(메뉴 "Dragon Recipe → Build Web (테스트 공유용)", 배치용 `BuildWebBatch`)와 `Tools/build-web.ps1`을 추가했다. exe 빌드처럼 마지막 커밋(`-WorkingCopy`면 지금 파일)을 `%LOCALAPPDATA%\DragonRecipeWeb` 복사본으로 꺼내 늘 WebGL로 빌드하므로, 원래 프로젝트의 플랫폼(Windows)과 PC 설정은 그대로다(복사본이 아니면 `BuildWebBatch`가 빌드를 거부한다). 웹 설정은 `PlayerSettings.WebGL`에만 둔다: gzip + Decompression Fallback(itch.io·GitHub Pages처럼 압축 헤더를 못 붙이는 곳에서도 열림), 데이터 캐싱. 기본 템플릿은 `autoSyncPersistentDataPath`가 주석이라 새로 고치면 세이브(`persistentDataPath`)가 사라져서, 빌드 후 index.html에서 그 줄을 켠다. 결과는 `Builds/Web/DragonRecipe_날짜_시각_커밋/`과 같은 이름의 .zip(index.html이 zip 맨 위, itch.io에 그대로 올림). `-Serve`는 마지막 웹 빌드를 `http://localhost:8765`로 띄운다. 첫 빌드(2467a0d + 작업 중 파일): zip 35.6 MB, 복사본 첫 임포트 포함 약 13분. 로컬 서버로 띄워 둥지 화면이 뜨고 콘솔 오류가 없는 것까지 확인했다. itch.io 업로드 절차(Kind HTML, "played in the browser" 체크, 1280×720, Fullscreen 버튼, Restricted 비밀번호 공유, Pricing은 No payments, 개발 중이라 Release status는 In development)를 안내했다.
-- 커밋: (이 항목을 완료로 바꾼 커밋과 같음)
-- 남은 일: itch.io 가입·업로드는 사용자가 직접 한다. 비행·조작·성능, 새로 고침 뒤 세이브 유지는 브라우저에서 직접 확인하지 않았다. 웹에서 느리면 웹 전용 품질 단계·URP 에셋을 따로 만든다(공용 설정은 건드리지 않음). 모바일 브라우저는 대상이 아니다.
+- 커밋: 2d63432
+- 후속(2026-12-07): itch.io 안내 중 실제 크기에 맞게 Embed 크기를 960×640(게임 화면 960×600 + 아래 Unity 줄 38px)으로 정정했다. 웹에서 (1) 한글이 하나도 안 보이고 (2) PC 브라우저에서도 모바일 조이스틱·버튼이 보였다. (1) UI가 기본 글꼴(LegacyRuntime)이라 PC·안드로이드는 운영체제 한글 글꼴로 대신 그리는데 브라우저 안에서는 그게 안 된다. Noto Sans KR 가변 글꼴을 굵기 500으로 고정하고 라틴·기호·한글 11,172자만 남긴 `Tools/WebFont/NotoSansKR-Medium.ttf`(2.5 MB, OFL)를 만들고, `build-web.ps1`이 복사본에만 `Resources/WebFont`로 넣은 뒤 씬·프리팹의 기본 글꼴 참조와 코드의 `GetBuiltinResource<Font>("LegacyRuntime.ttf")`를 그 글꼴로 바꾼다(21개 파일, 원래 프로젝트는 그대로). (2) `MobileControlsVisibility`가 `Touchscreen.current`만 있어도 켜는데 PC 브라우저도 터치 장치를 알리는 경우가 많아서, 웹에서는 `Application.isMobilePlatform`(휴대폰·태블릿 브라우저)일 때만 보이게 했다(`#if UNITY_WEBGL`, PC·APK 동작은 그대로). 다시 빌드할 때 다른 세션이 띄운 C# 컴파일 서버(VBCSCompiler)가 복사본의 `.rsp`를 못 열어 CS2011로 세 번 실패했고(R-207과 같은 증상), 사용자 허락을 받아 서버를 끈 뒤 성공했다. 새 빌드 `DragonRecipe_20261207_2107_55751aa.zip`(36.6 MB)에서 둥지 화면 "비행 나가기"와 설정 창 한글, 조이스틱이 안 보이는 것까지 확인했다. `build-web.ps1`이 컴파일 오류를 "모듈 없음"으로 잘못 알리던 판별도 고쳤다.
+- 남은 일: itch.io 가입·업로드는 사용자가 직접 한다. 빌드가 CS2011로 실패하면 VBCSCompiler를 끄고 다시 빌드한다. 비행·조작·성능, 새로 고침 뒤 세이브 유지는 브라우저에서 직접 확인하지 않았다. 웹에서 느리면 웹 전용 품질 단계·URP 에셋을 따로 만든다(공용 설정은 건드리지 않음). 모바일 브라우저는 대상이 아니다.
 
 ## 질문 (구현 요청 아님)
 

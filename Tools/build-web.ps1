@@ -101,6 +101,29 @@ try {
         if ($LASTEXITCODE -ge 8) { throw "복사 실패: $dir (robocopy $LASTEXITCODE)" }
     }
 
+    # 한글 글꼴: 브라우저에서는 운영체제 글꼴(맑은 고딕)을 빌려 쓸 수 없어 기본 글꼴(LegacyRuntime)로는 한글이 안 보인다.
+    # 복사본에만 Noto Sans KR을 넣고 씬·프리팹·코드의 기본 글꼴을 그것으로 바꾼다 (원래 프로젝트는 그대로, Tools\WebFont\README.md)
+    $fontGuid = '5d7c1e0a9b3f4e2a8c6d4b2f1e0a9c73'
+    $fontDir = Join-Path $project 'Assets\_Project\Resources\WebFont'
+    New-Item -ItemType Directory -Force $fontDir | Out-Null
+    Copy-Item (Join-Path $root 'Tools\WebFont\NotoSansKR-Medium.ttf') $fontDir -Force
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    [IO.File]::WriteAllText((Join-Path $fontDir 'NotoSansKR-Medium.ttf.meta'),
+        "fileFormatVersion: 2`nguid: $fontGuid`nTrueTypeFontImporter:`n  externalObjects: {}`n  serializedVersion: 4`n  fontSize: 16`n  forceTextureCase: -2`n  characterSpacing: 0`n  characterPadding: 1`n  includeFontData: 1`n  fontNames:`n  - Noto Sans KR`n  fallbackFontReferences: []`n  customCharacters: `n  fontRenderingMode: 0`n  ascentCalculationMode: 1`n  useLegacyBoundsCalculation: 0`n  shouldRoundAdvanceValue: 1`n  userData: `n  assetBundleName: `n  assetBundleVariant: `n", $utf8)
+    [IO.File]::WriteAllText((Join-Path $project 'Assets\_Project\Resources\WebFont.meta'),
+        "fileFormatVersion: 2`nguid: 7a1f3c5e9d2b4f6a8e0c2d4f6b8a0e13`nfolderAsset: yes`nDefaultImporter:`n  externalObjects: {}`n  userData: `n  assetBundleName: `n  assetBundleVariant: `n", $utf8)
+    $builtinFont = 'm_Font: {fileID: 10102, guid: 0000000000000000e000000000000000, type: 0}'
+    $webFont = "m_Font: {fileID: 12800000, guid: $fontGuid, type: 3}"
+    $builtinCall = 'Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf")'
+    $webCall = 'Resources.Load<Font>("WebFont/NotoSansKR-Medium")'
+    $patched = 0
+    foreach ($f in Get-ChildItem (Join-Path $project 'Assets') -Recurse -File -Include *.unity, *.prefab, *.cs) {
+        $text = [IO.File]::ReadAllText($f.FullName)
+        $new = $text.Replace($builtinFont, $webFont).Replace($builtinCall, $webCall)
+        if ($new -ne $text) { [IO.File]::WriteAllText($f.FullName, $new, $utf8); $patched++ }
+    }
+    Write-Host "웹용 한글 글꼴로 바꾼 파일: $patched 개"
+
     $buildDir = Join-Path $project 'Builds\Web'
     New-Item -ItemType Directory -Force $buildDir | Out-Null
     $log = Join-Path $outDir 'build.log'
@@ -115,7 +138,7 @@ try {
         '-logFile', "`"$log`""
     )
     if ($p.ExitCode -ne 0) {
-        if (Select-String -Path $log -Pattern 'WebGL.*(not installed|module)|Build target.*WebGL.*not' -Quiet -ErrorAction SilentlyContinue) {
+        if (Select-String -Path $log -Pattern 'WebGL (Build )?Support.*not installed|build target WebGL.*(not supported|not installed)' -Quiet -ErrorAction SilentlyContinue) {
             throw "Unity $ver 에 Web Build Support 모듈이 없어요. Unity Hub에서 모듈을 추가하세요. 로그: $log"
         }
         Get-Content $log -Tail 40 -ErrorAction SilentlyContinue
