@@ -85,6 +85,22 @@ namespace DragonRecipe.Tribes
         [Tooltip("가져다줄 먹이 수")]
         public int questFoodCount = 2;
 
+        [Header("퀘스트 난이도 (R-379)")]
+        [Tooltip("난이도 하가 나올 확률")]
+        [Range(0f, 1f)] public float questEasyChance = 0.4f;
+        [Tooltip("난이도 중이 나올 확률 (나머지는 상)")]
+        [Range(0f, 1f)] public float questNormalChance = 0.35f;
+        [Tooltip("난이도 중 보상 배율 (호감도·경험치)")]
+        public float questNormalReward = 1.6f;
+        [Tooltip("난이도 상 보상 배율 (호감도·경험치)")]
+        public float questHardReward = 2.5f;
+        [Tooltip("난이도 상 사냥꾼 무리에 더 붙는 사냥꾼 수")]
+        public int questHardExtraHunters = 3;
+        [Tooltip("난이도 상 사냥꾼 무리 거리 배율")]
+        public float questHardHunterDistanceScale = 2.5f;
+        [Tooltip("난이도 중 물건 찾기: 마을에서 물건이 떨어진 거리 (m)")]
+        public float questNearItemDistance = 230f;
+
         [Header("시간이 지나면")]
         [Tooltip("비행 한 번마다 호감도가 0 쪽으로 돌아가는 양")]
         public float decayPerFlight = 2f;

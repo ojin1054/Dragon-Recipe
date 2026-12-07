@@ -390,7 +390,7 @@ namespace DragonRecipe.Core
         }
 
         /// <summary>매단 먹이를 max 마리까지 마을에 준다 (먼저 잡은 것부터). 준 수를 돌려준다 (R-338)</summary>
-        public int GiveCarried(int max)
+        public int GiveCarried(int max, string foodId = null)
         {
             if (Current != State.Flying || max <= 0) return 0;
             int given = 0;
@@ -398,6 +398,7 @@ namespace DragonRecipe.Core
             {
                 var c = Result.caught[i];
                 if (!c.InClaws) continue;
+                if (foodId != null && (!c.food || c.food.id != foodId)) continue; // 정해진 동물만 (R-379)
                 c.given = true;
                 Result.caught[i] = c;
                 given++;

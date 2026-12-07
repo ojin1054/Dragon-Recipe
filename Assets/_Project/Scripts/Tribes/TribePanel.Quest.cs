@@ -15,7 +15,8 @@ namespace DragonRecipe.Tribes
         RectTransform _questCard, _questTrack;
         Image _cardFace, _cardTask, _cardReward;
         Text _cardCount, _cardGain, _cardSpeaker, _cardPlea;
-        Image _trackFace, _trackTask;
+        Image _trackFace, _trackTask, _trackArrow;
+        Image[] _cardPips;
         Text _trackCount, _trackTitle;
         float _cardPop;
         UIIconSet _icons;
@@ -67,7 +68,18 @@ namespace DragonRecipe.Tribes
             _trackTitle = Text(_questTrack, "", Vector2.zero, 22, new Color(1f, 0.93f, 0.78f));
             Place(_trackTitle.rectTransform, new Vector2(0f, 0f), new Vector2(16f, 18f), new Vector2(300f, 30f), new Vector2(0f, 0.5f));
             _trackTitle.alignment = TextAnchor.MiddleLeft;
+            // 가야 할 곳 화살표 (화면 위쪽 = 앞)
+            _trackArrow = Img(_questTrack, "Arrow", new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-34f, -36f), new Vector2(40f, 40f), QuestGold);
+            _trackArrow.sprite = Icons() ? Icons().arrowRight : null;
             _questTrack.gameObject.SetActive(false);
+
+            // 난이도 점 세 개 (카드 오른쪽 위): 하 1 · 중 2 · 상 3
+            _cardPips = new Image[3];
+            for (int i = 0; i < 3; i++)
+            {
+                _cardPips[i] = Img(_questCard, "Pip" + i, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-100f + i * 34f, -32f), new Vector2(28f, 28f), QuestGold);
+                _cardPips[i].sprite = Icons() ? Icons().star : null;
+            }
         }
 
         void RefreshQuest(float dt)
@@ -101,20 +113,22 @@ namespace DragonRecipe.Tribes
             {
                 _trackTask.sprite = icons ? icons.check : null;
                 _trackTask.color = TribeLook.FriendlyColor;
-                _trackCount.text = $"+{DragonCare.TribeSettings.questRepGain:0}";
+                _trackCount.text = $"+{TribeQuests.RepGain(world.Quest.difficulty, DragonCare.TribeSettings):0}";
                 _trackCount.color = TribeLook.FriendlyColor;
-                _trackTitle.text = TribeQuests.Title(world.QuestKind, world.QuestGoal);
+                _trackTitle.text = TribeQuests.Title(world.Quest);
+                _trackArrow.enabled = false;
                 float pulse = 1f + 0.1f * Mathf.Sin(world.QuestDoneAge * 10f) * Mathf.Clamp01(1.5f - world.QuestDoneAge);
                 _questTrack.localScale = Vector3.one * pulse;
             }
             else
             {
-                _trackTask.sprite = TaskIcon(world.QuestKind);
-                _trackTask.color = Color.white;
+                _trackTask.sprite = TaskIcon(world.Quest);
+                _trackTask.color = world.QuestItemHeld ? QuestGold : Color.white;
                 _trackCount.text = $"{world.QuestProgress}/{world.QuestGoal}";
                 _trackCount.color = Color.white;
-                _trackTitle.text = TribeQuests.Title(world.QuestKind, world.QuestGoal);
+                _trackTitle.text = TribeQuests.Title(world.Quest);
                 _questTrack.localScale = Vector3.one;
+                PointArrow(world);
             }
         }
 
@@ -122,19 +136,47 @@ namespace DragonRecipe.Tribes
         {
             var icons = Icons();
             _cardFace.sprite = TribeLook.Face(world.QuestTribe);
-            _cardSpeaker.text = $"{TribeLook.Name(world.QuestTribe)} 마을 · {TribeQuests.Title(world.QuestKind, world.QuestGoal)}";
-            _cardPlea.text = TribeQuests.Plea(world.QuestTribe, world.QuestKind, world.QuestGoal);
-            _cardTask.sprite = TaskIcon(world.QuestKind);
-            _cardCount.text = $"×{world.QuestGoal}";
+            var q = world.Quest;
+            _cardSpeaker.text = TribeQuests.Speaker(q, TribeLook.Name(q.tribe));
+            _cardPlea.text = TribeQuests.Plea(q);
+            _cardTask.sprite = TaskIcon(q);
+            _cardCount.text = $"×{q.goal}";
             _cardReward.sprite = icons ? icons.heart : null;
-            _cardGain.text = $"+{DragonCare.TribeSettings.questRepGain:0}";
+            _cardGain.text = $"+{TribeQuests.RepGain(q.difficulty, DragonCare.TribeSettings):0}";
+            for (int i = 0; i < _cardPips.Length; i++)
+                _cardPips[i].color = i <= (int)q.difficulty ? QuestGold : new Color(1f, 1f, 1f, 0.15f);
         }
 
-        Sprite TaskIcon(TribeQuestKind kind)
+        /// <summary>할 일 아이콘: 사냥꾼 = 과녁, 물건 = 바구니, 정해진 동물 = 그 동물 아이콘, 먹이 = 고기</summary>
+        Sprite TaskIcon(TribeQuestPlan q)
         {
             var icons = Icons();
-            if (!icons) return null;
-            return kind == TribeQuestKind.DriveOffHunters ? (icons.target ? icons.target : icons.boom) : icons.meat;
+            if (q == null) return null;
+            switch (q.kind)
+            {
+                case TribeQuestKind.DriveOffHunters: return icons ? (icons.target ? icons.target : icons.boom) : null;
+                case TribeQuestKind.FetchItem: return icons ? icons.basket : null;
+                case TribeQuestKind.BringAnimal:
+                    var food = DragonCare.FindFood(q.animalId);
+                    return food && food.icon ? food.icon : icons ? icons.meat : null;
+                default: return icons ? icons.meat : null;
+            }
+        }
+
+        /// <summary>진행 칸 화살표가 가야 할 곳을 가리킨다 (카메라가 보는 쪽이 위)</summary>
+        void PointArrow(TribeWorld world)
+        {
+            var cam = Camera.main;
+            bool show = world.QuestTarget(out var at) && cam;
+            _trackArrow.enabled = show;
+            if (!show) return;
+            Vector3 to = at - cam.transform.position;
+            Vector3 fwd = cam.transform.forward;
+            to.y = fwd.y = 0f;
+            if (to.sqrMagnitude < 1f || fwd.sqrMagnitude < 1e-4f) { _trackArrow.enabled = false; return; }
+            float ang = Vector3.SignedAngle(fwd, to, Vector3.up);
+            // 화살표 스프라이트는 오른쪽을 본다: 앞(0°) = 위(90°)
+            _trackArrow.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 90f - ang);
         }
 
         UIIconSet Icons()

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using DragonRecipe.Flight;
+using DragonRecipe.Nests;
 using DragonRecipe.Tribes;
 using NUnit.Framework;
 using UnityEngine;
@@ -60,14 +61,6 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
-        public void PickKind_FallsBackToFood_WithoutHunters()
-        {
-            Assert.AreEqual(TribeQuestKind.DriveOffHunters, TribeQuests.PickKind(0.1f, true));
-            Assert.AreEqual(TribeQuestKind.BringFood, TribeQuests.PickKind(0.9f, true));
-            Assert.AreEqual(TribeQuestKind.BringFood, TribeQuests.PickKind(0.1f, false));
-        }
-
-        [Test]
         public void InReach_NeedsInsideTheRing_AndLow()
         {
             var s = Settings();
@@ -86,14 +79,6 @@ namespace DragonRecipe.Tests
             float before = TribeLogic.Reputation(st, Tribe.Human);
             TribeQuests.Complete(st, s, Tribe.Human);
             Assert.AreEqual(before + s.questRepGain, TribeLogic.Reputation(st, Tribe.Human), 1e-3f);
-        }
-
-        [Test]
-        public void Goal_MatchesKind()
-        {
-            var s = Settings();
-            Assert.AreEqual(s.questHunters, TribeQuests.Goal(TribeQuestKind.DriveOffHunters, s));
-            Assert.AreEqual(s.questFoodCount, TribeQuests.Goal(TribeQuestKind.BringFood, s));
         }
 
         // ───────── 연출용 정지 비행 ─────────
@@ -118,25 +103,6 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
-        public void QuestText_TellsWhatEachTribeAsks()
-        {
-            // R-362: 이야기 카드와 진행 칸에 퀘스트 내용이 글로 나온다. 목표 수가 들어가고, 종족마다 말이 다르다
-            foreach (TribeQuestKind kind in System.Enum.GetValues(typeof(TribeQuestKind)))
-            {
-                StringAssert.Contains("4", TribeQuests.Title(kind, 4));
-                var seen = new System.Collections.Generic.HashSet<string>();
-                foreach (Tribe t in System.Enum.GetValues(typeof(Tribe)))
-                {
-                    var plea = TribeQuests.Plea(t, kind, 4);
-                    StringAssert.Contains("4", plea, t + " " + kind);
-                    Assert.IsTrue(seen.Add(plea), "종족마다 말투가 다르다");
-                }
-            }
-            StringAssert.Contains("사냥꾼", TribeQuests.Title(TribeQuestKind.DriveOffHunters, 3));
-            StringAssert.Contains("먹이", TribeQuests.Title(TribeQuestKind.BringFood, 3));
-        }
-
-        [Test]
         public void ScriptHover_SettlesToTheGivenHeight()
         {
             var m = new FlightModel(new FlightParams());
@@ -145,6 +111,158 @@ namespace DragonRecipe.Tests
             m.ScriptHoverHeight = 12f;
             for (int i = 0; i < 400; i++) m.Step(0.02f, Vector2.zero);
             Assert.AreEqual(12f, m.Position.y, 1f);
+        }
+
+        // ───────── 난이도 · 먼 퀘스트 · 성격 (R-379) ─────────
+
+        static List<NestSite> Sites() => new List<NestSite>
+        {
+            new NestSite { id = "home", name = "고향 절벽", tier = 0, foods = new[] { new NestFood("rabbit", 1f) } },
+            new NestSite { id = "near", name = "안개 숲", tier = 1, foods = new[] { new NestFood("rabbit", 1f), new NestFood("lumen_hare", 1f) } },
+            new NestSite { id = "far", name = "달빛 고원", tier = 4, foods = new[] { new NestFood("moon_deer", 1f) } },
+        };
+
+        static readonly List<string> Home = new List<string> { "rabbit", "sheep" };
+
+        static TribeQuestPlan Plan(GrowthStage stage, bool hunters, params float[] rolls)
+            => TribeQuests.Plan(Settings(), Tribe.Human, Standing.Neutral, stage, hunters, Home, Sites(), id => id + "_name", Seq(rolls));
+
+        [Test]
+        public void Difficulty_SplitsIntoEasyNormalHard()
+        {
+            var s = Settings();
+            Assert.AreEqual(QuestDifficulty.Easy, TribeQuests.PickDifficulty(0.1f, s));
+            Assert.AreEqual(QuestDifficulty.Normal, TribeQuests.PickDifficulty(0.5f, s));
+            Assert.AreEqual(QuestDifficulty.Hard, TribeQuests.PickDifficulty(0.9f, s));
+            Assert.Less(TribeQuests.RepGain(QuestDifficulty.Easy, s), TribeQuests.RepGain(QuestDifficulty.Normal, s));
+            Assert.Less(TribeQuests.Xp(QuestDifficulty.Normal, s), TribeQuests.Xp(QuestDifficulty.Hard, s));
+            Assert.Greater(TribeQuests.Goal(TribeQuestKind.DriveOffHunters, QuestDifficulty.Hard, s), TribeQuests.Goal(TribeQuestKind.DriveOffHunters, QuestDifficulty.Normal, s));
+            Assert.Greater(TribeQuests.HunterDistance(QuestDifficulty.Hard, s), TribeQuests.HunterDistance(QuestDifficulty.Normal, s));
+        }
+
+        [Test]
+        public void Complete_GivesMoreForHarderQuests()
+        {
+            var s = Settings();
+            var st = TribeLogic.CreateNew(s);
+            float before = TribeLogic.Reputation(st, Tribe.Elf);
+            TribeQuests.Complete(st, s, Tribe.Elf, QuestDifficulty.Hard);
+            Assert.AreEqual(before + s.questRepGain * s.questHardReward, TribeLogic.Reputation(st, Tribe.Elf), 1e-3f);
+        }
+
+        [Test]
+        public void Easy_StaysAtHome()
+        {
+            // 굴림: 난이도, 성격, 종류, 고르기
+            var food = Plan(GrowthStage.Adult, true, 0.1f, 0f, 0.9f, 0f);
+            Assert.AreEqual(QuestDifficulty.Easy, food.difficulty);
+            Assert.AreEqual(TribeQuestKind.BringFood, food.kind);
+            Assert.IsFalse(food.Far);
+
+            var animal = Plan(GrowthStage.Adult, true, 0.1f, 0f, 0.1f, 0.6f);
+            Assert.AreEqual(TribeQuestKind.BringAnimal, animal.kind);
+            Assert.AreEqual("sheep", animal.animalId, "고향 동물");
+            Assert.AreEqual("sheep_name", animal.animalName);
+            Assert.AreEqual(1, animal.goal);
+            Assert.IsFalse(animal.Far);
+        }
+
+        [Test]
+        public void Normal_FetchesAnItemAtTheEdgeOfHome()
+        {
+            var p = Plan(GrowthStage.Adult, true, 0.5f, 0f, 0f, 0f, 0.99f);
+            Assert.AreEqual(QuestDifficulty.Normal, p.difficulty);
+            Assert.AreEqual(TribeQuestKind.FetchItem, p.kind);
+            Assert.IsFalse(p.Far);
+            Assert.AreEqual(TribeQuests.ItemName(Tribe.Human, TribeQuests.ItemCount - 1), p.itemName);
+        }
+
+        [Test]
+        public void Hard_SendsTheDragonToAFarRegion()
+        {
+            var item = Plan(GrowthStage.Adult, true, 0.9f, 0f, 0f, 0.99f, 0f);
+            Assert.AreEqual(QuestDifficulty.Hard, item.difficulty);
+            Assert.AreEqual(TribeQuestKind.FetchItem, item.kind);
+            Assert.IsTrue(item.Far);
+            Assert.AreEqual("far", item.regionId);
+            StringAssert.Contains("달빛 고원", TribeQuests.Title(item));
+
+            var animal = Plan(GrowthStage.Adult, true, 0.9f, 0f, 0.4f, 0.99f);
+            Assert.AreEqual(TribeQuestKind.BringAnimal, animal.kind);
+            Assert.AreEqual("moon_deer", animal.animalId, "고향에 없는 동물만");
+            Assert.AreEqual("far", animal.regionId);
+        }
+
+        [Test]
+        public void Hard_OnlyGoesWhereTheDragonCanReach()
+        {
+            // 해츨링은 등급 1 구역까지만 (달빛 고원은 못 간다)
+            for (float r = 0f; r < 1f; r += 0.1f)
+            {
+                var p = Plan(GrowthStage.Hatchling, false, 0.9f, 0f, r, r, r);
+                Assert.AreEqual(QuestDifficulty.Hard, p.difficulty);
+                Assert.AreEqual("near", p.regionId);
+                if (p.kind == TribeQuestKind.BringAnimal) Assert.AreEqual("lumen_hare", p.animalId, "토끼는 고향에도 있다");
+            }
+        }
+
+        [Test]
+        public void Hard_FallsBackToNormal_WhenNothingFarIsReachable()
+        {
+            var p = TribeQuests.Plan(Settings(), Tribe.Orc, Standing.Neutral, GrowthStage.Adult, false, Home,
+                new List<NestSite> { Sites()[0] }, null, Seq(0.9f, 0f, 0f, 0f, 0f));
+            Assert.AreEqual(QuestDifficulty.Normal, p.difficulty);
+        }
+
+        [Test]
+        public void Temper_LeansOnTribeAndStanding()
+        {
+            int Count(Tribe t, Standing st, NpcTemper want)
+            {
+                int n = 0;
+                for (int i = 0; i < 100; i++)
+                    if (TribeQuests.PickTemper(t, st, (i + 0.5f) / 100f) == want) n++;
+                return n;
+            }
+            Assert.Greater(Count(Tribe.Orc, Standing.Neutral, NpcTemper.Gruff), Count(Tribe.Human, Standing.Neutral, NpcTemper.Gruff));
+            Assert.Greater(Count(Tribe.Elf, Standing.Neutral, NpcTemper.Arrogant), Count(Tribe.Human, Standing.Neutral, NpcTemper.Arrogant));
+            Assert.Greater(Count(Tribe.Human, Standing.Wary, NpcTemper.Fearful), Count(Tribe.Human, Standing.Friendly, NpcTemper.Fearful));
+            foreach (NpcTemper t in System.Enum.GetValues(typeof(NpcTemper)))
+                Assert.Greater(Count(Tribe.Human, Standing.Neutral, t), 0, $"{t}도 나온다");
+        }
+
+        [Test]
+        public void QuestText_ChangesWithTemper_AndNamesTheGoal()
+        {
+            var p = new TribeQuestPlan
+            {
+                tribe = Tribe.Human, kind = TribeQuestKind.FetchItem, difficulty = QuestDifficulty.Hard,
+                goal = 1, regionId = "far", regionName = "달빛 고원", item = 0, itemName = "마을 종"
+            };
+            var seen = new HashSet<string>();
+            foreach (NpcTemper t in System.Enum.GetValues(typeof(NpcTemper)))
+            {
+                p.temper = t;
+                var plea = TribeQuests.Plea(p);
+                StringAssert.Contains("달빛 고원", plea, t.ToString());
+                StringAssert.Contains("마을 종을", plea, "받침에 맞춘 조사");
+                Assert.IsTrue(seen.Add(plea), "성격마다 말투가 다르다");
+                StringAssert.Contains(TribeQuests.TemperName(t), TribeQuests.Speaker(p, "인간"));
+                StringAssert.Contains("난이도 상", TribeQuests.Speaker(p, "인간"));
+            }
+            p.temper = NpcTemper.Fearful;
+            StringAssert.Contains("드래곤님", TribeQuests.Plea(p));
+            p.temper = NpcTemper.Arrogant;
+            StringAssert.Contains("도마뱀", TribeQuests.Plea(p));
+
+            foreach (TribeQuestKind k in System.Enum.GetValues(typeof(TribeQuestKind)))
+            {
+                var q = new TribeQuestPlan { tribe = Tribe.Orc, kind = k, goal = 4, animalName = "늑대", itemName = "전쟁 북" };
+                Assert.IsNotEmpty(TribeQuests.Title(q));
+                Assert.IsNotEmpty(TribeQuests.Plea(q));
+            }
+            Assert.AreEqual("양털 꾸러미를", TribeQuests.Josa("양털 꾸러미", "을", "를"));
+            Assert.AreEqual("전쟁 북을", TribeQuests.Josa("전쟁 북", "을", "를"));
         }
     }
 }

@@ -113,7 +113,7 @@ namespace DragonRecipe.Care
             TribeLogic.Ensure(s.tribes, Config.tribes ?? new TribeSettings());
             if (s.generation <= 0) s.generation = 1;
             if (s.version < 4) CareLogic.RetagElements(s, ElementOf);
-            if (s.version < 5) CareLogic.FoldHeldElements(s, Config.care, ElementOf); // 빛·어둠 보류 (R-374)
+            if (s.version < 5) CareLogic.FoldHeldElements(s, Config.care, ElementOf); // 빛·어둠 보류 (R-375)
             if (s.stage == GrowthStage.Adult && s.form == DragonForm.None)
             {
                 s.form = CareLogic.FormFor(s, Config.care);
@@ -772,10 +772,10 @@ namespace DragonRecipe.Care
         }
 
         /// <summary>마을의 도움 요청(봉화)을 마침: 그 종족 호감도가 오른다 (R-338)</summary>
-        public static void ReportQuestDone(Tribe tribe)
+        public static void ReportQuestDone(Tribe tribe, QuestDifficulty difficulty = QuestDifficulty.Easy)
         {
             if (!IsLoaded) return;
-            TribeQuests.Complete(State.tribes, TribeSettings, tribe);
+            TribeQuests.Complete(State.tribes, TribeSettings, tribe, difficulty);
             TribesChanged?.Invoke();
         }
 
