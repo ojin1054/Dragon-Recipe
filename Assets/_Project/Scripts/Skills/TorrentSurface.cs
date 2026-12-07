@@ -10,7 +10,7 @@ namespace DragonRecipe.Skills
         const int Sides = 14;
 
         /// <summary>
-        /// 물기둥 시안 고르는 중 (R-371): 0 지금, 1 꼬인 물줄기, 2 물결 마디, 3 속심과 물보라 껍질.
+        /// 물기둥 시안 고르는 중 (R-373): 0 지금, 1 꼬인 물줄기, 2 물결 마디, 3 속심과 물보라 껍질.
         /// 고르면 나머지는 지운다
         /// </summary>
         internal static int ColumnLook = 1;
