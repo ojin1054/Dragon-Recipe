@@ -60,6 +60,22 @@ namespace DragonRecipe.Flight
         float _landDepth;
         float _runPower;
         bool _running;
+        bool _wasRunning;
+        float _runOpen;       // 달리기 시작 후 날개를 펴며 퍼덕임으로 넘어간 정도 (0 → 1)
+        float _runStartAngle; // 달리기를 시작한 순간의 날개 각도 (여기서 이어서 편다)
+        float _runPowerEased; // 달리기 빠르기를 부드럽게 따라간 값 (탭할 때 날갯짓 폭이 툭 바뀌지 않게)
+        float _runCenter;     // 달리며 퍼덕이는 날개의 가운데 각도 (두 쌍일 때 둘째 쌍은 이 각도를 축으로 반대로 친다)
+
+        /// <summary>달리기 시작 후 접은 날개를 펴며 퍼덕임으로 넘어가는 시간 (초). 부드러운 날개가 펴지는 시간과 맞춘다</summary>
+        public const float RunWingOpenTime = 0.45f;
+        /// <summary>달리며 퍼덕일 때 내려치기를 올리기보다 빠르게 하는 정도 (0 = 같은 빠르기)</summary>
+        public const float RunStrokeSkew = 0.35f;
+
+        /// <summary>
+        /// 달리며 퍼덕이는 날개의 모양 (-1 ~ 1, - = 들어 올림, + = 내려침). 박자 0에서 0으로 시작해 먼저 날개를 들고,
+        /// 내려치기는 올리기보다 빠르다. 박자를 비틀어(φ = θ - k·sinθ) 만들기 때문에 꺾이는 곳 없이 매끄럽다
+        /// </summary>
+        public static float RunStroke(float phase) => -Mathf.Sin(phase - RunStrokeSkew * Mathf.Sin(phase));
 
         /// <summary>발 애니메이션(DragonLegs)이 쓰는 지금 자세</summary>
         public float RunPhase => _runPhase * 0.5f; // 들썩임 한 번 = 한 걸음 (대각선 짝 하나가 땅을 딛는다)
@@ -297,16 +313,32 @@ namespace DragonRecipe.Flight
             {
                 // 달리기: 빠를수록 크게 들썩이고, 날개를 펴서 위아래로 퍼덕인다 (빨라질수록 크고 빠르게)
                 float f = run.PowerFraction(p);
+                float dt = Time.deltaTime;
+                if (!_wasRunning)
+                {
+                    // 막 달리기 시작: 지금 날개 자리에서 이어서 펴고, 날갯짓은 들어 올리는 쪽부터 시작한다
+                    _runOpen = 0f;
+                    _runStartAngle = _current;
+                    _runPhase = 0f;
+                    _runPowerEased = f;
+                }
                 _running = true;
                 _runPower = f;
-                _runPhase += Time.deltaTime * Mathf.Lerp(7f, 15f, f);
+                _runPowerEased = Mathf.Lerp(_runPowerEased, f, 1f - Mathf.Exp(-5f * dt));
+                float pw = _runPowerEased;
+                _runOpen = Mathf.MoveTowards(_runOpen, 1f, dt / RunWingOpenTime);
+                float open = _runOpen * _runOpen * _runOpen * (_runOpen * (_runOpen * 6f - 15f) + 10f); // 양 끝이 부드러운 곡선
+                // 펴는 동안은 박자도 천천히 시작해 점점 빨라진다
+                _runPhase += dt * Mathf.Lerp(7f, 15f, pw) * Mathf.Lerp(0.55f, 1f, open);
                 bob = Mathf.Abs(Mathf.Sin(_runPhase * 0.5f)) * 0.18f * f;
-                float s = Mathf.Sin(_runPhase);
-                float amp = (s >= 0f ? flapUpAngle - glideAngle : glideAngle - flapDownAngle) * Mathf.Lerp(0.35f, 0.85f, f);
-                float beat = glideAngle + 10f + s * amp;
-                // 막 달리기 시작할 때는 접은 날개를 펴면서 퍼덕이기 시작한다
-                target = Mathf.Lerp(foldedAngle, beat, Mathf.Clamp01(f * 3f));
-                _current = Mathf.Lerp(_current, target, 30f * Time.deltaTime); // 날갯짓이 뭉개지지 않게 빠르게 따라간다
+                float s = RunStroke(_runPhase);
+                float center = glideAngle + 10f;
+                // 올리는 쪽·내리치는 쪽 폭을 박자에 따라 이어 붙여 가운데에서 꺾이지 않게 한다
+                float amp = Mathf.Lerp(center - flapDownAngle, flapUpAngle - center, (s + 1f) * 0.5f) * Mathf.Lerp(0.4f, 0.85f, pw);
+                float beat = center + s * amp;
+                // 막 달리기 시작할 때는 앉아 있던 날개 자리에서 이어서 펴며 퍼덕이기 시작한다
+                _runCenter = Mathf.Lerp(_runStartAngle, center, open);
+                target = Mathf.Lerp(_runStartAngle, beat, open);
             }
             else if (!flying)
             {
@@ -359,10 +391,12 @@ namespace DragonRecipe.Flight
             }
             else
             {
-                _current = Mathf.Lerp(_current, target, 12f * Time.deltaTime);
+                // 달리며 퍼덕일 때는 이미 매끄러운 곡선이라 그대로 쓴다 (따라가며 늦어지면 날갯짓이 뭉개진다)
+                _current = _running ? target : Mathf.Lerp(_current, target, 12f * Time.deltaTime);
                 _springAngle = _current;
                 _springVel = _wingVel;
             }
+            _wasRunning = _running;
             _crouch = Mathf.Lerp(_crouch, crouchTarget, 15f * Time.deltaTime);
             _land = Mathf.Min(1f, _land + Time.deltaTime / 0.32f);
             float landDip = _land < 1f ? Mathf.Sin(_land * Mathf.PI) * _landDepth : 0f;
@@ -393,14 +427,15 @@ namespace DragonRecipe.Flight
             float shoulder = _current;
             // 어깨 몫은 WingFoldPose의 shoulderShare (인스펙터 슬라이더), 1이면 시안 설정에 따른다
             float share = _soft ? _soft.StrokeShoulderShare : 1f;
-            bool split = _soft && _soft.HasWings && share < 0.999f && flying && !swimming && _plunge <= 0f;
+            // 달릴 때도 날 때처럼 팔꿈치가 날갯짓을 나눠 맡아 날개가 판처럼 통째로 돌지 않는다
+            bool split = _soft && _soft.HasWings && share < 0.999f && ((flying && !swimming && _plunge <= 0f) || _running);
             _strokeSplit = Mathf.MoveTowards(_strokeSplit, split ? 1f : 0f, 4f * Time.deltaTime);
             if (_soft)
             {
                 float rest = GlideRest;
                 shoulder = rest + (_current - rest) * Mathf.Lerp(1f, share, _strokeSplit);
                 _soft.elbowStroke = _current - shoulder;
-                _soft.shoulderStroke = flapping && !eating ? rest - shoulder : 0f;
+                _soft.shoulderStroke = (flapping || _running) && !eating ? rest - shoulder : 0f;
                 var model = controller ? controller.Model : null;
                 bool banking = flying && !swimming && !controller.IsSkidding && model != null;
                 _soft.UpdateTurnBalance(banking ? FlightModel.TurnFactor(model.Bank, model.Params.maxBank) : 0f,
@@ -427,7 +462,10 @@ namespace DragonRecipe.Flight
             if (body && leftWing && rightWing && Application.isPlaying)
             {
                 _rear ??= new RearWings(body);
-                _rear.Update(leftWing, rightWing, tail, _wingSweep, shoulder, GlideRest, flying && !swimming, Time.deltaTime, _glideX);
+                // 달릴 때도 둘째 쌍은 첫 쌍과 엇갈려 친다: 달리며 퍼덕이는 가운데 각도(어깨 몫)를 축으로 뒤집는다
+                float rest = GlideRest;
+                float pivot = _running ? rest + (_runCenter - rest) * (_soft ? Mathf.Lerp(1f, share, _strokeSplit) : 1f) : rest;
+                _rear.Update(leftWing, rightWing, tail, _wingSweep, shoulder, pivot, (flying && !swimming) || _running, Time.deltaTime, _glideX);
             }
             if (tail)
             {
