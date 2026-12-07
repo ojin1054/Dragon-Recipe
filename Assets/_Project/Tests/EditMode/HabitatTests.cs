@@ -25,9 +25,9 @@ namespace DragonRecipe.Tests
             Assert.AreEqual(Habitat.Meadow, HabitatRules.DefaultFor("sheep", FoodTrait.Earth));
             Assert.AreEqual(Habitat.Rocky, HabitatRules.DefaultFor("ember_lizard", FoodTrait.Fire));
             Assert.AreEqual(Habitat.Forest, HabitatRules.DefaultFor("slime", FoodTrait.Earth));
-            Assert.AreEqual(Habitat.Rocky, HabitatRules.DefaultFor("goblin", FoodTrait.Dark));
+            Assert.AreEqual(Habitat.Rocky, HabitatRules.DefaultFor("goblin", FoodTrait.Earth));
             Assert.AreEqual(Habitat.Shore, HabitatRules.DefaultFor("lizardman", FoodTrait.Water));
-            Assert.AreEqual(Habitat.Meadow, HabitatRules.DefaultFor("wolf", FoodTrait.Dark));
+            Assert.AreEqual(Habitat.Meadow, HabitatRules.DefaultFor("wolf", FoodTrait.Wind));
             Assert.AreEqual(Habitat.Water, HabitatRules.DefaultFor("unknown_fish", FoodTrait.Water), "모르는 물고기는 물");
             Assert.AreEqual(Habitat.Anywhere, HabitatRules.DefaultFor("unknown", FoodTrait.Earth));
         }

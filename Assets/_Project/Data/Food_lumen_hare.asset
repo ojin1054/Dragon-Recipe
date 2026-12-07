@@ -16,7 +16,7 @@ MonoBehaviour:
   id: lumen_hare
   displayName: "\uBE5B\uD1A0\uB07C"
   satiety: 7
-  trait: 4
+  trait: 3
   plant: 0
   icon: {fileID: 21300000, guid: b57b9afa1bbb44809f068a1d842ece87, type: 3}
   color: {r: 1.0, g: 0.95, b: 0.7, a: 1}

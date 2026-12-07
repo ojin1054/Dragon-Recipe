@@ -196,7 +196,8 @@ namespace DragonRecipe.Care
         {
             trait = FoodTrait.Earth;
             share = 0f;
-            float total = s.TotalTraits;
+            float total = 0f;
+            foreach (var t in FoodElements.All) total += s.GetTrait(t);
             if (total <= 0f) return false;
             foreach (var t in FoodElements.All)
             {
@@ -253,6 +254,44 @@ namespace DragonRecipe.Care
         static void Retag(DragonRecipe.Farm.FarmAnimal a, Func<string, FoodTrait?> elementOf)
         {
             if (a != null && !a.hybrid && elementOf(a.id) is FoodTrait t) a.trait = t;
+        }
+
+        /// <summary>
+        /// 빛·어둠 보류 (R-374): 예전 저장에 남은 빛·어둠을 물·불·땅·바람으로 옮긴다.
+        /// 먹이·농장 동물은 먹이 id로 다시 붙이고(먹이 데이터가 이미 넷 중 하나), 조합 동물과 모르는 id는 Fold로 옮긴다.
+        /// 먹은 원소 기록도 옮기고, 빛·어둠 성체였으면 다시 정한다
+        /// </summary>
+        public static void FoldHeldElements(DragonState s, CareSettings c, Func<string, FoodTrait?> elementOf)
+        {
+            if (s == null) return;
+            RetagElements(s, elementOf);
+            if (s.storage != null)
+                foreach (var f in s.storage) if (f != null) f.trait = FoodElements.Fold(f.trait);
+            var farm = s.farm;
+            if (farm?.animals != null)
+                foreach (var a in farm.animals) if (a != null) a.trait = FoodElements.Fold(a.trait);
+            if (farm?.jobs != null)
+                foreach (var j in farm.jobs)
+                {
+                    if (j?.inputA != null) j.inputA.trait = FoodElements.Fold(j.inputA.trait);
+                    if (j?.inputB != null) j.inputB.trait = FoodElements.Fold(j.inputB.trait);
+                }
+            if (s.traits != null)
+            {
+                for (int i = s.traits.Count - 1; i >= 0; i--)
+                {
+                    var x = s.traits[i];
+                    var to = FoodElements.Fold(x.trait);
+                    if (to == x.trait) continue;
+                    s.traits.RemoveAt(i);
+                    s.AddTrait(to, x.amount);
+                }
+            }
+            if (s.form == DragonForm.Radiant || s.form == DragonForm.Umbra)
+            {
+                s.form = FormFor(s, c);
+                if (s.codexForms != null && !s.codexForms.Contains(s.form)) s.codexForms.Add(s.form);
+            }
         }
 
         // ───────────── 먹이 창고 ─────────────

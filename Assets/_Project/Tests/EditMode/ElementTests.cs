@@ -8,12 +8,15 @@ namespace DragonRecipe.Tests
 {
     public class ElementTests
     {
+        static float Amount(DragonState s, FoodTrait t) { float n = 0f; foreach (var x in s.traits) if (x.trait == t) n += x.amount; return n; }
         static DragonState NewState() => DragonState.CreateNew(new CareSettings(), System.DateTime.UtcNow);
 
         [Test]
-        public void SixElements_KeepOldNumbers_AndPlantsHaveNone()
+        public void FourElementsInPlay_KeepOldNumbers_AndPlantsHaveNone()
         {
-            Assert.AreEqual(6, FoodElements.All.Length);
+            Assert.AreEqual(4, FoodElements.All.Length, "빛·어둠은 보류");
+            CollectionAssert.DoesNotContain(FoodElements.All, FoodTrait.Light);
+            CollectionAssert.DoesNotContain(FoodElements.All, FoodTrait.Dark);
             Assert.AreEqual(0, (int)FoodTrait.Earth, "예전 고기");
             Assert.AreEqual(1, (int)FoodTrait.Water, "예전 물고기");
             Assert.AreEqual(2, (int)FoodTrait.Fire);
@@ -51,9 +54,9 @@ namespace DragonRecipe.Tests
             Assert.AreEqual(0f, s.TotalTraits);
             Assert.IsFalse(CareLogic.DominantTrait(s, out _, out _));
 
-            CareLogic.Feed(s, c, 10f, FoodTrait.Dark);
+            CareLogic.Feed(s, c, 10f, FoodTrait.Wind);
             Assert.IsTrue(CareLogic.DominantTrait(s, out var t, out _));
-            Assert.AreEqual(FoodTrait.Dark, t);
+            Assert.AreEqual(FoodTrait.Wind, t);
         }
 
         [Test]
@@ -83,6 +86,36 @@ namespace DragonRecipe.Tests
             Assert.AreEqual(FoodTrait.Light, s.farm.animals[0].trait);
             Assert.AreEqual(FoodTrait.Earth, s.farm.animals[1].trait, "조합 동물은 그대로");
             Assert.AreEqual(FoodTrait.Wind, s.farm.jobs[0].inputA.trait);
+        }
+
+        [Test]
+        public void HeldElements_FoldIntoTheFour_OnOldSaves()
+        {
+            Assert.AreEqual(FoodTrait.Fire, FoodElements.Fold(FoodTrait.Light));
+            Assert.AreEqual(FoodTrait.Earth, FoodElements.Fold(FoodTrait.Dark));
+            Assert.AreEqual(FoodTrait.Water, FoodElements.Fold(FoodTrait.Water));
+            Assert.AreEqual(FoodTrait.None, FoodElements.Fold(FoodTrait.None));
+
+            var s = NewState();
+            s.storage.Add(new StoredFood { id = "moon_deer", trait = FoodTrait.Light });
+            s.storage.Add(new StoredFood { id = "old_light", trait = FoodTrait.Light });
+            s.farm.animals.Add(new FarmAnimal { id = "hybrid", hybrid = true, trait = FoodTrait.Dark });
+            s.AddTrait(FoodTrait.Dark, 30f);
+            s.AddTrait(FoodTrait.Earth, 5f);
+            s.AddTrait(FoodTrait.Light, 4f);
+            s.form = DragonForm.Umbra;
+
+            CareLogic.FoldHeldElements(s, new CareSettings(), id => id == "moon_deer" ? FoodTrait.Water : (FoodTrait?)null);
+
+            Assert.AreEqual(FoodTrait.Water, s.storage[0].trait, "먹이 id로 다시 매김");
+            Assert.AreEqual(FoodTrait.Fire, s.storage[1].trait, "모르는 빛 먹이는 불로");
+            Assert.AreEqual(FoodTrait.Earth, s.farm.animals[0].trait, "조합 동물의 어둠은 땅으로");
+            Assert.AreEqual(35f, Amount(s, FoodTrait.Earth), 0.001f);
+            Assert.AreEqual(4f, Amount(s, FoodTrait.Fire), 0.001f);
+            Assert.AreEqual(0f, Amount(s, FoodTrait.Dark));
+            Assert.AreEqual(0f, Amount(s, FoodTrait.Light));
+            Assert.AreNotEqual(DragonForm.Umbra, s.form);
+            Assert.AreNotEqual(DragonForm.Radiant, s.form);
         }
     }
 }

@@ -43,11 +43,10 @@ namespace DragonRecipe.UI
         static readonly Color Gold = new Color(0.91f, 0.76f, 0.35f);
         static readonly Color Muted = new Color(0.62f, 0.69f, 0.78f);
 
-        /// <summary>도감에 늘어놓는 성체 모습 순서 (원소 순서 + 골고루)</summary>
+        /// <summary>도감에 늘어놓는 성체 모습 순서 (원소 순서 + 골고루). 빛·어둠 성체는 보류 (R-374)</summary>
         public static readonly DragonForm[] Forms =
         {
-            DragonForm.Ember, DragonForm.Tide, DragonForm.Hunter, DragonForm.Grove,
-            DragonForm.Radiant, DragonForm.Umbra, DragonForm.Prism
+            DragonForm.Ember, DragonForm.Tide, DragonForm.Hunter, DragonForm.Grove, DragonForm.Prism
         };
 
         const float Cell = 104f;

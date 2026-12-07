@@ -16,7 +16,7 @@ MonoBehaviour:
   id: sun_bloom
   displayName: "\uD574\uAF43"
   satiety: 6
-  trait: 4
+  trait: 2
   plant: 1
   icon: {fileID: 21300000, guid: 5048e63b3c4ad8143b1c24d20ab146cb, type: 3}
   color: {r: 1.0, g: 0.9, b: 0.4, a: 1}

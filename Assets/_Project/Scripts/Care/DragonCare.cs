@@ -113,6 +113,7 @@ namespace DragonRecipe.Care
             TribeLogic.Ensure(s.tribes, Config.tribes ?? new TribeSettings());
             if (s.generation <= 0) s.generation = 1;
             if (s.version < 4) CareLogic.RetagElements(s, ElementOf);
+            if (s.version < 5) CareLogic.FoldHeldElements(s, Config.care, ElementOf); // 빛·어둠 보류 (R-374)
             if (s.stage == GrowthStage.Adult && s.form == DragonForm.None)
             {
                 s.form = CareLogic.FormFor(s, Config.care);

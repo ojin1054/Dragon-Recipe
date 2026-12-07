@@ -34,8 +34,6 @@ namespace DragonRecipe.UI
                 new Choice { label = "드레이크\n물", stage = GrowthStage.Juvenile, trait = FoodTrait.Water },
                 new Choice { label = "드레이크\n땅", stage = GrowthStage.Juvenile, trait = FoodTrait.Earth },
                 new Choice { label = "드레이크\n바람", stage = GrowthStage.Juvenile, trait = FoodTrait.Wind },
-                new Choice { label = "드레이크\n빛", stage = GrowthStage.Juvenile, trait = FoodTrait.Light },
-                new Choice { label = "드레이크\n어둠", stage = GrowthStage.Juvenile, trait = FoodTrait.Dark },
             },
             new[]
             {
@@ -43,8 +41,6 @@ namespace DragonRecipe.UI
                 new Choice { label = "드래곤\n물빛", stage = GrowthStage.Adult, form = DragonForm.Tide },
                 new Choice { label = "드래곤\n불꽃", stage = GrowthStage.Adult, form = DragonForm.Ember },
                 new Choice { label = "드래곤\n바람", stage = GrowthStage.Adult, form = DragonForm.Grove },
-                new Choice { label = "드래곤\n빛", stage = GrowthStage.Adult, form = DragonForm.Radiant },
-                new Choice { label = "드래곤\n어둠", stage = GrowthStage.Adult, form = DragonForm.Umbra },
                 new Choice { label = "드래곤\n무지개", stage = GrowthStage.Adult, form = DragonForm.Prism },
             }
         };

@@ -63,7 +63,7 @@ namespace DragonRecipe.Care
     public class DragonState
     {
         /// <summary>4: 먹이 성질 → 원소 (창고·농장 먹이의 원소를 먹이 id로 다시 붙임)</summary>
-        public const int CurrentVersion = 4;
+        public const int CurrentVersion = 5;
 
         public int version = CurrentVersion;
         /// <summary>[안 씀] 예전 저장 데이터와 맞추려고 남겨 둔다. 둥지 제목은 성장 단계 이름만 보여 준다</summary>

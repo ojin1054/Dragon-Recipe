@@ -16,7 +16,7 @@ MonoBehaviour:
   id: night_cap
   displayName: "\uBC24\uBC84\uC12F"
   satiety: 6
-  trait: 5
+  trait: 1
   plant: 1
   icon: {fileID: 21300000, guid: fc35e5878ba048578fcf61f75d16a2ce, type: 3}
   color: {r: 0.35, g: 0.25, b: 0.5, a: 1}

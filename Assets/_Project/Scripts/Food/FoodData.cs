@@ -21,13 +21,24 @@ namespace DragonRecipe.Food
 
     public static class FoodElements
     {
-        /// <summary>원소 여섯 개 (None 빼고, 숫자 순서)</summary>
-        public static readonly FoodTrait[] All =
-            { FoodTrait.Earth, FoodTrait.Water, FoodTrait.Fire, FoodTrait.Wind, FoodTrait.Light, FoodTrait.Dark };
+        // 빛·어둠은 보류 (R-374): 게임에서 쓰는 원소는 물·불·땅·바람 넷이다.
+        // 열거값은 예전 저장을 읽으려고 남겨 두고, 남아 있던 빛·어둠은 Fold로 넷 중 하나로 옮긴다.
 
-        /// <summary>화면에 늘어놓는 순서: 불 · 물 · 땅 · 바람 · 빛 · 어둠</summary>
+        /// <summary>게임에서 쓰는 원소 넷 (숫자 순서)</summary>
+        public static readonly FoodTrait[] All =
+            { FoodTrait.Earth, FoodTrait.Water, FoodTrait.Fire, FoodTrait.Wind };
+
+        /// <summary>화면에 늘어놓는 순서: 불 · 물 · 땅 · 바람</summary>
         public static readonly FoodTrait[] Display =
-            { FoodTrait.Fire, FoodTrait.Water, FoodTrait.Earth, FoodTrait.Wind, FoodTrait.Light, FoodTrait.Dark };
+            { FoodTrait.Fire, FoodTrait.Water, FoodTrait.Earth, FoodTrait.Wind };
+
+        /// <summary>보류한 원소를 쓰는 원소로 옮긴다: 빛 → 불, 어둠 → 땅. 나머지는 그대로</summary>
+        public static FoodTrait Fold(FoodTrait t) => t switch
+        {
+            FoodTrait.Light => FoodTrait.Fire,
+            FoodTrait.Dark => FoodTrait.Earth,
+            _ => t
+        };
 
         public static bool IsElement(FoodTrait t) => t >= FoodTrait.Earth && t <= FoodTrait.Dark;
     }
