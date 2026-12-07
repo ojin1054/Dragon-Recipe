@@ -151,6 +151,78 @@ namespace DragonRecipe.Core
 
         static int Take(int take) => (take & 1) + 1;
 
+        // ───────── 1차 드래곤 소리 (R-374) ─────────
+        // 사용자가 시안에서 고른 테이크: 돌풍 2, 발소리 1, 피격 새끼 1·청소년 2·성체 1, 낚아채기 1, 먹기 둘, 숨 둘
+
+        static float Jit(float jitter) => 1f + jitter * PitchJitter;
+
+        /// <summary>이륙 돌풍: 날갯짓 소리 위에 얹는다. 잘 뛸수록 크게, 비틀거리면 작게</summary>
+        public static SfxCue LaunchGust(GrowthStage stage, LaunchGrade grade, float jitter)
+        {
+            float v = grade switch
+            {
+                LaunchGrade.Perfect => 1f,
+                LaunchGrade.Good => 0.8f,
+                LaunchGrade.Weak => 0.55f,
+                _ => 0.3f,
+            };
+            return new SfxCue(Folder + "sfx_gust", v, BodyPitch(stage) * Jit(jitter));
+        }
+
+        /// <summary>두 번째 숨: 스태미나가 다시 차오르며 날개를 힘차게 한 번</summary>
+        public static SfxCue SecondWindGust(GrowthStage stage, float jitter)
+            => new SfxCue(Folder + "sfx_gust", 0.75f, 1.08f * BodyPitch(stage) * Jit(jitter));
+
+        /// <summary>도움닫기 보폭 (m, 몸 크기 1 기준). 이만큼 달릴 때마다 발소리 한 번</summary>
+        public const float StrideLength = 1.6f;
+
+        /// <summary>발소리: 빨리 달릴수록 조금 크다 (<paramref name="run01"/> 0~1)</summary>
+        public static SfxCue Footstep(GrowthStage stage, float run01, float jitter)
+            => new SfxCue(Folder + "sfx_step_heavy", 0.45f + 0.35f * Clamp01(run01), BodyPitch(stage) * Jit(jitter * 1.6f));
+
+        /// <summary>웅크리기 시작: 발톱이 땅을 파고드는 작은 발소리</summary>
+        public static SfxCue Crouch(GrowthStage stage, float jitter)
+            => new SfxCue(Folder + "sfx_step_heavy", 0.35f, 0.85f * BodyPitch(stage) * Jit(jitter));
+
+        /// <summary>피격이 이보다 작으면(최대 체력 대비) 소리를 내지 않는다. 땅을 살짝 스칠 때 매번 울지 않게</summary>
+        public const float HurtMinFraction = 0.02f;
+        /// <summary>피격 소리 사이 최소 간격 (초). 물·용암처럼 조금씩 계속 깎일 때 겹치지 않게</summary>
+        public const float HurtCooldown = 0.6f;
+
+        /// <summary>피격: 단계마다 따로 만든 소리. 많이 깎일수록 크다 (<paramref name="fraction"/> = 피해 / 최대 체력)</summary>
+        public static SfxCue Hurt(GrowthStage stage, float fraction, float jitter)
+        {
+            if (fraction < HurtMinFraction) return SfxCue.None;
+            return new SfxCue($"{Folder}sfx_dragon_hurt_{StageName(stage)}", 0.6f + 0.4f * Clamp01(fraction * 5f), Jit(jitter));
+        }
+
+        /// <summary>먹이 낚아채기: 연속 사냥일수록 조금씩 높아진다 (<paramref name="combo"/> 1 = 단독)</summary>
+        public static SfxCue Grab(GrowthStage stage, int combo, float jitter)
+        {
+            int c = combo < 1 ? 1 : combo > 6 ? 6 : combo;
+            return new SfxCue(Folder + "sfx_grab", 0.85f, BodyPitch(stage) * (1f + 0.04f * (c - 1)) * Jit(jitter));
+        }
+
+        /// <summary>너무 무거워 못 들어 올림: 낚아채기 소리를 낮고 힘없이</summary>
+        public static SfxCue GrabRefused(GrowthStage stage, float jitter)
+            => new SfxCue(Folder + "sfx_grab", 0.6f, 0.78f * BodyPitch(stage) * Jit(jitter));
+
+        /// <summary>먹기: 두 테이크를 번갈아</summary>
+        public static SfxCue Chomp(GrowthStage stage, int take, float jitter)
+            => new SfxCue($"{Folder}sfx_chomp_0{Take(take)}", 0.9f, BodyPitch(stage) * Jit(jitter));
+
+        /// <summary>둥지에서 쉬는 숨 (반복). 쓰다듬으면 그르릉으로 넘어간다</summary>
+        public const string RestBreathClip = Folder + "sfx_rest_breath_loop";
+        /// <summary>쓰다듬을 때 그르릉 (반복)</summary>
+        public const string PurrClip = Folder + "sfx_purr_loop";
+
+        /// <summary>둥지 숨 두 소리의 크기: 쓰다듬는 정도(<paramref name="joy"/> 0~1)만큼 쉬는 숨에서 그르릉으로 넘어간다</summary>
+        public static (float rest, float purr) NestBreath(float joy)
+        {
+            float j = Clamp01(joy);
+            return (0.35f * (1f - j), 0.8f * j);
+        }
+
         static float Clamp01(float x) => x < 0f ? 0f : x > 1f ? 1f : x;
     }
 }

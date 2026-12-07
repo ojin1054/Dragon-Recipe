@@ -130,6 +130,27 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void FirstPassDragonSounds_FollowTheGameState()
+        {
+            // R-374: 잘 뛸수록 이륙 돌풍이 크다
+            Assert.Greater(DragonSfxRules.LaunchGust(GrowthStage.Adult, LaunchGrade.Perfect, 0f).volume,
+                DragonSfxRules.LaunchGust(GrowthStage.Adult, LaunchGrade.Stumble, 0f).volume);
+            // 살짝 깎이면 울지 않고, 많이 깎일수록 크게 운다
+            Assert.IsTrue(DragonSfxRules.Hurt(GrowthStage.Adult, 0.01f, 0f).IsEmpty);
+            Assert.Greater(DragonSfxRules.Hurt(GrowthStage.Adult, 0.3f, 0f).volume, DragonSfxRules.Hurt(GrowthStage.Adult, 0.03f, 0f).volume);
+            Assert.AreNotEqual(DragonSfxRules.Hurt(GrowthStage.Hatchling, 1f, 0f).clip, DragonSfxRules.Hurt(GrowthStage.Adult, 1f, 0f).clip, "단계마다 따로");
+            // 연속 사냥일수록 낚아채기가 높아지되 끝없이 오르지 않는다
+            Assert.Greater(DragonSfxRules.Grab(GrowthStage.Adult, 3, 0f).pitch, DragonSfxRules.Grab(GrowthStage.Adult, 1, 0f).pitch);
+            Assert.AreEqual(DragonSfxRules.Grab(GrowthStage.Adult, 6, 0f).pitch, DragonSfxRules.Grab(GrowthStage.Adult, 20, 0f).pitch, 1e-5f);
+            // 쓰다듬을수록 쉬는 숨은 잦아들고 그르릉이 커진다
+            var calm = DragonSfxRules.NestBreath(0f);
+            var petted = DragonSfxRules.NestBreath(1f);
+            Assert.Greater(calm.rest, petted.rest);
+            Assert.Greater(petted.purr, calm.purr);
+            Assert.AreEqual(0f, calm.purr, 1e-5f);
+        }
+
+        [Test]
         public void EveryCueHasAClipFile()
         {
             string resources = FindResources();
@@ -140,8 +161,17 @@ namespace DragonRecipe.Tests
                 foreach (LaunchGrade g in System.Enum.GetValues(typeof(LaunchGrade)))
                     AssertClip(resources, DragonSfxRules.Launch(st, g, 0f));
                 AssertClip(resources, DragonSfxRules.HoverBeat(st, 0f));
+                foreach (LaunchGrade g in System.Enum.GetValues(typeof(LaunchGrade)))
+                    AssertClip(resources, DragonSfxRules.LaunchGust(st, g, 0f));
+                AssertClip(resources, DragonSfxRules.SecondWindGust(st, 0f));
+                AssertClip(resources, DragonSfxRules.Footstep(st, 1f, 0f));
+                AssertClip(resources, DragonSfxRules.Crouch(st, 0f));
+                AssertClip(resources, DragonSfxRules.Hurt(st, 1f, 0f));
+                AssertClip(resources, DragonSfxRules.Grab(st, 1, 0f));
+                AssertClip(resources, DragonSfxRules.GrabRefused(st, 0f));
                 for (int take = 0; take < 2; take++)
                 {
+                    AssertClip(resources, DragonSfxRules.Chomp(st, take, 0f));
                     AssertClip(resources, DragonSfxRules.Crash(st, take, 0f));
                     AssertClip(resources, DragonSfxRules.GroundHit(st, 1f, take, 0f));
                 }
@@ -156,6 +186,7 @@ namespace DragonRecipe.Tests
             AssertClip(resources, DragonSfxRules.ChargeFull);
             AssertClip(resources, DragonSfxRules.BreathStart);
             foreach (var clip in new[] { DragonSfxRules.BreathLoopClip, DragonSfxRules.BreathHitClip,
+                         DragonSfxRules.RestBreathClip, DragonSfxRules.PurrClip,
                          DragonSfxRules.WindSlowClip, DragonSfxRules.WindMidClip, DragonSfxRules.WindFastClip })
                 AssertClip(resources, new SfxCue(clip));
         }

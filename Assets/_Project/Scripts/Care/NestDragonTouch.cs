@@ -72,6 +72,9 @@ namespace DragonRecipe.Care
         float _hop;      // 1 → 0
         float _nextHeart;
 
+        /// <summary>쓰다듬는 정도 0~1 (둥지 숨소리가 그르릉으로 넘어가는 데 쓴다, R-374)</summary>
+        public float Joy => _joy;
+
         // ───────── 자동 부착 ─────────
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -124,6 +127,7 @@ namespace DragonRecipe.Care
                 _heartSprite = nest.icons ? nest.icons.heart : null;
             }
             _farm = FindAnyObjectByType<FarmPanel>();
+            if (!GetComponent<NestDragonSfx>()) gameObject.AddComponent<NestDragonSfx>();
         }
 
         void LateUpdate()

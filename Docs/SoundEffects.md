@@ -167,8 +167,8 @@
 | 🎧 | flight_flap_perfect | `wing_leather` | 박자 맞춘 날갯짓 | 1회 | – | `FlapOutcome.Perfect` | Crisp strong wing flap with a bright airy accent, satisfying |
 | 🎧 | flight_flap_fail | `wing_leather` | 기력 없는 날갯짓 | 1회 | – | `FlapOutcome.Failed` | Weak tired wing flutter, limp and breathy |
 | 🎧 | flight_hover_beat | `wing_leather` | 정지 비행 날갯짓 | 반복 | – | `HoverBeat` | Short quick wing beat, light buzzing flutter |
-| ⬜ | flight_runup_step | `step_heavy` | 도움닫기 발소리 | 반복 | 단계 3 | `StepRunUp` | Heavy clawed footstep running on grass and dirt |
-| ⬜ | flight_crouch | `step_heavy` | 이륙 전 웅크리기 | 1회 | – | `FlightSession.UpdateRunUp` | Creature crouching, claws digging into dirt, tension |
+| ✅ | flight_runup_step | `step_heavy` | 도움닫기 발소리 | 반복 | 단계 3 | `StepRunUp` | Heavy clawed footstep running on grass and dirt |
+| ✅ | flight_crouch | `step_heavy` | 이륙 전 웅크리기 | 1회 | – | `FlightSession.UpdateRunUp` | Creature crouching, claws digging into dirt, tension |
 | 🎧 | flight_takeoff | `gust` | 이륙 | 1회 | 등급 4(Stumble·Weak·Good·Perfect) | `Launched` | Dragon leaping into the air with a big wing push and gust |
 | 🎧 | flight_wind | `wind_loop` | 비행 바람 | 루프 | 속도로 볼륨·피치 조절 | `SpeedJuice` | Steady wind rushing past at high speed, smooth, loopable |
 | ⬜ | flight_speed_pop | `air_boom` | 속도 단계 돌파(44 m/s) | 1회 | – | `SpeedJuice.UpdateTiers` | Sharp air pop with a rising whoosh |
@@ -180,7 +180,7 @@
 | ⬜ | flight_field_land | `body_thud` | 들판 착지 | 1회 | – | `FieldLanded` | Heavy landing with a burst of dust |
 | ✅ | flight_crash | `crash_break` | 벽·나무 충돌 | 1회 | – | 충돌 처리 | Violent crash into rock and wood, cracking branches, heavy impact |
 | ⬜ | flight_fall_out | `whoosh_pass` | 맵 밖 추락 | 1회 | – | 범위 이탈 | Falling whoosh fading away into distance |
-| ⬜ | flight_hurt | `dragon_hurt` | 드래곤 피격 | 1회 | 피해량 대·소 | `Damaged` | Young dragon pained grunt with impact thump |
+| ✅ | flight_hurt | `dragon_hurt` | 드래곤 피격 | 1회 | 피해량 대·소 | `Damaged` | Young dragon pained grunt with impact thump |
 | ⬜ | flight_near_miss | `whoosh_pass` | 지형 근접 비행 | 1회 | – | `UpdateNearMiss` | Fast close whoosh passing by rock |
 | ⬜ | flight_xp_big | `chime_bright` | 큰 경험치 획득 | 1회 | – | `FlightSession.AddXp` | Bright magical chime sparkle, rewarding |
 | ⬜ | flight_walk | `step_heavy` | 지상전 걷기 | 반복 | – | `DragonFlightController.Walk` | Heavy dragon footstep on packed earth |
@@ -195,7 +195,7 @@
 | ⬜ | water_bubbles | `bubbles` | 수중 거품 | 루프 | – | `WaterSplashFx.Bubbles` | Stream of small bubbles rising underwater |
 | ⬜ | water_drip | `water_small` | 물 떨어짐 | 루프(짧게) | – | 물 밖 직후 | Water dripping off a large body onto a surface |
 | ⬜ | water_wake | `water_jet` | 수면 스치기 | 루프 | – | `WaterWakeFx` | Fast skimming over water surface, spray hiss |
-| ⬜ | water_drown_tick | `dragon_hurt` | 숨 부족 피해 | 반복 | – | 숨 게이지 0 | Choking gurgle underwater with bubble burst |
+| ✅ | water_drown_tick | `dragon_hurt` | 숨 부족 피해 | 반복 | – | 숨 게이지 0 | Choking gurgle underwater with bubble burst |
 | ⬜ | water_sink | `bubbles` | 지쳐 가라앉기 | 1회 | – | `SinkStarted` | Heavy body sinking into deep water, slow gurgle |
 | ⬜ | lava_splash | `lava` | 용암 출입 | 1회 | – | `LavaSplashed` | Thick lava splash with sizzling and spitting sparks |
 | ⬜ | lava_burn | `lava` | 용암 화상 | 반복 | – | 용암 안 | Sizzling burn hiss |
@@ -204,12 +204,12 @@
 
 | 상태 | ID | 묶음 | 이벤트 | 종류 | 위치 | 프롬프트 |
 |---|---|---|---|---|---|---|
-| ⬜ | trick_second_wind | `gust` | SecondWind | 1회 | `FlightTrickDriver` | Rush of fresh wind with rising magical shimmer |
+| ✅ | trick_second_wind | `gust` | SecondWind | 1회 | `FlightTrickDriver` | Rush of fresh wind with rising magical shimmer |
 | ✅ | trick_bounce | `body_thud` | Bounce | 1회 | `FlightTrickDriver` | Springy bounce off ground, elastic thump |
 | ⬜ | trick_roll_boost | `whoosh_pass` | 배럴 롤 가속 | 1회 | `FlightTrickDriver` | Spinning whoosh with a speed burst |
 | ⬜ | trick_free_flap_ready | `chime_bright` | 무료 날갯짓 준비 | 1회 | `FlightTrickDriver` | Soft ready chime, light and airy |
 | ⬜ | trick_free_flap | `wing_leather` | 무료 날갯짓 | 1회 | `FlightTrickDriver` | Wing flap with a magical glimmer |
-| ⬜ | trick_perfect_launch | `gust` | 완벽한 이륙 | 1회 | `FlightTrickDriver` | Explosive takeoff gust with triumphant shimmer |
+| ✅ | trick_perfect_launch | `gust` | 완벽한 이륙 | 1회 | `FlightTrickDriver` | Explosive takeoff gust with triumphant shimmer |
 | ⬜ | trick_dive_fear | `air_boom` | 급강하 공포(Dragon Fear) | 1회 | `StepDiveFear` | Deep shockwave boom on ground impact, intimidating |
 | ⬜ | ring_pass | `whoosh_pass` | 속도 링 통과 | 1회 | `SpeedRings.Passed` | Whoosh through a magical ring with bright chime |
 | ⬜ | ring_boost | `wind_loop` | 링 가속 바람 | 루프 | `SpeedRings` | Strong tailwind boost rush, loopable |
@@ -249,13 +249,13 @@
 
 | 상태 | ID | 묶음 | 이벤트 | 종류 | 변형 | 위치 | 프롬프트 |
 |---|---|---|---|---|---|---|---|
-| ⬜ | hunt_snatch | `grab` | 먹이 낚아채기 | 1회 | 콤보 단계로 피치 상승 | `FlightSession.Caught` | Talons snatching prey, quick grab with a thud |
-| ⬜ | hunt_snatch_refused | `grab` | 너무 무거움 | 1회 | – | `FlightSession` | Strained grunt, claws slipping off a heavy body |
+| ✅ | hunt_snatch | `grab` | 먹이 낚아채기 | 1회 | 콤보 단계로 피치 상승 | `FlightSession.Caught` | Talons snatching prey, quick grab with a thud |
+| ✅ | hunt_snatch_refused | `grab` | 너무 무거움 | 1회 | – | `FlightSession` | Strained grunt, claws slipping off a heavy body |
 | ⬜ | hunt_gust | `gust` | 날개 돌풍 | 1회 | – | `SnatchZone.Gusted` | Strong wing gust kicking up dust |
 | ⬜ | hunt_prey_kick | `struggle` | 먹이가 걷어참 | 1회 | – | 잡을 때 저항 | Animal kicking back, hoof thump |
 | ⬜ | hunt_struggle | `struggle` | 들고 가는 먹이 몸부림 | 반복 | – | `UpdateStruggle` | Animal struggling and squirming in grip |
 | ⬜ | hunt_overload | `wing_leather` | 과적 흔들림 | 반복 | – | 과적 | Dragon straining under heavy weight, labored wingbeat |
-| ⬜ | hunt_eat_air | `chomp` | 공중에서 먹기 | 1회 | – | `EatInAir` | Dragon chomping and gulping food |
+| ✅ | hunt_eat_air | `chomp` | 공중에서 먹기 | 1회 | – | `EatInAir` | Dragon chomping and gulping food |
 | ⬜ | hunt_golden | `chime_bright` | 황금 먹이 반짝임 | 루프 | – | `Prey` | Gentle magical sparkle shimmer, loopable |
 | ⬜ | hunt_alert | `animal_herd` | 먹이 경계(?/!) | 1회 | ?·! | `AwarenessMarks` | Animal startled snort |
 | ⬜ | hunt_scatter | `animal_herd` | 무리 흩어짐 | 1회 | – | `ScatterHerd` | Herd of animals fleeing, hooves stampeding |
@@ -333,9 +333,9 @@
 | 상태 | ID | 묶음 | 이벤트 | 종류 | 변형 | 위치 | 프롬프트 |
 |---|---|---|---|---|---|---|---|
 | ⬜ | care_pet_tap | `dragon_voice` | 쓰다듬기(톡) | 1회 | 단계 3 | `NestDragonTouch` | Cute happy baby dragon chirp |
-| ⬜ | care_pet_hold | `sleep_breath` | 계속 쓰다듬기 | 루프 | 단계 3 | `NestDragonTouch` | Content dragon purring rumble, loopable |
-| ⬜ | care_breath_idle | `sleep_breath` | 쉬는 숨소리 | 루프 | 배고픔이면 느리게 | `NestDragonView` | Calm slow breathing of a resting creature |
-| ⬜ | care_eat | `chomp` | 먹이 먹기 | 1회 | 단계 3 | `DragonCare.Fed` | Dragon happily chomping and swallowing meat |
+| ✅ | care_pet_hold | `sleep_breath` | 계속 쓰다듬기 | 루프 | 단계 3 | `NestDragonTouch` | Content dragon purring rumble, loopable |
+| ✅ | care_breath_idle | `sleep_breath` | 쉬는 숨소리 | 루프 | 배고픔이면 느리게 | `NestDragonView` | Calm slow breathing of a resting creature |
+| ✅ | care_eat | `chomp` | 먹이 먹기 | 1회 | 단계 3 | `DragonCare.Fed` | Dragon happily chomping and swallowing meat |
 | ⬜ | care_grow | `dragon_voice` | 성장 단계 상승 | 1회 | – | `StageChanged` | Magical growth swell, rising shimmer and roar |
 | ⬜ | care_adult_reveal | `dragon_voice` | 성체 형태 드러남 | 1회 | 형태 7 | `DragonLook.Refresh` | Majestic adult dragon roar with magical burst |
 | ⬜ | care_hatch | `dragon_voice` | 알 부화 | 1회 | – | `HatchNewEgg` | Eggshell cracking open and a tiny dragon squeak |
@@ -370,7 +370,7 @@
 | ⬜ | nest_barrier_unveil | `magic_hum` | 장막 걷힘 연출 | 1회(길게) | `NestBarrier.Unveil` | Swirling magical wind building up then dissolving into calm |
 | ⬜ | storm_wind | `wind_loop` | 폭풍 장막 맞바람 | 루프 | `NestStorm` | Howling storm wind, loopable |
 | ⬜ | storm_jolt | `gust` | 난기류 흔들림 | 1회 | `NestStorm` | Sudden turbulent gust thump |
-| ⬜ | storm_lightning | `dragon_hurt` | 번개 피해(불꽃봉우리·달고원) | 1회 | `NestStorm` | Close lightning crack zap |
+| ✅ | storm_lightning | `dragon_hurt` | 번개 피해(불꽃봉우리·달고원) | 1회 | `NestStorm` | Close lightning crack zap |
 | ⬜ | ring_trail_start | `chime_bright` | 링 코스 시작 | 1회 | `RingTrailEvent` | Starting chime, upbeat |
 | ⬜ | ring_trail_next | `chime_bright` | 다음 링 | 1회 | `RingTrailEvent` | Short rising ding |
 | ⬜ | ring_trail_finish | `fanfare` | 링 코스 완료 | 1회 | `RingTrailEvent.Finish` | Golden victory fanfare, short |
