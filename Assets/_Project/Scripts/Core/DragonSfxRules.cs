@@ -121,6 +121,36 @@ namespace DragonRecipe.Core
             return (slow * all, mid * all, fast * all);
         }
 
+        // ───────── 부딪힘 (R-371) ─────────
+        // 테이크 두 개를 번갈아 쓴다. 단계가 작을수록 높고 가볍게, 클수록 낮고 묵직하게
+
+        /// <summary>성장 단계별 몸 소리 높이</summary>
+        public static float BodyPitch(GrowthStage stage) => stage switch
+        {
+            GrowthStage.Juvenile => 1.08f,
+            GrowthStage.Adult => 0.92f,
+            _ => 1.25f,
+        };
+
+        /// <summary>땅 스침이 이보다 약하면 소리를 내지 않는다 (0~1)</summary>
+        public const float GroundHitMinStrength = 0.03f;
+
+        /// <summary>나무·바위 벽에 박거나 추락해 비행이 끝남: 쾅 하고 부서지는 소리</summary>
+        public static SfxCue Crash(GrowthStage stage, int take, float jitter)
+            => new SfxCue($"{Folder}sfx_crash_break_0{Take(take)}", stage == GrowthStage.Hatchling ? 0.85f : 1f,
+                BodyPitch(stage) * (1f + jitter * PitchJitter));
+
+        /// <summary>날다가 땅에 부딪힘: 쿵. 세게 닿을수록 크고 조금 낮게 (<paramref name="strength"/> 0~1)</summary>
+        public static SfxCue GroundHit(GrowthStage stage, float strength, int take, float jitter)
+        {
+            float s = Clamp01(strength);
+            if (s < GroundHitMinStrength) return SfxCue.None;
+            return new SfxCue($"{Folder}sfx_body_thud_0{Take(take)}", 0.35f + 0.65f * s,
+                BodyPitch(stage) * (1.06f - 0.12f * s) * (1f + jitter * PitchJitter));
+        }
+
+        static int Take(int take) => (take & 1) + 1;
+
         static float Clamp01(float x) => x < 0f ? 0f : x > 1f ? 1f : x;
     }
 }

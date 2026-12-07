@@ -114,6 +114,22 @@ namespace DragonRecipe.Tests
 
         /// <summary>규칙이 고르는 모든 소리의 파일이 Resources에 있다</summary>
         [Test]
+        public void Impacts_HarderHitsAreLouder_SmallDragonsSoundLighter()
+        {
+            // R-371: 땅에 세게 닿을수록 크다. 아주 살짝 스치면 소리 없음
+            var soft = DragonSfxRules.GroundHit(GrowthStage.Adult, 0.2f, 0, 0f);
+            var hard = DragonSfxRules.GroundHit(GrowthStage.Adult, 1f, 0, 0f);
+            Assert.Greater(hard.volume, soft.volume);
+            Assert.Less(hard.pitch, soft.pitch, "세게 박으면 더 묵직하게");
+            Assert.IsTrue(DragonSfxRules.GroundHit(GrowthStage.Adult, 0.01f, 0, 0f).IsEmpty);
+            // 새끼는 높고 가볍게, 성체는 낮게
+            Assert.Greater(DragonSfxRules.Crash(GrowthStage.Hatchling, 0, 0f).pitch, DragonSfxRules.Crash(GrowthStage.Adult, 0, 0f).pitch);
+            // 테이크 두 개를 번갈아
+            Assert.AreNotEqual(DragonSfxRules.Crash(GrowthStage.Adult, 0, 0f).clip, DragonSfxRules.Crash(GrowthStage.Adult, 1, 0f).clip);
+            Assert.AreEqual(DragonSfxRules.Crash(GrowthStage.Adult, 0, 0f).clip, DragonSfxRules.Crash(GrowthStage.Adult, 2, 0f).clip);
+        }
+
+        [Test]
         public void EveryCueHasAClipFile()
         {
             string resources = FindResources();
@@ -124,6 +140,11 @@ namespace DragonRecipe.Tests
                 foreach (LaunchGrade g in System.Enum.GetValues(typeof(LaunchGrade)))
                     AssertClip(resources, DragonSfxRules.Launch(st, g, 0f));
                 AssertClip(resources, DragonSfxRules.HoverBeat(st, 0f));
+                for (int take = 0; take < 2; take++)
+                {
+                    AssertClip(resources, DragonSfxRules.Crash(st, take, 0f));
+                    AssertClip(resources, DragonSfxRules.GroundHit(st, 1f, take, 0f));
+                }
             }
             foreach (BoltElement e in System.Enum.GetValues(typeof(BoltElement)))
             {

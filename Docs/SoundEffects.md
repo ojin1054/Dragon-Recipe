@@ -174,11 +174,11 @@
 | ⬜ | flight_speed_pop | `air_boom` | 속도 단계 돌파(44 m/s) | 1회 | – | `SpeedJuice.UpdateTiers` | Sharp air pop with a rising whoosh |
 | ⬜ | flight_sonic_boom | `air_boom` | 음속 돌파(61 m/s) | 1회 | – | `SpeedJuice.UpdateTiers` | Deep sonic boom crack with rolling thunder tail |
 | ⬜ | flight_cobra | `whoosh_pass` | 코브라 기동 | 1회 | – | `CobraStarted` | Wings flaring hard against the air, abrupt braking whoosh |
-| ⬜ | flight_ground_graze | `body_thud` | 땅 스침 충돌 | 1회 | – | `TouchedGround` | Heavy body scraping hard against dirt, thud and crunch |
+| ✅ | flight_ground_graze | `body_thud` | 땅 스침 충돌 | 1회 | – | `TouchedGround` | Heavy body scraping hard against dirt, thud and crunch |
 | ⬜ | flight_skid | 단독 | 미끄러짐 | 루프 | – | `Model.Skid` | Large body sliding across grass and dirt, continuous scrape |
 | ⬜ | flight_land | `body_thud` | 안전 착지 | 1회 | 단계 3 | `EndFlight(Landed)` | Dragon landing softly on ground, claws touching down, wings folding |
 | ⬜ | flight_field_land | `body_thud` | 들판 착지 | 1회 | – | `FieldLanded` | Heavy landing with a burst of dust |
-| ⬜ | flight_crash | `crash_break` | 벽·나무 충돌 | 1회 | – | 충돌 처리 | Violent crash into rock and wood, cracking branches, heavy impact |
+| ✅ | flight_crash | `crash_break` | 벽·나무 충돌 | 1회 | – | 충돌 처리 | Violent crash into rock and wood, cracking branches, heavy impact |
 | ⬜ | flight_fall_out | `whoosh_pass` | 맵 밖 추락 | 1회 | – | 범위 이탈 | Falling whoosh fading away into distance |
 | ⬜ | flight_hurt | `dragon_hurt` | 드래곤 피격 | 1회 | 피해량 대·소 | `Damaged` | Young dragon pained grunt with impact thump |
 | ⬜ | flight_near_miss | `whoosh_pass` | 지형 근접 비행 | 1회 | – | `UpdateNearMiss` | Fast close whoosh passing by rock |
@@ -205,7 +205,7 @@
 | 상태 | ID | 묶음 | 이벤트 | 종류 | 위치 | 프롬프트 |
 |---|---|---|---|---|---|---|
 | ⬜ | trick_second_wind | `gust` | SecondWind | 1회 | `FlightTrickDriver` | Rush of fresh wind with rising magical shimmer |
-| ⬜ | trick_bounce | `body_thud` | Bounce | 1회 | `FlightTrickDriver` | Springy bounce off ground, elastic thump |
+| ✅ | trick_bounce | `body_thud` | Bounce | 1회 | `FlightTrickDriver` | Springy bounce off ground, elastic thump |
 | ⬜ | trick_roll_boost | `whoosh_pass` | 배럴 롤 가속 | 1회 | `FlightTrickDriver` | Spinning whoosh with a speed burst |
 | ⬜ | trick_free_flap_ready | `chime_bright` | 무료 날갯짓 준비 | 1회 | `FlightTrickDriver` | Soft ready chime, light and airy |
 | ⬜ | trick_free_flap | `wing_leather` | 무료 날갯짓 | 1회 | `FlightTrickDriver` | Wing flap with a magical glimmer |

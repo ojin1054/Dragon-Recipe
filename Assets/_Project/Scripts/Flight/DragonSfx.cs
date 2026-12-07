@@ -14,6 +14,9 @@ namespace DragonRecipe.Flight
         DragonFlightController _c;
         float _lastFlapAt = float.NegativeInfinity;
         SfxLoop _windSlow, _windMid, _windFast;
+        int _impactTake;
+        /// <summary>물·용암에 가라앉는 중: 그 끝(비행 종료)은 부딪힘이 아니라 소리 없이 끝난다</summary>
+        bool _sinking;
 
         GrowthStage Stage => _c && _c.stage ? _c.stage.stage : GrowthStage.Hatchling;
         static float Jitter => Random.Range(-1f, 1f);
@@ -26,6 +29,9 @@ namespace DragonRecipe.Flight
             _c.Flapped += OnFlapped;
             _c.HoverBeat += OnHoverBeat;
             _c.Launched += OnLaunched;
+            _c.TouchedGround += OnTouchedGround;
+            _c.Impacted += OnImpacted;
+            _c.SinkStarted += OnSinkStarted;
         }
 
         void OnDisable()
@@ -34,6 +40,9 @@ namespace DragonRecipe.Flight
             _c.Flapped -= OnFlapped;
             _c.HoverBeat -= OnHoverBeat;
             _c.Launched -= OnLaunched;
+            _c.TouchedGround -= OnTouchedGround;
+            _c.Impacted -= OnImpacted;
+            _c.SinkStarted -= OnSinkStarted;
             if (_windSlow) _windSlow.Stop(0.1f);
             if (_windMid) _windMid.Stop(0.1f);
             if (_windFast) _windFast.Stop(0.1f);
@@ -86,8 +95,26 @@ namespace DragonRecipe.Flight
 
         void OnHoverBeat() => Sfx.Play(DragonSfxRules.HoverBeat(Stage, Jitter));
 
+        // ───────── 부딪힘 (R-371) ─────────
+
+        /// <summary>날다가 땅에 닿음 (스침·튕겨 오르기 포함): 닿은 자리에서 쿵</summary>
+        void OnTouchedGround(Vector3 point, Vector3 normal, float strength)
+            => Sfx.Play(DragonSfxRules.GroundHit(Stage, strength, _impactTake++, Jitter), point);
+
+        /// <summary>벽·나무에 박거나 쓰러져 비행이 끝남: 쾅. 안전 착지와 가라앉기 끝은 소리 없음</summary>
+        void OnImpacted(ImpactType type, Vector3 velocity)
+        {
+            bool sank = _sinking;
+            _sinking = false;
+            if (type != ImpactType.Crashed || sank) return;
+            Sfx.Play(DragonSfxRules.Crash(Stage, _impactTake++, Jitter), transform.position);
+        }
+
+        void OnSinkStarted() => _sinking = true;
+
         void OnLaunched(LaunchPlan plan)
         {
+            _sinking = false;
             _lastFlapAt = Time.time; // 이륙 직후 첫 날갯짓이 "빠른 날갯짓"으로 잡히지 않게
             Sfx.Play(DragonSfxRules.Launch(Stage, plan.grade, Jitter));
         }
