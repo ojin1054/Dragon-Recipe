@@ -111,16 +111,12 @@ namespace DragonRecipe.Core
             foreach (var c in session.Result.caught)
             {
                 if (!c.InClaws || !c.food) continue;
-                var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                // 드래곤 SphereCast / 낚아채기에 걸리지 않게. 낚아채기(트리거 콜백) 중에 불리므로
-                // DestroyImmediate는 쓸 수 없다 → 바로 끄고 프레임 끝에 지운다
-                var col = go.GetComponent<Collider>();
-                col.enabled = false;
-                Destroy(col);
-                go.name = c.food.id;
+                // 들고 있는 먹이도 들판에서와 같은 모습으로 (R-377: 전에는 상자로 보였다)
+                var go = new GameObject(c.food.id);
                 go.transform.SetParent(_root, false);
                 var size = c.food.bodySize * scale * (c.rare ? Food.Prey.RareScale : 1f);
-                go.transform.localScale = size;
+                var color = c.rare ? Color.Lerp(c.food.color, RareColor, 0.7f) : c.food.color;
+                BuildBody(c.food, go.transform, size, color);
 
                 // 등 위: 아래에서부터 차곡차곡. 매달기: 옆으로 나란히 늘어뜨림
                 Vector3 pos;
@@ -135,14 +131,6 @@ namespace DragonRecipe.Core
                 }
                 go.transform.localPosition = pos;
 
-                var r = go.GetComponent<Renderer>();
-                if (material) r.sharedMaterial = material;
-                var block = new MaterialPropertyBlock();
-                var color = c.rare ? Color.Lerp(c.food.color, RareColor, 0.7f) : c.food.color;
-                block.SetColor(BaseColorId, color);
-                block.SetColor(ColorId, color);
-                r.SetPropertyBlock(block);
-
                 _stack.Add(new Stacked
                 {
                     t = go.transform,
@@ -153,6 +141,60 @@ namespace DragonRecipe.Core
                     phase = i * 1.3f,
                 });
                 i++;
+            }
+        }
+
+        /// <summary>
+        /// 먹이 모습: 동물 모델이 있으면 그 모델(<see cref="Food.FaunaArt"/>), 없으면 들판과 같은 조립 모양(<see cref="Food.PreyShapes"/>),
+        /// 그것도 없으면 몸통·머리 상자 둘. 크기는 size(가운데가 원점). 충돌체는 달지 않는다 (드래곤 SphereCast·낚아채기에 걸리지 않게)
+        /// </summary>
+        void BuildBody(Food.FoodData food, Transform holder, Vector3 size, Color color)
+        {
+            if (Food.FaunaArt.Spawn(food.id, holder, size)) { StripColliders(holder); return; }
+            var parts = new List<Renderer>();
+            if (Food.PreyShapes.TryBuild(food, holder, parts, AddPart))
+            {
+                // 조립 모양은 먹이 크기 기준으로 만든다 → 들고 있는 크기로 줄인다
+                var b = food.bodySize;
+                var k = new Vector3(size.x / Mathf.Max(1e-4f, b.x), size.y / Mathf.Max(1e-4f, b.y), size.z / Mathf.Max(1e-4f, b.z));
+                foreach (Transform child in holder) { child.localPosition = Vector3.Scale(child.localPosition, k); child.localScale = Vector3.Scale(child.localScale, k); }
+            }
+            else
+            {
+                parts.Add(AddPart(holder, PrimitiveType.Cube, Vector3.zero, size));
+                float head = Mathf.Min(size.x, size.y) * 0.7f;
+                parts.Add(AddPart(holder, PrimitiveType.Cube, new Vector3(0f, size.y * 0.35f, size.z * 0.5f + head * 0.3f), Vector3.one * head));
+            }
+            var block = new MaterialPropertyBlock();
+            block.SetColor(BaseColorId, color);
+            block.SetColor(ColorId, color);
+            foreach (var r in parts)
+            {
+                if (!r) continue;
+                if (material) r.sharedMaterial = material;
+                r.SetPropertyBlock(block);
+            }
+            StripColliders(holder);
+        }
+
+        Renderer AddPart(Transform parent, PrimitiveType type, Vector3 localPos, Vector3 scale)
+        {
+            var part = GameObject.CreatePrimitive(type);
+            part.transform.SetParent(parent, false);
+            part.transform.localPosition = localPos;
+            part.transform.localScale = scale;
+            return part.GetComponent<Renderer>();
+        }
+
+        /// <summary>
+        /// 충돌체를 뺀다. 낚아채기(트리거 콜백) 중에 불리므로 DestroyImmediate는 쓸 수 없다 → 바로 끄고 프레임 끝에 지운다
+        /// </summary>
+        static void StripColliders(Transform holder)
+        {
+            foreach (var col in holder.GetComponentsInChildren<Collider>(true))
+            {
+                col.enabled = false;
+                Destroy(col);
             }
         }
 
