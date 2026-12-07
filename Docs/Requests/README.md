@@ -22,7 +22,7 @@
 | 업그레이드 | [Upgrades.md](Upgrades.md) | 40 | 35 | 27 | 💬 1 |
 | UI·HUD·메뉴 | [UI.md](UI.md) | 54 | 49 | 28 | – |
 | 카메라 | [Camera.md](Camera.md) | 3 | 3 | 0 | – |
-| 빌드·성능 | [Build.md](Build.md) | 13 | 10 | 6 | 🔧 1 |
+| 빌드·성능 | [Build.md](Build.md) | 14 | 11 | 7 | 🔧 1 |
 | 아트·모델 | [Art.md](Art.md) | 37 | 32 | 12 | 🔧 1 · 📋 1 · 💬 1 |
 | 사운드 | [Audio.md](Audio.md) | 3 | 3 | 3 | – |
 | 작업 방식·규칙 | [Process.md](Process.md) | 27 | 22 | 2 | ⏸ 1 |

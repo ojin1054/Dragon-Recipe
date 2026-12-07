@@ -10,9 +10,11 @@
 - 🔧 [R-207](#r-207) APK 빌드·드라이브 업로드 실행 — 샌드박스 밖에서 다시 빌드하거나 사용자가 직접 `build-apk.ps1 -Background` 실행. 이 세션에서는 성공한 빌드가 없음.
 - ✅ [R-345](#r-345) Steam PC가 본 플랫폼, APK는 테스트용 — 에디터에서 "PC(Windows)로 전환"을 한 번 눌러야 함(오래 걸림), PC 입력·UI 크기 확인 필요
 - ✅ [R-221](#r-221) 빌드 오류 확인 (Gradle AccessDenied) — 해제 후 재빌드 성공 여부는 이 세션에서 확인 안 함.
+- ✅ [R-378](#r-378) 웹(WebGL) 빌드로 링크 공유 — itch.io 업로드는 사용자가 직접, 웹용 품질 낮추기·조작 확인은 안 함
 
 ## 결정 · 규칙
 
+- [R-378](#r-378) 웹 빌드는 테스트 공유용이다. 에디터 플랫폼을 바꾸지 않고 복사본(`%LOCALAPPDATA%\DragonRecipeWeb`)에서만 빌드하며, 웹 설정은 PC 게임에 영향을 주지 않게 웹 전용 설정에만 둔다.
 - [R-345](#r-345) 이 게임의 본 플랫폼은 Steam PC(Windows)다. 에디터는 늘 Windows로 두고, Android APK는 테스트용으로 프로젝트 복사본에서만 빌드한다(에디터 플랫폼을 바꾸지 않는다).
 
 ## 기록 (요청일 순)
@@ -101,6 +103,14 @@
 - 후속(2026-12-04): 에디터에서 "Build Windows exe"가 `Temp\BurstOutput	empburstlibs\arm64-v8a ... Access denied`로 실패. R-203과 같은 원인(빌드 임시 폴더에 '읽기 전용' 속성이 붙어 Burst가 못 지움)인데 Windows 빌드에는 빌드 전 정리가 없었다. `WindowsBuilder`도 빌드 전에 `AndroidBuilder.ClearStaleGradleLibs`를 부르게 하고, 읽기 전용 풀기 범위를 `Library/Bee` 전체·`Temp`로 넓혔다.
 - 후속(2026-12-04, R-349~352 테스트 APK): 복사본(`%LOCALAPPDATA%\DragonRecipeBuild`) 빌드가 두 번 실패했다. 컴파일은 통과했고, 지난 빌드가 남긴 `Library\Bee\artifacts\Android\Split` 파일과 Burst 출력이 "이미 있음"으로 막았다. 복사본의 `Library\Bee\artifacts\Android`·`Library\BurstCache`·`Temp`를 지우고 다시 빌드해서 성공(52.3 MB, 드라이브 `게임\드래곤 레시피\DragonRecipe.apk`에 덮어씀). 이어서 `Tools/build-apk.ps1`이 빌드 전에 복사본의 `Temp`·`Library\Bee\artifacts\Android\Split`·`AsyncPluginsFromLinker`를 (읽기 전용을 풀고) 지우게 했다. 그래도 로그에 IOException이 나오며 실패하면 첫 로그를 `build-first-try.log`로 남기고, Android 산출물 전체와 `Library\BurstCache`까지 비운 뒤 한 번 더 빌드한다(처음부터라 몇 분 더 걸린다).
 - 남은 일: 열려 있는 에디터에서 "PC(Windows)로 전환"을 한 번 눌러야 한다(처음 한 번은 다시 임포트하느라 오래 걸림). 누른 뒤 저장되는 ProjectSettings 변경은 커밋할 것. 입력(키보드·마우스·패드)과 UI 크기가 PC에 맞는지는 따로 확인 필요. Steamworks 연동·아이콘은 아직 없음.
+
+### R-378 웹(WebGL) 빌드로 링크 공유
+- 상태: ✅ 완료 📌 결정/규칙
+- 요청일: 2026-12-07
+- 요청: 웹으로 공유해서 실행할 수 있는지, 기존 게임에 영향이 가는지 물음. 이어서 "너가 알아서 해줘", 빌드가 끝나면 itch.io에 올리는 방법도 알려 달라.
+- 처리: Unity Hub CLI로 6000.3.27f1에 Web Build Support 모듈을 설치했다. `Editor/WebBuilder.cs`(메뉴 "Dragon Recipe → Build Web (테스트 공유용)", 배치용 `BuildWebBatch`)와 `Tools/build-web.ps1`을 추가했다. exe 빌드처럼 마지막 커밋(`-WorkingCopy`면 지금 파일)을 `%LOCALAPPDATA%\DragonRecipeWeb` 복사본으로 꺼내 늘 WebGL로 빌드하므로, 원래 프로젝트의 플랫폼(Windows)과 PC 설정은 그대로다(복사본이 아니면 `BuildWebBatch`가 빌드를 거부한다). 웹 설정은 `PlayerSettings.WebGL`에만 둔다: gzip + Decompression Fallback(itch.io·GitHub Pages처럼 압축 헤더를 못 붙이는 곳에서도 열림), 데이터 캐싱. 기본 템플릿은 `autoSyncPersistentDataPath`가 주석이라 새로 고치면 세이브(`persistentDataPath`)가 사라져서, 빌드 후 index.html에서 그 줄을 켠다. 결과는 `Builds/Web/DragonRecipe_날짜_시각_커밋/`과 같은 이름의 .zip(index.html이 zip 맨 위, itch.io에 그대로 올림). `-Serve`는 마지막 웹 빌드를 `http://localhost:8765`로 띄운다. 첫 빌드(2467a0d + 작업 중 파일): zip 35.6 MB, 복사본 첫 임포트 포함 약 13분. 로컬 서버로 띄워 둥지 화면이 뜨고 콘솔 오류가 없는 것까지 확인했다. itch.io 업로드 절차(Kind HTML, "played in the browser" 체크, 1280×720, Fullscreen 버튼, Restricted 비밀번호 공유, Pricing은 No payments, 개발 중이라 Release status는 In development)를 안내했다.
+- 커밋: (이 항목을 완료로 바꾼 커밋과 같음)
+- 남은 일: itch.io 가입·업로드는 사용자가 직접 한다. 비행·조작·성능, 새로 고침 뒤 세이브 유지는 브라우저에서 직접 확인하지 않았다. 웹에서 느리면 웹 전용 품질 단계·URP 에셋을 따로 만든다(공용 설정은 건드리지 않음). 모바일 브라우저는 대상이 아니다.
 
 ## 질문 (구현 요청 아님)
 
