@@ -18,7 +18,7 @@
 | 동물 농장 | [Farm.md](Farm.md) | 20 | 17 | 8 | – |
 | 적(사냥꾼·몬스터) | [Hostile.md](Hostile.md) | 11 | 10 | 8 | – |
 | 종족·전쟁 | [Tribes.md](Tribes.md) | 32 | 29 | 21 | – |
-| 드래곤 스킬·원소 | [Skills.md](Skills.md) | 26 | 23 | 12 | 🔧 1 · 💬 1 |
+| 드래곤 스킬·원소 | [Skills.md](Skills.md) | 26 | 24 | 13 | 💬 1 |
 | 업그레이드 | [Upgrades.md](Upgrades.md) | 40 | 35 | 27 | 💬 1 |
 | UI·HUD·메뉴 | [UI.md](UI.md) | 54 | 49 | 28 | – |
 | 카메라 | [Camera.md](Camera.md) | 3 | 3 | 0 | – |
@@ -33,7 +33,6 @@
 
 ### 🔧 미완
 - [Art R-315](Art.md#r-315) 날갯짓 뒤 활공 버벅임·날개 등 통과: 시안 3개씩 만들어 고르는 중.
-- [Skills R-373](Skills.md#r-373) 브레스 물기둥: 시안 A·B·C 중 고르는 중.
 - [Upgrades R-321](Upgrades.md#r-321) 두 쌍의 날개 얇게·같은 크기·X자 교차 날갯짓: 시안 3개 중 고르는 중.
 - [Build R-207](Build.md#r-207) APK 빌드·드라이브 업로드: 해당 세션에서는 빌드에 성공하지 못함. 이후 커밋 fbe5f5c에서 빌드 전 정리 단계가 추가됨.
 
