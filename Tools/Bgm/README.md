@@ -17,3 +17,4 @@ python Tools/Bgm/songs.py <출력 폴더> nest     # 한 곡만 (nest · flight 
 - `songs3.py` (R-388): 둥지·비행 B·전투 B의 따뜻한 편곡. 높은 순음 선율(휘슬·셀레스타·높은 옥타브 피들)을 빼고 현악 합주·첼로·클라리넷·펠트 피아노로 다시 짜고, `render(warm=True)`로 믹스의 고음을 누른다. `python Tools/Bgm/songs3.py <출력 폴더> [nest flight war]`
 - 새 곡을 짤 때는 `synth.py` 아래쪽 "따뜻한 음색" 악기(`strings_sec`, `cello`, `clarinet`, `alto_flute`, `felt_piano`, `nylon` 등)를 쓴다. 위쪽의 `whistle`·`bell`·`musicbox`처럼 순음에 가까운 악기를 높은 음역 선율에 쓰면 칩튠처럼 들린다.
 - `songs4.py` (R-389): 비행·전투를 잔잔한 바탕 음악으로 새로 작곡. 음을 적게 쓴다(화음은 길게, 선율은 긴 음 몇 개, 북은 마디 첫 박 정도). `python Tools/Bgm/songs4.py <출력 폴더> [flight war]`
+- `songs5.py` (R-390): 월드 곡(비행·전투 공용, 게임에 들어간 `bgm_world.wav`). 잔잔하지만 화음이 마디마다 바뀌고 2박보다 긴 음이 없다. `python Tools/Bgm/songs5.py <출력 폴더>`

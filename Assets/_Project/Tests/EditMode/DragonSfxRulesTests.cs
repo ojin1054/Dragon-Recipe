@@ -272,6 +272,8 @@ namespace DragonRecipe.Tests
             }
             Assert.IsNull(MusicRules.TrackFor("Unknown"), "모르는 장면은 지금 곡을 그대로");
             Assert.AreNotEqual(MusicRules.TrackFor("Nest"), MusicRules.TrackFor("FlightPrototype"));
+            // R-390: 비행과 전투는 같은 월드 곡 (넘어가도 끊기지 않음)
+            Assert.AreEqual(MusicRules.TrackFor("FlightPrototype"), MusicRules.TrackFor("WarBattle"));
         }
 
         [Test]
