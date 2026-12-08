@@ -14,3 +14,5 @@ python Tools/Bgm/songs.py <출력 폴더> nest     # 한 곡만 (nest · flight 
   - 전투: D단조, 140 BPM, 32마디
 - `songs2.py`: 비행·전투 다시 뽑기(비행 B 켈틱 6/8, 비행 C 영화풍, 전투 B 3+3+2 질주, 전투 C 묵직한 대작풍). `python Tools/Bgm/songs2.py <출력 폴더> [flight_b flight_c war_b war_c]`
 - 결과 wav(44.1 kHz 스테레오)는 "드래곤 효과음 시안" 페이지의 배경음악 칸에서 듣는다. 고른 뒤 게임에 넣는다.
+- `songs3.py` (R-388): 둥지·비행 B·전투 B의 따뜻한 편곡. 높은 순음 선율(휘슬·셀레스타·높은 옥타브 피들)을 빼고 현악 합주·첼로·클라리넷·펠트 피아노로 다시 짜고, `render(warm=True)`로 믹스의 고음을 누른다. `python Tools/Bgm/songs3.py <출력 폴더> [nest flight war]`
+- 새 곡을 짤 때는 `synth.py` 아래쪽 "따뜻한 음색" 악기(`strings_sec`, `cello`, `clarinet`, `alto_flute`, `felt_piano`, `nylon` 등)를 쓴다. 위쪽의 `whistle`·`bell`·`musicbox`처럼 순음에 가까운 악기를 높은 음역 선율에 쓰면 칩튠처럼 들린다.
