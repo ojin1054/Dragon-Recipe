@@ -1,0 +1,127 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4a8c94cc3d7f41b3a429f20089437aea, type: 3}
+  m_Name: SfxMix
+  m_EditorClassIdentifier: 
+  master: 1
+  entries:
+  - label: "날갯짓 평소 (새끼)"
+    clip: sfx_wing_leather_hatchling_01
+    volume: 1
+  - label: "날갯짓 빠름·이륙 (새끼)"
+    clip: sfx_wing_leather_hatchling_02
+    volume: 1
+  - label: "날갯짓 평소 (청소년)"
+    clip: sfx_wing_leather_juvenile_01
+    volume: 1
+  - label: "날갯짓 빠름·이륙 (청소년)"
+    clip: sfx_wing_leather_juvenile_02
+    volume: 1
+  - label: "날갯짓 평소 (성체)"
+    clip: sfx_wing_leather_adult_01
+    volume: 1
+  - label: "날갯짓 빠름·이륙 (성체)"
+    clip: sfx_wing_leather_adult_02
+    volume: 1
+  - label: "이륙 돌풍"
+    clip: sfx_gust
+    volume: 1
+  - label: "발소리 (도움닫기)"
+    clip: sfx_step_heavy
+    volume: 1
+  - label: "바람 느림"
+    clip: sfx_wind_loop_slow
+    volume: 1
+  - label: "바람 중간"
+    clip: sfx_wind_loop_mid
+    volume: 1
+  - label: "바람 빠름"
+    clip: sfx_wind_loop_fast
+    volume: 1
+  - label: "쿵 (땅에 닿음) 1"
+    clip: sfx_body_thud_01
+    volume: 1
+  - label: "쿵 (땅에 닿음) 2"
+    clip: sfx_body_thud_02
+    volume: 1
+  - label: "쾅 (박음·추락) 1"
+    clip: sfx_crash_break_01
+    volume: 1
+  - label: "쾅 (박음·추락) 2"
+    clip: sfx_crash_break_02
+    volume: 1
+  - label: "쓰러지는 울음 (새끼)"
+    clip: sfx_dragon_hurt_hatchling
+    volume: 1
+  - label: "쓰러지는 울음 (청소년)"
+    clip: sfx_dragon_hurt_juvenile
+    volume: 1
+  - label: "쓰러지는 울음 (성체)"
+    clip: sfx_dragon_hurt_adult
+    volume: 1
+  - label: "낚아채기"
+    clip: sfx_grab
+    volume: 1
+  - label: "먹기 1"
+    clip: sfx_chomp_01
+    volume: 1
+  - label: "먹기 2"
+    clip: sfx_chomp_02
+    volume: 1
+  - label: "구슬 발사 (불)"
+    clip: sfx_magic_shot_fire
+    volume: 1
+  - label: "구슬 발사 (바위)"
+    clip: sfx_magic_shot_rock
+    volume: 1
+  - label: "구슬 발사 (씨앗)"
+    clip: sfx_magic_shot_seed
+    volume: 1
+  - label: "구슬 발사 (물)"
+    clip: sfx_magic_shot_water
+    volume: 1
+  - label: "구슬 명중 (불)"
+    clip: sfx_magic_impact_fire
+    volume: 1
+  - label: "구슬 명중 (바위)"
+    clip: sfx_magic_impact_rock
+    volume: 1
+  - label: "구슬 명중 (씨앗)"
+    clip: sfx_magic_impact_seed
+    volume: 1
+  - label: "구슬 명중 (물)"
+    clip: sfx_magic_impact_water
+    volume: 1
+  - label: "기 모으기 시작"
+    clip: sfx_magic_hum_charge_start
+    volume: 1
+  - label: "기 모으는 중"
+    clip: sfx_magic_hum_charge_loop
+    volume: 1
+  - label: "기 다 모음"
+    clip: sfx_magic_hum_charge_full
+    volume: 1
+  - label: "브레스 시작"
+    clip: sfx_water_jet_start
+    volume: 1
+  - label: "브레스 뿜는 중"
+    clip: sfx_water_jet_loop
+    volume: 1
+  - label: "브레스 맞는 곳"
+    clip: sfx_water_jet_hit
+    volume: 1
+  - label: "둥지 그르릉"
+    clip: sfx_purr_loop
+    volume: 1
+  - label: "둥지 쉬는 숨 (안 씀)"
+    clip: sfx_rest_breath_loop
+    volume: 1

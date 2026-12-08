@@ -20,13 +20,16 @@ namespace DragonRecipe.Core
         bool _paused;
         /// <summary>파일 크기 맞춤 (<see cref="SfxLoudness"/>)</summary>
         float _trim = 1f;
+        /// <summary>크기 조절판(<see cref="SfxMix"/>)에서 찾을 이름: 켠 채로 바꿔도 바로 따라간다</summary>
+        string _clipPath;
 
         /// <summary>소리를 내는 중 (멈추는 중은 아님)</summary>
         public bool IsOn => _src && _src.isPlaying && !_stopping;
 
-        internal void Init(AudioClip clip, float trim = 1f)
+        internal void Init(AudioClip clip, string clipPath)
         {
-            _trim = Mathf.Clamp01(trim);
+            _clipPath = clipPath;
+            _trim = Mathf.Clamp01(SfxLoudness.Trim(clipPath));
             _src = gameObject.AddComponent<AudioSource>();
             _src.clip = clip;
             _src.loop = true;
@@ -92,7 +95,7 @@ namespace DragonRecipe.Core
             }
             if (_paused || !_src.isPlaying) return;
             // 일시정지(timeScale 0)와 상관없이 따라가게 실제 시간으로
-            _src.volume = Mathf.MoveTowards(_src.volume, _target * _trim * Sfx.Volume, _rate * Time.unscaledDeltaTime);
+            _src.volume = Mathf.MoveTowards(_src.volume, Mathf.Clamp01(_target * _trim * SfxMix.Gain(_clipPath)) * Sfx.Volume, _rate * Time.unscaledDeltaTime);
             if (_stopping && _src.volume <= 0.001f)
             {
                 _src.Stop();

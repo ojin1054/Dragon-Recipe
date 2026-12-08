@@ -247,6 +247,16 @@ namespace DragonRecipe.Tests
             }
         }
 
+        [Test]
+        public void Mix_AssetListsEveryMeasuredClip()
+        {
+            // 크기 조절판(R-385)에 모든 드래곤 소리가 슬라이더로 있어야 한다
+            string text = File.ReadAllText(Path.Combine(FindResources(), "Audio", "SfxMix.asset"));
+            foreach (var name in SfxLoudness.Measured.Keys)
+                StringAssert.Contains("clip: " + name + "\n", text.Replace("\r\n", "\n"), "조절판에 없는 소리: " + name);
+            Assert.AreEqual("sfx_crash_break_01", SfxMix.ClipName(DragonSfxRules.Folder + "sfx_crash_break_01"));
+        }
+
         static void AssertClip(string resources, SfxCue cue)
         {
             string p = Path.Combine(resources, cue.clip);
