@@ -133,7 +133,12 @@ namespace DragonRecipe.Flight
 
         /// <summary>날다가 땅에 닿음 (스침·튕겨 오르기 포함): 닿은 자리에서 쿵</summary>
         void OnTouchedGround(Vector3 point, Vector3 normal, float strength)
-            => Sfx.Play(DragonSfxRules.GroundHit(Stage, strength, _impactTake++, Jitter), point);
+        {
+            _groundHitFrame = Time.frameCount; // 같은 프레임에 오는 피해는 땅에 부딪힌 것
+            Sfx.Play(DragonSfxRules.GroundHit(Stage, strength, _impactTake++, Jitter), point);
+        }
+
+        int _groundHitFrame = -1;
 
         /// <summary>벽·나무에 박거나 쓰러져 비행이 끝남: 쾅. 안전 착지와 가라앉기 끝은 소리 없음</summary>
         void OnImpacted(ImpactType type, Vector3 velocity)
@@ -172,7 +177,8 @@ namespace DragonRecipe.Flight
         void OnDamaged(float damage)
         {
             if (Time.time < _nextHurtAt || _c.Model == null) return;
-            var cue = DragonSfxRules.Hurt(Stage, damage / Mathf.Max(1f, _c.Model.Params.maxHealth), Jitter);
+            var cue = DragonSfxRules.Hurt(Stage, damage / Mathf.Max(1f, _c.Model.Params.maxHealth), Jitter,
+                fromGround: _groundHitFrame == Time.frameCount);
             if (cue.IsEmpty) return;
             _nextHurtAt = Time.time + DragonSfxRules.HurtCooldown;
             Sfx.Play(cue, transform.position);

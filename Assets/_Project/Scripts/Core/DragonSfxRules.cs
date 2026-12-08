@@ -186,13 +186,21 @@ namespace DragonRecipe.Core
 
         /// <summary>피격이 이보다 작으면(최대 체력 대비) 소리를 내지 않는다. 땅을 살짝 스칠 때 매번 울지 않게</summary>
         public const float HurtMinFraction = 0.02f;
+        /// <summary>
+        /// 땅에 부딪혀 다쳤을 때는 이만큼(최대 체력 대비) 크게 다쳐야 운다 (R-382).
+        /// 땅에 닿기만 해도 최소 피해(touchDamage 2 = 2%)가 들어가서, 스칠 때마다 울지 않게 세게 박을 때만
+        /// </summary>
+        public const float GroundHurtMinFraction = 0.1f;
         /// <summary>피격 소리 사이 최소 간격 (초). 물·용암처럼 조금씩 계속 깎일 때 겹치지 않게</summary>
         public const float HurtCooldown = 0.6f;
 
-        /// <summary>피격: 단계마다 따로 만든 소리. 많이 깎일수록 크다 (<paramref name="fraction"/> = 피해 / 최대 체력)</summary>
-        public static SfxCue Hurt(GrowthStage stage, float fraction, float jitter)
+        /// <summary>
+        /// 피격: 단계마다 따로 만든 소리. 많이 깎일수록 크다 (<paramref name="fraction"/> = 피해 / 최대 체력).
+        /// <paramref name="fromGround"/>면 땅에 부딪힌 피해라 <see cref="GroundHurtMinFraction"/> 이상일 때만 운다
+        /// </summary>
+        public static SfxCue Hurt(GrowthStage stage, float fraction, float jitter, bool fromGround = false)
         {
-            if (fraction < HurtMinFraction) return SfxCue.None;
+            if (fraction < (fromGround ? GroundHurtMinFraction : HurtMinFraction)) return SfxCue.None;
             return new SfxCue($"{Folder}sfx_dragon_hurt_{StageName(stage)}", 0.6f + 0.4f * Clamp01(fraction * 5f), Jit(jitter));
         }
 
