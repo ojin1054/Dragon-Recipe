@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: SfxMix
   m_EditorClassIdentifier: 
   master: 1
+  music: 0.45
   entries:
   - label: "날갯짓 평소 (새끼)"
     clip: sfx_wing_leather_hatchling_01
@@ -124,4 +125,13 @@ MonoBehaviour:
     volume: 1
   - label: "둥지 쉬는 숨 (안 씀)"
     clip: sfx_rest_breath_loop
+    volume: 1
+  - label: "배경음악 둥지"
+    clip: bgm_nest
+    volume: 1
+  - label: "배경음악 비행"
+    clip: bgm_flight
+    volume: 1
+  - label: "배경음악 전투"
+    clip: bgm_war
     volume: 1

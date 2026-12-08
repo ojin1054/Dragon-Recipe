@@ -257,6 +257,32 @@ namespace DragonRecipe.Tests
             Assert.AreEqual("sfx_crash_break_01", SfxMix.ClipName(DragonSfxRules.Folder + "sfx_crash_break_01"));
         }
 
+        [Test]
+        public void Music_EverySceneHasATrackFile()
+        {
+            // 배경음악 (R-387): 세 장면 모두 곡이 있고, 장면 파일 이름과 맞는다
+            string res = FindResources();
+            string scenes = Path.Combine(Path.GetDirectoryName(res), "Scenes");
+            foreach (var scene in new[] { "Nest", "FlightPrototype", "WarBattle" })
+            {
+                Assert.IsTrue(File.Exists(Path.Combine(scenes, scene + ".unity")), "장면 없음: " + scene);
+                string track = MusicRules.TrackFor(scene);
+                Assert.IsNotNull(track, scene);
+                Assert.IsTrue(File.Exists(Path.Combine(res, track + ".wav")), "곡 파일 없음: " + track);
+            }
+            Assert.IsNull(MusicRules.TrackFor("Unknown"), "모르는 장면은 지금 곡을 그대로");
+            Assert.AreNotEqual(MusicRules.TrackFor("Nest"), MusicRules.TrackFor("FlightPrototype"));
+        }
+
+        [Test]
+        public void Mix_AssetListsEveryMusicTrack()
+        {
+            string text = File.ReadAllText(Path.Combine(FindResources(), "Audio", "SfxMix.asset")).Replace("\r\n", "\n");
+            StringAssert.Contains("music: ", text);
+            foreach (var track in MusicRules.AllTracks)
+                StringAssert.Contains("clip: " + SfxMix.ClipName(track) + "\n", text, "조절판에 없는 곡: " + track);
+        }
+
         static void AssertClip(string resources, SfxCue cue)
         {
             string p = Path.Combine(resources, cue.clip);

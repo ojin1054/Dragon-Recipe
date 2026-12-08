@@ -27,6 +27,8 @@ namespace DragonRecipe.Core
 
         [Tooltip("모든 효과음")]
         [Range(0f, 1f)] public float master = 1f;
+        [Tooltip("모든 배경음악 (R-387). 곡마다 크기는 목록의 \"배경음악 …\" 항목")]
+        [Range(0f, 1f)] public float music = MusicRules.DefaultVolume;
         public List<Entry> entries = new List<Entry>();
 
         Dictionary<string, float> _byClip;
@@ -53,6 +55,20 @@ namespace DragonRecipe.Core
         {
             var mix = Instance;
             return mix ? mix.GainOf(clipPath) : 1f;
+        }
+
+        /// <summary>배경음악 크기: 배경음악 슬라이더 × 곡 슬라이더 (조절판이 없으면 기본값)</summary>
+        public static float MusicGain(string trackPath)
+        {
+            var mix = Instance;
+            return mix ? Mathf.Clamp01(mix.music * mix.EntryVolume(trackPath)) : MusicRules.DefaultVolume;
+        }
+
+        float EntryVolume(string clipPath)
+        {
+            if (_byClip == null) Rebuild();
+            string name = ClipName(clipPath);
+            return name != null && _byClip.TryGetValue(name, out float g) ? g : 1f;
         }
 
         public float GainOf(string clipPath)
@@ -89,6 +105,11 @@ namespace DragonRecipe.Core
                 if (e != null && !string.IsNullOrEmpty(e.clip)) have.Add(e.clip);
             foreach (var name in SfxLoudness.Measured.Keys)
                 if (!have.Contains(name)) entries.Add(new Entry { label = name, clip = name, volume = 1f });
+            foreach (var track in MusicRules.AllTracks)
+            {
+                string name = ClipName(track);
+                if (!have.Contains(name)) entries.Add(new Entry { label = name, clip = name, volume = 1f });
+            }
             _byClip = null;
         }
     }
