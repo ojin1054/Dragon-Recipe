@@ -1,6 +1,8 @@
 using System.Collections;
+using System.Collections.Generic;
 using DragonRecipe.Nests;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -11,6 +13,7 @@ namespace DragonRecipe.UI
     /// 화면을 먼저 덮고 나서 씬을 불러오고, 새 씬의 지형이 다 세워진 뒤(<see cref="NestWorld.Building"/>)에 서서히 걷힌다.
     /// 지형은 여러 프레임에 나눠 세우므로 그동안에도 드래곤과 막대가 계속 움직인다.
     /// 씬과 상관없이 하나만 살아 있다 (스스로 생성, DontDestroyOnLoad). 게임 시간이 멈춰 있어도 돈다.
+    /// 덮여 있는 동안에는 키보드·마우스·패드를 꺼 둬서 키 입력이 아래 화면(비행·메뉴)으로 가지 않는다 (터치는 바탕이 막는다).
     /// </summary>
     public class LoadingScreen : MonoBehaviour
     {
@@ -29,6 +32,8 @@ namespace DragonRecipe.UI
         RectTransform[] _streaks;
         float[] _streakSpeed;
         float _shown;
+        /// <summary>로딩 동안 꺼 둔 입력 장치 (끝나면 이것만 다시 켠다)</summary>
+        readonly List<InputDevice> _blocked = new List<InputDevice>();
 
         /// <summary>로딩 화면을 띄우고 씬을 불러온다</summary>
         public static void Load(string scene)
@@ -51,6 +56,7 @@ namespace DragonRecipe.UI
             _shown = 0f;
             SetProgress(0f);
             _group.blocksRaycasts = true;
+            BlockInput();
             // 화면을 덮는다
             for (float t = 0f; t < FadeIn; t += Time.unscaledDeltaTime)
             {
@@ -86,6 +92,7 @@ namespace DragonRecipe.UI
             SetProgress(1f);
             yield return null;
             _group.blocksRaycasts = false;
+            UnblockInput();
             for (float t = 0f; t < FadeOut; t += Time.unscaledDeltaTime)
             {
                 _group.alpha = 1f - t / FadeOut;
@@ -95,6 +102,28 @@ namespace DragonRecipe.UI
             _busy = false;
             gameObject.SetActive(false);
         }
+
+        /// <summary>키보드·마우스·패드를 끈다 (켜져 있던 것만, 다시 켤 때 그것만 켠다)</summary>
+        void BlockInput()
+        {
+            foreach (var d in InputSystem.devices)
+            {
+                if (!d.enabled || _blocked.Contains(d)) continue;
+                if (!(d is Keyboard || d is Mouse || d is Gamepad || d is Joystick)) continue;
+                InputSystem.DisableDevice(d);
+                _blocked.Add(d);
+            }
+        }
+
+        void UnblockInput()
+        {
+            foreach (var d in _blocked)
+                if (d != null && d.added && !d.enabled) InputSystem.EnableDevice(d);
+            _blocked.Clear();
+        }
+
+        // 도중에 꺼지거나 지워져도 입력이 꺼진 채로 남지 않게
+        void OnDisable() => UnblockInput();
 
         /// <summary>막대를 target 쪽으로 부드럽게 채운다 (뒤로 가지는 않는다)</summary>
         void Advance(float target, float speed = 1.2f)
