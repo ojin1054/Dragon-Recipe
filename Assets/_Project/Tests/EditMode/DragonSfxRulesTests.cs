@@ -142,10 +142,11 @@ namespace DragonRecipe.Tests
             // 연속 사냥일수록 낚아채기가 높아지되 끝없이 오르지 않는다
             Assert.Greater(DragonSfxRules.Grab(GrowthStage.Adult, 3, 0f).pitch, DragonSfxRules.Grab(GrowthStage.Adult, 1, 0f).pitch);
             Assert.AreEqual(DragonSfxRules.Grab(GrowthStage.Adult, 6, 0f).pitch, DragonSfxRules.Grab(GrowthStage.Adult, 20, 0f).pitch, 1e-5f);
-            // 쓰다듬을수록 쉬는 숨은 잦아들고 그르릉이 커진다
+            // 쓰다듬을수록 그르릉이 커진다. 쉬는 숨은 뺐다 (R-381)
             var calm = DragonSfxRules.NestBreath(0f);
             var petted = DragonSfxRules.NestBreath(1f);
-            Assert.Greater(calm.rest, petted.rest);
+            Assert.AreEqual(0f, calm.rest, 1e-5f);
+            Assert.AreEqual(0f, petted.rest, 1e-5f);
             Assert.Greater(petted.purr, calm.purr);
             Assert.AreEqual(0f, calm.purr, 1e-5f);
         }

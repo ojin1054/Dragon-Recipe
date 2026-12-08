@@ -216,11 +216,14 @@ namespace DragonRecipe.Core
         /// <summary>쓰다듬을 때 그르릉 (반복)</summary>
         public const string PurrClip = Folder + "sfx_purr_loop";
 
-        /// <summary>둥지 숨 두 소리의 크기: 쓰다듬는 정도(<paramref name="joy"/> 0~1)만큼 쉬는 숨에서 그르릉으로 넘어간다</summary>
+        /// <summary>
+        /// 둥지 숨 두 소리의 크기: 쓰다듬는 정도(<paramref name="joy"/> 0~1)만큼 그르릉이 커진다.
+        /// 쉬는 숨은 사용자가 빼서(R-381) 늘 0이다. 다시 쓰려면 rest를 0.35 × (1 − joy)로 되돌린다
+        /// </summary>
         public static (float rest, float purr) NestBreath(float joy)
         {
             float j = Clamp01(joy);
-            return (0.35f * (1f - j), 0.8f * j);
+            return (0f, 0.8f * j);
         }
 
         static float Clamp01(float x) => x < 0f ? 0f : x > 1f ? 1f : x;

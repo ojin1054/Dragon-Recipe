@@ -6,7 +6,7 @@ namespace DragonRecipe.Care
 {
     /// <summary>
     /// 둥지 드래곤 소리 (R-374). <see cref="NestDragonTouch"/>가 붙인다.
-    /// - 평소엔 조용히 쉬는 숨이 반복되고, 쓰다듬으면 그르릉으로 넘어간다 (<see cref="DragonSfxRules.NestBreath"/>).
+    /// - 쓰다듬으면 그르릉 (<see cref="DragonSfxRules.NestBreath"/>). 평소 쉬는 숨은 뺐다 (R-381).
     /// - 먹이를 주면 먹는 소리 (<see cref="DragonCare.Fed"/>), 두 테이크를 번갈아.
     /// 소리 높이는 성장 단계를 따른다.
     /// </summary>
