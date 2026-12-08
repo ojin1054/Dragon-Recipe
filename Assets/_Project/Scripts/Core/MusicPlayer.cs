@@ -5,7 +5,7 @@ namespace DragonRecipe.Core
 {
     /// <summary>
     /// 배경음악 재생기 (R-387). 게임이 시작되면 스스로 하나 생겨 씬이 바뀌어도 남는다.
-    /// 장면이 바뀌면 <see cref="MusicRules.TrackFor"/>가 고른 곡으로 엇갈려 넘어간다(같은 곡이면 그대로 이어 튼다).
+    /// 장면이 바뀌면 <see cref="MusicRules.TrackFor"/>가 고른 곡으로 엇갈려 넘어간다(같은 곡이면 그대로 이어 튼다). 음악 없는 장면이면 앞 곡을 줄여 끈다.
     /// 크기는 효과음 크기 조절판(<see cref="SfxMix"/>)의 배경음악 슬라이더와 곡별 슬라이더를 매 프레임 따른다.
     /// </summary>
     public class MusicPlayer : MonoBehaviour
@@ -59,6 +59,18 @@ namespace DragonRecipe.Core
         {
             string track = MusicRules.TrackFor(to.name);
             if (track == null || track == _curTrack) return;
+            if (track == MusicRules.Silence)
+            {
+                // 음악 없는 장면: 비어 있는 소스를 주인으로 바꿔, 앞 곡만 줄어들어 꺼지게 한다
+                var empty = _cur == _a ? _b : _a;
+                empty.Stop();
+                empty.clip = null;
+                _outFrom = _cur ? _cur.volume : 0f;
+                _cur = empty;
+                _curTrack = track;
+                _fade = 0f;
+                return;
+            }
             var clip = Resources.Load<AudioClip>(track);
             if (!clip)
             {
@@ -80,7 +92,7 @@ namespace DragonRecipe.Core
         {
             if (!_cur) return;
             _fade = Mathf.MoveTowards(_fade, 1f, Time.unscaledDeltaTime / MusicRules.CrossfadeSeconds);
-            float target = SfxMix.MusicGain(_curTrack);
+            float target = _cur.clip ? SfxMix.MusicGain(_curTrack) : 0f;
             var other = _cur == _a ? _b : _a;
             _cur.volume = target * Mathf.SmoothStep(0f, 1f, _fade);
             if (other.isPlaying)

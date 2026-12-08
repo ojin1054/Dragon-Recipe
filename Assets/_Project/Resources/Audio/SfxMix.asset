@@ -129,6 +129,3 @@ MonoBehaviour:
   - label: "배경음악 둥지"
     clip: bgm_nest
     volume: 1
-  - label: "배경음악 월드 (비행·전투)"
-    clip: bgm_world
-    volume: 1

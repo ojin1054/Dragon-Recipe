@@ -260,20 +260,19 @@ namespace DragonRecipe.Tests
         [Test]
         public void Music_EverySceneHasATrackFile()
         {
-            // 배경음악 (R-387): 세 장면 모두 곡이 있고, 장면 파일 이름과 맞는다
+            // 배경음악 (R-387, R-391): 둥지에만 곡이 있고, 비행·전투는 음악 없음. 장면 파일 이름과 맞는다
             string res = FindResources();
             string scenes = Path.Combine(Path.GetDirectoryName(res), "Scenes");
             foreach (var scene in new[] { "Nest", "FlightPrototype", "WarBattle" })
-            {
                 Assert.IsTrue(File.Exists(Path.Combine(scenes, scene + ".unity")), "장면 없음: " + scene);
-                string track = MusicRules.TrackFor(scene);
-                Assert.IsNotNull(track, scene);
-                Assert.IsTrue(File.Exists(Path.Combine(res, track + ".wav")), "곡 파일 없음: " + track);
-            }
+            string nest = MusicRules.TrackFor("Nest");
+            Assert.IsFalse(string.IsNullOrEmpty(nest));
+            Assert.IsTrue(File.Exists(Path.Combine(res, nest + ".wav")), "곡 파일 없음: " + nest);
+            Assert.AreEqual(MusicRules.Silence, MusicRules.TrackFor("FlightPrototype"), "비행은 음악 없음");
+            Assert.AreEqual(MusicRules.Silence, MusicRules.TrackFor("WarBattle"), "전투는 음악 없음");
             Assert.IsNull(MusicRules.TrackFor("Unknown"), "모르는 장면은 지금 곡을 그대로");
-            Assert.AreNotEqual(MusicRules.TrackFor("Nest"), MusicRules.TrackFor("FlightPrototype"));
-            // R-390: 비행과 전투는 같은 월드 곡 (넘어가도 끊기지 않음)
-            Assert.AreEqual(MusicRules.TrackFor("FlightPrototype"), MusicRules.TrackFor("WarBattle"));
+            foreach (var track in MusicRules.AllTracks)
+                Assert.IsTrue(File.Exists(Path.Combine(res, track + ".wav")), "곡 파일 없음: " + track);
         }
 
         [Test]
