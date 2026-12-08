@@ -135,15 +135,10 @@ namespace DragonRecipe.Tests
             // R-374: 잘 뛸수록 이륙 돌풍이 크다
             Assert.Greater(DragonSfxRules.LaunchGust(GrowthStage.Adult, LaunchGrade.Perfect, 0f).volume,
                 DragonSfxRules.LaunchGust(GrowthStage.Adult, LaunchGrade.Stumble, 0f).volume);
-            // 살짝 깎이면 울지 않고, 많이 깎일수록 크게 운다
-            Assert.IsTrue(DragonSfxRules.Hurt(GrowthStage.Adult, 0.01f, 0f).IsEmpty);
-            // 땅에 부딪힌 피해는 세게 박을 때만 운다: 닿기만 해도 드는 최소 피해(2%)로는 울지 않는다 (R-382)
-            Assert.IsFalse(DragonSfxRules.Hurt(GrowthStage.Adult, 0.02f, 0f).IsEmpty, "다른 피해는 2%부터");
-            Assert.IsTrue(DragonSfxRules.Hurt(GrowthStage.Adult, 0.02f, 0f, fromGround: true).IsEmpty);
-            Assert.IsTrue(DragonSfxRules.Hurt(GrowthStage.Adult, 0.08f, 0f, fromGround: true).IsEmpty);
-            Assert.IsFalse(DragonSfxRules.Hurt(GrowthStage.Adult, 0.15f, 0f, fromGround: true).IsEmpty);
-            Assert.Greater(DragonSfxRules.Hurt(GrowthStage.Adult, 0.3f, 0f).volume, DragonSfxRules.Hurt(GrowthStage.Adult, 0.03f, 0f).volume);
-            Assert.AreNotEqual(DragonSfxRules.Hurt(GrowthStage.Hatchling, 1f, 0f).clip, DragonSfxRules.Hurt(GrowthStage.Adult, 1f, 0f).clip, "단계마다 따로");
+            // 다칠 때는 울지 않고, 밖에서 쓰러질 때 크게 운다. 물속에서 가라앉으면 조용히 (R-383)
+            Assert.IsFalse(DragonSfxRules.Death(GrowthStage.Adult, false, 0f).IsEmpty);
+            Assert.IsTrue(DragonSfxRules.Death(GrowthStage.Adult, true, 0f).IsEmpty);
+            Assert.AreNotEqual(DragonSfxRules.Death(GrowthStage.Hatchling, false, 0f).clip, DragonSfxRules.Death(GrowthStage.Adult, false, 0f).clip, "단계마다 따로");
             // 연속 사냥일수록 낚아채기가 높아지되 끝없이 오르지 않는다
             Assert.Greater(DragonSfxRules.Grab(GrowthStage.Adult, 3, 0f).pitch, DragonSfxRules.Grab(GrowthStage.Adult, 1, 0f).pitch);
             Assert.AreEqual(DragonSfxRules.Grab(GrowthStage.Adult, 6, 0f).pitch, DragonSfxRules.Grab(GrowthStage.Adult, 20, 0f).pitch, 1e-5f);
@@ -172,7 +167,7 @@ namespace DragonRecipe.Tests
                 AssertClip(resources, DragonSfxRules.SecondWindGust(st, 0f));
                 AssertClip(resources, DragonSfxRules.Footstep(st, 1f, 0f));
                 AssertClip(resources, DragonSfxRules.Crouch(st, 0f));
-                AssertClip(resources, DragonSfxRules.Hurt(st, 1f, 0f));
+                AssertClip(resources, DragonSfxRules.Death(st, false, 0f));
                 AssertClip(resources, DragonSfxRules.Grab(st, 1, 0f));
                 AssertClip(resources, DragonSfxRules.GrabRefused(st, 0f));
                 for (int take = 0; take < 2; take++)

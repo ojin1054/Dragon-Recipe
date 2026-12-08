@@ -19,7 +19,7 @@ namespace DragonRecipe.Flight
         /// <summary>물·용암에 가라앉는 중: 그 끝(비행 종료)은 부딪힘이 아니라 소리 없이 끝난다</summary>
         bool _sinking;
         FlightSession _session;
-        float _lastStepAt, _nextHurtAt;
+        float _lastStepAt;
         bool _wasCrouching, _wasEating;
         int _chompTake;
 
@@ -37,7 +37,6 @@ namespace DragonRecipe.Flight
             _c.TouchedGround += OnTouchedGround;
             _c.Impacted += OnImpacted;
             _c.SinkStarted += OnSinkStarted;
-            _c.Damaged += OnDamaged;
             _c.Trick += OnTrick;
             HookSession();
         }
@@ -70,7 +69,6 @@ namespace DragonRecipe.Flight
             _c.TouchedGround -= OnTouchedGround;
             _c.Impacted -= OnImpacted;
             _c.SinkStarted -= OnSinkStarted;
-            _c.Damaged -= OnDamaged;
             _c.Trick -= OnTrick;
             UnhookSession();
             if (_windSlow) _windSlow.Stop(0.1f);
@@ -88,6 +86,8 @@ namespace DragonRecipe.Flight
         void Update()
         {
             if (!_c || GamePause.IsPaused) return;
+            // 비행이 끝나는 순간에는 물속 표시가 먼저 꺼지므로, 쓰러질 때 물·용암 속이었는지는 지난 프레임 값으로 본다
+            _wasSubmerged = _c.IsUnderwater;
             UpdateRunUp();
             bool eating = _c.IsEating;
             if (eating && !_wasEating) Sfx.Play(DragonSfxRules.Chomp(Stage, _chompTake++, Jitter), transform.position);
@@ -133,21 +133,21 @@ namespace DragonRecipe.Flight
 
         /// <summary>날다가 땅에 닿음 (스침·튕겨 오르기 포함): 닿은 자리에서 쿵</summary>
         void OnTouchedGround(Vector3 point, Vector3 normal, float strength)
-        {
-            _groundHitFrame = Time.frameCount; // 같은 프레임에 오는 피해는 땅에 부딪힌 것
-            Sfx.Play(DragonSfxRules.GroundHit(Stage, strength, _impactTake++, Jitter), point);
-        }
+            => Sfx.Play(DragonSfxRules.GroundHit(Stage, strength, _impactTake++, Jitter), point);
 
-        int _groundHitFrame = -1;
-
-        /// <summary>벽·나무에 박거나 쓰러져 비행이 끝남: 쾅. 안전 착지와 가라앉기 끝은 소리 없음</summary>
+        /// <summary>
+        /// 벽·나무에 박거나 쓰러져 비행이 끝남: 쾅 + 쓰러지는 울음 (R-383). 안전 착지, 물·용암에 가라앉아 끝남은 소리 없음
+        /// </summary>
         void OnImpacted(ImpactType type, Vector3 velocity)
         {
             bool sank = _sinking;
             _sinking = false;
             if (type != ImpactType.Crashed || sank) return;
             Sfx.Play(DragonSfxRules.Crash(Stage, _impactTake++, Jitter), transform.position);
+            Sfx.Play(DragonSfxRules.Death(Stage, _wasSubmerged || _c.IsUnderwater, Jitter), transform.position);
         }
+
+        bool _wasSubmerged;
 
         void OnSinkStarted() => _sinking = true;
 
@@ -172,16 +172,6 @@ namespace DragonRecipe.Flight
                 _lastStepAt = run.Distance;
                 Sfx.Play(DragonSfxRules.Footstep(Stage, _c.Model != null ? run.PowerFraction(_c.Model.Params) : 0.5f, Jitter), transform.position);
             }
-        }
-
-        void OnDamaged(float damage)
-        {
-            if (Time.time < _nextHurtAt || _c.Model == null) return;
-            var cue = DragonSfxRules.Hurt(Stage, damage / Mathf.Max(1f, _c.Model.Params.maxHealth), Jitter,
-                fromGround: _groundHitFrame == Time.frameCount);
-            if (cue.IsEmpty) return;
-            _nextHurtAt = Time.time + DragonSfxRules.HurtCooldown;
-            Sfx.Play(cue, transform.position);
         }
 
         void OnTrick(FlightTrick trick)
