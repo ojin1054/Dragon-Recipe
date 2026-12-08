@@ -267,3 +267,68 @@ def voicing(name, low=48):
 def bass_note(name, low=36):
     pc, _ = chord(name)
     return low + ((pc - low) % 12)
+
+
+# ───────── 추가 악기 (R-386 다시 뽑기) ─────────
+
+FORMANTS_AH = ((730, 90, 1.0), (1090, 110, 0.5), (2440, 160, 0.25))
+
+
+def choir(m, dur, att=0.5, rel=0.8, voices=4):
+    """'아' 모음 합창: 배음 크기를 모음 공명대(포먼트)에 맞춘다"""
+    f = mtof(m)
+    amps = []
+    for k in range(1, 40):
+        h = f * k
+        if h > 5000:
+            break
+        g = sum(a * np.exp(-((h - fc) / bw) ** 2 / 2) for fc, bw, a in FORMANTS_AH) + 0.05
+        amps.append(g / k ** 0.3)
+    x = sum(additive(f, dur + rel, amps, detune=rng.uniform(-0.006, 0.006), vib=0.006,
+                     vib_rate=rng.uniform(4.6, 5.6), vib_delay=0.1) for _ in range(voices)) / voices
+    breath = lowpass(rng.standard_normal(len(x)), 12) * 0.015
+    return (x + breath) * adsr(len(x), att, 0.2, 0.9, rel, dur)
+
+
+def fiddle(m, dur):
+    """활 현악 한 대: 빠른 어택, 넓은 비브라토"""
+    f = mtof(m)
+    amps = [1.0 / k ** 0.9 for k in range(1, 14)]
+    x = additive(f, dur + 0.15, amps, vib=0.007, vib_rate=6.0, vib_delay=0.12)
+    x = lowpass(x, 2)
+    bow = lowpass(rng.standard_normal(len(x)), 3) * 0.02
+    return (x + bow) * adsr(len(x), 0.03, 0.08, 0.8, 0.12, dur)
+
+
+def horns(m, dur):
+    """호른 셋이 같이 부는 소리"""
+    return (horn(m, dur) + horn(m, dur) * 0.8 + horn(m + 12, dur) * 0.25) / 2.0
+
+
+def tom(pitch=110, vel=1.0):
+    t = tarr(0.8)
+    f = pitch * (1 + 0.6 * np.exp(-t * 25))
+    body = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 7)
+    hit = lowpass(rng.standard_normal(len(t)), 5) * np.exp(-t * 50) * 0.5
+    return (body + hit) * vel
+
+
+def cymbal(vel=1.0, length=2.2):
+    t = tarr(length)
+    n = rng.standard_normal(len(t))
+    n = n - lowpass(n, 4)
+    return n * np.exp(-t * 2.2) * np.clip(t / 0.004, 0, 1) * 0.5 * vel
+
+
+def cymbal_swell(sec=1.5, vel=1.0):
+    """거꾸로 커지는 심벌: 다음 부분으로 넘어가기 직전에 놓는다"""
+    t = tarr(sec)
+    n = rng.standard_normal(len(t))
+    n = n - lowpass(n, 4)
+    return n * (t / sec) ** 2.5 * 0.4 * vel
+
+
+def strum(song, inst, notes, bar, beat, beats, gain, pan=0.0, spread=0.018, down=True):
+    order = notes if down else notes[::-1]
+    for i, m in enumerate(order):
+        song.add(inst(m, beats * song.beat), song.at(bar, beat) + i * spread, gain * (1 - 0.06 * i), pan)

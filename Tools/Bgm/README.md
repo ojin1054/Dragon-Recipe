@@ -12,4 +12,5 @@ python Tools/Bgm/songs.py <출력 폴더> nest     # 한 곡만 (nest · flight 
   - 둥지: F장조, 75 BPM, 16마디
   - 비행: D장조, 110 BPM, 32마디
   - 전투: D단조, 140 BPM, 32마디
+- `songs2.py`: 비행·전투 다시 뽑기(비행 B 켈틱 6/8, 비행 C 영화풍, 전투 B 3+3+2 질주, 전투 C 묵직한 대작풍). `python Tools/Bgm/songs2.py <출력 폴더> [flight_b flight_c war_b war_c]`
 - 결과 wav(44.1 kHz 스테레오)는 "드래곤 효과음 시안" 페이지의 배경음악 칸에서 듣는다. 고른 뒤 게임에 넣는다.
