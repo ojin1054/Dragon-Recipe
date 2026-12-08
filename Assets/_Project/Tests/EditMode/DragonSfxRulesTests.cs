@@ -192,6 +192,61 @@ namespace DragonRecipe.Tests
                 AssertClip(resources, new SfxCue(clip));
         }
 
+        [Test]
+        public void GroundImpact_UsesDamageWhenAngleIsShallow()
+        {
+            // 얕게 닿아도 크게 다치면 센 충격 (R-384)
+            Assert.AreEqual(1f, DragonSfxRules.GroundImpact(0.1f, 30f, 100f), 1e-4f);
+            Assert.AreEqual(0.5f, DragonSfxRules.GroundImpact(0.1f, 10f, 100f), 1e-4f);
+            Assert.AreEqual(0.8f, DragonSfxRules.GroundImpact(0.8f, 2f, 100f), 1e-4f, "각도가 더 세면 각도");
+            Assert.AreEqual(0.3f, DragonSfxRules.GroundImpact(0.3f, 5f, 0f), 1e-4f, "체력 정보 없으면 각도만");
+        }
+
+        [Test]
+        public void GroundSlam_OnlyOnHardHits_LouderWhenHarder()
+        {
+            Assert.IsTrue(DragonSfxRules.GroundSlam(GrowthStage.Adult, 0.4f, 0, 0f).IsEmpty);
+            var mid = DragonSfxRules.GroundSlam(GrowthStage.Adult, 0.5f, 0, 0f);
+            var top = DragonSfxRules.GroundSlam(GrowthStage.Adult, 1f, 0, 0f);
+            Assert.IsFalse(mid.IsEmpty);
+            Assert.Greater(top.volume, mid.volume);
+            Assert.AreEqual(1f, top.volume, 1e-4f);
+        }
+
+        [Test]
+        public void WindDuck_DipsThenRecovers()
+        {
+            Assert.AreEqual(1f, DragonSfxRules.WindDuck(float.PositiveInfinity), 1e-4f);
+            Assert.AreEqual(DragonSfxRules.WindDuckLevel, DragonSfxRules.WindDuck(0.1f), 1e-4f);
+            float half = DragonSfxRules.WindDuck(DragonSfxRules.WindDuckHold + DragonSfxRules.WindDuckRelease * 0.5f);
+            Assert.Greater(half, DragonSfxRules.WindDuckLevel);
+            Assert.Less(half, 1f);
+            Assert.AreEqual(1f, DragonSfxRules.WindDuck(5f), 1e-4f);
+        }
+
+        [Test]
+        public void Loudness_TrimsLoudFilesOnly()
+        {
+            Assert.AreEqual(1f, SfxLoudness.Trim(DragonSfxRules.Folder + "sfx_body_thud_02"), 1e-4f, "작은 파일은 그대로");
+            Assert.AreEqual(1f, SfxLoudness.Trim("Audio/Dragon/없는파일"), 1e-4f);
+            float wind = SfxLoudness.Trim(DragonSfxRules.WindFastClip);
+            Assert.Less(wind, 1f);
+            Assert.AreEqual(SfxLoudness.Target, -7.6f + 20f * (float)System.Math.Log10(wind), 1e-3f, "맞춘 뒤 크기 = 목표");
+        }
+
+        [Test]
+        public void Loudness_EveryDragonFileIsMeasured()
+        {
+            string dir = Path.Combine(FindResources(), "Audio", "Dragon");
+            foreach (var f in Directory.GetFiles(dir))
+            {
+                string ext = Path.GetExtension(f);
+                if (ext != ".wav" && ext != ".mp3") continue;
+                string name = Path.GetFileNameWithoutExtension(f);
+                Assert.IsTrue(SfxLoudness.Measured.ContainsKey(name), "크기를 재지 않은 파일: " + name);
+            }
+        }
+
         static void AssertClip(string resources, SfxCue cue)
         {
             string p = Path.Combine(resources, cue.clip);

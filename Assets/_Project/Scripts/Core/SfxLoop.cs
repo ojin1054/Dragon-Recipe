@@ -18,12 +18,15 @@ namespace DragonRecipe.Core
         float _rate = FollowRate;
         bool _stopping;
         bool _paused;
+        /// <summary>파일 크기 맞춤 (<see cref="SfxLoudness"/>)</summary>
+        float _trim = 1f;
 
         /// <summary>소리를 내는 중 (멈추는 중은 아님)</summary>
         public bool IsOn => _src && _src.isPlaying && !_stopping;
 
-        internal void Init(AudioClip clip)
+        internal void Init(AudioClip clip, float trim = 1f)
         {
+            _trim = Mathf.Clamp01(trim);
             _src = gameObject.AddComponent<AudioSource>();
             _src.clip = clip;
             _src.loop = true;
@@ -89,7 +92,7 @@ namespace DragonRecipe.Core
             }
             if (_paused || !_src.isPlaying) return;
             // 일시정지(timeScale 0)와 상관없이 따라가게 실제 시간으로
-            _src.volume = Mathf.MoveTowards(_src.volume, _target * Sfx.Volume, _rate * Time.unscaledDeltaTime);
+            _src.volume = Mathf.MoveTowards(_src.volume, _target * _trim * Sfx.Volume, _rate * Time.unscaledDeltaTime);
             if (_stopping && _src.volume <= 0.001f)
             {
                 _src.Stop();

@@ -121,6 +121,18 @@ namespace DragonRecipe.Core
             return (slow * all, mid * all, fast * all);
         }
 
+        /// <summary>쾅 뒤 바람이 작게 머무는 시간과 다시 올라오는 시간 (초), 줄였을 때 크기 (R-384)</summary>
+        public const float WindDuckHold = 0.35f, WindDuckRelease = 0.5f, WindDuckLevel = 0.2f;
+
+        /// <summary>쾅이 난 지 <paramref name="sinceSlam"/>초: 바람에 곱할 크기. 잠깐 작게 있다가 다시 올라온다</summary>
+        public static float WindDuck(float sinceSlam)
+        {
+            if (sinceSlam < 0f || float.IsNaN(sinceSlam)) return 1f;
+            if (sinceSlam <= WindDuckHold) return WindDuckLevel;
+            float t = Clamp01((sinceSlam - WindDuckHold) / WindDuckRelease);
+            return WindDuckLevel + (1f - WindDuckLevel) * t;
+        }
+
         // ───────── 부딪힘 (R-371) ─────────
         // 테이크 두 개를 번갈아 쓴다. 단계가 작을수록 높고 가볍게, 클수록 낮고 묵직하게
 
@@ -140,7 +152,35 @@ namespace DragonRecipe.Core
             => new SfxCue($"{Folder}sfx_crash_break_0{Take(take)}", stage == GrowthStage.Hatchling ? 0.85f : 1f,
                 BodyPitch(stage) * (1f + jitter * PitchJitter));
 
-        /// <summary>날다가 땅에 부딪힘: 쿵. 세게 닿을수록 크고 조금 낮게 (<paramref name="strength"/> 0~1)</summary>
+        /// <summary>최대 체력의 이만큼을 한 번에 잃으면 가장 센 충격으로 친다 (R-384)</summary>
+        public const float FullImpactHealthFraction = 0.2f;
+        /// <summary>충격(0~1)이 이 이상이면 쿵 위에 쾅을 얹는다 (최대 체력의 10% 이상 피해)</summary>
+        public const float SlamMinImpact = 0.5f;
+
+        /// <summary>
+        /// 땅 충격 세기 (0~1): 닿는 각도(<paramref name="angleStrength"/>)와 받은 피해 중 센 쪽.
+        /// 각도만 보면 얕게 빠르게 긁혀 크게 다쳐도 소리가 작아서 피해도 함께 본다 (R-384)
+        /// </summary>
+        public static float GroundImpact(float angleStrength, float damage, float maxHealth)
+        {
+            float byDamage = maxHealth > 0f ? damage / (maxHealth * FullImpactHealthFraction) : 0f;
+            return Clamp01(System.Math.Max(Clamp01(angleStrength), byDamage));
+        }
+
+        /// <summary>
+        /// 땅에 세게 박힘 (쓰러지지는 않음): 쿵 위에 얹는 쾅. 충격이 <see cref="SlamMinImpact"/>보다 약하면 없음.
+        /// 쓰러지면 <see cref="Crash"/>가 대신 난다
+        /// </summary>
+        public static SfxCue GroundSlam(GrowthStage stage, float impact, int take, float jitter)
+        {
+            float s = Clamp01(impact);
+            if (s < SlamMinImpact) return SfxCue.None;
+            float k = (s - SlamMinImpact) / (1f - SlamMinImpact);
+            return new SfxCue($"{Folder}sfx_crash_break_0{Take(take)}", 0.6f + 0.4f * k,
+                BodyPitch(stage) * 1.05f * (1f + jitter * PitchJitter));
+        }
+
+        /// <summary>날다가 땅에 부딪힘: 쿵. 세게 닿을수록 크고 조금 낮게 (<paramref name="strength"/> 0~1, <see cref="GroundImpact"/>)</summary>
         public static SfxCue GroundHit(GrowthStage stage, float strength, int take, float jitter)
         {
             float s = Clamp01(strength);
@@ -189,7 +229,10 @@ namespace DragonRecipe.Core
         /// 다칠 때는 울지 않는다. 물·용암 속에서 가라앉아 끝나면(<paramref name="submerged"/>) 소리 없음
         /// </summary>
         public static SfxCue Death(GrowthStage stage, bool submerged, float jitter)
-            => submerged ? SfxCue.None : new SfxCue($"{Folder}sfx_dragon_hurt_{StageName(stage)}", 1f, Jit(jitter));
+            => submerged ? SfxCue.None : new SfxCue($"{Folder}sfx_dragon_hurt_{StageName(stage)}", DeathVolume, Jit(jitter));
+
+        /// <summary>울음은 쾅보다 조금 작게: 같이 나서 쾅을 덮지 않게 (R-384)</summary>
+        public const float DeathVolume = 0.8f;
 
         /// <summary>먹이 낚아채기: 연속 사냥일수록 조금씩 높아진다 (<paramref name="combo"/> 1 = 단독)</summary>
         public static SfxCue Grab(GrowthStage stage, int combo, float jitter)

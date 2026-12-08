@@ -102,9 +102,10 @@ namespace DragonRecipe.Flight
                 return;
             }
             var (slow, mid, fast) = DragonSfxRules.WindMix(_c.Model.Velocity.magnitude);
-            SetWind(ref _windSlow, DragonSfxRules.WindSlowClip, slow);
-            SetWind(ref _windMid, DragonSfxRules.WindMidClip, mid);
-            SetWind(ref _windFast, DragonSfxRules.WindFastClip, fast);
+            float duck = DragonSfxRules.WindDuck(Time.time - _duckAt);
+            SetWind(ref _windSlow, DragonSfxRules.WindSlowClip, slow * duck);
+            SetWind(ref _windMid, DragonSfxRules.WindMidClip, mid * duck);
+            SetWind(ref _windFast, DragonSfxRules.WindFastClip, fast * duck);
         }
 
         static void SetWind(ref SfxLoop loop, string clip, float volume)
@@ -131,19 +132,43 @@ namespace DragonRecipe.Flight
 
         // ───────── 부딪힘 (R-371) ─────────
 
-        /// <summary>날다가 땅에 닿음 (스침·튕겨 오르기 포함): 닿은 자리에서 쿵</summary>
+        /// <summary>
+        /// 날다가 땅에 닿음 (스침·튕겨 오르기 포함): 쿵. 크기는 각도와 받은 피해 중 센 쪽,
+        /// 세게 박히면 쾅을 얹는다 (R-384). 이 충격으로 쓰러지면 쾅은 <see cref="OnImpacted"/>가 낸다
+        /// </summary>
         void OnTouchedGround(Vector3 point, Vector3 normal, float strength)
-            => Sfx.Play(DragonSfxRules.GroundHit(Stage, strength, _impactTake++, Jitter), point);
+        {
+            var m = _c.Model;
+            float impact = DragonSfxRules.GroundImpact(strength, _c.LastGroundImpactDamage, m != null ? m.Params.maxHealth : 0f);
+            Sfx.Play(DragonSfxRules.GroundHit(Stage, impact, _impactTake++, Jitter), point);
+            if (m != null && m.IsDead) return;
+            var slam = DragonSfxRules.GroundSlam(Stage, impact, _impactTake, Jitter);
+            if (slam.IsEmpty) return;
+            Sfx.Play(slam); // 쾅은 화면 어디서든 같은 크기로
+            DuckWind();
+        }
+
+        /// <summary>쾅이 바람에 묻히지 않게 잠깐 바람을 줄인다 (<see cref="DragonSfxRules.WindDuck"/>)</summary>
+        void DuckWind()
+        {
+            _duckAt = Time.time;
+            if (_windSlow) _windSlow.Stop(0.08f);
+            if (_windMid) _windMid.Stop(0.08f);
+            if (_windFast) _windFast.Stop(0.08f);
+        }
+
+        float _duckAt = float.NegativeInfinity;
 
         /// <summary>
-        /// 벽·나무에 박거나 쓰러져 비행이 끝남: 쾅 + 쓰러지는 울음 (R-383). 안전 착지, 물·용암에 가라앉아 끝남은 소리 없음
+        /// 벽·나무에 박거나 쓰러져 비행이 끝남: 쾅 + 쓰러지는 울음 (R-383). 바람을 바로 줄여 쾅이 묻히지 않게 (R-384). 안전 착지, 물·용암에 가라앉아 끝남은 소리 없음
         /// </summary>
         void OnImpacted(ImpactType type, Vector3 velocity)
         {
             bool sank = _sinking;
             _sinking = false;
             if (type != ImpactType.Crashed || sank) return;
-            Sfx.Play(DragonSfxRules.Crash(Stage, _impactTake++, Jitter), transform.position);
+            DuckWind();
+            Sfx.Play(DragonSfxRules.Crash(Stage, _impactTake++, Jitter)); // 화면 어디서든 같은 크기로 (R-384)
             Sfx.Play(DragonSfxRules.Death(Stage, _wasSubmerged || _c.IsUnderwater, Jitter), transform.position);
         }
 

@@ -31,6 +31,8 @@ namespace DragonRecipe.Flight
         public bool IsUnderwater { get; private set; }
         /// <summary>물이 아니라 용암에 빠져 있다 (IsUnderwater도 true: 헤엄은 같고, 숨 대신 체력이 탄다)</summary>
         public bool IsInLava { get; private set; }
+        /// <summary>가장 최근에 땅에 닿을 때 받은 피해 (<see cref="TouchedGround"/> 직전에 정해진다. 튕겨 오르면 0)</summary>
+        public float LastGroundImpactDamage { get; private set; }
         /// <summary>연못 수면 높이</summary>
         public float WaterSurfaceY => 0f;
         /// <summary>물속에서 남은 숨 (초). 다하면 체력이 깎인다</summary>
@@ -546,6 +548,7 @@ namespace DragonRecipe.Flight
                 {
                     // 튕겨 오르기 (업그레이드): 세게 부딪히면 다치지 않고 위로 튕긴다. 흙은 튀지만 미끄러지지 않는다
                     Model.Bounce();
+                    LastGroundImpactDamage = 0f;
                     TouchedGround?.Invoke(touchPoint, touchNormal, 1f);
                     to = Model.Position + Vector3.up * 0.3f;
                     Model.Position = to;
@@ -561,6 +564,7 @@ namespace DragonRecipe.Flight
                     // 새로 닿음: 각도·속도만큼 피해 + 감속 + 흙 이펙트
                     float damage = Model.TakeGroundImpact(touchVelocity, touchNormal);
                     float strength = Model.Touchdown(touchVelocity, touchNormal);
+                    LastGroundImpactDamage = damage;
                     TouchedGround?.Invoke(touchPoint, touchNormal, strength);
                     Damaged?.Invoke(damage);
                 }

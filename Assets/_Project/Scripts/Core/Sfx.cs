@@ -56,7 +56,7 @@ namespace DragonRecipe.Core
             if (!src) return;
             src.Stop();
             src.clip = clip;
-            src.volume = Mathf.Clamp01(cue.volume * Volume);
+            src.volume = Mathf.Clamp01(cue.volume * SfxLoudness.Trim(cue.clip) * Volume);
             src.pitch = Mathf.Clamp(cue.pitch, 0.3f, 3f);
             if (at.HasValue)
             {
@@ -79,7 +79,7 @@ namespace DragonRecipe.Core
             var go = new GameObject("Loop " + clip.name);
             go.transform.SetParent(Root, false);
             var loop = go.AddComponent<SfxLoop>();
-            loop.Init(clip);
+            loop.Init(clip, SfxLoudness.Trim(clipPath));
             return loop;
         }
 
