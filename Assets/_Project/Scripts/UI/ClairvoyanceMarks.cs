@@ -54,13 +54,27 @@ namespace DragonRecipe.UI
         public static readonly Color WatchColor = new Color(0.45f, 0.95f, 1f);
         public static readonly Color RareColor = new Color(1f, 0.85f, 0.3f);
         public static readonly Color RaiderColor = new Color(1f, 0.35f, 0.3f);
+        public static readonly Color QuestColor = new Color(0.55f, 1f, 0.55f);
+
+        /// <summary>
+        /// 모든 빛기둥의 진하기 (R-379, 사용자 요청): 옅고 반투명해서 기둥 건너편이 비쳐 보인다.
+        /// 천리안 · 이름 있는 몬스터 착지대 · 마을 퀘스트 빛기둥이 같이 쓴다
+        /// </summary>
+        public const float BeamOpacity = 0.22f;
+
+        /// <summary>퀘스트 대상은 천리안보다 멀리서도 보인다 (m)</summary>
+        public float questRange = 650f;
+        /// <summary>퀘스트 동물은 가까운 것부터 이만큼만 표시</summary>
+        public int maxQuestAnimals = 4;
         static readonly Color Unknown = new Color(0f, 0f, 0f, 0.85f);
 
         enum Kind
         {
             Watched,
             Rare,
-            Raider
+            Raider,
+            /// <summary>마을 퀘스트 대상 (잡아 올 동물, 찾아올 물건, R-379). 업그레이드 없이도 보인다</summary>
+            Quest
         }
 
         struct Target
@@ -87,9 +101,6 @@ namespace DragonRecipe.UI
         UIIconSet _icons;
         readonly List<Mark> _marks = new List<Mark>();
         readonly List<Renderer> _beams = new List<Renderer>();
-        Material _beamMat;
-        Mesh _beamMesh;
-        MaterialPropertyBlock _block;
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         static readonly int ColorId = Shader.PropertyToID("_Color");
 
@@ -192,7 +203,13 @@ namespace DragonRecipe.UI
             ActiveBeams = beams;
         }
 
-        static Color Tint(Kind kind) => kind == Kind.Rare ? RareColor : kind == Kind.Raider ? RaiderColor : WatchColor;
+        static Color Tint(Kind kind) => kind switch
+        {
+            Kind.Rare => RareColor,
+            Kind.Raider => RaiderColor,
+            Kind.Quest => QuestColor,
+            _ => WatchColor
+        };
 
         /// <summary>대상 위에 떠 있는 빛기둥. 양 끝이 서서히 흐려지는 가는 기둥 하나를 세운다</summary>
         void Beam(Target t, Camera cam, ref int used)
@@ -205,38 +222,58 @@ namespace DragonRecipe.UI
             if (!r.gameObject.activeSelf) r.gameObject.SetActive(true);
 
             // 멀수록 굵게: 화면에서 너무 가늘어지지 않게
-            float width = beamWidth * Mathf.Lerp(1f, 3.2f, Mathf.InverseLerp(40f, maxRange, t.dist));
+            float width = beamWidth * Mathf.Lerp(1f, 3.2f, Mathf.InverseLerp(40f, t.kind == Kind.Quest ? questRange : maxRange, t.dist));
             float pulse = 1f + Mathf.Sin(Time.time * 3f + t.tr.GetInstanceID()) * 0.12f;
             var tr = r.transform;
             tr.position = t.tr.position + Vector3.up * beamGap;
             tr.localScale = new Vector3(width * pulse, beamHeight, width * pulse); // 메시는 지름 1, 높이 0~1
-            var c = Tint(t.kind);
-            c.a = 0.6f * alpha;
-            _block ??= new MaterialPropertyBlock();
-            _block.SetColor(BaseColor, c);
-            _block.SetColor(ColorId, c);
-            r.SetPropertyBlock(_block);
+            TintBeam(r, Tint(t.kind), alpha);
         }
 
-        Renderer MakeBeam()
+        static MaterialPropertyBlock _sharedBlock;
+        static Material _sharedBeamMat;
+        static Mesh _sharedBeamMesh;
+
+        /// <summary>빛기둥 색 (진하기는 늘 BeamOpacity × fade)</summary>
+        public static void TintBeam(Renderer r, Color color, float fade)
         {
-            if (!_beamMat)
+            if (!r) return;
+            var c = color;
+            c.a = BeamOpacity * Mathf.Clamp01(fade);
+            _sharedBlock ??= new MaterialPropertyBlock();
+            _sharedBlock.SetColor(BaseColor, c);
+            _sharedBlock.SetColor(ColorId, c);
+            r.SetPropertyBlock(_sharedBlock);
+        }
+
+        /// <summary>
+        /// 반투명 빛기둥 하나 (지름 1, 높이 0~1, 위아래 끝이 흐려짐). 깊이를 쓰지 않는 투명 재질이라 건너편이 비친다.
+        /// 크기·위치는 부르는 쪽이 정한다
+        /// </summary>
+        public static Renderer MakeBeamRenderer(string name)
+        {
+            if (!_sharedBeamMat)
             {
                 var shader = Shader.Find("Sprites/Default");
                 if (!shader) shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
                 if (!shader) shader = Shader.Find("Universal Render Pipeline/Unlit");
                 if (!shader) return null;
-                _beamMat = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+                _sharedBeamMat = new Material(shader) { name = "LightBeam", hideFlags = HideFlags.HideAndDontSave };
             }
-            if (!_beamMesh) _beamMesh = BeamMesh();
-            var go = new GameObject("ClairvoyanceBeam", typeof(MeshFilter), typeof(MeshRenderer));
-            go.GetComponent<MeshFilter>().sharedMesh = _beamMesh;
-            go.transform.SetParent(null, false);
+            if (!_sharedBeamMesh) _sharedBeamMesh = BeamMesh(16, 16);
+            var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+            go.GetComponent<MeshFilter>().sharedMesh = _sharedBeamMesh;
             var r = go.GetComponent<Renderer>();
-            r.sharedMaterial = _beamMat;
+            r.sharedMaterial = _sharedBeamMat;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             r.receiveShadows = false;
-            _beams.Add(r);
+            return r;
+        }
+
+        Renderer MakeBeam()
+        {
+            var r = MakeBeamRenderer("ClairvoyanceBeam");
+            if (r) _beams.Add(r);
             return r;
         }
 
@@ -278,8 +315,6 @@ namespace DragonRecipe.UI
         {
             foreach (var b in _beams)
                 if (b) Destroy(b.gameObject);
-            if (_beamMat) Destroy(_beamMat);
-            if (_beamMesh) Destroy(_beamMesh);
         }
 
         void Collect(Vector3 d, UIIconSet icons)
@@ -333,6 +368,7 @@ namespace DragonRecipe.UI
             }
 
             var world = TribeWorld.Instance;
+            CollectQuest(world, spawner, d, icons);
             if (bonus.seeRaiders && world)
             {
                 _kind.Clear();
@@ -345,6 +381,31 @@ namespace DragonRecipe.UI
                 }
                 Keep(maxRaiders);
             }
+        }
+
+        /// <summary>마을 퀘스트 대상: 땅에 놓인 물건, 잡아 올 동물 (가까운 것부터). 업그레이드와 상관없이 (R-379)</summary>
+        void CollectQuest(TribeWorld world, PreySpawner spawner, Vector3 d, UIIconSet icons)
+        {
+            if (!world) return;
+            float range2 = questRange * questRange;
+            var item = world.QuestItemOnGround;
+            if (item)
+            {
+                float d2 = (item.position - d).sqrMagnitude;
+                if (d2 <= range2)
+                    _found.Add(new Target { tr = item, kind = Kind.Quest, icon = icons.basket ? icons.basket : icons.star, dist = Mathf.Sqrt(d2) });
+            }
+            var id = world.QuestAnimalWanted;
+            if (id == null || !spawner) return;
+            _kind.Clear();
+            foreach (var p in spawner.All)
+            {
+                if (!Usable(p) || p.Data.id != id) continue;
+                float d2 = (p.transform.position - d).sqrMagnitude;
+                if (d2 > range2) continue;
+                _kind.Add(new Target { tr = p.transform, kind = Kind.Quest, icon = p.Data.icon ? p.Data.icon : icons.meat, dist = Mathf.Sqrt(d2) });
+            }
+            Keep(maxQuestAnimals);
         }
 
         static bool Usable(Prey p) => p && p.IsAvailable && !p.IsHeld && p.Data && p.gameObject.activeInHierarchy;

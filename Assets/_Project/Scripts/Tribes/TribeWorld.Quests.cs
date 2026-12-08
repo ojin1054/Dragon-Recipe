@@ -41,6 +41,15 @@ namespace DragonRecipe.Tribes
         }
         /// <summary>물건을 발톱에 들고 있는지 (FetchItem)</summary>
         public bool QuestItemHeld => _itemHeld;
+        /// <summary>땅에 놓여 아직 줍지 않은 퀘스트 물건 (빛기둥 표시용). 없으면 null</summary>
+        public Transform QuestItemOnGround => QuestStage == TribeQuestStage.Active && _itemPlaced && !_itemHeld ? _item : null;
+        /// <summary>지금 잡아 와야 하는 동물 id (빛기둥 표시용). 없으면 null</summary>
+        public string QuestAnimalWanted => QuestStage == TribeQuestStage.Active && Quest != null && Quest.kind == TribeQuestKind.BringAnimal ? Quest.animalId : null;
+        /// <summary>마칠 때 받은 호감도 · 경험치, 그 종족 호감도가 오르기 전과 후 (보상 카드, R-379)</summary>
+        public float QuestRepGained { get; private set; }
+        public float QuestXpGained { get; private set; }
+        public float QuestRepBefore { get; private set; }
+        public float QuestRepAfter { get; private set; }
 
         const float TalkCardDelay = 1.3f;
         /// <summary>청하는 사람이 처음 서는 거리 (원 가운데에서 마을 쪽으로, m)</summary>
@@ -332,7 +341,7 @@ namespace DragonRecipe.Tribes
                 _itemPlaced = true;
                 _ringAt = _itemSpot;
                 SetTarget(_itemSpot);
-                if (_pillar) _pillar.position = new Vector3(_itemSpot.x, _itemSpot.y, _itemSpot.z);
+                if (_pillar) _pillar.gameObject.SetActive(false); // 이제 물건 위에 천리안 빛기둥이 선다
                 return;
             }
             if (!_itemHeld)
@@ -378,8 +387,13 @@ namespace DragonRecipe.Tribes
             if (_pillar) _pillar.gameObject.SetActive(false);
             if (_ringRenderer) Tint(_ringRenderer, RingDone);
             _giverHop = 1f;
+            var st = State;
+            QuestRepBefore = st != null ? TribeLogic.Reputation(st, QuestTribe) : 0f;
             DragonCare.ReportQuestDone(QuestTribe, Quest.difficulty);
-            if (session) session.AddXp(TribeQuests.Xp(Quest.difficulty, Settings), true);
+            QuestRepAfter = st != null ? TribeLogic.Reputation(st, QuestTribe) : QuestRepBefore;
+            QuestRepGained = QuestRepAfter - QuestRepBefore;
+            QuestXpGained = TribeQuests.Xp(Quest.difficulty, Settings);
+            if (session) session.AddXp(QuestXpGained, true);
             var v = _villages[(int)QuestTribe];
             if (v != null) v.flash = 1f;
         }
@@ -592,28 +606,19 @@ namespace DragonRecipe.Tribes
 
         // ───────── 빛기둥 · 물건 (R-379) ─────────
 
-        static Mesh _pillarMesh;
-
-        /// <summary>멀리서도 보이는 빛기둥: 가운데 굵은 기둥 + 둘레의 옅은 기둥, 위로 갈수록 가늘어진다</summary>
+        /// <summary>
+        /// 멀리서도 보이는 빛기둥 (천리안 빛기둥과 같은 모양·같은 옅기, R-379): 위아래가 흐려지는 반투명 기둥이라 건너편이 비친다.
+        /// 물건을 놓을 자리(아직 멀 때)와 먼 지역 동물 구역 가운데에 선다. 놓인 물건과 동물 하나하나에는 천리안 쪽이 기둥을 세운다
+        /// </summary>
         void BuildPillar(Vector3 at, Color color)
         {
             if (_pillar) Destroy(_pillar.gameObject);
-            _pillar = new GameObject("QuestPillar").transform;
+            var r = DragonRecipe.UI.ClairvoyanceMarks.MakeBeamRenderer("QuestPillar");
+            if (!r) return;
+            _pillar = r.transform;
             _pillar.SetParent(_questRoot, true);
             _pillar.position = new Vector3(at.x, 0f, at.z);
-            void Layer(string name, float width, Color c)
-            {
-                var go = new GameObject(name);
-                go.transform.SetParent(_pillar, false);
-                go.transform.localScale = new Vector3(width, PillarHeight, width);
-                go.AddComponent<MeshFilter>().sharedMesh = PillarMesh;
-                var r = go.AddComponent<MeshRenderer>();
-                r.sharedMaterial = TintCache.Get(RingMat, c);
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                r.receiveShadows = false;
-            }
-            Layer("Core", 1.1f, Color.Lerp(color, Color.white, 0.55f));
-            Layer("Glow", 2.6f, color * 0.85f);
+            DragonRecipe.UI.ClairvoyanceMarks.TintBeam(r, color, 1f);
         }
 
         void UpdatePillar(float dt)
@@ -625,43 +630,11 @@ namespace DragonRecipe.Tribes
                 p.y = hit.point.y;
             _pillar.position = p;
             float b = 1f + 0.12f * Mathf.Sin(Time.time * 2.2f);
-            _pillar.localScale = new Vector3(b, 1f, b);
+            _pillar.localScale = new Vector3(PillarWidth * b, PillarHeight, PillarWidth * b);
         }
 
-        /// <summary>반지름 1 · 높이 1 원기둥 (위로 갈수록 0.35배로 가늘어짐, 뚜껑 없음)</summary>
-        static Mesh PillarMesh
-        {
-            get
-            {
-                if (_pillarMesh) return _pillarMesh;
-                const int seg = 20, rows = 6;
-                var verts = new List<Vector3>();
-                var tris = new List<int>();
-                for (int y = 0; y <= rows; y++)
-                {
-                    float v = y / (float)rows;
-                    float r = Mathf.Lerp(1f, 0.35f, v);
-                    for (int i = 0; i <= seg; i++)
-                    {
-                        float a = i * Mathf.PI * 2f / seg;
-                        verts.Add(new Vector3(Mathf.Cos(a) * r, v, Mathf.Sin(a) * r));
-                    }
-                }
-                for (int y = 0; y < rows; y++)
-                for (int i = 0; i < seg; i++)
-                {
-                    int a = y * (seg + 1) + i, b = a + seg + 1;
-                    tris.AddRange(new[] { a, b, a + 1, a + 1, b, b + 1 });
-                    tris.AddRange(new[] { a, a + 1, b, a + 1, b + 1, b }); // 안쪽에서도 보이게
-                }
-                _pillarMesh = new Mesh { name = "QuestPillar" };
-                _pillarMesh.SetVertices(verts);
-                _pillarMesh.SetTriangles(tris, 0);
-                _pillarMesh.RecalculateNormals();
-                _pillarMesh.RecalculateBounds();
-                return _pillarMesh;
-            }
-        }
+        /// <summary>빛기둥 굵기 (m)</summary>
+        const float PillarWidth = 7f;
 
         /// <summary>찾아올 물건 (종족마다 셋). 둥근 덩어리 메시를 겹쳐 모양을 만들고, 발밑에 옅은 빛 고리를 둔다</summary>
         Transform BuildItem(Tribe tribe, int item)

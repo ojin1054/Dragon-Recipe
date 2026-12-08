@@ -127,8 +127,6 @@ namespace DragonRecipe.Hostile
         {
             foreach (var b in _beacons)
                 if (b) Destroy(b.gameObject);
-            if (_beaconMat) Destroy(_beaconMat);
-            if (_beaconMesh) Destroy(_beaconMesh);
             if (_session) _session.StateChanged -= OnState;
             if (_session && _session.dragon) _session.dragon.FieldLanded -= OnFieldLanded;
         }
@@ -768,12 +766,8 @@ namespace DragonRecipe.Hostile
         // ───────── 착지대 빛기둥 (R-358) ─────────
 
         static readonly Color BeaconColor = new Color(1f, 0.82f, 0.32f);
-        static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"), ColorId = Shader.PropertyToID("_Color");
         const float BeaconHeight = 160f, BeaconWidth = 7f;
         readonly List<Renderer> _beacons = new List<Renderer>();
-        Material _beaconMat;
-        Mesh _beaconMesh;
-        MaterialPropertyBlock _beaconBlock;
         float _beaconAlpha;
 
         /// <summary>
@@ -798,32 +792,15 @@ namespace DragonRecipe.Hostile
                 float pulse = 1f + Mathf.Sin(Time.time * 2.2f + i) * 0.1f;
                 r.transform.position = pads[i].center;
                 r.transform.localScale = new Vector3(BeaconWidth * pulse, BeaconHeight, BeaconWidth * pulse);
-                var c = BeaconColor;
-                c.a = 0.55f * _beaconAlpha;
-                _beaconBlock ??= new MaterialPropertyBlock();
-                _beaconBlock.SetColor(BaseColorId, c);
-                _beaconBlock.SetColor(ColorId, c);
-                r.SetPropertyBlock(_beaconBlock);
+                DragonRecipe.UI.ClairvoyanceMarks.TintBeam(r, BeaconColor, _beaconAlpha); // 모든 빛기둥은 같은 옅기 (R-379)
             }
         }
 
         Renderer MakeBeacon()
         {
-            if (!_beaconMat)
-            {
-                var shader = Shader.Find("Sprites/Default");
-                if (!shader) shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-                if (!shader) return null;
-                _beaconMat = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
-            }
-            if (!_beaconMesh) _beaconMesh = DragonRecipe.UI.ClairvoyanceMarks.BeamMesh(16, 16);
-            var go = new GameObject("PadBeacon", typeof(MeshFilter), typeof(MeshRenderer));
-            go.transform.SetParent(transform, false);
-            go.GetComponent<MeshFilter>().sharedMesh = _beaconMesh;
-            var r = go.GetComponent<Renderer>();
-            r.sharedMaterial = _beaconMat;
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            r.receiveShadows = false;
+            var r = DragonRecipe.UI.ClairvoyanceMarks.MakeBeamRenderer("PadBeacon");
+            if (!r) return null;
+            r.transform.SetParent(transform, false);
             _beacons.Add(r);
             return r;
         }

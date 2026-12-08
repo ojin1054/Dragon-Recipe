@@ -264,5 +264,26 @@ namespace DragonRecipe.Tests
             Assert.AreEqual("양털 꾸러미를", TribeQuests.Josa("양털 꾸러미", "을", "를"));
             Assert.AreEqual("전쟁 북을", TribeQuests.Josa("전쟁 북", "을", "를"));
         }
+
+        [Test]
+        public void Complete_RaisesReputation_AtEveryDifficulty()
+        {
+            var s = Settings();
+            foreach (QuestDifficulty d in System.Enum.GetValues(typeof(QuestDifficulty)))
+            {
+                var st = TribeLogic.CreateNew(s);
+                float before = TribeLogic.Reputation(st, Tribe.Orc);
+                TribeQuests.Complete(st, s, Tribe.Orc, d);
+                Assert.AreEqual(before + TribeQuests.RepGain(d, s), TribeLogic.Reputation(st, Tribe.Orc), 1e-3f, d.ToString());
+            }
+        }
+
+        [Test]
+        public void LightBeams_AreFaint_SoYouCanSeeThrough()
+        {
+            // R-379: 모든 빛기둥은 옅은 반투명
+            Assert.LessOrEqual(DragonRecipe.UI.ClairvoyanceMarks.BeamOpacity, 0.3f);
+            Assert.Greater(DragonRecipe.UI.ClairvoyanceMarks.BeamOpacity, 0.05f);
+        }
     }
 }
