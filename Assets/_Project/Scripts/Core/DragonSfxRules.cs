@@ -224,15 +224,7 @@ namespace DragonRecipe.Core
         public static SfxCue Crouch(GrowthStage stage, float jitter)
             => new SfxCue(Folder + "sfx_step_heavy", 0.35f, 0.85f * BodyPitch(stage) * Jit(jitter));
 
-        /// <summary>
-        /// 쓰러지는 소리 (R-383): 단계마다 따로 만든 울음(예전 피격음)을 비행이 추락으로 끝날 때 한 번 크게.
-        /// 다칠 때는 울지 않는다. 물·용암 속에서 가라앉아 끝나면(<paramref name="submerged"/>) 소리 없음
-        /// </summary>
-        public static SfxCue Death(GrowthStage stage, bool submerged, float jitter)
-            => submerged ? SfxCue.None : new SfxCue($"{Folder}sfx_dragon_hurt_{StageName(stage)}", DeathVolume, Jit(jitter));
-
-        /// <summary>울음은 쾅보다 조금 작게: 같이 나서 쾅을 덮지 않게 (R-384)</summary>
-        public const float DeathVolume = 0.8f;
+        // 쓰러지는 울음(sfx_dragon_hurt_*)은 쓰지 않는다 (R-392). 다칠 때도, 죽을 때도 울지 않는다.
 
         /// <summary>먹이 낚아채기: 연속 사냥일수록 조금씩 높아진다 (<paramref name="combo"/> 1 = 단독)</summary>
         public static SfxCue Grab(GrowthStage stage, int combo, float jitter)

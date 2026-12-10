@@ -86,8 +86,6 @@ namespace DragonRecipe.Flight
         void Update()
         {
             if (!_c || GamePause.IsPaused) return;
-            // 비행이 끝나는 순간에는 물속 표시가 먼저 꺼지므로, 쓰러질 때 물·용암 속이었는지는 지난 프레임 값으로 본다
-            _wasSubmerged = _c.IsUnderwater;
             UpdateRunUp();
             bool eating = _c.IsEating;
             if (eating && !_wasEating) Sfx.Play(DragonSfxRules.Chomp(Stage, _chompTake++, Jitter), transform.position);
@@ -160,7 +158,7 @@ namespace DragonRecipe.Flight
         float _duckAt = float.NegativeInfinity;
 
         /// <summary>
-        /// 벽·나무에 박거나 쓰러져 비행이 끝남: 쾅 + 쓰러지는 울음 (R-383). 바람을 바로 줄여 쾅이 묻히지 않게 (R-384). 안전 착지, 물·용암에 가라앉아 끝남은 소리 없음
+        /// 벽·나무에 박거나 쓰러져 비행이 끝남: 쾅 (R-383). 쓰러지는 울음은 뺐다 (R-392). 바람을 바로 줄여 쾅이 묻히지 않게 (R-384). 안전 착지, 물·용암에 가라앉아 끝남은 소리 없음
         /// </summary>
         void OnImpacted(ImpactType type, Vector3 velocity)
         {
@@ -169,10 +167,7 @@ namespace DragonRecipe.Flight
             if (type != ImpactType.Crashed || sank) return;
             DuckWind();
             Sfx.Play(DragonSfxRules.Crash(Stage, _impactTake++, Jitter)); // 화면 어디서든 같은 크기로 (R-384)
-            Sfx.Play(DragonSfxRules.Death(Stage, _wasSubmerged || _c.IsUnderwater, Jitter), transform.position);
         }
-
-        bool _wasSubmerged;
 
         void OnSinkStarted() => _sinking = true;
 

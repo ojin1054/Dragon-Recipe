@@ -135,10 +135,6 @@ namespace DragonRecipe.Tests
             // R-374: 잘 뛸수록 이륙 돌풍이 크다
             Assert.Greater(DragonSfxRules.LaunchGust(GrowthStage.Adult, LaunchGrade.Perfect, 0f).volume,
                 DragonSfxRules.LaunchGust(GrowthStage.Adult, LaunchGrade.Stumble, 0f).volume);
-            // 다칠 때는 울지 않고, 밖에서 쓰러질 때 크게 운다. 물속에서 가라앉으면 조용히 (R-383)
-            Assert.IsFalse(DragonSfxRules.Death(GrowthStage.Adult, false, 0f).IsEmpty);
-            Assert.IsTrue(DragonSfxRules.Death(GrowthStage.Adult, true, 0f).IsEmpty);
-            Assert.AreNotEqual(DragonSfxRules.Death(GrowthStage.Hatchling, false, 0f).clip, DragonSfxRules.Death(GrowthStage.Adult, false, 0f).clip, "단계마다 따로");
             // 연속 사냥일수록 낚아채기가 높아지되 끝없이 오르지 않는다
             Assert.Greater(DragonSfxRules.Grab(GrowthStage.Adult, 3, 0f).pitch, DragonSfxRules.Grab(GrowthStage.Adult, 1, 0f).pitch);
             Assert.AreEqual(DragonSfxRules.Grab(GrowthStage.Adult, 6, 0f).pitch, DragonSfxRules.Grab(GrowthStage.Adult, 20, 0f).pitch, 1e-5f);
@@ -167,7 +163,6 @@ namespace DragonRecipe.Tests
                 AssertClip(resources, DragonSfxRules.SecondWindGust(st, 0f));
                 AssertClip(resources, DragonSfxRules.Footstep(st, 1f, 0f));
                 AssertClip(resources, DragonSfxRules.Crouch(st, 0f));
-                AssertClip(resources, DragonSfxRules.Death(st, false, 0f));
                 AssertClip(resources, DragonSfxRules.Grab(st, 1, 0f));
                 AssertClip(resources, DragonSfxRules.GrabRefused(st, 0f));
                 for (int take = 0; take < 2; take++)
