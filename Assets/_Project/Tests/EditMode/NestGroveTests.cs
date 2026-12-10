@@ -46,34 +46,103 @@ namespace DragonRecipe.Tests
             Assert.Greater(most, NestGrove.Radius * 0.2f, "길이 곧게 뚫려 있음");
         }
 
-        [Test]
-        public void Grove_IsDense_AndKeepsTheLaneOpen()
+        static List<ScatterItem> FillAround(Vector3 c, float reach)
         {
-            var c = NestGrove.Center;
-            float cell = NestScatterLogic.Cell, reach = NestGrove.Radius * 1.2f;
+            float cell = NestScatterLogic.Cell;
             int x0 = Mathf.FloorToInt((c.x - reach) / cell), x1 = Mathf.FloorToInt((c.x + reach) / cell);
             int z0 = Mathf.FloorToInt((c.z - reach) / cell), z1 = Mathf.FloorToInt((c.z + reach) / cell);
             var items = new List<ScatterItem>();
             for (int x = x0; x <= x1; x++)
             for (int z = z0; z <= z1; z++)
                 NestScatterLogic.Fill(x, z, items);
+            return items;
+        }
 
-            int core = 0;
-            float coreR = NestGrove.Radius * 0.6f;
+        [Test]
+        public void Grove_CoversTheSky_AndKeepsTheLaneOpen()
+        {
+            var c = NestGrove.Center;
+            var items = FillAround(c, NestGrove.Radius * 1.25f);
+            var crowns = new List<(Vector2 at, float r, float bottom)>();
+            int giants = 0;
+            float tallest = 0f;
             foreach (var it in items)
             {
-                if (it.kind != ScatterKind.Tree && it.kind != ScatterKind.Rock) continue;
                 float lane = NestGrove.LaneDistance(it.pos);
-                // 부딪히는 몸(나무: 캡슐, 바위: 공)이 길 가운데에서 10 m 안으로 들어오지 않는다
-                float body = it.kind == ScatterKind.Tree ? Mathf.Max(0.5f, it.size * 0.34f) : it.size * 0.7f;
-                Assert.Greater(lane - body, 10f, $"{it.kind}가 비행 길을 막음 ({it.pos})");
-                if (it.kind == ScatterKind.Tree && it.grove && new Vector2(it.pos.x - c.x, it.pos.z - c.z).magnitude < coreR) core++;
+                if (it.kind == ScatterKind.Tree)
+                {
+                    var s = NestScatterLogic.ShapeOf(it, it.biome);
+                    // 줄기를 감싼 캡슐이 길 가운데에서 10 m 안으로 들어오지 않는다
+                    Assert.Greater(lane - s.capRadius, 10f, $"나무 줄기가 비행 길을 막음 ({it.pos})");
+                    // 길 위를 덮는 잎 덩어리(공)는 땅에서 22 m 넘게 떠 있어 그 아래로 날 수 있다
+                    var top = NestScatterLogic.CrownWorld(it, s);
+                    if (s.crownRadius > 0f && NestGrove.LaneDistance(top) < s.crownRadius + NestGrove.LaneHalfWidth)
+                        Assert.Greater(top.y - s.crownRadius, 22f, $"잎이 비행 길 위로 낮게 내려옴 ({it.pos})");
+                    if (it.canopy)
+                    {
+                        giants++;
+                        crowns.Add((new Vector2(top.x, top.z), s.crownScale.x * 0.45f, top.y - s.crownRadius));
+                    }
+                    if (it.grove) tallest = Mathf.Max(tallest, it.height);
+                }
+                else if (it.kind == ScatterKind.Rock)
+                    Assert.Greater(lane - it.size * 0.7f, 10f, $"바위가 비행 길을 막음 ({it.pos})");
+                else if (it.kind == ScatterKind.Log)
+                {
+                    var end = it.pos + new Vector3(Mathf.Sin(it.yaw * Mathf.Deg2Rad), 0f, Mathf.Cos(it.yaw * Mathf.Deg2Rad)) * it.height;
+                    Assert.Greater(Mathf.Min(lane, NestGrove.LaneDistance(end)), NestGrove.LaneHalfWidth + 4f, $"통나무가 비행 길을 막음 ({it.pos})");
+                }
             }
-            // 숲 안쪽은 격자 한 칸에 거의 한 그루씩 (길이 지나는 몫을 빼도 절반 넘게)
-            float slots = Mathf.PI * coreR * coreR / (NestGrove.Spacing * NestGrove.Spacing);
-            Assert.Greater(core, slots * 0.5f, "숲이 빼곡하지 않음");
-            Assert.Less(items.Count, 6000, "나무가 너무 많음 (성능)");
+            Assert.Greater(tallest, 55f, "숲 위로 솟는 거목이 없음");
+
+            // 하늘이 가려진다: 숲 안쪽(반지름의 70%) 땅에서 올려다보면 거의 어디나 거대 나무 잎이 덮는다
+            int covered = 0, samples = 0, laneCovered = 0, laneSamples = 0;
+            for (float x = -NestGrove.Radius; x <= NestGrove.Radius; x += 8f)
+            for (float z = -NestGrove.Radius; z <= NestGrove.Radius; z += 8f)
+            {
+                var p = new Vector3(c.x + x, 0f, c.z + z);
+                if (x * x + z * z > NestGrove.Radius * NestGrove.Radius * 0.49f || NestScatterLogic.Blocked(p, 10f)) continue;
+                bool hit = false;
+                foreach (var cr in crowns)
+                    if ((cr.at - new Vector2(p.x, p.z)).sqrMagnitude < cr.r * cr.r) { hit = true; break; }
+                samples++;
+                if (hit) covered++;
+                if (NestGrove.LaneDistance(p) < NestGrove.LaneHalfWidth)
+                {
+                    laneSamples++;
+                    if (hit) laneCovered++;
+                }
+            }
+            Assert.Greater(samples, 100);
+            Assert.Greater(covered, samples * 0.85f, $"하늘이 트인 곳이 많음 ({covered}/{samples})");
+            Assert.Greater(laneCovered, laneSamples * 0.6f, $"비행 길 위가 잎 지붕으로 덮이지 않음 ({laneCovered}/{laneSamples})");
+            Assert.Greater(giants, 300, "거대 나무가 적음");
         }
+
+        [Test]
+        public void Grove_SpreadsIntoTheSurroundings()
+        {
+            var c = NestGrove.Center;
+            var items = FillAround(c, NestGrove.FringeReach);
+            int ringTrees = 0, ringBushes = 0, logs = 0, floor = 0;
+            foreach (var it in items)
+            {
+                float d = new Vector2(it.pos.x - c.x, it.pos.z - c.z).magnitude;
+                if (it.kind == ScatterKind.Log) logs++;
+                if (it.kind == ScatterKind.Bush && d < NestGrove.Radius * 0.8f) floor++;
+                if (d < NestGrove.Radius * 1.15f || d > NestGrove.FringeReach) continue;
+                if (it.kind == ScatterKind.Tree && it.grove) ringTrees++;
+                if (it.kind == ScatterKind.Bush && it.grove) ringBushes++;
+            }
+            // 숲 밖 둘레 띠에도 작은 숲 무리와 덤불이 번진다 (숲이 들판에 덩그러니 놓이지 않는다)
+            Assert.Greater(ringTrees, 250, "숲 둘레에 나무가 적음");
+            Assert.Greater(ringBushes, 150, "숲 둘레에 덤불이 적음");
+            // 숲 바닥은 덤불·고사리로 덮이고 쓰러진 통나무가 있다
+            Assert.Greater(floor, 600, "숲 바닥 덤불이 적음");
+            Assert.Greater(logs, 30, "쓰러진 통나무가 적음");
+            Assert.Less(items.Count, 12000, "오브젝트가 너무 많음 (성능)");
+        }
+
 
         [Test]
         public void TreeTrunks_StayThick_ForTallTrees()

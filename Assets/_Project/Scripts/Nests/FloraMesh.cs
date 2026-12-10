@@ -54,7 +54,7 @@ namespace DragonRecipe.Nests
         public static Mesh Trunk => Cached(1, () => RockMesh.Bark(7));
 
         /// <summary>줄기 밑동 지름 (m) = 줄기 가로 배율. 키와 잎 덩어리가 클수록 굵다</summary>
-        public static float TrunkGirth(float height, float crown) => Mathf.Clamp(height * 0.09f + crown * 0.1f, 0.8f, 3.2f);
+        public static float TrunkGirth(float height, float crown) => Mathf.Clamp(height * 0.09f + crown * 0.1f, 0.8f, 5.5f);
 
         /// <summary>이 풍토의 나무 잎이 줄기 꼭대기에 얹는 덩어리(true)인지, 줄기 중간부터 감싸는 모양(false: 침엽수)인지</summary>
         public static bool CrownOnTop(NestBiome biome) => biome != NestBiome.MistForest && biome != NestBiome.RockCave;

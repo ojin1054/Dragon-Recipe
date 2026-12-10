@@ -10,7 +10,9 @@ namespace DragonRecipe.Nests
         Rock,
         Bush,
         /// <summary>땅에 깔리는 둥근 풀밭 얼룩 (색만 조금 다르다)</summary>
-        Patch
+        Patch,
+        /// <summary>쓰러진 통나무 (height = 길이, size = 굵기)</summary>
+        Log
     }
 
     public struct ScatterItem
@@ -27,6 +29,10 @@ namespace DragonRecipe.Nests
         public int variant;
         /// <summary>큰 수림(<see cref="NestGrove"/>)의 나무: 둥지 풍토와 상관없이 정한 생김새(biome)를 그대로 쓴다</summary>
         public bool grove;
+        /// <summary>하늘을 덮는 거대 나무: 잎 덩어리가 우산처럼 넓고 납작하다 (<see cref="NestScatterLogic.ShapeOf"/>)</summary>
+        public bool canopy;
+        /// <summary>잎 덩어리가 줄기 꼭대기에서 앞(+z, yaw 쪽)으로 뻗어 나간 거리 (m). 길가 거대 나무가 길 위로 잎을 드리운다</summary>
+        public float lean;
     }
 
     /// <summary>
@@ -206,29 +212,146 @@ namespace DragonRecipe.Nests
         }
 
         /// <summary>
-        /// 큰 수림의 나무: 칸 안에 촘촘한 격자(조금씩 흔든 자리)로 키 큰 나무를 심는다. 비행 길에는 줄기를 세우지 않고,
-        /// 길가 나무는 더 높이 자라 양쪽에 숲 벽이 선다. 활엽수 사이사이 침엽수 무리가 섞인다.
+        /// 큰 수림(<see cref="NestGrove"/>)을 칸 하나만큼 채운다. 층이 넷이다:
+        /// ① 하늘을 덮는 거대 나무: 키 34~52 m, 우산처럼 넓게 퍼진 잎 덩어리(지름 25~38 m)가 서로 겹쳐 숲 위가 닫힌다. 군데군데 60~75 m 거목이 위로 솟는다.
+        /// ② 그 아래 중간층 나무 (키 8~17 m), ③ 땅을 덮는 덤불·고사리 덤불, 쓰러진 통나무, 이끼 낀 바위, 짙은 숲 바닥,
+        /// ④ 숲 밖으로 번지는 둘레 띠: 작은 숲 무리와 덤불·바위가 들판 쪽으로 옅어지며 이어져 숲이 덩그러니 놓이지 않는다.
+        /// 비행 길에는 줄기·통나무·바위를 두지 않고, 길 위는 거대 나무 잎이 덮어 잎 지붕 아래 굴처럼 된다 (잎 아래 22 m 넘게 트임).
         /// </summary>
         static void FillGrove(int cx, int cz, List<ScatterItem> into, float density, IReadOnlyList<NestSite> all)
         {
             var c = NestGrove.Center;
-            float reach = NestGrove.Radius * 1.2f;
+            float reach = NestGrove.FringeReach;
             float nx = Mathf.Clamp(c.x, cx * Cell, (cx + 1) * Cell) - c.x, nz = Mathf.Clamp(c.z, cz * Cell, (cz + 1) * Cell) - c.z;
             if (nx * nx + nz * nz > reach * reach) return;
+            var nodes = new List<(Vector3 p, int i, int j)>();
+            float half = NestGrove.LaneHalfWidth;
 
-            // 숲 바닥: 그늘진 짙은 얼룩을 더 깐다
+            // ① 하늘을 덮는 거대 나무
+            HexNodes(cx, cz, NestGrove.CanopySpacing, nodes);
+            foreach (var n in nodes)
+            {
+                var rng = new Rng(n.i + 7919, n.j - 3571);
+                var p = n.p + new Vector3(rng.Range(-0.3f, 0.3f), 0f, rng.Range(-0.3f, 0.3f)) * NestGrove.CanopySpacing;
+                float roll = rng.Next(), h = rng.Next(), s = rng.Next(), yaw = rng.Next() * 360f, giant = rng.Next();
+                float w = NestGrove.Weight(p);
+                if (w <= 0f || roll > (0.2f + 0.8f * w) * density) continue;
+                float lane = NestGrove.LaneDistance(p);
+                if (lane < half + 2f || Blocked(p, 4f, all)) continue;
+                float tall = Mathf.Lerp(0.72f, 1f, w);
+                // 침엽수: 잎 지붕 위로 뾰족 솟는 첨탑. 잎이 줄기 아래쪽까지 내려와 길에서 떨어진 곳에만, 무리 지어 드문드문
+                bool conifer = lane > half + 14f && RockMesh.Noise(new Vector3(p.x * 0.012f, 7.7f, p.z * 0.012f)) > 0.3f && giant > 0.45f;
+                var item = new ScatterItem { kind = ScatterKind.Tree, grove = true, pos = p, yaw = yaw, variant = yaw < 140f ? 1 : 0 };
+                if (conifer)
+                {
+                    item.biome = NestBiome.MistForest;
+                    item.height = Mathf.Lerp(50f, 66f, h) * tall;
+                    item.size = Mathf.Lerp(9f, 12f, s);
+                }
+                else
+                {
+                    item.biome = NestBiome.Meadow;
+                    item.canopy = true;
+                    bool emergent = giant < 0.035f && w > 0.6f; // 숲 지붕 위로 솟는 거목
+                    item.height = (emergent ? Mathf.Lerp(60f, 75f, h) : Mathf.Lerp(34f, 52f, h)) * tall;
+                    item.size = emergent ? Mathf.Lerp(30f, 36f, s) : Mathf.Lerp(19f, 28f, s);
+                    if (lane < half + 24f)
+                    {
+                        // 길가 나무는 길 쪽으로 가지를 뻗어 길 위를 잎 지붕으로 덮는다 (길은 잎 아래 굴이 된다)
+                        var toward = NestGrove.NearestLanePoint(p) - p;
+                        item.yaw = Mathf.Atan2(toward.x, toward.z) * Mathf.Rad2Deg;
+                        item.lean = Mathf.Clamp(lane - 5f, 0f, 11f);
+                    }
+                }
+                into.Add(item);
+            }
+
+            // ② 중간층 나무: 잎 지붕 아래, 거대 나무 줄기 사이
+            nodes.Clear();
+            HexNodes(cx, cz, NestGrove.UnderSpacing, nodes);
+            foreach (var n in nodes)
+            {
+                var rng = new Rng(n.i - 1213, n.j + 4421);
+                var p = n.p + new Vector3(rng.Range(-0.36f, 0.36f), 0f, rng.Range(-0.36f, 0.36f)) * NestGrove.UnderSpacing;
+                float roll = rng.Next(), h = rng.Next(), s = rng.Next(), yaw = rng.Next() * 360f, kind = rng.Next();
+                float w = NestGrove.Weight(p), f = NestGrove.Fringe(p);
+                // 숲 안은 중간층, 둘레 띠는 작은 숲 무리
+                float chance = (w * 0.42f + f * 0.55f) * density;
+                if (roll > chance) continue;
+                if (NestGrove.LaneDistance(p) < half + (w > 0.3f ? 10f : 8f) || Blocked(p, 4f, all)) continue;
+                bool conifer = kind < (w > 0.3f ? 0.3f : 0.4f);
+                var item = new ScatterItem
+                {
+                    kind = ScatterKind.Tree, grove = true, pos = p, yaw = yaw, variant = yaw < 180f ? 1 : 0,
+                    biome = conifer ? NestBiome.MistForest : NestBiome.Meadow
+                };
+                if (w > 0.3f)
+                {
+                    item.height = Mathf.Lerp(8f, 17f, h);
+                    item.size = conifer ? Mathf.Lerp(3.5f, 5.5f, s) : Mathf.Lerp(4.5f, 7.5f, s);
+                }
+                else
+                {
+                    // 둘레 띠 나무: 숲에 가까울수록 크다
+                    float big = Mathf.Lerp(0.75f, 1.35f, f);
+                    item.height = Mathf.Lerp(9f, 18f, h) * big;
+                    item.size = (conifer ? Mathf.Lerp(4f, 6.5f, s) : Mathf.Lerp(5f, 9f, s)) * big;
+                }
+                into.Add(item);
+            }
+
+            // ③ 땅: 숲 바닥 얼룩, 덤불·고사리, 쓰러진 통나무, 이끼 바위
             var floor = new Rng(cx - 2203, cz + 6007);
-            for (int k = 0; k < 3; k++)
+            for (int k = 0; k < 4; k++)
             {
                 var p = new Vector3((cx + floor.Next()) * Cell, 0f, (cz + floor.Next()) * Cell);
                 float size = floor.Range(26f, 48f), yaw = floor.Next() * 360f;
-                if (NestGrove.Weight(p) < 0.5f || Blocked(p, -20f, all) || NestRivers.NearHomeWater(p, size * 0.6f + NestRivers.BankWidth + 2f)) continue;
+                if (NestGrove.Weight(p) + NestGrove.Fringe(p) * 0.6f < 0.45f || Blocked(p, -20f, all) || NestRivers.NearHomeWater(p, size * 0.6f + NestRivers.BankWidth + 2f)) continue;
                 into.Add(new ScatterItem { kind = ScatterKind.Patch, grove = true, biome = NestBiome.MistForest, pos = p, size = size, variant = 0, yaw = yaw });
             }
+            for (int k = 0; k < 34; k++)
+            {
+                var p = new Vector3((cx + floor.Next()) * Cell, 0f, (cz + floor.Next()) * Cell);
+                float roll = floor.Next(), s = floor.Next(), yaw = floor.Next() * 360f;
+                float w = NestGrove.Weight(p), f = NestGrove.Fringe(p);
+                if (roll > (w * 0.85f + f * 0.4f) * density || Blocked(p, 2f, all)) continue;
+                bool fern = s < 0.45f;
+                into.Add(new ScatterItem
+                {
+                    kind = ScatterKind.Bush, grove = true, biome = fern ? NestBiome.MistForest : NestBiome.Meadow, pos = p, yaw = yaw,
+                    size = fern ? Mathf.Lerp(2f, 3.6f, s / 0.45f) : Mathf.Lerp(2.8f, 5.2f, (s - 0.45f) / 0.55f), variant = yaw < 180f ? 1 : 0
+                });
+            }
+            for (int k = 0; k < 3; k++)
+            {
+                var p = new Vector3((cx + floor.Next()) * Cell, 0f, (cz + floor.Next()) * Cell);
+                float roll = floor.Next(), s = floor.Next(), yaw = floor.Next() * 360f;
+                float w = NestGrove.Weight(p);
+                if (roll > (w * 0.55f + NestGrove.Fringe(p) * 0.15f) * density) continue;
+                // 쓰러진 통나무: 길이 8~22 m (길 둘레와 막힌 자리는 끝까지 비킨다)
+                float len = Mathf.Lerp(8f, 22f, s);
+                var dir = new Vector3(Mathf.Sin(yaw * Mathf.Deg2Rad), 0f, Mathf.Cos(yaw * Mathf.Deg2Rad));
+                if (NestGrove.LaneDistance(p) < half + 6f || NestGrove.LaneDistance(p + dir * len) < half + 6f || Blocked(p, 3f, all) || Blocked(p + dir * len, 3f, all)) continue;
+                into.Add(new ScatterItem { kind = ScatterKind.Log, grove = true, biome = NestBiome.MistForest, pos = p, yaw = yaw, height = len, size = Mathf.Lerp(1.2f, 2.4f, s) });
+            }
+            for (int k = 0; k < 4; k++)
+            {
+                var p = new Vector3((cx + floor.Next()) * Cell, 0f, (cz + floor.Next()) * Cell);
+                float roll = floor.Next(), s = floor.Next(), hh = floor.Next(), yaw = floor.Next() * 360f;
+                float w = NestGrove.Weight(p), f = NestGrove.Fringe(p);
+                float size = Mathf.Lerp(2f, 6.5f, s * s);
+                if (roll > (w * 0.6f + f * 0.45f) * density || Blocked(p, 5f, all) || NestGrove.LaneDistance(p) < half + 6f + size) continue;
+                into.Add(new ScatterItem { kind = ScatterKind.Rock, grove = true, biome = NestBiome.MistForest, pos = p, size = size, height = Mathf.Lerp(0.6f, 1.4f, hh), yaw = yaw });
+            }
+        }
 
-            // 격자 점은 맵 전체에 한 벌: 밑자리가 이 칸 안에 있는 점만 이 칸이 심는다 (흔들려 칸 밖으로 나가도 겹치거나 빠지지 않게).
-            // 줄마다 반 칸씩 엇갈린 벌집 격자라 위에서 봐도 나무가 줄지어 서 보이지 않는다
-            float step = NestGrove.Spacing, row = step * 0.866f;
+        /// <summary>
+        /// 줄마다 반 칸씩 엇갈린 벌집 격자에서 밑자리가 이 칸 안에 있는 점들. 격자는 맵 전체에 한 벌이라
+        /// 점을 흔들어 칸 밖으로 나가도 이웃 칸과 겹치거나 빠지지 않고, 위에서 봐도 나무가 줄지어 서 보이지 않는다
+        /// </summary>
+        static void HexNodes(int cx, int cz, float step, List<(Vector3 p, int i, int j)> into)
+        {
+            float row = step * 0.866f;
             float x0 = cx * Cell, x1 = x0 + Cell, z0 = cz * Cell, z1 = z0 + Cell;
             int j0 = Mathf.CeilToInt(z0 / row), j1 = Mathf.CeilToInt(z1 / row);
             for (int j = j0; j < j1; j++)
@@ -236,38 +359,71 @@ namespace DragonRecipe.Nests
                 float shift = (j & 1) * 0.5f;
                 int i0 = Mathf.CeilToInt(x0 / step - shift), i1 = Mathf.CeilToInt(x1 / step - shift);
                 for (int i = i0; i < i1; i++)
-                {
-                    var rng = new Rng(i + 7919, j - 3571);
-                    float jx = rng.Range(-0.36f, 0.36f), jz = rng.Range(-0.36f, 0.36f);
-                    float roll = rng.Next(), h = rng.Next(), s = rng.Next(), yaw = rng.Next() * 360f;
-                    var p = new Vector3((i + shift + jx) * step, 0f, (j + jz) * row);
-                    float w = NestGrove.Weight(p);
-                    if (w <= 0f || roll > (0.15f + 0.85f * w) * density) continue;
-                    float lane = NestGrove.LaneDistance(p);
-                    if (lane < NestGrove.LaneHalfWidth + 2f || Blocked(p, 4f, all)) continue;
-                    // 침엽수 무리: 성긴 노이즈가 높은 곳
-                    bool conifer = RockMesh.Noise(new Vector3(p.x * 0.012f, 7.7f, p.z * 0.012f)) > 0.18f;
-                    float wall = 1f + 0.25f * (1f - Mathf.InverseLerp(NestGrove.LaneHalfWidth + 2f, NestGrove.LaneHalfWidth + 16f, lane));
-                    var item = new ScatterItem
-                    {
-                        kind = ScatterKind.Tree, grove = true, pos = p, yaw = yaw, variant = yaw < 140f ? 1 : 0,
-                        biome = conifer ? NestBiome.MistForest : NestBiome.Meadow
-                    };
-                    // 가장자리는 낮고 안쪽으로 갈수록 높다
-                    float tall = Mathf.Lerp(0.7f, 1f, w) * wall;
-                    if (conifer)
-                    {
-                        item.height = Mathf.Lerp(15f, 24f, h) * tall;
-                        item.size = Mathf.Lerp(4.5f, 6.5f, s);
-                    }
-                    else
-                    {
-                        item.height = Mathf.Lerp(12f, 19f, h) * tall;
-                        item.size = Mathf.Lerp(7f, 10f, s);
-                    }
-                    into.Add(item);
-                }
+                    into.Add((new Vector3((i + shift) * step, 0f, j * row), i, j));
             }
+        }
+
+        /// <summary>나무 하나의 생김새와 부딪히는 몸 (NestScatter가 그대로 세운다, 테스트가 같은 값을 본다)</summary>
+        public struct TreeShape
+        {
+            public bool top;
+            public float girth, trunkHeight;
+            public Vector3 crownPos, crownScale;
+            /// <summary>줄기(또는 침엽수 전체)를 감싸는 캡슐</summary>
+            public Vector3 capCenter;
+            public float capHeight, capRadius;
+            /// <summary>잎 덩어리 공 (침엽수는 없음: crownRadius = 0)</summary>
+            public float crownRadius;
+        }
+
+        /// <summary>잎 덩어리 가운데의 월드 자리</summary>
+        public static Vector3 CrownWorld(ScatterItem it, TreeShape s)
+        {
+            // y축으로 yaw만큼 돌린다 (Quaternion.Euler(0, yaw, 0) * crownPos 와 같다)
+            float r = it.yaw * Mathf.Deg2Rad, c = Mathf.Cos(r), sn = Mathf.Sin(r);
+            var l = s.crownPos;
+            return it.pos + new Vector3(l.x * c + l.z * sn, l.y, -l.x * sn + l.z * c);
+        }
+
+        public static TreeShape ShapeOf(ScatterItem it, NestBiome biome)
+        {
+            var s = new TreeShape { top = FloraMesh.CrownOnTop(biome) };
+            s.girth = FloraMesh.TrunkGirth(it.height, it.size);
+            s.trunkHeight = it.height * (s.top ? 1.12f : 1f);
+            if (it.canopy)
+            {
+                // 하늘을 덮는 우산 모양 잎: 넓고 납작하게
+                s.crownPos = Vector3.up * (it.height + it.size * 0.12f) + Vector3.forward * it.lean;
+                s.crownScale = new Vector3(it.size * 1.5f, it.size * 0.62f, it.size * 1.5f);
+                s.crownRadius = it.size * 0.4f;
+            }
+            else if (s.top)
+            {
+                float stretch = biome == NestBiome.MoonHighland ? 1.5f : biome == NestBiome.EmberPeak ? 1.3f : 1f;
+                s.crownPos = Vector3.up * (it.height + it.size * 0.28f);
+                s.crownScale = new Vector3(it.size * 1.2f, it.size * 1.2f * stretch, it.size * 1.2f);
+                s.crownRadius = it.size * 0.55f;
+            }
+            else
+            {
+                // 침엽수: 줄기 아래쪽부터 꼭대기 위까지 감싼다
+                s.crownPos = Vector3.up * (it.height * 0.28f);
+                s.crownScale = new Vector3(it.size * 0.95f, it.height * 0.85f + it.size * 0.5f, it.size * 0.95f);
+            }
+            if (s.top)
+            {
+                // 줄기만 감싸는 캡슐 + 잎 덩어리 공: 잎 아래로 날아 지나갈 수 있다
+                s.capRadius = Mathf.Max(0.5f, s.girth * 0.45f);
+                s.capHeight = it.height;
+                s.capCenter = Vector3.up * (it.height * 0.5f);
+            }
+            else
+            {
+                s.capHeight = it.height + it.size * 0.6f;
+                s.capCenter = Vector3.up * (s.capHeight * 0.5f);
+                s.capRadius = Mathf.Max(0.5f, it.size * 0.28f);
+            }
+            return s;
         }
     }
 
@@ -296,6 +452,7 @@ namespace DragonRecipe.Nests
             public Renderer a, b; // 나무: 줄기 · 수관 / 나머지: a만
             public MeshFilter aMesh, bMesh;
             public CapsuleCollider capsule;
+            public SphereCollider sphere; // 나무 잎 덩어리
         }
 
         struct Palette
@@ -421,29 +578,21 @@ namespace DragonRecipe.Nests
                 {
                     t.SetPositionAndRotation(it.pos, Quaternion.Euler(0f, it.yaw, 0f));
                     t.localScale = Vector3.one;
-                    bool top = FloraMesh.CrownOnTop(biome);
+                    var shape = NestScatterLogic.ShapeOf(it, biome);
                     var trunk = piece.a.transform;
                     trunk.localPosition = Vector3.zero;
-                    float girth = FloraMesh.TrunkGirth(it.height, it.size);
-                    trunk.localScale = new Vector3(girth, it.height * (top ? 1.12f : 1f), girth);
+                    trunk.localScale = new Vector3(shape.girth, shape.trunkHeight, shape.girth);
                     var crown = piece.b.transform;
                     piece.bMesh.sharedMesh = FloraMesh.Crown(biome, it.variant);
-                    if (top)
-                    {
-                        float stretch = biome == NestBiome.MoonHighland ? 1.5f : biome == NestBiome.EmberPeak ? 1.3f : 1f;
-                        crown.localPosition = Vector3.up * (it.height + it.size * 0.28f);
-                        crown.localScale = new Vector3(it.size * 1.2f, it.size * 1.2f * stretch, it.size * 1.2f);
-                    }
-                    else
-                    {
-                        // 침엽수: 줄기 아래쪽부터 꼭대기 위까지 감싼다
-                        crown.localPosition = Vector3.up * (it.height * 0.28f);
-                        crown.localScale = new Vector3(it.size * 0.95f, it.height * 0.85f + it.size * 0.5f, it.size * 0.95f);
-                    }
+                    crown.localPosition = shape.crownPos;
+                    crown.localScale = shape.crownScale;
                     var cap = piece.capsule;
-                    cap.center = Vector3.up * ((it.height + it.size * 0.6f) * 0.5f);
-                    cap.height = it.height + it.size * 0.6f;
-                    cap.radius = Mathf.Max(0.5f, it.size * (top ? 0.34f : 0.28f));
+                    cap.center = shape.capCenter;
+                    cap.height = shape.capHeight;
+                    cap.radius = shape.capRadius;
+                    piece.sphere.enabled = shape.crownRadius > 0f;
+                    piece.sphere.center = shape.crownPos;
+                    piece.sphere.radius = Mathf.Max(0.5f, shape.crownRadius);
                     piece.a.sharedMaterial = pal.trunk;
                     piece.b.sharedMaterial = it.variant == 0 ? pal.crown : pal.crown2;
                     break;
@@ -455,6 +604,15 @@ namespace DragonRecipe.Nests
                     t.SetPositionAndRotation(it.pos + Vector3.up * (size.y * 0.3f), Quaternion.Euler(it.yaw % 17f - 8f, it.yaw, it.yaw % 13f - 6f));
                     t.localScale = size;
                     piece.a.sharedMaterial = pal.rock;
+                    break;
+                }
+                case ScatterKind.Log:
+                {
+                    // 줄기 메시를 눕힌다: 밑동(뿌리 날개)이 it.pos, yaw 쪽으로 길이만큼 뻗는다. 땅에 반쯤 묻혀 이끼가 낀 듯 짙다
+                    float g = it.size;
+                    t.SetPositionAndRotation(it.pos + Vector3.up * (g * 0.32f), Quaternion.Euler(0f, it.yaw, 0f) * Quaternion.Euler(90f, 0f, 0f) * Quaternion.Euler(0f, it.yaw * 3f, 0f));
+                    t.localScale = new Vector3(g, it.height, g);
+                    piece.a.sharedMaterial = pal.trunk;
                     break;
                 }
                 case ScatterKind.Bush:
@@ -487,7 +645,20 @@ namespace DragonRecipe.Nests
                     piece.aMesh.sharedMesh = FloraMesh.Trunk;
                     piece.b = Part(piece.root, "Crown", shadow: true, out piece.bMesh);
                     piece.capsule = piece.root.gameObject.AddComponent<CapsuleCollider>();
+                    piece.sphere = piece.root.gameObject.AddComponent<SphereCollider>();
                     break;
+                case ScatterKind.Log:
+                {
+                    piece.a = Part(transform, "ScatterLog", shadow: true, out piece.aMesh);
+                    piece.aMesh.sharedMesh = FloraMesh.Trunk;
+                    piece.root = piece.a.transform;
+                    var cap = piece.root.gameObject.AddComponent<CapsuleCollider>();
+                    cap.direction = 1;
+                    cap.center = Vector3.up * 0.5f;
+                    cap.height = 1f;
+                    cap.radius = 0.42f;
+                    break;
+                }
                 case ScatterKind.Rock:
                     piece.a = Part(transform, "ScatterRock", shadow: true, out piece.aMesh);
                     piece.root = piece.a.transform;
@@ -585,6 +756,7 @@ namespace DragonRecipe.Nests
             m = _base ? new Material(_base) : new Material(Shader.Find("Universal Render Pipeline/Lit"));
             m.color = c;
             m.name = "Scatter_" + ColorUtility.ToHtmlStringRGB(c);
+            m.enableInstancing = true; // 큰 수림처럼 같은 나무·덤불이 수천 개 서는 곳에서 한 번에 그린다
             _mats[c] = m;
             return m;
         }

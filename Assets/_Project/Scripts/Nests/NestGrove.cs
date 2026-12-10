@@ -15,8 +15,10 @@ namespace DragonRecipe.Nests
     {
         /// <summary>숲 반지름 (m). 가장자리는 들쭉날쭉하게 이만큼 안팎에서 끝난다</summary>
         public const float Radius = 260f;
-        /// <summary>나무 사이 간격 (m, 격자 한 칸)</summary>
-        public const float Spacing = 9.5f;
+        /// <summary>하늘을 덮는 거대 나무 사이 간격 (m, 벌집 격자 한 칸). 잎 덩어리 지름(25~38 m)보다 좁아 잎이 겹쳐 닫힌다</summary>
+        public const float CanopySpacing = 17f;
+        /// <summary>중간층 나무 격자 간격 (m)</summary>
+        public const float UnderSpacing = 11f;
         /// <summary>비행 길 반폭 (m): 길 가운데 선에서 이 거리 안에는 줄기를 세우지 않는다</summary>
         public const float LaneHalfWidth = 14f;
         /// <summary>고향 구역 가운데에서 이만큼은 떨어진 곳에 둔다 (고향 맵 바로 옆을 덮지 않게)</summary>
@@ -189,6 +191,24 @@ namespace DragonRecipe.Nests
             return 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(Radius * 0.84f, Radius * 1.02f, d + wobble));
         }
 
+        /// <summary>숲 둘레 띠가 끝나는 거리 (m, 가운데부터): 숲이 들판에 덩그러니 놓이지 않게 이만큼까지 작은 숲 무리가 번진다</summary>
+        public const float FringeReach = Radius * 2.1f;
+
+        /// <summary>
+        /// 숲 둘레 띠 0~1: 숲 가장자리 바깥으로 갈수록 옅어지고, 성긴 노이즈를 따라 무리 지어 짙어진다 (작은 숲·덤불 무리가 들판으로 번진 모습).
+        /// 숲 안쪽(<see cref="Weight"/>가 짙은 곳)은 0
+        /// </summary>
+        public static float Fringe(Vector3 p)
+        {
+            var c = Center;
+            float dx = p.x - c.x, dz = p.z - c.z;
+            float d = Mathf.Sqrt(dx * dx + dz * dz);
+            if (d > FringeReach || d < Radius * 0.7f) return 0f;
+            float fall = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(Radius * 1.0f, FringeReach, d));
+            float clump = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.15f, 0.35f, RockMesh.Noise(new Vector3(p.x * 0.011f, 4.3f, p.z * 0.011f))));
+            return Mathf.Clamp01(fall * (0.25f + 0.75f * clump)) * (1f - Weight(p));
+        }
+
         /// <summary>이 자리에서 가장 가까운 비행 길 가운데 선까지의 수평 거리 (m)</summary>
         public static float LaneDistance(Vector3 p)
         {
@@ -197,6 +217,28 @@ namespace DragonRecipe.Nests
                 for (int i = 0; i + 1 < lane.Count; i++)
                     best = Mathf.Min(best, Segment(lane[i], lane[i + 1], p));
             return best;
+        }
+
+        /// <summary>비행 길 가운데 선에서 이 자리와 가장 가까운 점</summary>
+        public static Vector3 NearestLanePoint(Vector3 p)
+        {
+            float best = float.MaxValue;
+            var at = p;
+            foreach (var lane in Lanes)
+                for (int i = 0; i + 1 < lane.Count; i++)
+                {
+                    Vector3 a = lane[i], b = lane[i + 1];
+                    float abx = b.x - a.x, abz = b.z - a.z, len2 = abx * abx + abz * abz;
+                    float t = len2 > 0.001f ? Mathf.Clamp01(((p.x - a.x) * abx + (p.z - a.z) * abz) / len2) : 0f;
+                    var q = new Vector3(a.x + abx * t, 0f, a.z + abz * t);
+                    float d = (q.x - p.x) * (q.x - p.x) + (q.z - p.z) * (q.z - p.z);
+                    if (d < best)
+                    {
+                        best = d;
+                        at = q;
+                    }
+                }
+            return at;
         }
 
         /// <summary>이 자리가 비행 길(가운데 선에서 LaneHalfWidth + margin 안)에 걸치는지</summary>
