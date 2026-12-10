@@ -44,16 +44,19 @@ namespace DragonRecipe.Core
         public static SfxCue HoverBeat(GrowthStage stage, float jitter)
             => new SfxCue(Wing(stage, 1), 0.45f, 1.15f + jitter * PitchJitter);
 
+        /// <summary>뛰어오르는 소리(이륙 날갯짓·돌풍) 전체 크기 배율 (R-401: 너무 커서 30%로)</summary>
+        public const float LaunchVolume = 0.3f;
+
         /// <summary>이륙 첫 날갯짓: 힘찬 소리. 잘 뛸수록 크게</summary>
         public static SfxCue Launch(GrowthStage stage, LaunchGrade grade, float jitter)
         {
             float p = 1f + jitter * PitchJitter;
             return grade switch
             {
-                LaunchGrade.Perfect => new SfxCue(Wing(stage, 2), 1f, 0.95f * p),
-                LaunchGrade.Good => new SfxCue(Wing(stage, 2), 0.85f, p),
-                LaunchGrade.Weak => new SfxCue(Wing(stage, 2), 0.6f, 1.05f * p),
-                _ => new SfxCue(Wing(stage, 1), 0.45f, 0.9f * p), // Stumble
+                LaunchGrade.Perfect => new SfxCue(Wing(stage, 2), 1f * LaunchVolume, 0.95f * p),
+                LaunchGrade.Good => new SfxCue(Wing(stage, 2), 0.85f * LaunchVolume, p),
+                LaunchGrade.Weak => new SfxCue(Wing(stage, 2), 0.6f * LaunchVolume, 1.05f * p),
+                _ => new SfxCue(Wing(stage, 1), 0.45f * LaunchVolume, 0.9f * p), // Stumble
             };
         }
 
@@ -206,19 +209,38 @@ namespace DragonRecipe.Core
                 LaunchGrade.Weak => 0.55f,
                 _ => 0.3f,
             };
-            return new SfxCue(Folder + "sfx_gust", v, BodyPitch(stage) * Jit(jitter));
+            return new SfxCue(Folder + "sfx_gust", v * LaunchVolume, BodyPitch(stage) * Jit(jitter));
         }
 
         /// <summary>두 번째 숨: 스태미나가 다시 차오르며 날개를 힘차게 한 번</summary>
         public static SfxCue SecondWindGust(GrowthStage stage, float jitter)
             => new SfxCue(Folder + "sfx_gust", 0.75f, 1.08f * BodyPitch(stage) * Jit(jitter));
 
-        /// <summary>도움닫기 보폭 (m, 몸 크기 1 기준). 이만큼 달릴 때마다 발소리 한 번</summary>
-        public const float StrideLength = 1.6f;
+        /// <summary>
+        /// 네 발 달리기 한 바퀴 (m, 몸 크기 1 기준, R-401). 한 바퀴에 발이 둘씩 짝지어 두 번 닿는다:
+        /// 뒷발 둘 "타닥" → 반 바퀴 뒤 앞발 둘 "타닥" (말·개가 달리는 따그닥 리듬)
+        /// </summary>
+        public const float GallopLength = 4.4f;
 
-        /// <summary>발소리: 푹신한 두 테이크를 번갈아 (R-396). 빨리 달릴수록 조금 크다 (<paramref name="run01"/> 0~1)</summary>
-        public static SfxCue Footstep(GrowthStage stage, float run01, int take, float jitter)
-            => new SfxCue($"{Folder}sfx_step_soft_0{Take(take)}", 0.45f + 0.35f * Clamp01(run01), BodyPitch(stage) * Jit(jitter * 1.6f));
+        /// <summary>한 바퀴에 닿는 발 수</summary>
+        public const int GallopBeats = 4;
+
+        /// <summary>짝지은 두 발 사이 (초). 빨리 달릴수록 바짝 붙는다</summary>
+        public static float PairGap(float run01) => 0.09f - 0.03f * Clamp01(run01);
+
+        /// <summary>발마다 크기: 짝의 첫 발이 크고 뒤따르는 발은 작다, 앞발은 뒷발보다 조금 가볍다</summary>
+        static readonly float[] BeatVolume = { 1f, 0.72f, 0.88f, 0.64f };
+
+        /// <summary>
+        /// 발소리: 푹신한 두 테이크를 번갈아 (R-396). 빨리 달릴수록 조금 크다 (<paramref name="run01"/> 0~1).
+        /// <paramref name="beat"/>는 한 바퀴 안에서 몇 번째 발인지 (0·1 뒷발, 2·3 앞발)
+        /// </summary>
+        public static SfxCue Footstep(GrowthStage stage, float run01, int take, float jitter, int beat = 0)
+        {
+            int b = ((beat % GallopBeats) + GallopBeats) % GallopBeats;
+            float pitch = BodyPitch(stage) * Jit(jitter * 1.6f) * (b >= 2 ? 1.04f : 1f);
+            return new SfxCue($"{Folder}sfx_step_soft_0{Take(take)}", (0.45f + 0.35f * Clamp01(run01)) * BeatVolume[b], pitch);
+        }
 
         /// <summary>웅크리기 시작: 발톱이 땅을 파고드는 작은 발소리</summary>
         public static SfxCue Crouch(GrowthStage stage, float jitter)

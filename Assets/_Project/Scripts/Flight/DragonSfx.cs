@@ -21,6 +21,9 @@ namespace DragonRecipe.Flight
         FlightSession _session;
         float _lastStepAt;
         int _stepTake;
+        int _beat;
+        float _pendingStepAt = float.PositiveInfinity;
+        float _pendingRun01;
         bool _wasCrouching, _wasEating;
         int _chompTake;
 
@@ -181,18 +184,38 @@ namespace DragonRecipe.Flight
             if (run == null || !run.Started || _c.IsFlying && !_c.InField)
             {
                 _lastStepAt = 0f;
+                _beat = 0;
+                _pendingStepAt = float.PositiveInfinity;
                 _wasCrouching = false;
                 return;
             }
             if (run.IsCrouching && !_wasCrouching) Sfx.Play(DragonSfxRules.Crouch(Stage, Jitter), transform.position);
             _wasCrouching = run.IsCrouching;
-            if (run.Distance < _lastStepAt) _lastStepAt = 0f; // 새로 달리기 시작
-            float stride = DragonSfxRules.StrideLength * Mathf.Max(0.3f, transform.localScale.x);
-            if (run.Distance - _lastStepAt >= stride)
+            if (run.Distance < _lastStepAt)
+            {
+                _lastStepAt = 0f; // 새로 달리기 시작
+                _beat = 0;
+            }
+            float run01 = _c.Model != null ? run.PowerFraction(_c.Model.Params) : 0.5f;
+            // 네 발 달리기 (R-401): 반 바퀴마다 짝의 첫 발, 조금 뒤 둘째 발 → 뒷발 "타닥", 앞발 "타닥"
+            float half = DragonSfxRules.GallopLength * 0.5f * Mathf.Max(0.3f, transform.localScale.x);
+            if (Time.time >= _pendingStepAt) PlayStep(_pendingRun01);
+            if (run.Distance - _lastStepAt >= half)
             {
                 _lastStepAt = run.Distance;
-                Sfx.Play(DragonSfxRules.Footstep(Stage, _c.Model != null ? run.PowerFraction(_c.Model.Params) : 0.5f, _stepTake++, Jitter), transform.position);
+                if (_pendingStepAt < float.PositiveInfinity) PlayStep(_pendingRun01); // 앞 짝의 둘째 발이 남았으면 먼저
+                if (_beat % 2 == 1) _beat++;
+                PlayStep(run01);
+                _pendingStepAt = Time.time + DragonSfxRules.PairGap(run01);
+                _pendingRun01 = run01;
             }
+        }
+
+        void PlayStep(float run01)
+        {
+            _pendingStepAt = float.PositiveInfinity;
+            Sfx.Play(DragonSfxRules.Footstep(Stage, run01, _stepTake++, Jitter, _beat), transform.position);
+            _beat = (_beat + 1) % DragonSfxRules.GallopBeats;
         }
 
         void OnTrick(FlightTrick trick)

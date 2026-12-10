@@ -36,6 +36,27 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void LaunchSounds_AreThirtyPercent()
+        {
+            Assert.AreEqual(0.3f, DragonSfxRules.Launch(GrowthStage.Hatchling, LaunchGrade.Perfect, 0f).volume, 1e-4f);
+            Assert.AreEqual(0.3f, DragonSfxRules.LaunchGust(GrowthStage.Adult, LaunchGrade.Perfect, 0f).volume, 1e-4f);
+        }
+
+        [Test]
+        public void Footsteps_GallopInPairs()
+        {
+            // 짝의 첫 발이 크고 둘째 발은 작다, 앞발 짝(2·3)은 뒷발 짝(0·1)보다 가볍다
+            float[] v = new float[4];
+            for (int b = 0; b < 4; b++) v[b] = DragonSfxRules.Footstep(GrowthStage.Hatchling, 1f, b, 0f, b).volume;
+            Assert.Greater(v[0], v[1]);
+            Assert.Greater(v[2], v[3]);
+            Assert.Greater(v[0], v[2]);
+            Assert.AreEqual(v[0], DragonSfxRules.Footstep(GrowthStage.Hatchling, 1f, 0, 0f, 4).volume, 1e-4f, "네 발 뒤에는 다시 처음");
+            Assert.Less(DragonSfxRules.PairGap(1f), DragonSfxRules.PairGap(0f), "빨리 달릴수록 짝지은 두 발이 붙는다");
+            Assert.Less(DragonSfxRules.PairGap(0f), 0.1f);
+        }
+
+        [Test]
         public void LaunchGetsLouderWithBetterGrade()
         {
             float stumble = DragonSfxRules.Launch(GrowthStage.Hatchling, LaunchGrade.Stumble, 0f).volume;
