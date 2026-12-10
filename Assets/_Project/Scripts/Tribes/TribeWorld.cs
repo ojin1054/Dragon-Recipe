@@ -28,7 +28,7 @@ namespace DragonRecipe.Tribes
         public PreySpawner area;
 
         [Header("마을 자리 (구역 가운데 기준, x/z)")]
-        public int residentsPerVillage = 5;
+        public int residentsPerVillage = 8;
         [Tooltip("전쟁터에 나가는 한 편의 병사 수")]
 
         [Header("움직임")]
@@ -59,6 +59,8 @@ namespace DragonRecipe.Tribes
             public float shownRep;
             /// <summary>마을 테두리(울타리)까지의 거리 (m)</summary>
             public float radius = 22f;
+            /// <summary>일터·쉼터·출격 문 (R-400). 전쟁 맵 라인 마을은 비어 있다</summary>
+            public VillageLife life;
         }
 
         class Projectile
@@ -88,7 +90,7 @@ namespace DragonRecipe.Tribes
         [Tooltip("대표 마을의 바깥 고리에 더 짓는 집 수 (안쪽 고리 6채는 그대로). 0이면 예전 크기")]
         public int outerHouses = 12;
         [Tooltip("커진 마을에 더 사는 주민 수")]
-        public int extraResidents = 12;
+        public int extraResidents = 24;
         /// <summary>바깥 고리 집이 서는 거리 (마을 가운데에서, m)</summary>
         public const float OuterRingMin = 25f, OuterRingMax = 33f;
         /// <summary>셋째 고리 (대표 마을만): 마을이 한 겹 더 넓어진다</summary>
@@ -289,6 +291,7 @@ namespace DragonRecipe.Tribes
         {
             if (!KnockDown(m)) return false;
             DragonCare.ReportTribeAttack(m.Tribe, m.IsRaider ? Settings.raiderRepScale : 1f);
+            RaiseAlarm(m.Tribe, m.transform.position); // 성채·병영에서 병사가 나온다 (R-400)
             return true;
         }
 
@@ -308,7 +311,10 @@ namespace DragonRecipe.Tribes
             // 종족마다 호감도는 한 번만, 승률 기여는 쓰러뜨린 수만큼
             foreach (var t in TribeLogic.All)
                 if (count[(int)t] > 0)
+                {
                     DragonCare.ReportTribeAttack(t, civilian[(int)t] ? 1f : Settings.raiderRepScale, count[(int)t]);
+                    RaiseAlarm(t, center);
+                }
             return hit;
         }
 
@@ -414,8 +420,25 @@ namespace DragonRecipe.Tribes
             Vector3 targetVel = dragon ? dragon.Model.Velocity : Vector3.zero;
             float hitRadius = dragon ? dragon.collisionRadius * dragon.transform.localScale.x + 0.5f : 1f;
 
-            foreach (var m in _members)
-                if (m) UpdateMember(m, dt, st, flying, target, targetVel);
+            for (int i = 0; i < _members.Count; i++)
+            {
+                var m = _members[i];
+                if (!m) continue;
+                if (m.sortie && !m.IsDown && !m.IsStunned)
+                {
+                    // 출격 병사 (R-400): 밀려남만 먼저 적용하고 따로 돈다
+                    var p = m.transform.position;
+                    if (m.push.sqrMagnitude > 0.01f)
+                    {
+                        p += m.push * dt;
+                        m.push = Vector3.MoveTowards(m.push, Vector3.zero, 12f * dt);
+                    }
+                    UpdateSortieMember(m, dt, p, flying, dragon, target, targetVel);
+                    continue;
+                }
+                UpdateMember(m, dt, st, flying, target, targetVel);
+            }
+            UpdateSorties(dt);
             UpdateDefense(dt, st, flying);
             UpdateTowers(dt, flying, target, targetVel);
             UpdateProjectiles(dt, flying, dragon, target, hitRadius);
@@ -479,8 +502,10 @@ namespace DragonRecipe.Tribes
 
             Vector3 move = Vector3.zero;
             float speed = 0f;
-            Vector3 face = tr.forward;
+            Vector3 face = new Vector3(tr.forward.x, 0f, tr.forward.z);
             float hop = 0f;
+            float bend = 0f; // 일하며 몸을 숙이는 각도 (R-400)
+            m.drilling = false;
 
             bool canShoot = flying && m.IsSoldier && CanShoot(m, aggression, toTarget);
             if (Time.time < m.fleeUntil)
@@ -515,6 +540,10 @@ namespace DragonRecipe.Tribes
                         Volley(m, dt, pos, ref move, ref speed, ref face, ref hop);
                     }
                 }
+                else if (Live(m, dt, pos, ref move, ref speed, ref face, ref hop, ref bend))
+                {
+                    m.aim = 0f; // 마을 살림: 일·순찰·훈련 (R-400)
+                }
                 else
                 {
                     m.aim = 0f;
@@ -540,6 +569,7 @@ namespace DragonRecipe.Tribes
                     face = new Vector3(toTarget.x, 0f, toTarget.z);
                     hop = Mathf.Abs(Mathf.Sin(Time.time * 9f + m.phase)) * (standing == Standing.Revered ? 0.8f : 0.5f);
                     speed = 0f;
+                    bend = 0f;
                 }
             }
 
@@ -550,10 +580,12 @@ namespace DragonRecipe.Tribes
                 if (!InWater(next, 0.8f) || InWater(pos, 0.8f)) pos = next;
             }
             if (area && _warMap) pos = area.ClampToArea(pos);
-            var rot = face.sqrMagnitude > 0.001f
-                ? Quaternion.Slerp(tr.rotation, Quaternion.LookRotation(face), 6f * dt)
-                : tr.rotation;
-            SetPose(m, pos, rot, hop);
+            var yaw = face.sqrMagnitude > 0.001f
+                ? Quaternion.Slerp(Quaternion.Euler(0f, tr.eulerAngles.y, 0f), Quaternion.LookRotation(face), 6f * dt)
+                : Quaternion.Euler(0f, tr.eulerAngles.y, 0f);
+            // 숙이기는 부드럽게 따라간다
+            m.bendNow = Mathf.Lerp(m.bendNow, bend, 8f * dt);
+            SetPose(m, pos, yaw * Quaternion.Euler(m.bendNow, 0f, 0f), hop);
 
             AnimateWeapon(m, dt);
         }
@@ -632,6 +664,8 @@ namespace DragonRecipe.Tribes
             if (m.weapon)
             {
                 float pitch = 60f;
+                // 병영 마당 훈련 (R-400): 무기를 앞으로 내질렀다 거둔다
+                if (m.drilling && draw <= 0f) pitch = 60f - Mathf.Max(0f, Mathf.Sin((Time.time + m.phase) * 3.2f)) * 65f;
                 if (draw > 0f)
                 {
                     var a = m.aimOffset;
@@ -670,7 +704,7 @@ namespace DragonRecipe.Tribes
 
         /// <param name="raiderTribe">방어전: 이 종족의 침입자를 맞히는 화살 (편든 쪽 병사)</param>
         /// <param name="allyTribe">전쟁 맵: 이 종족의 주민·병사를 맞히는 화살 (침입자)</param>
-        void AimAndFire(TribeMember m, float dt, Vector3 target, Vector3 targetVel, bool atDragon, Tribe? raiderTribe = null, Tribe? allyTribe = null, Tribe? foeTribe = null)
+        void AimAndFire(TribeMember m, float dt, Vector3 target, Vector3 targetVel, bool atDragon, Tribe? raiderTribe = null, Tribe? allyTribe = null, Tribe? foeTribe = null, float reloadScale = 1f)
         {
             var combat = Settings.Combat(m.Tribe);
             if (m.aim > 0f)
@@ -679,7 +713,7 @@ namespace DragonRecipe.Tribes
                 if (m.aim > 0f) return;
                 Fire(m, combat, target, targetVel, atDragon, raiderTribe, allyTribe, foeTribe);
                 float scale = atDragon || allyTribe.HasValue ? 1f : raiderTribe.HasValue ? Settings.allyReloadScale : 1.5f;
-                m.reload = Random.Range(combat.reloadMin, combat.reloadMax) * scale;
+                m.reload = Random.Range(combat.reloadMin, combat.reloadMax) * scale * reloadScale;
                 return;
             }
             m.reload -= dt;
@@ -709,7 +743,7 @@ namespace DragonRecipe.Tribes
             trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             _projectiles.Add(new Projectile
             {
-                t = go.transform, velocity = dir * combat.projectileSpeed, damage = combat.damage, hurtsDragon = atDragon,
+                t = go.transform, velocity = dir * combat.projectileSpeed, damage = combat.damage * m.damageScale, hurtsDragon = atDragon,
                 hitsRaiders = raiderTribe.HasValue, raiderTribe = raiderTribe ?? Tribe.Human,
                 hitsAllies = allyTribe.HasValue, allyTribe = allyTribe ?? Tribe.Human,
                 hitsFoe = foeTribe.HasValue, foeTribe = foeTribe ?? Tribe.Human
@@ -774,6 +808,8 @@ namespace DragonRecipe.Tribes
                     v.flash = Mathf.Max(0f, v.flash - dt * 1.5f);
                     c = Color.Lerp(c, Color.white, Mathf.Abs(Mathf.Sin(v.flash * 12f)) * v.flash);
                 }
+                // 경보 (R-400): 공격받은 마을 깃발이 빨갛게 번쩍인다
+                if (Alarmed(v)) c = Color.Lerp(c, new Color(1f, 0.1f, 0.05f), 0.55f + 0.45f * Mathf.Abs(Mathf.Sin(Time.time * 6f)));
                 Tint(v.flag, c);
                 // 펄럭임
                 v.flag.transform.parent.localRotation = Quaternion.Euler(0f, Mathf.Sin(Time.time * 3f + (int)v.tribe) * 12f, 0f);
@@ -844,12 +880,29 @@ namespace DragonRecipe.Tribes
             foreach (var v in _villages)
             {
                 if (v == null) continue;
+                if (v.life != null) { v.life.alarmUntil = -1f; v.life.sortieQueued = 0; } // 새 비행: 경보는 꺼진 채로
                 int soldiers = SoldiersFor(v.kind, TribeLogic.SoldierCount(st, v.tribe, s));
                 // 마을이 커진 만큼 주민도 늘고 넓게 퍼져 산다 (보통 마을은 절반만)
                 int extra = v.radius <= 22f ? 0 : v.kind == VillageKind.Capital ? Mathf.Max(0, extraResidents) : Mathf.Max(0, extraResidents) / 2;
                 int residents = residentsPerVillage + extra;
-                for (int i = 0; i < residents; i++) Spawn(v, Around(v.center, i < residentsPerVillage ? 9f : v.radius - 6f), false, false);
-                for (int i = 0; i < soldiers; i++) Spawn(v, Around(v.center, 14f), true, false);
+                if (v.kind == VillageKind.Outpost) residents = Mathf.Max(4, residentsPerVillage - 2);
+                for (int i = 0; i < residents; i++)
+                {
+                    // 마을 살림이 있으면 맡은 일터 옆에서 시작한다 (R-400)
+                    var life = v.life;
+                    Vector3 at = life != null && life.work.Count > 0
+                        ? life.work[i % life.work.Count].pos + new Vector3(Random.Range(-2f, 2f), 0f, Random.Range(-2f, 2f))
+                        : Around(v.center, i < residentsPerVillage ? 9f : v.radius - 6f);
+                    var r = Spawn(v, at, false, false);
+                    if (r) AssignJob(v, r, i);
+                }
+                // 호감도에 따른 병사 + 늘 있는 순찰·훈련 병사
+                int guards = _warMap ? 0 : GuardsFor(v.kind);
+                for (int i = 0; i < soldiers + guards; i++)
+                {
+                    var g = Spawn(v, Around(v.center, 14f), true, false);
+                    if (g) AssignDuty(v, g, i);
+                }
             }
             if (_warMap) PopulateLanes(); // 성채에서 뻗은 세 라인의 마을과 탑
 
@@ -945,6 +998,9 @@ namespace DragonRecipe.Tribes
             int outer = size != VillageKind.Outpost ? Mathf.Max(0, outerHouses) : 0;
             int outer2 = size == VillageKind.Capital && outer > 0 ? Mathf.Max(0, outerHouses2) : 0;
             v.radius = outer2 > 0 ? OuterRing2Max + 6f : outer > 0 ? OuterRingMax + 6f : 22f;
+            // 성채·병영·마을 가운데 일터 (R-400). 집은 이 건물들을 비켜 선다
+            BuildCivic(v, rng);
+            var houses = new List<Transform>();
             for (int i = 0; i < 6 + outer + outer2; i++)
             {
                 bool inner = i < 6, ring2 = i >= 6 + outer;
@@ -954,14 +1010,16 @@ namespace DragonRecipe.Tribes
                 float dist = inner ? R(11f, 17f) : ring2 ? R(OuterRing2Min, OuterRing2Max) : R(OuterRingMin, OuterRingMax);
                 var at = new Vector3(Mathf.Cos(ang) * dist, 0, Mathf.Sin(ang) * dist);
                 if (InWater(center + at, 3f)) continue; // 물가에 걸친 집은 짓지 않는다
+                if (Reserved(at, 3.5f)) continue; // 성채·병영·일터 자리
                 var yaw = Quaternion.Euler(0, -ang * Mathf.Rad2Deg + 90f, 0);
                 var house = new GameObject($"House_{i}").transform;
                 house.SetParent(root, false);
                 house.localPosition = at;
                 house.localRotation = yaw;
+                houses.Add(house);
                 switch (tribe)
                 {
-                    case Tribe.Human: HumanHouse(house); break;
+                    case Tribe.Human: HumanHouse(house, size == VillageKind.Capital ? i % 3 != 2 : i % 3 == 0); break;
                     case Tribe.Orc: OrcHut(house, R(0f, 360f)); break;
                     default: ElfTree(house, R(0.85f, 1.25f)); break;
                 }
@@ -972,6 +1030,8 @@ namespace DragonRecipe.Tribes
 
             // 성벽: 인간은 돌 성벽, 오크는 통나무 방책. 엘프는 벽 없이 숲이 마을을 감싼다
             if (tribe != Tribe.Elf) BuildWall(tribe, root, center, v.radius);
+            // 밭(성벽 밖)·장작 패는 자리·집 앞 쉼터 (R-400)
+            BuildOutskirts(v, rng, houses);
 
             var landmark = DragonRecipe.Nests.LandscapeArt.Place(tribe + "Landmark", root,
                 new Vector3(4f, 0f, 3f), Quaternion.identity, Vector3.one);
@@ -1008,8 +1068,10 @@ namespace DragonRecipe.Tribes
             return v;
         }
 
-        void HumanHouse(Transform t)
+        void HumanHouse(Transform t, bool townhouse = false)
         {
+            // 수도는 이층집이 많다 (R-400)
+            if (townhouse && DragonRecipe.Nests.LandscapeArt.Place("Townhouse", t, Vector3.zero, Quaternion.identity, Vector3.one)) return;
             if (DragonRecipe.Nests.LandscapeArt.Place("Cottage", t, Vector3.zero, Quaternion.identity, Vector3.one)) return;
             Part(PrimitiveType.Cube, "Walls", t, new Vector3(0, 1.4f, 0), new Vector3(4f, 2.8f, 3.4f), new Color(0.85f, 0.78f, 0.62f));
             var roof = Part(PrimitiveType.Cube, "Roof", t, new Vector3(0, 3.3f, 0), new Vector3(2.9f, 2.9f, 3.8f), new Color(0.6f, 0.25f, 0.18f));
@@ -1089,6 +1151,9 @@ namespace DragonRecipe.Tribes
                     foreach (var corner in new[] { p, q })
                     {
                         if (InWater(center + corner, 1.5f)) continue;
+                        // 사람 성문은 파란 고깔 지붕을 인 둥근 문탑 (R-400)
+                        if (!orc && DragonRecipe.Nests.LandscapeArt.Place("HumanWallTower", wall, corner, Quaternion.LookRotation(corner.normalized), Vector3.one * 0.9f))
+                            continue;
                         Part(PrimitiveType.Cube, "GateTower", wall, corner + Vector3.up * ((h + 2.2f) * 0.5f), new Vector3(2.4f, h + 2.2f, 2.4f), body)
                             .transform.localRotation = Quaternion.LookRotation(corner.normalized);
                         if (orc)
@@ -1101,6 +1166,9 @@ namespace DragonRecipe.Tribes
                 }
                 var mid = (p + q) * 0.5f;
                 if (InWater(center + mid, 2f)) continue;
+                // 사람 성벽: 성문 사이 가운데쯤마다 둥근 벽탑 (R-400)
+                if (!orc && i % gate == gate / 2 && !InWater(center + p, 2f))
+                    DragonRecipe.Nests.LandscapeArt.Place("HumanWallTower", wall, p, Quaternion.LookRotation(p.normalized), Vector3.one);
                 float len = (q - p).magnitude + 0.25f;
                 var look = Quaternion.LookRotation((q - p).normalized);
                 var section = DragonRecipe.Nests.LandscapeArt.Place(orc ? "LogWall" : "StoneWall", wall, mid, look, new Vector3(1f, 1f, len / 6f));

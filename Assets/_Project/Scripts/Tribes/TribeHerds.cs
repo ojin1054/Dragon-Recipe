@@ -306,6 +306,7 @@ namespace DragonRecipe.Tribes
             Stolen++;
             if (herd != null) herd.angryUntil = Time.time + angryTime;
             DragonCare.ReportLivestockTheft(prey.Owner.Value, loss);
+            if (TribeWorld.Instance) TribeWorld.Instance.RaiseAlarm(prey.Owner.Value, prey.transform.position); // 가축을 채 가면 마을이 출격한다 (R-400)
         }
 
         public Herd HerdOf(Prey prey)

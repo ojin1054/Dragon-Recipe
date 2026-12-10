@@ -236,6 +236,7 @@ namespace DragonRecipe.Tribes
             if (t == null || t.IsDown || amount <= 0f) return false;
             t.hp -= amount;
             t.flash = 1f;
+            if (byDragon) RaiseAlarm(t.tribe, t.position); // 탑을 치면 마을이 출격한다 (R-400)
             if (t.hp > 0f) return false;
             t.hp = 0f;
             Raze(t, byDragon);

@@ -66,5 +66,37 @@ namespace DragonRecipe.Tribes
         /// <summary>지금 맞붙고 있는 적과, 다음에 적을 다시 고를 때</summary>
         internal TribeMember foe;
         internal float nextFoeSearch;
+
+        // ───── 마을 살림 (R-400) ─────
+        /// <summary>일터 번호 (마을 살림의 work 목록). 없으면 -1</summary>
+        internal int workSpot = -1;
+        internal int restSpot = -1;
+        internal int dropSpot;
+        /// <summary>쉼터(짐꾼은 내려놓는 곳)에 가 있는 차례</summary>
+        internal bool atRest;
+        /// <summary>자리에 닿아 일하는 중, 그리고 그 일이 끝나는 때</summary>
+        internal bool working;
+        internal float workUntil;
+        /// <summary>짐꾼: 일터에서 자루를 받아 장터·성채로 나른다</summary>
+        internal bool carrier;
+        /// <summary>같은 자리에 겹쳐 서지 않게 조금씩 비켜 선다</summary>
+        internal Vector2 jitter;
+        /// <summary>손에 든 도구 (휘두르는 도구면 toolSwings)</summary>
+        internal Transform tool;
+        internal bool toolSwings;
+        /// <summary>병사 평소: 성벽 안쪽 순찰 / 병영 마당 훈련</summary>
+        internal bool patrol;
+        internal float patrolAngle, patrolDir = 1f;
+        internal int drillSpot = -1;
+        internal bool drilling;
+        /// <summary>지금 몸을 숙인 각도 (도)</summary>
+        internal float bendNow;
+        /// <summary>경보에 성채·병영에서 나온 병사. 경보가 끝나면 문(home)으로 돌아가 사라진다</summary>
+        internal bool sortie;
+        internal bool retired;
+        /// <summary>출격 원거리 병사가 드래곤과 두려는 거리 (m)</summary>
+        internal float standOff = 16f;
+        /// <summary>쏘는 화살·창 피해 배율</summary>
+        internal float damageScale = 1f;
     }
 }
