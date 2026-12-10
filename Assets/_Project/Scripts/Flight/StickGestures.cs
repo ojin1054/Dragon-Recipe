@@ -12,8 +12,8 @@ namespace DragonRecipe.Flight
     {
         public float press = 0.75f;
         public float release = 0.35f;
-        /// <summary>두 번 사이에 허용하는 시간 (초)</summary>
-        public float window = 0.35f;
+        /// <summary>두 번 사이에 허용하는 시간 (초). 코브라가 의도치 않게 나가지 않게 짧게 둔다 (R-393: 0.35 → 0.2)</summary>
+        public float window = 0.2f;
         /// <summary>다른 축을 이만큼 밀면 지금까지 센 것을 버린다</summary>
         public float cancel = 0.5f;
 

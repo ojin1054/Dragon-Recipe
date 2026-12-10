@@ -418,6 +418,12 @@ namespace DragonRecipe.Tests
             slow.Feed(1f, 0f);
             slow.Feed(0f, 0.1f);
             Assert.IsFalse(slow.Feed(1f, 1f), "느리게 두 번은 아니다");
+
+            // R-393: 0.3초 간격은 이제 두 번으로 치지 않는다
+            var loose = new DoubleTap();
+            loose.Feed(1f, 0f);
+            loose.Feed(0f, 0.1f);
+            Assert.IsFalse(loose.Feed(1f, 0.3f), "0.3초 간격은 너무 느리다");
         }
 
         /// <summary>코브라: 뒤 → 오른쪽 → 뒤는 두 번 누른 것이 아니다 (뒤·뒤만 인정)</summary>
