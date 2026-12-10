@@ -435,7 +435,7 @@ namespace DragonRecipe.Nests
                     {
                         ground = new Color(0.2f, 0.36f, 0.2f), trunk = new Color(0.25f, 0.18f, 0.12f), crown = new Color(0.12f, 0.3f, 0.15f),
                         rock = new Color(0.42f, 0.46f, 0.4f), crag = new Color(0.35f, 0.37f, 0.33f),
-                        trees = 120, rocks = 15, ponds = 1, spires = 0,
+                        trees = 220, rocks = 20, ponds = 1, spires = 0,
                         treeMin = 8f, treeMax = 14f, crownMin = 4f, crownMax = 7f, rockMin = 2f, rockMax = 5f, pondMin = 40f, pondMax = 55f
                     };
                 case NestBiome.MirrorLake:
@@ -443,7 +443,7 @@ namespace DragonRecipe.Nests
                     {
                         ground = new Color(0.42f, 0.6f, 0.42f), trunk = new Color(0.9f, 0.9f, 0.86f), crown = new Color(0.55f, 0.78f, 0.4f),
                         rock = new Color(0.7f, 0.72f, 0.74f), crag = new Color(0.55f, 0.58f, 0.6f),
-                        trees = 40, rocks = 20, ponds = 3, spires = 0,
+                        trees = 110, rocks = 30, ponds = 3, spires = 0,
                         treeMin = 6f, treeMax = 10f, crownMin = 3f, crownMax = 4.5f, rockMin = 2f, rockMax = 5f, pondMin = 60f, pondMax = 90f
                     };
                 case NestBiome.EmberPeak:
@@ -451,7 +451,7 @@ namespace DragonRecipe.Nests
                     {
                         ground = new Color(0.24f, 0.17f, 0.15f), trunk = new Color(0.1f, 0.08f, 0.08f), crown = new Color(0.45f, 0.18f, 0.08f),
                         rock = new Color(0.2f, 0.18f, 0.18f), crag = new Color(0.16f, 0.13f, 0.13f), spireTop = new Color(1f, 0.45f, 0.1f),
-                        trees = 14, rocks = 45, ponds = 0, spires = 8,
+                        trees = 45, rocks = 60, ponds = 0, spires = 8,
                         treeMin = 4f, treeMax = 7f, crownMin = 1.5f, crownMax = 2.5f, rockMin = 3f, rockMax = 9f
                     };
                 case NestBiome.RockCave:
@@ -459,7 +459,7 @@ namespace DragonRecipe.Nests
                     {
                         ground = new Color(0.36f, 0.44f, 0.33f), trunk = new Color(0.3f, 0.22f, 0.15f), crown = new Color(0.22f, 0.4f, 0.24f),
                         rock = new Color(0.5f, 0.49f, 0.46f), crag = new Color(0.41f, 0.39f, 0.37f),
-                        trees = 55, rocks = 40, ponds = 1, spires = 0,
+                        trees = 110, rocks = 50, ponds = 1, spires = 0,
                         treeMin = 6f, treeMax = 11f, crownMin = 3f, crownMax = 5f, rockMin = 2f, rockMax = 7f, pondMin = 40f, pondMax = 55f
                     };
                 default: // MoonHighland
@@ -467,7 +467,7 @@ namespace DragonRecipe.Nests
                     {
                         ground = new Color(0.74f, 0.76f, 0.86f), trunk = new Color(0.85f, 0.86f, 0.92f), crown = new Color(0.62f, 0.72f, 0.95f),
                         rock = new Color(0.6f, 0.55f, 0.9f), crag = new Color(0.5f, 0.5f, 0.62f), spireTop = new Color(0.8f, 0.9f, 1f),
-                        trees = 45, rocks = 30, ponds = 2, spires = 4, crystal = true,
+                        trees = 110, rocks = 45, ponds = 2, spires = 4, crystal = true,
                         treeMin = 6f, treeMax = 11f, crownMin = 3f, crownMax = 5f, rockMin = 2f, rockMax = 5f, pondMin = 45f, pondMax = 60f
                     };
             }

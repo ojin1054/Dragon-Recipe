@@ -52,6 +52,10 @@ namespace DragonRecipe.Nests
         /// 예전에는 끝이 뾰족한 종유석 메시를 늘려 써서 키 큰 나무가 이쑤시개처럼 보였다 (R-395).
         /// </summary>
         public static Mesh Trunk => Cached(1, () => RockMesh.Bark(7));
+        /// <summary>바위 뿔: 밑이 원점, 높이 1. 끝(위 30%)은 둘째 재질 (달아오른 끝)</summary>
+        public static Mesh Spire => Cached(2, () => RockMesh.Spike(19, 9, 7));
+        /// <summary>큰 수정 기둥: 밑이 원점, 높이 1</summary>
+        public static Mesh CrystalSpire => Cached(3, () => RockMesh.Crystal());
 
         /// <summary>줄기 밑동 지름 (m) = 줄기 가로 배율. 키와 잎 덩어리가 클수록 굵다</summary>
         public static float TrunkGirth(float height, float crown) => Mathf.Clamp(height * 0.09f + crown * 0.1f, 0.8f, 5.5f);

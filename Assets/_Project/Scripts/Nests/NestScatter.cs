@@ -12,7 +12,9 @@ namespace DragonRecipe.Nests
         /// <summary>땅에 깔리는 둥근 풀밭 얼룩 (색만 조금 다르다)</summary>
         Patch,
         /// <summary>쓰러진 통나무 (height = 길이, size = 굵기)</summary>
-        Log
+        Log,
+        /// <summary>높이 솟은 바위 뿔이나 수정 기둥 (height = 높이, size = 밑동 너비). 불꽃 봉우리·달빛 고원 경관에 선다</summary>
+        Pillar
     }
 
     public struct ScatterItem
@@ -158,14 +160,14 @@ namespace DragonRecipe.Nests
             }
 
             // 나무: 숲 무늬가 짙은 곳에 몰려 선다
-            for (int i = 0; i < 7; i++)
+            for (int i = 0; i < 10; i++)
             {
                 var p = Spot();
                 float roll = rng.Next(), h = rng.Next(), c = rng.Next(), yaw = rng.Next() * 360f;
                 int variant = rng.Next() < 0.35f ? 1 : 0;
                 float chance = (0.04f + 0.9f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.38f, 0.68f, ForestAt(p)))) * density;
                 if (roll > chance || Blocked(p, 4f, all)) continue;
-                if (NestGrove.Weight(p) > 0.25f || NestGrove.InLane(p, 4f)) continue; // 큰 수림 안은 아래 격자가 심는다
+                if (NestGrove.Weight(p) > 0.25f || NestGrove.InLane(p, 4f) || NestWilds.WeightAt(p) > 0.25f) continue; // 큰 수림·지역 경관 안은 아래 격자가 심는다
                 var biome = BiomeAt(p, all);
                 var item = new ScatterItem { kind = ScatterKind.Tree, biome = biome, pos = p, yaw = yaw, variant = variant };
                 switch (biome)
@@ -198,7 +200,7 @@ namespace DragonRecipe.Nests
             }
 
             // 덤불: 숲 가장자리와 풀밭에 흩어진다
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < 7; i++)
             {
                 var p = Spot();
                 float roll = rng.Next(), s = rng.Next(), yaw = rng.Next() * 360f;
@@ -209,6 +211,193 @@ namespace DragonRecipe.Nests
             }
 
             FillGrove(cx, cz, into, density, all);
+            foreach (var wild in NestWilds.All) FillWild(wild, cx, cz, into, density, all);
+        }
+
+        /// <summary>지역 경관 하나를 채우는 재료 (풍토마다 다르다)</summary>
+        struct WildRecipe
+        {
+            public NestBiome tree;
+            public float spacing, chance, minH, maxH, minS, maxS;
+            /// <summary>솟는 큰 나무 확률과 키</summary>
+            public float emergent, emergentMinH, emergentMaxH;
+            /// <summary>0보다 크면: 노이즈가 이 값을 넘는 곳은 큰 나무가 빠진 빈터 (그 사이로 날 수 있다)</summary>
+            public float glade;
+            /// <summary>나무가 노이즈를 따라 무리 지어 선다</summary>
+            public bool clump;
+            public float fringeSpacing, fringeChance;
+            public float pillarSpacing, pillarChance, pillarMinH, pillarMaxH, pillarMinS, pillarMaxS;
+            public int rocks;
+            public float rockChance, rockMinS, rockMaxS, rockMinH, rockMaxH;
+            public int bushes;
+            public float bushChance, bushMinS, bushMaxS;
+            public int logs, patchVariant;
+        }
+
+        static WildRecipe RecipeOf(NestBiome biome) => biome switch
+        {
+            // 안개 침엽수림: 키 큰 침엽수가 8.5 m 간격으로 빼곡하고, 빈터가 군데군데 뚫려 있다
+            NestBiome.MistForest => new WildRecipe
+            {
+                tree = NestBiome.MistForest, spacing = 8.5f, chance = 0.92f, minH = 18f, maxH = 32f, minS = 4.5f, maxS = 7f,
+                emergent = 0.05f, emergentMinH = 40f, emergentMaxH = 48f, glade = 0.3f,
+                fringeSpacing = 12f, fringeChance = 0.5f,
+                rocks = 4, rockChance = 0.5f, rockMinS = 2f, rockMaxS = 6f, rockMinH = 0.6f, rockMaxH = 1.4f,
+                bushes = 26, bushChance = 0.8f, bushMinS = 2f, bushMaxS = 3.6f, logs = 2
+            },
+            // 흰 자작나무 숲: 가늘고 흰 나무가 무리 지어 서고, 사이에 매끈한 바위와 밝은 덤불이 깔린다
+            NestBiome.MirrorLake => new WildRecipe
+            {
+                tree = NestBiome.MirrorLake, spacing = 8f, chance = 0.95f, minH = 11f, maxH = 20f, minS = 3f, maxS = 4.5f,
+                emergent = 0.04f, emergentMinH = 22f, emergentMaxH = 26f, clump = true,
+                fringeSpacing = 12f, fringeChance = 0.45f,
+                rocks = 10, rockChance = 0.45f, rockMinS = 1.5f, rockMaxS = 6f, rockMinH = 0.4f, rockMaxH = 0.9f,
+                bushes = 22, bushChance = 0.7f, bushMinS = 1.4f, bushMaxS = 3f, logs = 1, patchVariant = 1
+            },
+            // 타 버린 고목 숲: 잎이 거의 없는 검은 고목, 현무암 바위밭, 끝이 달아오른 바위 뿔
+            NestBiome.EmberPeak => new WildRecipe
+            {
+                tree = NestBiome.EmberPeak, spacing = 11f, chance = 0.7f, minH = 9f, maxH = 18f, minS = 1f, maxS = 1.8f,
+                emergent = 0.06f, emergentMinH = 22f, emergentMaxH = 28f, clump = true,
+                fringeSpacing = 14f, fringeChance = 0.4f,
+                pillarSpacing = 26f, pillarChance = 0.45f, pillarMinH = 14f, pillarMaxH = 34f, pillarMinS = 5f, pillarMaxS = 10f,
+                rocks = 9, rockChance = 0.65f, rockMinS = 3f, rockMaxS = 9f, rockMinH = 0.8f, rockMaxH = 2f,
+                bushes = 8, bushChance = 0.4f, bushMinS = 1f, bushMaxS = 2f, logs = 3
+            },
+            // 수정 숲: 빛나는 큰 수정 기둥이 무리 지어 솟고, 사이에 창백한 나무와 수정 무더기
+            NestBiome.MoonHighland => new WildRecipe
+            {
+                tree = NestBiome.MoonHighland, spacing = 12f, chance = 0.55f, minH = 10f, maxH = 19f, minS = 3.5f, maxS = 5.5f,
+                clump = true, fringeSpacing = 14f, fringeChance = 0.4f,
+                pillarSpacing = 18f, pillarChance = 0.6f, pillarMinH = 10f, pillarMaxH = 28f, pillarMinS = 3f, pillarMaxS = 7f,
+                rocks = 7, rockChance = 0.5f, rockMinS = 2f, rockMaxS = 5f, rockMinH = 0.8f, rockMaxH = 1.6f,
+                bushes = 16, bushChance = 0.6f, bushMinS = 1.4f, bushMaxS = 2.6f, patchVariant = 1
+            },
+            // 이끼 바위 숲: 큰 바위 사이에 침엽수
+            _ => new WildRecipe
+            {
+                tree = NestBiome.RockCave, spacing = 10f, chance = 0.6f, minH = 10f, maxH = 20f, minS = 3.5f, maxS = 5.5f,
+                fringeSpacing = 13f, fringeChance = 0.45f,
+                rocks = 10, rockChance = 0.7f, rockMinS = 4f, rockMaxS = 10f, rockMinH = 0.8f, rockMaxH = 1.6f,
+                bushes = 20, bushChance = 0.7f, bushMinS = 2f, bushMaxS = 3.4f, logs = 2
+            }
+        };
+
+        /// <summary>
+        /// 지역 경관(<see cref="NestWilds"/>) 하나를 칸 하나만큼 채운다: 풍토다운 나무(빽빽한 격자), 바위 뿔·수정 기둥, 바위, 덤불, 통나무, 땅 얼룩,
+        /// 그리고 들판 쪽으로 옅어지는 둘레 띠 나무
+        /// </summary>
+        static void FillWild(NestWilds.Wild wild, int cx, int cz, List<ScatterItem> into, float density, IReadOnlyList<NestSite> all)
+        {
+            var c = wild.center;
+            float reach = wild.FringeReach;
+            float nx = Mathf.Clamp(c.x, cx * Cell, (cx + 1) * Cell) - c.x, nz = Mathf.Clamp(c.z, cz * Cell, (cz + 1) * Cell) - c.z;
+            if (nx * nx + nz * nz > reach * reach) return;
+            var r = RecipeOf(wild.biome);
+            int salt = (int)wild.biome * 7717;
+            var nodes = new List<(Vector3 p, int i, int j)>();
+
+            // 풍토다운 나무: 경관 안은 빽빽한 격자
+            HexNodes(cx, cz, r.spacing, nodes);
+            foreach (var n in nodes)
+            {
+                var rng = new Rng(n.i + 3301 + salt, n.j - 911);
+                var p = n.p + new Vector3(rng.Range(-0.32f, 0.32f), 0f, rng.Range(-0.32f, 0.32f)) * r.spacing;
+                float roll = rng.Next(), h = rng.Next(), s = rng.Next(), yaw = rng.Next() * 360f, big = rng.Next();
+                float w = NestWilds.Weight(wild, p);
+                if (w <= 0f) continue;
+                float chance = (0.15f + 0.85f * w) * r.chance;
+                if (r.clump) chance *= Mathf.Lerp(0.25f, 1f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.2f, 0.25f, RockMesh.Noise(new Vector3(p.x * 0.02f, 2.9f + salt * 0.001f, p.z * 0.02f)))));
+                if (roll > chance * density) continue;
+                if (r.glade > 0f && RockMesh.Noise(new Vector3(p.x * 0.016f, 6.2f, p.z * 0.016f)) > r.glade) continue;
+                if (Blocked(p, 4f, all)) continue;
+                float tall = Mathf.Lerp(0.7f, 1f, w);
+                bool emergent = big < r.emergent && w > 0.5f;
+                into.Add(new ScatterItem
+                {
+                    kind = ScatterKind.Tree, grove = true, biome = r.tree, pos = p, yaw = yaw, variant = yaw < 160f ? 1 : 0,
+                    height = (emergent ? Mathf.Lerp(r.emergentMinH, r.emergentMaxH, h) : Mathf.Lerp(r.minH, r.maxH, h)) * tall,
+                    size = Mathf.Lerp(r.minS, r.maxS, s) * (emergent ? 1.3f : 1f)
+                });
+            }
+
+            // 둘레 띠: 작은 무리로 들판 쪽에 번진다
+            nodes.Clear();
+            HexNodes(cx, cz, r.fringeSpacing, nodes);
+            foreach (var n in nodes)
+            {
+                var rng = new Rng(n.i - 5501 + salt, n.j + 1777);
+                var p = n.p + new Vector3(rng.Range(-0.36f, 0.36f), 0f, rng.Range(-0.36f, 0.36f)) * r.fringeSpacing;
+                float roll = rng.Next(), h = rng.Next(), s = rng.Next(), yaw = rng.Next() * 360f;
+                float f = NestWilds.Fringe(wild, p);
+                if (roll > f * r.fringeChance * density || Blocked(p, 4f, all)) continue;
+                float big = Mathf.Lerp(0.6f, 1f, f);
+                into.Add(new ScatterItem
+                {
+                    kind = ScatterKind.Tree, grove = true, biome = r.tree, pos = p, yaw = yaw, variant = yaw < 180f ? 1 : 0,
+                    height = Mathf.Lerp(r.minH, r.maxH, h) * big, size = Mathf.Lerp(r.minS, r.maxS, s) * Mathf.Lerp(0.8f, 1f, f)
+                });
+            }
+
+            // 바위 뿔·수정 기둥
+            if (r.pillarSpacing > 0f)
+            {
+                nodes.Clear();
+                HexNodes(cx, cz, r.pillarSpacing, nodes);
+                foreach (var n in nodes)
+                {
+                    var rng = new Rng(n.i + 9091 + salt, n.j + 2203);
+                    var p = n.p + new Vector3(rng.Range(-0.35f, 0.35f), 0f, rng.Range(-0.35f, 0.35f)) * r.pillarSpacing;
+                    float roll = rng.Next(), h = rng.Next(), s = rng.Next(), yaw = rng.Next() * 360f;
+                    float w = NestWilds.Weight(wild, p), f = NestWilds.Fringe(wild, p);
+                    float clump = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.25f, 0.3f, RockMesh.Noise(new Vector3(p.x * 0.014f, 8.4f, p.z * 0.014f))));
+                    if (roll > (w * 0.9f + f * 0.3f) * clump * r.pillarChance * density) continue;
+                    float width = Mathf.Lerp(r.pillarMinS, r.pillarMaxS, s);
+                    if (Blocked(p, width + 4f, all)) continue;
+                    into.Add(new ScatterItem
+                    {
+                        kind = ScatterKind.Pillar, grove = true, biome = wild.biome, pos = p, yaw = yaw,
+                        height = Mathf.Lerp(r.pillarMinH, r.pillarMaxH, h * h) * Mathf.Lerp(0.6f, 1f, w), size = width
+                    });
+                }
+            }
+
+            // 땅: 얼룩, 바위, 덤불, 통나무
+            var floor = new Rng(cx + 4409 + salt, cz - 7103);
+            for (int k = 0; k < 3; k++)
+            {
+                var p = new Vector3((cx + floor.Next()) * Cell, 0f, (cz + floor.Next()) * Cell);
+                float size = floor.Range(26f, 46f), yaw = floor.Next() * 360f;
+                if (NestWilds.Weight(wild, p) + NestWilds.Fringe(wild, p) * 0.6f < 0.45f || Blocked(p, -20f, all) || NestRivers.NearHomeWater(p, size * 0.6f + NestRivers.BankWidth + 2f)) continue;
+                into.Add(new ScatterItem { kind = ScatterKind.Patch, grove = true, biome = wild.biome, pos = p, size = size, variant = r.patchVariant, yaw = yaw });
+            }
+            for (int k = 0; k < r.rocks; k++)
+            {
+                var p = new Vector3((cx + floor.Next()) * Cell, 0f, (cz + floor.Next()) * Cell);
+                float roll = floor.Next(), s = floor.Next(), hh = floor.Next(), yaw = floor.Next() * 360f;
+                float w = NestWilds.Weight(wild, p), f = NestWilds.Fringe(wild, p);
+                float size = Mathf.Lerp(r.rockMinS, r.rockMaxS, s * s);
+                if (roll > (w * 0.9f + f * 0.4f) * r.rockChance * density || Blocked(p, 5f, all)) continue;
+                into.Add(new ScatterItem { kind = ScatterKind.Rock, grove = true, biome = wild.biome, pos = p, size = size, height = Mathf.Lerp(r.rockMinH, r.rockMaxH, hh), yaw = yaw });
+            }
+            for (int k = 0; k < r.bushes; k++)
+            {
+                var p = new Vector3((cx + floor.Next()) * Cell, 0f, (cz + floor.Next()) * Cell);
+                float roll = floor.Next(), s = floor.Next(), yaw = floor.Next() * 360f;
+                float w = NestWilds.Weight(wild, p), f = NestWilds.Fringe(wild, p);
+                if (roll > (w * 0.9f + f * 0.45f) * r.bushChance * density || Blocked(p, 2f, all)) continue;
+                into.Add(new ScatterItem { kind = ScatterKind.Bush, grove = true, biome = wild.biome, pos = p, yaw = yaw, size = Mathf.Lerp(r.bushMinS, r.bushMaxS, s), variant = yaw < 180f ? 1 : 0 });
+            }
+            for (int k = 0; k < r.logs; k++)
+            {
+                var p = new Vector3((cx + floor.Next()) * Cell, 0f, (cz + floor.Next()) * Cell);
+                float roll = floor.Next(), s = floor.Next(), yaw = floor.Next() * 360f;
+                if (roll > NestWilds.Weight(wild, p) * 0.5f * density) continue;
+                float len = Mathf.Lerp(7f, 18f, s);
+                var dir = new Vector3(Mathf.Sin(yaw * Mathf.Deg2Rad), 0f, Mathf.Cos(yaw * Mathf.Deg2Rad));
+                if (Blocked(p, 3f, all) || Blocked(p + dir * len, 3f, all)) continue;
+                into.Add(new ScatterItem { kind = ScatterKind.Log, grove = true, biome = r.tree, pos = p, yaw = yaw, height = len, size = Mathf.Lerp(1f, 2f, s) });
+            }
         }
 
         /// <summary>
@@ -458,6 +647,8 @@ namespace DragonRecipe.Nests
         struct Palette
         {
             public Material trunk, crown, crown2, rock, bush, bush2, patch, patch2;
+            /// <summary>바위 뿔(바위 · 달아오른 끝) / 수정 기둥</summary>
+            public Material[] spireMats, crystalMats;
         }
 
         FlightSession _session;
@@ -615,6 +806,16 @@ namespace DragonRecipe.Nests
                     piece.a.sharedMaterial = pal.trunk;
                     break;
                 }
+                case ScatterKind.Pillar:
+                {
+                    // 달빛 고원: 빛나는 수정 기둥 / 그 밖: 끝이 달아오른 현무암 뿔. 밑동은 땅에 조금 묻는다
+                    bool crystal = biome == NestBiome.MoonHighland;
+                    piece.aMesh.sharedMesh = crystal ? FloraMesh.CrystalSpire : FloraMesh.Spire;
+                    t.SetPositionAndRotation(it.pos - Vector3.up * 1.5f, Quaternion.Euler(it.yaw % 11f - 5f, it.yaw, it.yaw % 7f - 3f));
+                    t.localScale = new Vector3(it.size / 0.44f, it.height, it.size / 0.44f); // 메시 밑동 지름이 0.44
+                    piece.a.sharedMaterials = crystal ? pal.crystalMats : pal.spireMats;
+                    break;
+                }
                 case ScatterKind.Bush:
                     piece.aMesh.sharedMesh = FloraMesh.Bush(it.variant);
                     t.SetPositionAndRotation(it.pos + Vector3.up * (it.size * 0.25f), Quaternion.Euler(0f, it.yaw, 0f));
@@ -664,6 +865,17 @@ namespace DragonRecipe.Nests
                     piece.root = piece.a.transform;
                     piece.root.gameObject.AddComponent<SphereCollider>().radius = 0.44f;
                     break;
+                case ScatterKind.Pillar:
+                {
+                    piece.a = Part(transform, "ScatterPillar", shadow: true, out piece.aMesh);
+                    piece.root = piece.a.transform;
+                    var cap = piece.root.gameObject.AddComponent<CapsuleCollider>();
+                    cap.direction = 1;
+                    cap.center = Vector3.up * 0.36f;
+                    cap.height = 0.72f;
+                    cap.radius = 0.15f;
+                    break;
+                }
                 case ScatterKind.Bush:
                     piece.a = Part(transform, "ScatterBush", shadow: false, out piece.aMesh);
                     piece.root = piece.a.transform;
@@ -690,7 +902,7 @@ namespace DragonRecipe.Nests
 
         struct Look
         {
-            public Color ground, trunk, crown, crown2, rock, bush;
+            public Color ground, trunk, crown, crown2, rock, bush, glow;
         }
 
         static Look LookOf(NestBiome b) => b switch
@@ -708,12 +920,14 @@ namespace DragonRecipe.Nests
             NestBiome.EmberPeak => new Look
             {
                 ground = new Color(0.24f, 0.17f, 0.15f), trunk = new Color(0.1f, 0.08f, 0.08f), crown = new Color(0.45f, 0.18f, 0.08f),
-                crown2 = new Color(0.55f, 0.26f, 0.1f), rock = new Color(0.2f, 0.18f, 0.18f), bush = new Color(0.36f, 0.2f, 0.12f)
+                crown2 = new Color(0.55f, 0.26f, 0.1f), rock = new Color(0.2f, 0.18f, 0.18f), bush = new Color(0.36f, 0.2f, 0.12f),
+                glow = new Color(1f, 0.45f, 0.1f)
             },
             NestBiome.MoonHighland => new Look
             {
                 ground = new Color(0.74f, 0.76f, 0.86f), trunk = new Color(0.85f, 0.86f, 0.92f), crown = new Color(0.62f, 0.72f, 0.95f),
-                crown2 = new Color(0.72f, 0.7f, 0.95f), rock = new Color(0.6f, 0.55f, 0.9f), bush = new Color(0.66f, 0.74f, 0.92f)
+                crown2 = new Color(0.72f, 0.7f, 0.95f), rock = new Color(0.6f, 0.55f, 0.9f), bush = new Color(0.66f, 0.74f, 0.92f),
+                glow = new Color(0.8f, 0.9f, 1f)
             },
             _ => new Look
             {
@@ -744,6 +958,9 @@ namespace DragonRecipe.Nests
                 trunk = Mat(look.trunk), crown = Mat(look.crown), crown2 = Mat(look.crown2), rock = Mat(look.rock),
                 bush = Mat(look.bush), bush2 = Mat(Color.Lerp(look.bush, look.crown2, 0.6f)), patch = Mat(dark), patch2 = Mat(light)
             };
+            var glow = look.glow.a > 0f ? Mat(look.glow) : pal.rock;
+            pal.spireMats = new[] { pal.rock, glow };
+            pal.crystalMats = new[] { glow };
             _palettes[key] = pal;
             return pal;
         }

@@ -103,12 +103,15 @@ namespace DragonRecipe.Nests
         }
 
         /// <summary>숲 넓이 가운데 나무를 심을 수 있는 땅(<see cref="NestScatterLogic.Blocked"/>가 아닌 곳)의 몫 0~1</summary>
-        public static float OpenShare(Vector3 p)
+        public static float OpenShare(Vector3 p) => OpenShare(p, Radius);
+
+        /// <summary>반지름 radius 원 안에서 나무를 심을 수 있는 땅의 몫 0~1 (지역 경관 <see cref="NestWilds"/>도 쓴다)</summary>
+        public static float OpenShare(Vector3 p, float radius)
         {
             int open = 0, all = 0;
             for (int ring = 1; ring <= 5; ring++)
             {
-                float rr = Radius * (ring - 0.5f) / 5f;
+                float rr = radius * (ring - 0.5f) / 5f;
                 int n = ring * 8;
                 for (int i = 0; i < n; i++)
                 {
