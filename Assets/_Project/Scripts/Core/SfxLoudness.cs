@@ -43,7 +43,7 @@ namespace DragonRecipe.Core
             { "sfx_rest_breath_loop", -11.7f },
             { "sfx_step_heavy", -11.6f },
             { "sfx_step_soft_01", -13.7f },
-            { "sfx_step_soft_02", -11.0f },
+            { "sfx_step_soft_02", -13.7f },
             { "sfx_water_jet_hit", -14.4f },
             { "sfx_water_jet_loop", -7.7f },
             { "sfx_water_jet_start", -13.0f },

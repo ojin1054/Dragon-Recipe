@@ -232,4 +232,5 @@
 - 처리: 지금 발소리(`sfx_step_heavy.wav`, 0.64초, 무겁게 울림)를 대신할 짧은 발소리를 ElevenLabs로 네 방향 × 두 테이크 만들어 시안 페이지("드래곤 효과음 시안") 맨 위에 "지금 발소리"와 나란히 올림. A=풀밭에 푹신한 발바닥, B=마른 흙에 가볍게 + 발톱 사각, C=부드러운 흙에 묵직한 저음 + 풀 스침, D=자갈 바스락. 앞뒤 무음을 잘라 0.22~0.44초, 가장 큰 50ms를 −5dB로 맞추고 −0.8dB 리미터, 48kHz 16비트 wav(`step_A1`~`step_D2`). 페이지 위 "달리기 지금/A~D" 버튼은 두 테이크를 번갈아 0.26초 간격 6걸음 뒤 이륙 돌풍(2번)까지 들려 준다. 게임 파일은 아직 안 바꿈(R-371 규칙).
 - 커밋: e66cf9f(시안 기록)
 - 고름 (2026-12-10): "푹신1, 푹신2를 번갈아 가며 나오게 하자". A1·A2를 `Resources/Audio/Dragon/sfx_step_soft_01·02.wav`로 넣고 `DragonSfxRules.Footstep`에 테이크 번호를 받아 걸음마다 번갈아 낸다(`DragonSfx._stepTake`). 크기는 잰 값(−13.7 · −11.0dB)을 `SfxLoudness`에 더하고, 효과음 조절판(`SfxMix.asset`)에 "발소리 (도움닫기) 1·2"를 넣었다. 웅크리기 시작 소리(`Crouch`)는 예전 `sfx_step_heavy`를 그대로 쓰고 조절판 이름을 "발톱 (웅크리기)"로 바꿨다. 테스트 `DragonSfxRulesTests.EveryCueHasAClipFile`(두 테이크 다 확인)·`Loudness_EveryDragonFileIsMeasured`·`Mix_AssetListsEveryMeasuredClip` 통과(Mono 실행기). 커밋: (이 줄을 넣은 커밋과 같음)
+- 크기 맞춤 (2026-12-10): "발소리 1, 2의 크기가 달라서 이상해 동일하게 맞춰 줘". 큰 쪽인 2번 파일을 2.64dB 줄여 두 파일의 가장 큰 0.3초 구간을 −13.7dB로 같게 했다(봉우리 −2.8 · −4.6dB). `SfxLoudness`의 2번 값도 −13.7로 고침. 조절판 두 줄은 둘 다 1 그대로. 커밋: (이 줄을 넣은 커밋과 같음)
 - 남은 일: 게임에서 들어 보고 크기·간격 확인.
