@@ -52,7 +52,7 @@ namespace DragonRecipe.Skills
     /// </summary>
     public class SkyCritters : MonoBehaviour, ISkillTarget
     {
-        public int count = 5;
+        public int count = 11;
         public float minHeight = 22f, maxHeight = 55f;
         public float speed = 8f;
         [Tooltip("기절하면 떨어지는 가속 (m/s²)과 가장 빠른 낙하 속도 (m/s)")]
@@ -67,12 +67,30 @@ namespace DragonRecipe.Skills
         [Tooltip("종마다 정해진 크기에 곱하는 배율")]
         public float sizeScale = 1f;
 
+        // ───────── 떠돌기 (R-401) ─────────
+        // 한자리만 빙빙 돌지 않는다: 도는 원의 가운데가 다음 목적지로 천천히 옮겨 가며 맵 여기저기를 돌아다니고,
+        // 드래곤이 멀리 떠나 뒤에 남은 하늘 동물은 드래곤 둘레(둥지와 상관없는 곳)에서 다시 나타난다.
+        /// <summary>원의 가운데가 목적지로 옮겨 가는 속도 (m/s)</summary>
+        public const float DriftSpeed = 5f;
+        /// <summary>다음 목적지는 지금 자리에서 이 거리 사이 (m)</summary>
+        public const float LegMin = 120f, LegMax = 380f;
+        /// <summary>드래곤에서 이보다 멀어지면 드래곤 둘레 고리로 옮긴다 (m)</summary>
+        public const float Recycle = 750f;
+        /// <summary>다시 나타나는 고리: 드래곤에서 이 거리 사이 (m). 처음엔 안쪽부터</summary>
+        public const float RingMin = 260f, RingMax = 560f, FirstRingMin = 70f;
+        /// <summary>하늘 동물끼리 적어도 이만큼 떨어져 나타난다 (m)</summary>
+        public const float BirdGap = 110f;
+        /// <summary>발밑 땅(산)에서 적어도 이만큼 위로 난다 (m)</summary>
+        public const float GroundClear = 18f;
+
         class Bird
         {
             public Transform root, wingL, wingR;
             public string species;
-            public Vector3 center;
+            public Vector3 center, target;
             public float radius, angle, dir, height, y, phase;
+            /// <summary>발밑 땅 높이 (가끔 다시 잰다)와 다음에 잴 때</summary>
+            public float floor, floorAt;
             public float hp, maxHp, size, stunUntil = -1f;
             /// <summary>기절해 떨어지는 속도 (m/s, 아래로 +)와 떨어질 땅 높이</summary>
             public float fall, groundY;
@@ -139,10 +157,10 @@ namespace DragonRecipe.Skills
                 if (b.root) Destroy(b.root.gameObject);
             _birds.Clear();
             var spawner = _session ? _session.spawner : null;
-            Vector3 center = spawner ? spawner.WildCenter : transform.position;
-            center.y = 0f; // 높이(y)는 땅 높이 0 기준으로 따로 센다
-            Vector2 half = (spawner ? spawner.WildSize : new Vector2(300f, 300f)) * 0.5f;
-            for (int i = 0; i < count; i++)
+            float scale = spawner ? Mathf.Max(0.5f, spawner.countScale) : 1f;
+            int n = Mathf.RoundToInt(count * scale);
+            var around = Around;
+            for (int i = 0; i < n; i++)
             {
                 // 종을 골고루 섞는다
                 string species = PetLogic.Species[i % PetLogic.Species.Length];
@@ -151,7 +169,6 @@ namespace DragonRecipe.Skills
                     species = species,
                     size = PetLogic.SpeciesSize(species) * sizeScale,
                     maxHp = PetLogic.SpeciesHealth(species),
-                    center = center + new Vector3(Random.Range(-half.x, half.x) * 0.7f, 0f, Random.Range(-half.y, half.y) * 0.7f),
                     radius = Random.Range(25f, 55f),
                     angle = Random.Range(0f, Mathf.PI * 2f),
                     dir = Random.value < 0.5f ? -1f : 1f,
@@ -159,10 +176,84 @@ namespace DragonRecipe.Skills
                     phase = Random.Range(0f, 10f)
                 };
                 b.hp = b.maxHp;
+                b.center = SpotAround(around, FirstRingMin, RingMax);
+                b.target = NextLeg(b.center);
                 b.y = b.height;
                 b.root = SkyBirdLook.Build(transform, b.species, b.size, out b.wingL, out b.wingR);
                 Place(b);
                 _birds.Add(b);
+            }
+        }
+
+        /// <summary>드래곤 자리 (없으면 둥지, 그것도 없으면 야생 구역 가운데)</summary>
+        Vector3 Around
+        {
+            get
+            {
+                if (_session && _session.dragon) return _session.dragon.transform.position;
+                if (_session && _session.nest) return _session.nest.position;
+                return _session && _session.spawner ? _session.spawner.WildCenter : transform.position;
+            }
+        }
+
+        /// <summary>둘레 고리에서 다른 하늘 동물과 떨어진 자리 (y = 0)</summary>
+        Vector3 SpotAround(Vector3 around, float min, float max)
+        {
+            Vector3 best = default;
+            float bestGap = -1f;
+            for (int attempt = 0; attempt < 10; attempt++)
+            {
+                float a = Random.Range(0f, Mathf.PI * 2f);
+                float r = Mathf.Sqrt(Random.Range(min * min, max * max));
+                var p = new Vector3(around.x + Mathf.Cos(a) * r, 0f, around.z + Mathf.Sin(a) * r);
+                float gap = float.MaxValue;
+                foreach (var o in _birds)
+                {
+                    float d = Vector2.Distance(new Vector2(o.center.x, o.center.z), new Vector2(p.x, p.z));
+                    if (d < gap) gap = d;
+                }
+                if (gap >= BirdGap) return p;
+                if (gap > bestGap) { bestGap = gap; best = p; }
+            }
+            return best;
+        }
+
+        /// <summary>다음 목적지: 지금 자리에서 아무 쪽으로 LegMin~LegMax (둥지 바위산 한가운데는 피한다)</summary>
+        static Vector3 NextLeg(Vector3 from)
+        {
+            Vector3 p = from;
+            for (int attempt = 0; attempt < 6; attempt++)
+            {
+                float a = Random.Range(0f, Mathf.PI * 2f), r = Random.Range(LegMin, LegMax);
+                p = new Vector3(from.x + Mathf.Cos(a) * r, 0f, from.z + Mathf.Sin(a) * r);
+                if (!NestPeaks.Contains(p, 40f)) return p;
+            }
+            return p;
+        }
+
+        /// <summary>떠돌기: 원의 가운데를 목적지로 옮기고, 드래곤에서 너무 멀면 드래곤 둘레로 옮긴다</summary>
+        void Wander(Bird b, float dt, Vector3 dragon)
+        {
+            var flat = new Vector2(b.center.x - dragon.x, b.center.z - dragon.z);
+            if (flat.sqrMagnitude > Recycle * Recycle)
+            {
+                b.center = SpotAround(dragon, RingMin, RingMax);
+                b.target = NextLeg(b.center);
+                b.y = b.height;
+                b.floorAt = 0f;
+                return;
+            }
+            var to = b.target - b.center;
+            to.y = 0f;
+            if (to.magnitude < 4f) b.target = NextLeg(b.center);
+            else b.center += to.normalized * Mathf.Min(to.magnitude, DriftSpeed * dt);
+            // 산을 넘을 때는 발밑 땅보다 높이 난다
+            if (Time.time >= b.floorAt)
+            {
+                b.floorAt = Time.time + 0.5f;
+                var probe = b.root ? b.root.position : b.center;
+                b.floor = Physics.Raycast(new Vector3(probe.x, 600f, probe.z), Vector3.down, out var hit, 900f, ~0, QueryTriggerInteraction.Ignore)
+                    ? Mathf.Max(0f, hit.point.y) : 0f;
             }
         }
 
@@ -217,11 +308,18 @@ namespace DragonRecipe.Skills
                     b.landed = false;
                 }
 
+                var before = b.root.position;
+                Wander(b, dt, Around);
                 b.angle += b.dir * speed / Mathf.Max(1f, b.radius) * dt * DragonFear.ScaleAt(Body(b));
-                // 뒤뚱뒤뚱: 위아래로 출렁이며 난다
-                b.y = Mathf.MoveTowards(b.y, b.height + Mathf.Sin(Time.time * 1.6f + b.phase) * 2.5f, climbSpeed * dt);
+                // 뒤뚱뒤뚱: 위아래로 출렁이며 난다 (산 위에서는 그만큼 높이)
+                float cruise = Mathf.Max(b.height, b.floor + GroundClear);
+                b.y = Mathf.MoveTowards(b.y, cruise + Mathf.Sin(Time.time * 1.6f + b.phase) * 2.5f, climbSpeed * 1.6f * dt);
                 Place(b);
-                var tangent = new Vector3(-Mathf.Sin(b.angle), 0f, Mathf.Cos(b.angle)) * b.dir;
+                // 나아가는 쪽을 본다 (원을 돌며 가운데가 옮겨 가므로 실제 움직임 방향)
+                var moved = b.root.position - before;
+                moved.y = 0f;
+                var tangent = moved.sqrMagnitude > 1e-6f ? moved.normalized
+                    : new Vector3(-Mathf.Sin(b.angle), 0f, Mathf.Cos(b.angle)) * b.dir;
                 var look = Quaternion.LookRotation(tangent) * Quaternion.Euler(Mathf.Sin(Time.time * 1.6f + b.phase) * 10f, 0f, Mathf.Sin(Time.time * 2.3f + b.phase) * 14f);
                 b.root.rotation = Quaternion.Slerp(b.root.rotation, look, 6f * dt);
                 // 짧은 날개로 허둥지둥 퍼덕인다

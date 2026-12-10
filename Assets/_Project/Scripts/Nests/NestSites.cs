@@ -60,7 +60,9 @@ namespace DragonRecipe.Nests
         /// <summary>사는 동물. 비어 있으면(고향) 먹이 에셋의 기본 비율</summary>
         public NestFood[] foods = Array.Empty<NestFood>();
         /// <summary>야생 동물 수 (업그레이드 배율 전)</summary>
-        public int preyCount = 30;
+        public int preyCount = WildPrey;
+        /// <summary>고른 둥지 구역의 기본 야생 동물 수 (R-401에서 30 → 42)</summary>
+        public const int WildPrey = 42;
         /// <summary>희귀 동물이 나올 확률 배율</summary>
         public float rareScale = 1f;
 

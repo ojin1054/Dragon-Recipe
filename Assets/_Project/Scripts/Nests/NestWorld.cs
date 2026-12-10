@@ -34,6 +34,10 @@ namespace DragonRecipe.Nests
         public NestRoutes Routes { get; private set; }
         public NestScatter Scatter { get; private set; }
         public NestFauna Fauna { get; private set; }
+        /// <summary>드래곤 둘레 어디서나 드문드문 보이는 떠도는 무리 (R-401)</summary>
+        public NestWanderers Wanderers { get; private set; }
+        /// <summary>고른 둥지의 야생 동물이 사는 구역을 둥지 구역보다 이만큼 넓힌다</summary>
+        public const float WildAreaScale = 1.3f;
         readonly Dictionary<Color, Material> _tinted = new Dictionary<Color, Material>();
         Material _base;
         Material _water;
@@ -210,11 +214,13 @@ namespace DragonRecipe.Nests
             if (site.IsHome)
             {
                 spawner.siteRareScale = 1f;
+                spawner.count = Mathf.Max(spawner.count, NestSite.WildPrey);
                 return;
             }
             var weights = new Dictionary<string, float>();
             foreach (var f in site.foods) weights[f.id] = f.weight;
-            spawner.SetWildArea(site.areaCenter, site.areaSize, site.nestFloor, weights);
+            // 구역보다 넓게 퍼져 산다 (R-401): 모서리까지 폭풍 띠 안쪽(stormInner)에 든다
+            spawner.SetWildArea(site.areaCenter, site.areaSize * WildAreaScale, site.nestFloor, weights);
             spawner.count = site.preyCount;
             spawner.siteRareScale = site.rareScale;
         }
@@ -237,6 +243,8 @@ namespace DragonRecipe.Nests
             Routes.Setup(_session);
             Fauna = gameObject.AddComponent<NestFauna>();
             Fauna.Setup(_session);
+            Wanderers = gameObject.AddComponent<NestWanderers>();
+            Wanderers.Setup(_session);
             RefreshLandmarks();
             Scatter = gameObject.AddComponent<NestScatter>();
             Scatter.Setup(_session, _base);

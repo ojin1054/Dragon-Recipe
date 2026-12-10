@@ -194,6 +194,26 @@ namespace DragonRecipe.Food
             return prey;
         }
 
+        /// <summary>떠도는 무리가 쉬게 둔 동물: 잡혀도 다시 나오지 않고, 새 비행에도 놓지 않는다 (Rehome으로 다시 쓴다)</summary>
+        readonly HashSet<Prey> _held = new HashSet<Prey>();
+
+        /// <summary>동물을 숨겨 쉬게 둔다 (다시 나올 차례였어도 나오지 않는다)</summary>
+        public void Hold(Prey prey)
+        {
+            if (!prey) return;
+            _held.Add(prey);
+            if (prey.IsAvailable) prey.MarkCaught();
+        }
+
+        /// <summary>떠도는 무리를 새 자리(home) 둘레로 옮겨 놓는다</summary>
+        public void Rehome(Prey prey, Vector3 home, float radius)
+        {
+            if (!prey) return;
+            _held.Remove(prey);
+            prey.SetRoamHome(home, radius);
+            PlaceAtHome(prey);
+        }
+
         /// <summary>길목 무리가 도망쳐도 벗어나지 않는 거리 (자리 반지름 배율)</summary>
         public const float RoamLeash = 3f;
 
@@ -215,8 +235,14 @@ namespace DragonRecipe.Food
             if (added) foods = list.ToArray();
         }
 
+        /// <summary>무리 구성원이 흩어져 있는 반경의 하한 (R-401: 한 점에 몰려 보이지 않게)</summary>
+        public const float MinHerdSpread = 15f;
+        /// <summary>새 무리의 첫 마리는 다른 무리 동물과 이만큼은 떨어진 자리를 먼저 찾는다 (m)</summary>
+        public const float HerdGap = 38f;
+
         void Start()
         {
+            herdSpread = Mathf.Max(herdSpread, MinHerdSpread);
             MergeConfigFoods();
             if (foods == null || foods.Length == 0) return;
             int wild = WildCount;
@@ -356,7 +382,7 @@ namespace DragonRecipe.Food
             foreach (var p in _prey) p.MarkCaught();
             // 무르익어 더 나왔던 동물은 쉬게 둔다 (새 비행은 다시 기본 수에서 시작)
             foreach (var p in _prey)
-                if (!_extraSet.Contains(p)) PlaceRandom(p);
+                if (!_extraSet.Contains(p) && !_held.Contains(p)) PlaceRandom(p);
             _busy.Clear();
             _extraActive = 0;
             _ripenTime = 0f;
@@ -365,6 +391,7 @@ namespace DragonRecipe.Food
         IEnumerator RespawnLater(Prey prey)
         {
             yield return new WaitForSeconds(respawnDelay);
+            if (_held.Contains(prey)) yield break;
             PlaceRandom(prey);
         }
 
@@ -484,6 +511,8 @@ namespace DragonRecipe.Food
                         center.z + Random.Range(-half.y, half.y));
                 }
                 if (new Vector2(p.x - keep.x, p.z - keep.z).magnitude < keepOutRadius) continue;
+                // 무리의 첫 마리(또는 혼자 사는 동물)는 다른 무리와 떨어진 자리부터 (구역 전체에 고르게 퍼진다, R-401)
+                if (!mate && habitat != Habitat.Water && attempt < 35 && Crowded(prey, p)) continue;
                 if (!Physics.Raycast(p, Vector3.down, out var hit, 400f, ~0, QueryTriggerInteraction.Ignore)) continue;
                 if (hit.normal.y < 0.95f || hit.point.y > 1f) continue; // 나무/바위/절벽 위는 제외
                 if (!map.Fits(habitat, hit.point)) continue;
@@ -494,6 +523,21 @@ namespace DragonRecipe.Food
             }
             prey.MarkCaught(); // 자리를 못 찾으면 잠시 숨겨 둠
             StartCoroutine(RespawnLater(prey));
+        }
+
+        /// <summary>이 자리 HerdGap 안에 다른 무리의 야생 동물이 있는지 (같은 무리·가축·물고기는 세지 않는다)</summary>
+        bool Crowded(Prey self, Vector3 p)
+        {
+            float g2 = HerdGap * HerdGap;
+            foreach (var o in _prey)
+            {
+                if (o == self || !o.IsAvailable || o.IsFish || (self.HerdId >= 0 && o.HerdId == self.HerdId)) continue;
+                if (o.HasHome && !o.Roams) continue;
+                var q = o.transform.position;
+                float dx = q.x - p.x, dz = q.z - p.z;
+                if (dx * dx + dz * dz < g2) return true;
+            }
+            return false;
         }
 
         Prey Create(FoodData food)

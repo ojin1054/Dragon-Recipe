@@ -15,13 +15,15 @@ namespace DragonRecipe.Nests
     public class NestFauna : MonoBehaviour
     {
         /// <summary>고르지 않은 둥지 구역 하나에 사는 무리 수</summary>
-        public const int HerdsPerSite = 9;
+        public const int HerdsPerSite = 14;
         /// <summary>고른 둥지 구역에 더 놓는 무리 수 (야생 동물 구역과 겹쳐 이미 동물이 있다)</summary>
-        public const int HerdsAtStart = 4;
+        public const int HerdsAtStart = 6;
         /// <summary>무리가 머무는 반지름 (m)</summary>
-        public const float HerdRadius = 14f;
+        public const float HerdRadius = 20f;
         /// <summary>둥지 바위산에서 이만큼은 떨어져 산다 (m)</summary>
         public const float NestClear = 45f;
+        /// <summary>한 구역 안 무리끼리 적어도 이만큼 떨어진다 (m): 한곳에 몰리지 않게</summary>
+        public const float HerdGap = 60f;
 
         FlightSession _session;
         public int SpawnedPrey { get; private set; }
@@ -49,12 +51,15 @@ namespace DragonRecipe.Nests
             {
                 if (site.IsHome || site.foods == null || site.foods.Length == 0) continue;
                 int herds = site == NestWorld.Site ? HerdsAtStart : HerdsPerSite;
+                var homes = new List<Vector3>();
                 for (int h = 0; h < herds; h++)
                 {
                     var food = Pick(site.foods, byId, rng);
                     if (!food) continue;
-                    if (!FindSpot(site, map, rng, out var at)) continue;
-                    int size = Mathf.Clamp(rng.Next(food.herdMin, Mathf.Max(food.herdMin, food.herdMax) + 1), 3, 5);
+                    if (!FindSpot(site, map, rng, homes, out var at)) continue;
+                    homes.Add(at);
+                    // 작은 무리로 넓게 (R-401): 둘에서 넷
+                    int size = Mathf.Clamp(rng.Next(food.herdMin, Mathf.Max(food.herdMin, food.herdMax) + 1), 2, 4);
                     int herd = spawner.NewHerdId();
                     for (int k = 0; k < size; k++)
                         if (spawner.SpawnRoaming(food, at, HerdRadius, herd)) SpawnedPrey++;
@@ -63,16 +68,19 @@ namespace DragonRecipe.Nests
         }
 
         /// <summary>구역 안에서 무리가 살 자리: 물·용암·산 속이 아니고 둥지 바위산에서 떨어진 평지</summary>
-        static bool FindSpot(NestSite site, HabitatMap map, System.Random rng, out Vector3 at)
+        static bool FindSpot(NestSite site, HabitatMap map, System.Random rng, List<Vector3> homes, out Vector3 at)
         {
-            var half = site.areaSize * 0.42f;
-            for (int attempt = 0; attempt < 24; attempt++)
+            // 구역보다 조금 넓게, 폭풍 띠 안쪽까지 (R-401)
+            var half = site.areaSize * 0.62f;
+            for (int attempt = 0; attempt < 40; attempt++)
             {
                 var p = site.areaCenter + new Vector3(((float)rng.NextDouble() * 2f - 1f) * half.x, 0f, ((float)rng.NextDouble() * 2f - 1f) * half.y);
                 float dx = p.x - site.nestFloor.x, dz = p.z - site.nestFloor.z;
                 if (dx * dx + dz * dz < NestClear * NestClear) continue;
                 if (map != null && (map.InPond(p, 1.3f) || map.InLava(p, 1.4f))) continue;
                 if (NestPeaks.Contains(p, HerdRadius)) continue;
+                if (site.FlatDistanceToArea(p) > site.stormInner - HerdRadius * PreySpawner.RoamLeash) continue;
+                if (attempt < 30 && !NestWanderLogic.Spaced(p, homes, HerdGap)) continue;
                 at = p;
                 return true;
             }
