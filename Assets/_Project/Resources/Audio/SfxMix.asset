@@ -47,13 +47,13 @@ MonoBehaviour:
     volume: 1
   - label: "바람 느림"
     clip: sfx_wind_loop_slow
-    volume: 1
+    volume: 0.27
   - label: "바람 중간"
     clip: sfx_wind_loop_mid
-    volume: 1
+    volume: 0.27
   - label: "바람 빠름"
     clip: sfx_wind_loop_fast
-    volume: 1
+    volume: 0.27
   - label: "쿵 (땅에 닿음) 1"
     clip: sfx_body_thud_01
     volume: 1
