@@ -20,7 +20,7 @@
 | 종족·전쟁 | [Tribes.md](Tribes.md) | 34 | 31 | 23 | – |
 | 드래곤 스킬·원소 | [Skills.md](Skills.md) | 28 | 26 | 15 | ⏸ 1 · 💬 1 |
 | 업그레이드 | [Upgrades.md](Upgrades.md) | 40 | 35 | 27 | 💬 1 |
-| UI·HUD·메뉴 | [UI.md](UI.md) | 55 | 50 | 29 | – |
+| UI·HUD·메뉴 | [UI.md](UI.md) | 56 | 51 | 30 | – |
 | 카메라 | [Camera.md](Camera.md) | 3 | 3 | 0 | – |
 | 빌드·성능 | [Build.md](Build.md) | 14 | 11 | 7 | 🔧 1 |
 | 아트·모델 | [Art.md](Art.md) | 37 | 32 | 12 | 🔧 1 · 📋 1 · 💬 1 |

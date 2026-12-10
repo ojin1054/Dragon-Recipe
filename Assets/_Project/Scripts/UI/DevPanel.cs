@@ -208,6 +208,7 @@ namespace DragonRecipe.UI
             {
                 _resetConfirmUntil = 0f;
                 DragonCare.ResetSave();
+                TutorialPrompts.ResetAll(); // 처음 하는 사람처럼 튜토리얼도 다시
                 // 새 드래곤으로 둥지·비행 화면을 처음부터 다시 그린다
                 Reload();
                 return;
