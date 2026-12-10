@@ -24,7 +24,7 @@
 | 카메라 | [Camera.md](Camera.md) | 3 | 3 | 0 | – |
 | 빌드·성능 | [Build.md](Build.md) | 14 | 11 | 7 | 🔧 1 |
 | 아트·모델 | [Art.md](Art.md) | 37 | 32 | 12 | 🔧 1 · 📋 1 · 💬 1 |
-| 사운드 | [Audio.md](Audio.md) | 17 | 14 | 12 | 🔧 3 |
+| 사운드 | [Audio.md](Audio.md) | 17 | 15 | 13 | 🔧 2 |
 | 작업 방식·규칙 | [Process.md](Process.md) | 27 | 22 | 2 | ⏸ 1 |
 
 세션별 요약은 [Sessions.md](Sessions.md)에 있습니다.
@@ -32,7 +32,6 @@
 ## 지금 열려 있는 것
 
 ### 🔧 미완
-- [Audio R-396](Audio.md#r-396) 달리기 발소리: 시안 A~D(두 테이크씩) 중 고르는 중.
 - [Audio R-380](Audio.md#r-380) 불·바람·땅 브레스 소리: 시안 페이지에서 두 테이크씩 고르는 중.
 - [Art R-315](Art.md#r-315) 날갯짓 뒤 활공 버벅임·날개 등 통과: 시안 3개씩 만들어 고르는 중.
 - [Upgrades R-321](Upgrades.md#r-321) 두 쌍의 날개 얇게·같은 크기·X자 교차 날갯짓: 시안 3개 중 고르는 중.

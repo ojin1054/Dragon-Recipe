@@ -20,6 +20,7 @@ namespace DragonRecipe.Flight
         bool _sinking;
         FlightSession _session;
         float _lastStepAt;
+        int _stepTake;
         bool _wasCrouching, _wasEating;
         int _chompTake;
 
@@ -190,7 +191,7 @@ namespace DragonRecipe.Flight
             if (run.Distance - _lastStepAt >= stride)
             {
                 _lastStepAt = run.Distance;
-                Sfx.Play(DragonSfxRules.Footstep(Stage, _c.Model != null ? run.PowerFraction(_c.Model.Params) : 0.5f, Jitter), transform.position);
+                Sfx.Play(DragonSfxRules.Footstep(Stage, _c.Model != null ? run.PowerFraction(_c.Model.Params) : 0.5f, _stepTake++, Jitter), transform.position);
             }
         }
 

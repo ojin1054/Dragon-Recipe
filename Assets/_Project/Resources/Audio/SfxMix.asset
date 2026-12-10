@@ -36,7 +36,13 @@ MonoBehaviour:
   - label: "이륙 돌풍"
     clip: sfx_gust
     volume: 1
-  - label: "발소리 (도움닫기)"
+  - label: "발소리 (도움닫기) 1"
+    clip: sfx_step_soft_01
+    volume: 1
+  - label: "발소리 (도움닫기) 2"
+    clip: sfx_step_soft_02
+    volume: 1
+  - label: "발톱 (웅크리기)"
     clip: sfx_step_heavy
     volume: 1
   - label: "바람 느림"

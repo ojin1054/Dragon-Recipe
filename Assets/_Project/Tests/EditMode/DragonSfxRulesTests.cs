@@ -161,13 +161,13 @@ namespace DragonRecipe.Tests
                 foreach (LaunchGrade g in System.Enum.GetValues(typeof(LaunchGrade)))
                     AssertClip(resources, DragonSfxRules.LaunchGust(st, g, 0f));
                 AssertClip(resources, DragonSfxRules.SecondWindGust(st, 0f));
-                AssertClip(resources, DragonSfxRules.Footstep(st, 1f, 0f));
                 AssertClip(resources, DragonSfxRules.Crouch(st, 0f));
                 AssertClip(resources, DragonSfxRules.Grab(st, 1, 0f));
                 AssertClip(resources, DragonSfxRules.GrabRefused(st, 0f));
                 for (int take = 0; take < 2; take++)
                 {
                     AssertClip(resources, DragonSfxRules.Chomp(st, take, 0f));
+                    AssertClip(resources, DragonSfxRules.Footstep(st, 1f, take, 0f));
                     AssertClip(resources, DragonSfxRules.Crash(st, take, 0f));
                     AssertClip(resources, DragonSfxRules.GroundHit(st, 1f, take, 0f));
                 }

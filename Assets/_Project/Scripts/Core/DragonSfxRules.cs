@@ -216,9 +216,9 @@ namespace DragonRecipe.Core
         /// <summary>도움닫기 보폭 (m, 몸 크기 1 기준). 이만큼 달릴 때마다 발소리 한 번</summary>
         public const float StrideLength = 1.6f;
 
-        /// <summary>발소리: 빨리 달릴수록 조금 크다 (<paramref name="run01"/> 0~1)</summary>
-        public static SfxCue Footstep(GrowthStage stage, float run01, float jitter)
-            => new SfxCue(Folder + "sfx_step_heavy", 0.45f + 0.35f * Clamp01(run01), BodyPitch(stage) * Jit(jitter * 1.6f));
+        /// <summary>발소리: 푹신한 두 테이크를 번갈아 (R-396). 빨리 달릴수록 조금 크다 (<paramref name="run01"/> 0~1)</summary>
+        public static SfxCue Footstep(GrowthStage stage, float run01, int take, float jitter)
+            => new SfxCue($"{Folder}sfx_step_soft_0{Take(take)}", 0.45f + 0.35f * Clamp01(run01), BodyPitch(stage) * Jit(jitter * 1.6f));
 
         /// <summary>웅크리기 시작: 발톱이 땅을 파고드는 작은 발소리</summary>
         public static SfxCue Crouch(GrowthStage stage, float jitter)
