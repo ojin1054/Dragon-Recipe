@@ -224,7 +224,7 @@ namespace DragonRecipe.Core
         public static SfxCue Crouch(GrowthStage stage, float jitter)
             => new SfxCue(Folder + "sfx_step_heavy", 0.35f, 0.85f * BodyPitch(stage) * Jit(jitter));
 
-        // 쓰러지는 울음(sfx_dragon_hurt_*)은 쓰지 않는다 (R-392). 다칠 때도, 죽을 때도 울지 않는다.
+        // 쓰러지는 울음(sfx_dragon_hurt_*)은 쓰지 않는다 (R-394). 다칠 때도, 죽을 때도 울지 않는다.
 
         /// <summary>먹이 낚아채기: 연속 사냥일수록 조금씩 높아진다 (<paramref name="combo"/> 1 = 단독)</summary>
         public static SfxCue Grab(GrowthStage stage, int combo, float jitter)

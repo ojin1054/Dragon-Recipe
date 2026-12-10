@@ -158,7 +158,7 @@ namespace DragonRecipe.Flight
         float _duckAt = float.NegativeInfinity;
 
         /// <summary>
-        /// 벽·나무에 박거나 쓰러져 비행이 끝남: 쾅 (R-383). 쓰러지는 울음은 뺐다 (R-392). 바람을 바로 줄여 쾅이 묻히지 않게 (R-384). 안전 착지, 물·용암에 가라앉아 끝남은 소리 없음
+        /// 벽·나무에 박거나 쓰러져 비행이 끝남: 쾅 (R-383). 쓰러지는 울음은 뺐다 (R-394). 바람을 바로 줄여 쾅이 묻히지 않게 (R-384). 안전 착지, 물·용암에 가라앉아 끝남은 소리 없음
         /// </summary>
         void OnImpacted(ImpactType type, Vector3 velocity)
         {
