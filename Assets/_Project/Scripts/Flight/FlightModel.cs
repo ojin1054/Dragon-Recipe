@@ -123,6 +123,12 @@ namespace DragonRecipe.Flight
         public float TurnLoadMultiplier => 1f - Mathf.Min(0.6f, LoadFactor * Params.payloadTurnPenalty);
 
         float _lastFlapTime = float.NegativeInfinity;
+        float _lastExertTime = float.NegativeInfinity;
+
+        /// <summary>
+        /// 힘을 쓰는 동작(코브라 기동, 하이 G 턴, 브레스, 구체)을 했다: 날갯짓처럼 그 뒤 잠깐(staminaRegenDelay)은 스태미나가 차지 않는다
+        /// </summary>
+        public void Exert() => _lastExertTime = Time;
         /// <summary>지금 옆으로 도는 속도 (deg/s). 계속 밀면 빨라진다</summary>
         float _rollRate;
         /// <summary>선회 탄력: 크게 기울인 채 돈 각도 (deg)</summary>
@@ -346,6 +352,7 @@ namespace DragonRecipe.Flight
             Grounded = false;
             PerfectLaunch = false;
             _lastFlapTime = float.NegativeInfinity;
+            _lastExertTime = float.NegativeInfinity;
             _rollRate = 0f;
             PoseAngle = 0f;
             _cobraLeft = 0f;
@@ -369,6 +376,7 @@ namespace DragonRecipe.Flight
             if (!CanCobra) return false;
             var p = Params;
             Stamina -= p.cobraStaminaCost;
+            Exert();
             _cobraLeft = Mathf.Max(0.1f, p.cobraDuration);
             _cobraTarget = Mathf.Min(Speed, Mathf.Max(p.stallSpeed * 1.15f, Speed * Mathf.Clamp01(p.cobraSpeedKeep)));
             // 몸을 세우고 버티는 앞 60% 동안 다 줄인다
@@ -402,6 +410,7 @@ namespace DragonRecipe.Flight
             if (t < CobraBrakePart && Speed > _cobraTarget)
                 Speed = Mathf.Max(_cobraTarget, Speed - _cobraDecel * dt);
             _cobraLeft = Mathf.Max(0f, _cobraLeft - dt);
+            Exert(); // 몸을 세우고 버티는 동안은 스태미나가 차지 않는다
             return true;
         }
 
@@ -790,7 +799,7 @@ namespace DragonRecipe.Flight
                 return;
             }
             bool highG = highGHeld && Tricks.highGPitchBonus > 0f && Mathf.Abs(stick.y) > RollInputDeadzone
-                         && !Grounded && !ScriptHover && !InCobra;
+                         && !Grounded && !ScriptHover && !InCobra && Stamina > 0f;
             if (highG && Hovering) EndHover();
             if (!highG && (Hovering || WantHover || ScriptHover) && StepHover(dt, stick))
             {
@@ -802,6 +811,11 @@ namespace DragonRecipe.Flight
             // 몸 기준: 기울인 채 당기면 등 쪽으로 돈다 (왼쪽 90도 기울이고 당기면 왼쪽으로 꺾임)
             if (highG && !InHighGTurn) OnTrick?.Invoke(FlightTrick.HighGTurn);
             InHighGTurn = highG;
+            if (highG)
+            {
+                Stamina = Mathf.Max(0f, Stamina - p.highGStaminaPerSecond * dt);
+                Exert();
+            }
             float pitchRate = p.pitchResponse * (highG ? 1f + Tricks.highGPitchBonus * TurnLoadMultiplier : 1f);
             float before = Pitch;
             PitchInBody(ref Pitch, ref Yaw, ref Bank, stick.y * pitchRate * dt, p.allowLoops);
@@ -867,7 +881,7 @@ namespace DragonRecipe.Flight
 
             // 스태미나 회복 (공중에서만: 땅에 닿아 있는 동안은 쉬어도 차지 않는다)
             // 피로가 쌓인 만큼 상한이 내려가 있어, 그 위로는 차지 않는다
-            if (!Grounded && Time - _lastFlapTime >= p.staminaRegenDelay)
+            if (!Grounded && Time - Mathf.Max(_lastFlapTime, _lastExertTime) >= p.staminaRegenDelay)
                 Stamina = Mathf.Min(StaminaCeiling, Stamina + p.staminaRegen * dt);
 
             Time += dt;

@@ -86,6 +86,36 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void HighGTurn_DrainsStamina_AndStopsWhenEmpty()
+        {
+            var m = NewHatchling(altitude: 500f, speed: 30f);
+            m.Params.Tricks.highGPitchBonus = 1f;
+            m.Params.airFatiguePerSecond = 0f;
+            float before = m.Stamina;
+            for (int i = 0; i < 50; i++) m.Step(Dt, Vector2.up, true); // 1초
+            Assert.AreEqual(before - m.Params.highGStaminaPerSecond, m.Stamina, 0.5f, "하이 G 턴 동안 초당 소모되고, 회복은 멈춘다");
+
+            m.Stamina = 0f;
+            m.Step(Dt, Vector2.up, true);
+            Assert.IsFalse(m.InHighGTurn, "스태미나가 없으면 하이 G 턴이 풀린다");
+        }
+
+        [Test]
+        public void Exert_PausesRegenLikeAFlap()
+        {
+            var m = NewHatchling(altitude: 500f, speed: 30f);
+            m.Params.airFatiguePerSecond = 0f;
+            m.Stamina = 50f;
+            m.Step(Dt, Vector2.zero);
+            Assert.Greater(m.Stamina, 50f, "가만히 있으면 찬다");
+
+            m.Stamina = 50f;
+            m.Exert();
+            m.Step(Dt, Vector2.zero);
+            Assert.AreEqual(50f, m.Stamina, 1e-4f, "브레스·구체 같은 힘쓰기 직후에는 차지 않는다");
+        }
+
+        [Test]
         public void Diving_IncreasesSpeed()
         {
             var m = NewHatchling();
@@ -263,6 +293,19 @@ namespace DragonRecipe.Tests
             var m = new FlightModel(new FlightParams { agility = 1f, allowCobra = true });
             m.Reset(new Vector3(0, 500f, 0), 0f, 30f);
             Assert.IsTrue(m.TryCobra(), "코브라 기동 업그레이드를 배우면 선회 배율과 상관없이 쓴다");
+        }
+
+        [Test]
+        public void Cobra_CostsStamina_AndNoRegenWhileHolding()
+        {
+            var m = NewAgile();
+            m.Params.airFatiguePerSecond = 0f;
+            float before = m.Stamina;
+            Assert.IsTrue(m.TryCobra());
+            Assert.AreEqual(before - m.Params.cobraStaminaCost, m.Stamina, 1e-4f);
+            float after = m.Stamina;
+            while (m.InCobra) m.Step(Dt, Vector2.zero);
+            Assert.AreEqual(after, m.Stamina, 1e-4f, "기동 중에는 스태미나가 다시 차지 않는다");
         }
 
         [Test]

@@ -117,6 +117,8 @@ namespace DragonRecipe.Flight
         [Tooltip("기동이 끝났을 때 남는 속도 비율")]
         [Range(0.1f, 1f)] public float cobraSpeedKeep = 0.45f;
         public float cobraStaminaCost = 18f;
+        [Tooltip("하이 G 턴(G포스 기동)을 하는 동안 초당 드는 스태미나. 바닥나면 하이 G 턴이 풀린다")]
+        public float highGStaminaPerSecond = 12f;
 
         [Header("선회 탄력 (업그레이드로 열림)")]
         [Tooltip("크게 돌고 몸을 펴면 붙는 추가 속도 (m/s, 반 바퀴 돌았을 때). 0이면 없다")]

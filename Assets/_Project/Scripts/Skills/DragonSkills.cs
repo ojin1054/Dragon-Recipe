@@ -299,6 +299,7 @@ namespace DragonRecipe.Skills
                         if (SkillRules.CanFireOrb(Orb, Charges, dragon.Model.Stamina) && Charges.TryUse())
                         {
                             dragon.Model.Stamina -= Orb.staminaCost;
+                            dragon.Model.Exert();
                             var shot = Orb;
                             float scale = ChargeScale(chargeBonus, Charge01);
                             float size = ChargeSize(chargeBonus, Charge01);
@@ -320,6 +321,7 @@ namespace DragonRecipe.Skills
             else if (Orb != null && pressed && SkillRules.CanFireOrb(Orb, Charges, dragon.Model.Stamina) && Charges.TryUse())
             {
                 dragon.Model.Stamina -= Orb.staminaCost;
+                dragon.Model.Exert();
                 FireOrb(Orb);
                 Used?.Invoke(Orb);
             }
@@ -335,6 +337,7 @@ namespace DragonRecipe.Skills
                     Used?.Invoke(Breath);
                 }
                 dragon.Model.Stamina -= SkillRules.BreathDrain(Breath, dt, dragon.Model.Stamina);
+                dragon.Model.Exert(); // 뿜는 동안은 스태미나가 차지 않는다
                 Breathe(Breath, dt);
             }
             else StopBreath();
