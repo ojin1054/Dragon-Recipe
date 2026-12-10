@@ -165,7 +165,7 @@ namespace DragonRecipe.Hostile
             {
                 var site = NestCatalog.Find(sp.nestId);
                 if (site == null || !NamedLair.FindSpot(site, out var ground)) continue;
-                NamedLair.Build(sp, ground, _lairRoot);
+                NamedLair.Build(sp, ground, _lairRoot, site.nestFloor);
                 _lairs[sp.id] = ground;
             }
         }
