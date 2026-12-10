@@ -12,7 +12,9 @@ namespace DragonRecipe.Tribes
         /// <summary>보통 마을 (어촌·벌목 캠프·신전 등)</summary>
         Village,
         /// <summary>작은 전초기지 (약탈 캠프·뗏목 캠프)</summary>
-        Outpost
+        Outpost,
+        /// <summary>마을에 딸린 같은 종족의 작은 부락 (R-403). 길로 본 마을과 이어진다</summary>
+        Hamlet
     }
 
     /// <summary>둥지 구역 하나에 있는 마을 자리 (순수 데이터)</summary>
@@ -47,15 +49,15 @@ namespace DragonRecipe.Tribes
     public static class TribeLands
     {
         /// <summary>마을 가운데에서 이 거리까지가 그 종족의 땅 (마을 + 가축이 도는 들판)</summary>
-        public const float Radius = 120f;
-        /// <summary>마을(성벽 안팎)이 차지하는 반지름. 평지 풍경은 이 안에 놓지 않는다</summary>
-        public const float VillageRadius = 64f;
+        public const float Radius = 150f;
+        /// <summary>마을(성벽 안팎)이 차지하는 반지름. 평지 풍경은 이 안에 놓지 않는다 (R-403: 수도 성벽이 64m로 넓어짐)</summary>
+        public const float VillageRadius = 72f;
 
         // 먼 둥지 구역 안의 자리: 둥지 바위산(구역 뒤, 남쪽)과 강(구역 동서 끝으로 빠짐)을 피하고,
-        // 폭풍 띠 안쪽(300m)에 마을 전체가 들어가게 가운데에서 약 235m
-        static readonly Vector2 North = new Vector2(0f, 232f);
-        static readonly Vector2 SouthEast = new Vector2(205f, -115f);
-        static readonly Vector2 SouthWest = new Vector2(-205f, -115f);
+        // 폭풍 띠 안쪽(300m)에 넓어진 마을 전체가 들어가게 가운데에서 약 212m (R-403: 232 → 210)
+        static readonly Vector2 North = new Vector2(0f, 210f);
+        static readonly Vector2 SouthEast = new Vector2(185f, -105f);
+        static readonly Vector2 SouthWest = new Vector2(-185f, -105f);
 
         static readonly VillageSite[] _sites =
         {

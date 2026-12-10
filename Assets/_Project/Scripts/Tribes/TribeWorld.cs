@@ -59,6 +59,10 @@ namespace DragonRecipe.Tribes
             public float shownRep;
             /// <summary>마을 테두리(울타리)까지의 거리 (m)</summary>
             public float radius = 22f;
+            /// <summary>마을에 딸린 부락 (R-403). 본 마을은 -1</summary>
+            public int hamlet = -1;
+            /// <summary>이 구역 Settlements 목록 번호 (길 끝을 찾을 때)</summary>
+            public int settlement = -1;
             /// <summary>일터·쉼터·출격 문 (R-400). 전쟁 맵 라인 마을은 비어 있다</summary>
             public VillageLife life;
         }
@@ -91,11 +95,20 @@ namespace DragonRecipe.Tribes
         public int outerHouses = 12;
         [Tooltip("커진 마을에 더 사는 주민 수")]
         public int extraResidents = 24;
+        [Tooltip("넷째 고리까지 넓어진 수도에 더 사는 주민 수 (R-403)")]
+        public int extraResidentsRing3 = 14;
+        [Tooltip("부락 하나의 주민 · 순찰 병사 수 (R-403)")]
+        public int hamletResidents = 7, hamletGuards = 1;
         /// <summary>바깥 고리 집이 서는 거리 (마을 가운데에서, m)</summary>
         public const float OuterRingMin = 25f, OuterRingMax = 33f;
         /// <summary>셋째 고리 (대표 마을만): 마을이 한 겹 더 넓어진다</summary>
         public int outerHouses2 = 10;
         public const float OuterRing2Min = 39f, OuterRing2Max = 45f;
+        /// <summary>넷째 고리 (수도만, R-403): 수도가 한 겹 더 넓어진다 (성벽 51 → 64m)</summary>
+        public int outerHouses3 = 16;
+        public const float OuterRing3Min = 51f, OuterRing3Max = 58f;
+        /// <summary>부락 집 고리 (R-403)</summary>
+        public const float HamletRingMin = 8f, HamletRingMax = 13f;
 
         // ───── 전쟁터 근접전 ─────
         /// <summary>근접 병사가 달려드는 속도 (m/s)</summary>
@@ -291,6 +304,7 @@ namespace DragonRecipe.Tribes
         {
             if (!KnockDown(m)) return false;
             DragonCare.ReportTribeAttack(m.Tribe, m.IsRaider ? Settings.raiderRepScale : 1f);
+            AngerBandOf(m); // 길 위의 무리면 병사가 드래곤을 쏜다 (R-403)
             RaiseAlarm(m.Tribe, m.transform.position); // 성채·병영에서 병사가 나온다 (R-400)
             return true;
         }
@@ -439,6 +453,7 @@ namespace DragonRecipe.Tribes
                 UpdateMember(m, dt, st, flying, target, targetVel);
             }
             UpdateSorties(dt);
+            UpdateBands(dt, st);
             UpdateDefense(dt, st, flying);
             UpdateTowers(dt, flying, target, targetVel);
             UpdateProjectiles(dt, flying, dragon, target, hitRadius);
@@ -480,6 +495,11 @@ namespace DragonRecipe.Tribes
             if (m.marcher)
             {
                 UpdateMarcher(m, dt, pos);
+                return;
+            }
+            if (m.traveler || m.defender)
+            {
+                UpdateTraveler(m, dt, pos, flying, target, targetVel); // 길 위의 무리 (R-403)
                 return;
             }
 
@@ -799,7 +819,7 @@ namespace DragonRecipe.Tribes
 
         void UpdateFlags(float dt, TribeState st)
         {
-            foreach (var v in _villages)
+            foreach (var v in AllVillages())
             {
                 if (v == null || !v.flag) continue;
                 var c = TribeLook.Of(TribeLogic.StandingOf(st, v.tribe, Settings));
@@ -832,13 +852,8 @@ namespace DragonRecipe.Tribes
             var site = DragonRecipe.Nests.NestWorld.Site;
             string nestId = site != null ? site.id : DragonRecipe.Nests.NestCatalog.HomeId;
             CollectSiteWater(nestId);
-            foreach (var vs in TribeLands.In(nestId))
-            {
-                if (_villages[(int)vs.tribe] != null) continue; // 한 구역에 한 종족 마을 하나
-                // 마을은 강·웅덩이에서 마을 크기만큼 떨어진 마른 땅에 세운다
-                float clear = VillageRadiusOf(vs.kind) + 8f;
-                BuildVillage(vs.tribe, DryNear(TribeLands.CenterOf(vs), clear), name: "Village_" + vs.name, kind: vs.kind);
-            }
+            // 마을·부락·길 (R-403): 마을은 강·웅덩이에서 마을 크기만큼 떨어진 마른 땅에, 부락은 마을을 따라, 길은 그 사이에
+            BuildSettlements(nestId);
             if (nestId == BoundaryStoneNest) BuildBoundaryStone(site);
             foreach (var v in _villages)
                 if (v != null) v.shownRep = TribeLogic.Reputation(State, v.tribe);
@@ -849,9 +864,10 @@ namespace DragonRecipe.Tribes
         /// <summary>그 크기 마을의 반지름 (집 고리 바깥 + 여유)</summary>
         float VillageRadiusOf(VillageKind kind) => kind switch
         {
-            VillageKind.Capital => outerHouses2 > 0 ? OuterRing2Max + 6f : outerHouses > 0 ? OuterRingMax + 6f : 22f,
-            VillageKind.Village => outerHouses > 0 ? OuterRingMax + 6f : 22f,
-            _ => 22f
+            VillageKind.Capital => outerHouses3 > 0 ? OuterRing3Max + 6f : outerHouses2 > 0 ? OuterRing2Max + 6f : outerHouses > 0 ? OuterRingMax + 6f : 22f,
+            VillageKind.Village => outerHouses2 > 0 ? OuterRing2Max + 6f : outerHouses > 0 ? OuterRingMax + 6f : 22f,
+            VillageKind.Outpost => outerHouses > 0 ? OuterRingMax + 6f : 22f,
+            _ => HamletRingMax + 6f
         };
 
         /// <summary>마을 크기별 병사 배율 (수도 1, 마을 0.75, 전초기지 0.6). 병사가 있는 단계면 적어도 한 명</summary>
@@ -877,15 +893,16 @@ namespace DragonRecipe.Tribes
             ClearTowers(); // 탑은 비행마다 새로 선다 (무너진 탑도 다시)
 
             var s = Settings;
-            foreach (var v in _villages)
+            foreach (var v in AllVillages())
             {
-                if (v == null) continue;
                 if (v.life != null) { v.life.alarmUntil = -1f; v.life.sortieQueued = 0; } // 새 비행: 경보는 꺼진 채로
-                int soldiers = SoldiersFor(v.kind, TribeLogic.SoldierCount(st, v.tribe, s));
-                // 마을이 커진 만큼 주민도 늘고 넓게 퍼져 산다 (보통 마을은 절반만)
-                int extra = v.radius <= 22f ? 0 : v.kind == VillageKind.Capital ? Mathf.Max(0, extraResidents) : Mathf.Max(0, extraResidents) / 2;
+                bool hamlet = v.kind == VillageKind.Hamlet;
+                int soldiers = hamlet ? 0 : SoldiersFor(v.kind, TribeLogic.SoldierCount(st, v.tribe, s));
+                // 마을이 커진 만큼 주민도 늘고 넓게 퍼져 산다 (보통 마을은 절반만, R-403: 넷째 고리가 있는 수도는 더)
+                int extra = v.radius <= 22f ? 0 : v.kind == VillageKind.Capital ? Mathf.Max(0, extraResidents) + (v.radius > OuterRing2Max + 6.5f ? extraResidentsRing3 : 0) : Mathf.Max(0, extraResidents) / 2;
                 int residents = residentsPerVillage + extra;
-                if (v.kind == VillageKind.Outpost) residents = Mathf.Max(4, residentsPerVillage - 2);
+                if (v.kind == VillageKind.Outpost) residents = Mathf.Max(4, residentsPerVillage - 2) + (v.radius > 22f ? 4 : 0);
+                if (hamlet) residents = hamletResidents;
                 for (int i = 0; i < residents; i++)
                 {
                     // 마을 살림이 있으면 맡은 일터 옆에서 시작한다 (R-400)
@@ -897,7 +914,7 @@ namespace DragonRecipe.Tribes
                     if (r) AssignJob(v, r, i);
                 }
                 // 호감도에 따른 병사 + 늘 있는 순찰·훈련 병사
-                int guards = _warMap ? 0 : GuardsFor(v.kind);
+                int guards = _warMap ? 0 : hamlet ? hamletGuards : GuardsFor(v.kind);
                 for (int i = 0; i < soldiers + guards; i++)
                 {
                     var g = Spawn(v, Around(v.center, 14f), true, false);
@@ -943,6 +960,7 @@ namespace DragonRecipe.Tribes
                 }
             }
             ResetDefense();
+            ResetBands(); // 길 위의 무리·비행 기병 (R-403)
         }
 
         static Vector3 Around(Vector3 center, float radius)
@@ -974,6 +992,7 @@ namespace DragonRecipe.Tribes
         Village BuildVillage(Tribe tribe, Vector3 wanted, bool register = true, string name = null, VillageKind? kind = null)
         {
             GroundAt(wanted, 40f, out var center);
+            _buildCenter = center;
             var size = kind ?? (register ? VillageKind.Capital : VillageKind.Outpost);
             var v = new Village { tribe = tribe, center = center, kind = size };
             if (register) _villages[(int)tribe] = v;
@@ -994,23 +1013,32 @@ namespace DragonRecipe.Tribes
             // 마을 이름마다 다른 시드: 같은 종족이라도 구역마다 집 배치가 다르고, 같은 마을은 늘 같은 모습
             var rng = new System.Random(100 + (int)tribe + StableHash(root.name));
             float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
-            // 안쪽 고리 6채 + (대표 마을만) 바깥 고리. 전쟁 맵의 라인 마을은 작게 둔다
-            int outer = size != VillageKind.Outpost ? Mathf.Max(0, outerHouses) : 0;
-            int outer2 = size == VillageKind.Capital && outer > 0 ? Mathf.Max(0, outerHouses2) : 0;
-            v.radius = outer2 > 0 ? OuterRing2Max + 6f : outer > 0 ? OuterRingMax + 6f : 22f;
-            // 성채·병영·마을 가운데 일터 (R-400). 집은 이 건물들을 비켜 선다
+            // 안쪽 고리 6채 + 바깥 고리들 (R-403: 수도 넷째 고리, 마을 셋째 고리, 전초기지 둘째 고리까지). 전쟁 맵의 라인 마을은 작게 둔다
+            bool hamlet = size == VillageKind.Hamlet;
+            int outer = _warMap && !register ? 0
+                : size == VillageKind.Outpost ? Mathf.Max(0, outerHouses) * 2 / 3
+                : size != VillageKind.Hamlet ? Mathf.Max(0, outerHouses) : 0;
+            // 전쟁 맵 성채 마을은 예전 크기 그대로 (라인·기지 배치가 그 크기에 맞춰져 있다)
+            int outer2 = (size == VillageKind.Capital || size == VillageKind.Village && !_warMap) && outer > 0 ? Mathf.Max(0, outerHouses2) : 0;
+            int outer3 = size == VillageKind.Capital && outer2 > 0 && !_warMap ? Mathf.Max(0, outerHouses3) : 0;
+            v.radius = hamlet ? HamletRingMax + 6f : outer3 > 0 ? OuterRing3Max + 6f : outer2 > 0 ? OuterRing2Max + 6f : outer > 0 ? OuterRingMax + 6f : 22f;
+            // 성채·병영·마을 가운데 일터 (R-400). 집은 이 건물들과 길(R-403)을 비켜 선다
             BuildCivic(v, rng);
             var houses = new List<Transform>();
-            for (int i = 0; i < 6 + outer + outer2; i++)
+            int innerCount = 6;
+            for (int i = 0; i < innerCount + outer + outer2 + outer3; i++)
             {
-                bool inner = i < 6, ring2 = i >= 6 + outer;
+                bool inner = i < innerCount, ring2 = i >= innerCount + outer && i < innerCount + outer + outer2, ring3 = i >= innerCount + outer + outer2;
                 float ang = inner ? i / 6f * Mathf.PI * 2f + R(-0.3f, 0.3f)
-                    : ring2 ? (i - 6 - outer + 0.25f) / outer2 * Mathf.PI * 2f + R(-0.12f, 0.12f)
-                    : (i - 6 + 0.5f) / outer * Mathf.PI * 2f + R(-0.15f, 0.15f);
-                float dist = inner ? R(11f, 17f) : ring2 ? R(OuterRing2Min, OuterRing2Max) : R(OuterRingMin, OuterRingMax);
+                    : ring3 ? (i - innerCount - outer - outer2 + 0.6f) / outer3 * Mathf.PI * 2f + R(-0.1f, 0.1f)
+                    : ring2 ? (i - innerCount - outer + 0.25f) / outer2 * Mathf.PI * 2f + R(-0.12f, 0.12f)
+                    : (i - innerCount + 0.5f) / outer * Mathf.PI * 2f + R(-0.15f, 0.15f);
+                float dist = inner ? (hamlet ? R(HamletRingMin, HamletRingMax) : R(11f, 17f))
+                    : ring3 ? R(OuterRing3Min, OuterRing3Max) : ring2 ? R(OuterRing2Min, OuterRing2Max) : R(OuterRingMin, OuterRingMax);
                 var at = new Vector3(Mathf.Cos(ang) * dist, 0, Mathf.Sin(ang) * dist);
                 if (InWater(center + at, 3f)) continue; // 물가에 걸친 집은 짓지 않는다
                 if (Reserved(at, 3.5f)) continue; // 성채·병영·일터 자리
+                if (OnRoad(at, 4.5f)) continue; // 마을을 나서는 길 (R-403)
                 var yaw = Quaternion.Euler(0, -ang * Mathf.Rad2Deg + 90f, 0);
                 var house = new GameObject($"House_{i}").transform;
                 house.SetParent(root, false);
@@ -1019,7 +1047,7 @@ namespace DragonRecipe.Tribes
                 houses.Add(house);
                 switch (tribe)
                 {
-                    case Tribe.Human: HumanHouse(house, size == VillageKind.Capital ? i % 3 != 2 : i % 3 == 0); break;
+                    case Tribe.Human: HumanHouse(house, size == VillageKind.Capital ? i % 3 != 2 : !hamlet && i % 3 == 0); break;
                     case Tribe.Orc: OrcHut(house, R(0f, 360f)); break;
                     default: ElfTree(house, R(0.85f, 1.25f)); break;
                 }
@@ -1029,12 +1057,12 @@ namespace DragonRecipe.Tribes
             }
 
             // 성벽: 인간은 돌 성벽, 오크는 통나무 방책. 엘프는 벽 없이 숲이 마을을 감싼다
-            if (tribe != Tribe.Elf) BuildWall(tribe, root, center, v.radius);
+            if (tribe != Tribe.Elf) BuildWall(tribe, root, center, v.radius, hamlet);
             // 밭(성벽 밖)·장작 패는 자리·집 앞 쉼터 (R-400)
             BuildOutskirts(v, rng, houses);
 
             var landmark = DragonRecipe.Nests.LandscapeArt.Place(tribe + "Landmark", root,
-                new Vector3(4f, 0f, 3f), Quaternion.identity, Vector3.one);
+                new Vector3(4f, 0f, 3f), Quaternion.identity, Vector3.one * (hamlet ? 0.7f : 1f));
             if (landmark)
                 DragonRecipe.Food.PreyObstacles.AddCircle(landmark.gameObject, landmark.position, 1.4f);
             if (register && size == VillageKind.Capital)
@@ -1052,12 +1080,14 @@ namespace DragonRecipe.Tribes
             }
             if (tribe == Tribe.Elf)
             {
-                // 엘프 숲: 마을 둘레 큰 나무들
-                for (int i = 0; i < 30; i++)
+                // 엘프 숲: 마을 둘레 큰 나무들 (넓어진 수도는 더 많이, 부락은 조금)
+                int trees = hamlet ? 12 : Mathf.RoundToInt(30f * Mathf.Max(1f, v.radius / 51f));
+                for (int i = 0; i < trees; i++)
                 {
-                    float ang = (i + R(0f, 0.8f)) / 30f * Mathf.PI * 2f;
-                    float dist = R(v.radius + 1f, v.radius + 16f);
+                    float ang = (i + R(0f, 0.8f)) / trees * Mathf.PI * 2f;
+                    float dist = R(v.radius + 1f, v.radius + (hamlet ? 9f : 16f));
                     if (InWater(center + new Vector3(Mathf.Cos(ang) * dist, 0f, Mathf.Sin(ang) * dist), 3f)) continue;
+                    if (OnRoad(new Vector3(Mathf.Cos(ang) * dist, 0f, Mathf.Sin(ang) * dist), 4f)) continue;
                     var t = new GameObject("ForestTree").transform;
                     t.SetParent(root, false);
                     t.localPosition = new Vector3(Mathf.Cos(ang) * dist, 0, Mathf.Sin(ang) * dist);
@@ -1125,11 +1155,18 @@ namespace DragonRecipe.Tribes
         /// - 오크: 검은 통나무 방책 + 위에 뼈 가시, 문탑에 해골.
         /// 벽은 모양만 있다 (콜라이더 없음: 드래곤·주민·동물이 걸리지 않는다).
         /// </summary>
-        void BuildWall(Tribe tribe, Transform root, Vector3 center, float radius)
+        void BuildWall(Tribe tribe, Transform root, Vector3 center, float radius, bool low = false)
         {
             bool orc = tribe == Tribe.Orc;
             int n = Mathf.Max(10, Mathf.RoundToInt(Mathf.PI * 2f * radius / WallStep));
             if (n % 2 == 1) n++;
+            // 길이 나가는 쪽 칸도 성문으로 비운다 (R-403)
+            var roadGates = new HashSet<int>();
+            foreach (float a in _buildRoadAngles)
+            {
+                float u = Mathf.Repeat(a / (Mathf.PI * 2f), 1f) * n;
+                roadGates.Add(Mathf.FloorToInt(u) % n);
+            }
             float h = orc ? 3.2f : 3.6f, thick = orc ? 0.9f : 1.2f;
             Color body = orc ? new Color(0.27f, 0.2f, 0.15f) : new Color(0.62f, 0.62f, 0.6f);
             Color top = orc ? new Color(0.9f, 0.88f, 0.8f) : new Color(0.72f, 0.72f, 0.7f);
@@ -1144,7 +1181,7 @@ namespace DragonRecipe.Tribes
             for (int i = 0; i < n; i++)
             {
                 Vector3 p = At(i), q = At((i + 1) % n);
-                bool isGate = i % gate == 0;
+                bool isGate = i % gate == 0 || roadGates.Contains(i);
                 if (isGate)
                 {
                     // 성문: 칸을 비우고 양옆에 문탑
@@ -1152,7 +1189,7 @@ namespace DragonRecipe.Tribes
                     {
                         if (InWater(center + corner, 1.5f)) continue;
                         // 사람 성문은 파란 고깔 지붕을 인 둥근 문탑 (R-400)
-                        if (!orc && DragonRecipe.Nests.LandscapeArt.Place("HumanWallTower", wall, corner, Quaternion.LookRotation(corner.normalized), Vector3.one * 0.9f))
+                        if (!orc && DragonRecipe.Nests.LandscapeArt.Place("HumanWallTower", wall, corner, Quaternion.LookRotation(corner.normalized), Vector3.one * (low ? 0.6f : 0.9f)))
                             continue;
                         Part(PrimitiveType.Cube, "GateTower", wall, corner + Vector3.up * ((h + 2.2f) * 0.5f), new Vector3(2.4f, h + 2.2f, 2.4f), body)
                             .transform.localRotation = Quaternion.LookRotation(corner.normalized);
@@ -1167,11 +1204,11 @@ namespace DragonRecipe.Tribes
                 var mid = (p + q) * 0.5f;
                 if (InWater(center + mid, 2f)) continue;
                 // 사람 성벽: 성문 사이 가운데쯤마다 둥근 벽탑 (R-400)
-                if (!orc && i % gate == gate / 2 && !InWater(center + p, 2f))
+                if (!orc && !low && i % gate == gate / 2 && !InWater(center + p, 2f) && !roadGates.Contains(i) && !roadGates.Contains((i + n - 1) % n))
                     DragonRecipe.Nests.LandscapeArt.Place("HumanWallTower", wall, p, Quaternion.LookRotation(p.normalized), Vector3.one);
                 float len = (q - p).magnitude + 0.25f;
                 var look = Quaternion.LookRotation((q - p).normalized);
-                var section = DragonRecipe.Nests.LandscapeArt.Place(orc ? "LogWall" : "StoneWall", wall, mid, look, new Vector3(1f, 1f, len / 6f));
+                var section = DragonRecipe.Nests.LandscapeArt.Place(orc ? "LogWall" : "StoneWall", wall, mid, look, new Vector3(1f, low ? 0.7f : 1f, len / 6f));
                 if (section) continue;
                 Part(PrimitiveType.Cube, "WallSeg", wall, mid + Vector3.up * (h * 0.5f), new Vector3(thick, h, len), body).transform.localRotation = look;
                 if (orc)
@@ -1198,6 +1235,7 @@ namespace DragonRecipe.Tribes
 
             var m = root.gameObject.AddComponent<TribeMember>();
             m.Tribe = v.tribe;
+            m.hamlet = v.hamlet;
             m.IsSoldier = soldier;
             m.IsWarParty = warParty;
             m.home = at;

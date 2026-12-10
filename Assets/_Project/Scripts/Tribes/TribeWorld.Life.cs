@@ -84,7 +84,8 @@ namespace DragonRecipe.Tribes
             if (_warMap) return; // 전쟁 맵의 라인 마을은 따로 돈다
             float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
             var tribe = v.tribe;
-            float baseAng = R(0f, Mathf.PI * 2f);
+            float baseAng = PickCivicAngle(R(0f, Mathf.PI * 2f)); // 길이 나가는 쪽은 비운다 (R-403)
+            bool hamlet = v.kind == VillageKind.Hamlet;
             // 깃대·상징물·수호신 석상 자리는 비워 둔다
             _reserved.Add(new Vector4(0f, 0f, 0f, 2.5f));
             _reserved.Add(new Vector4(4f, 0f, 3f, 1.8f));
@@ -98,7 +99,8 @@ namespace DragonRecipe.Tribes
                 float door = tribe == Tribe.Orc ? 7.2f : tribe == Tribe.Human ? 9.2f : 3.2f;
                 PlaceCivic(v, keep, baseAng, 24f, keepR, door, scale: 1f);
             }
-            // 병영: 성채 맞은편 (전초기지는 작게, 가까이)
+            // 병영: 성채 맞은편 (전초기지는 작게, 가까이). 부락에는 없다
+            if (!hamlet)
             {
                 string barracks = tribe == Tribe.Human ? "HumanBarracks" : tribe == Tribe.Orc ? "OrcBarracks" : "ElfBarracks";
                 bool small = v.kind == VillageKind.Outpost;
@@ -119,7 +121,7 @@ namespace DragonRecipe.Tribes
                     AddSpot(life.rest, t, new Vector3(-1.9f, 0, .4f), Job.Rest);
                     AddSpot(life.rest, t, new Vector3(0f, 0, 2.0f), Job.Rest);
                 });
-                if (v.kind != VillageKind.Outpost)
+                if (v.kind != VillageKind.Outpost && !hamlet)
                 {
                     foreach (var at in new[] { new Vector3(8f, 0f, -3.5f), new Vector3(3f, 0f, -8.5f) })
                         Prop(v, "MarketStall", at, Mathf.Atan2(-at.x, -at.z) * Mathf.Rad2Deg, 2.2f, (t) =>
@@ -140,7 +142,7 @@ namespace DragonRecipe.Tribes
                         AddSpot(life.rest, t, new Vector3(Mathf.Cos(a) * 2.5f, 0, Mathf.Sin(a) * 2.5f), Job.Rest, center: true);
                     }
                 });
-                if (v.kind != VillageKind.Outpost)
+                if (v.kind != VillageKind.Outpost && !hamlet)
                     Prop(v, "OrcForge", new Vector3(8.5f, 0f, -4f), -60f, 3f, (t) =>
                     {
                         AddSpot(life.work, t, new Vector3(1.2f, 0, 1.55f), Job.Smith, face: new Vector3(0, 0, -1));
@@ -172,11 +174,13 @@ namespace DragonRecipe.Tribes
                         AddSpot(life.work, t, new Vector3(1.9f, 0, -1.4f), Job.Tend, face: new Vector3(0, 0, 1));
                         AddSpot(life.drop, t, new Vector3(.2f, 0, -2.4f), Job.Carry);
                     });
-                // 등불: 마을 길을 따라 고리로
-                for (int k = 0; k < 8; k++)
+                // 등불: 마을 길을 따라 고리로 (부락은 작은 고리)
+                int lanterns = hamlet ? 5 : 8;
+                float ringR = hamlet ? 11.5f : 19.5f;
+                for (int k = 0; k < lanterns; k++)
                 {
-                    float a = k / 8f * Mathf.PI * 2f + 0.2f;
-                    var at = new Vector3(Mathf.Cos(a) * 19.5f, 0f, Mathf.Sin(a) * 19.5f);
+                    float a = k / (float)lanterns * Mathf.PI * 2f + 0.2f;
+                    var at = new Vector3(Mathf.Cos(a) * ringR, 0f, Mathf.Sin(a) * ringR);
                     if (Reserved(at, 1f)) continue;
                     Prop(v, "ElfLantern", at, -a * Mathf.Rad2Deg, 0.5f, null);
                 }
@@ -193,13 +197,14 @@ namespace DragonRecipe.Tribes
             if (v.tribe == Tribe.Human)
             {
                 // 밭: 성문(0°, 180°)을 비켜 옆쪽 성벽 밖
-                int fields = v.kind == VillageKind.Capital ? 4 : v.kind == VillageKind.Village ? 3 : 1;
+                int fields = v.kind == VillageKind.Capital ? 5 : v.kind == VillageKind.Village ? 3 : v.kind == VillageKind.Hamlet ? 2 : 1;
                 for (int k = 0; k < fields; k++)
                 {
                     float a = (k % 2 == 0 ? 0.5f : 1.5f) * Mathf.PI + (k / 2) * 0.42f * (k % 4 < 2 ? 1 : -1) + R(-0.08f, 0.08f);
                     float dist = v.radius + 9f;
                     var at = new Vector3(Mathf.Cos(a) * dist, 0f, Mathf.Sin(a) * dist);
                     if (InWater(v.center + at, 7f)) continue;
+                    if (OnRoad(at, 6f)) continue; // 길 위에는 밭을 두지 않는다 (R-403)
                     var t = DragonRecipe.Nests.LandscapeArt.Place("CropField", v.root, at, Quaternion.LookRotation(-at), Vector3.one);
                     if (!t) continue;
                     for (int r = 0; r < 4; r++)
@@ -247,7 +252,7 @@ namespace DragonRecipe.Tribes
 
         void Prop(Village v, string model, Vector3 at, float yaw, float radius, System.Action<Transform> spots)
         {
-            if (Reserved(at, radius) || InWater(v.center + at, radius)) return;
+            if (Reserved(at, radius) || InWater(v.center + at, radius) || OnRoad(at, radius)) return;
             var t = DragonRecipe.Nests.LandscapeArt.Place(model, v.root, at, Quaternion.Euler(0f, yaw, 0f), Vector3.one);
             if (!t) return;
             _reserved.Add(new Vector4(at.x, 0f, at.z, radius));
@@ -367,7 +372,7 @@ namespace DragonRecipe.Tribes
         bool Live(TribeMember m, float dt, Vector3 pos, ref Vector3 move, ref float speed, ref Vector3 face, ref float hop, ref float bend)
         {
             if (_warMap) return false;
-            var v = _villages[(int)m.Tribe];
+            var v = VillageOf(m); // 부락 사람은 그 부락에서 산다 (R-403)
             var life = v?.life;
             if (life == null) return false;
             if (m.IsSoldier) return Guard(m, v, dt, pos, ref move, ref speed, ref face, ref hop);
@@ -526,6 +531,7 @@ namespace DragonRecipe.Tribes
         public void RaiseAlarm(Tribe tribe, Vector3 at)
         {
             if (_warMap || !_built) return;
+            ScrambleRiders(tribe, at); // 비행 기병 (R-403): 마을에서 멀어도 날아온다
             var v = _villages[(int)tribe];
             if (v?.life == null) return;
             Vector3 d = at - v.center;

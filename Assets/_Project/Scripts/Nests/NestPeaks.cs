@@ -122,6 +122,7 @@ namespace DragonRecipe.Nests
             if (NestCave.Near(p, radius + 40f)) return false;
             // 종족 땅, 강·바다
             if (TribeLands.Contains(p, TribeLands.Radius + radius + 30f)) return false;
+            if (TribeRoutes.NearRoad(p, radius + 25f)) return false; // 종족 길 (R-403)
             if (NestRivers.NearHomeWater(p, radius + 25f)) return false;
             // 둥지 사이 길목: 큰 산은 길을 막지 않게 넉넉히, 언덕은 조금만 띄운다
             var main = NestCatalog.Main;

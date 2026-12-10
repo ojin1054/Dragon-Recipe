@@ -98,5 +98,17 @@ namespace DragonRecipe.Tribes
         internal float standOff = 16f;
         /// <summary>쏘는 화살·창 피해 배율</summary>
         internal float damageScale = 1f;
+
+        // ───── 부락·길 (R-403) ─────
+        /// <summary>사는 부락 번호 (본 마을이면 -1)</summary>
+        internal int hamlet = -1;
+        /// <summary>길 위의 무리(이동 무리·원정군)에 든 사람, 또는 원정군을 맞으러 나온 수비대</summary>
+        internal bool traveler;
+        internal bool army;
+        internal bool defender;
+        /// <summary>마을 앞 싸움 중</summary>
+        internal bool skirmishing;
+        /// <summary>무리 맨 앞에서 뒤로 떨어진 거리 · 길 가운데에서 옆으로 비킨 거리 (m)</summary>
+        internal float bandLag, bandSide;
     }
 }

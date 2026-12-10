@@ -124,7 +124,7 @@ namespace DragonRecipe.Nests
             if (NestRivers.NearHomeWater(p, Mathf.Max(0f, margin) + 8f)) return true; // 고향 강·바다와 그 물가
             if (NestPeaks.Contains(p, Mathf.Max(0f, margin))) return true; // 산·산맥·절벽·바위 봉우리·언덕 위
             if (NestCave.Near(p, Mathf.Max(0f, margin) + 10f)) return true; // 동굴을 덮은 바위
-            if (DragonRecipe.Tribes.TribeLands.Contains(p, DragonRecipe.Tribes.TribeLands.VillageRadius + Mathf.Max(0f, margin))) return true; // 종족 마을
+            if (DragonRecipe.Tribes.TribeRoutes.Occupied(p, Mathf.Max(0f, margin))) return true; // 종족 마을·부락·길 (R-403)
             foreach (var s in all ?? NestCatalog.All)
             {
                 float hx = s.areaSize.x * 0.5f, hz = s.areaSize.y * 0.5f;

@@ -48,7 +48,7 @@ namespace DragonRecipe.Hostile
             ground = default;
             if (NestPeaks.Contains(p, Radius + 8f)) return false;
             if (NestRivers.NearHomeWater(p, Radius + 8f)) return false;
-            if (DragonRecipe.Tribes.TribeLands.Contains(p, DragonRecipe.Tribes.TribeLands.VillageRadius + Radius + 10f)) return false;
+            if (DragonRecipe.Tribes.TribeRoutes.Occupied(p, Radius + 10f)) return false;
             foreach (var pad in NestPads.All)
                 if (new Vector2(pad.center.x - p.x, pad.center.z - p.z).magnitude < 90f) return false;
             if (!Ground(p, out var mid) || mid.y > 8f || mid.y < -0.3f) return false;

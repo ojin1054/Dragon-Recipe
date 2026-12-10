@@ -156,7 +156,7 @@ namespace DragonRecipe.Nests
             ground = default;
             if (NestPeaks.Contains(p, Radius + 4f)) return false;
             if (NestRivers.NearHomeWater(p, Radius + 6f)) return false;
-            if (DragonRecipe.Tribes.TribeLands.Contains(p, DragonRecipe.Tribes.TribeLands.VillageRadius + Radius)) return false;
+            if (DragonRecipe.Tribes.TribeRoutes.Occupied(p, Radius)) return false;
             if (!Ground(p, out var mid) || mid.y > 6f) return false;
             // 둘레 여덟 점이 모두 비슷한 높이의 맨땅이어야 한다 (나무·바위·물이 걸리면 안 됨)
             for (int i = 0; i < 8; i++)

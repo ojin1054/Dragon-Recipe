@@ -360,7 +360,7 @@ namespace DragonRecipe.Tribes
         {
             foreach (var o in _members)
             {
-                if (!o || !o.IsWarParty || o.IsDown || o.Tribe != foeTribe) continue;
+                if (!o || !(o.IsWarParty || o.skirmishing) || o.IsDown || o.Tribe != foeTribe) continue; // 마을 앞 싸움(R-403)도
                 if (HostileRules.SegmentDistance(from, to, o.transform.position + Vector3.up * 1f) > 0.9f) continue;
                 Fell(o);
                 return true;
