@@ -125,7 +125,7 @@ namespace DragonRecipe.Tests
                 foreach (var it in items)
                 {
                     Assert.IsFalse(it.kind != ScatterKind.Patch && NestScatterLogic.Blocked(it.pos), "비워 둘 자리에 놓임");
-                    if (it.kind == ScatterKind.Tree) t++;
+                    if (it.kind == ScatterKind.Tree && !it.grove) t++; // 큰 수림(일부러 빼곡한 숲)은 NestGroveTests가 따로 본다
                 }
                 trees += t;
                 densest = Mathf.Max(densest, t);

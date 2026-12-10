@@ -603,7 +603,7 @@ namespace DragonRecipe.Nests
                 var tree = new GameObject($"Tree_{site.id}_{i}").transform;
                 tree.SetParent(root, false);
                 tree.SetPositionAndRotation(p, Quaternion.Euler(0f, Range(rng, 0f, 360f), 0f));
-                MeshPiece(tree, "Trunk", p, tree.rotation, new Vector3(0.75f, th * (onTop ? 1.12f : 1f), 0.75f), FloraMesh.Trunk, collider: false, trunkMat);
+                MeshPiece(tree, "Trunk", p, tree.rotation, new Vector3(FloraMesh.TrunkGirth(th, crown), th * (onTop ? 1.12f : 1f), FloraMesh.TrunkGirth(th, crown)), FloraMesh.Trunk, collider: false, trunkMat);
                 float stretch = look.crystal ? 1.5f : site.biome == NestBiome.EmberPeak ? 1.3f : 1f;
                 if (onTop)
                     MeshPiece(tree, "Crown", p + Vector3.up * (th + crown * 0.28f), tree.rotation, new Vector3(crown * 1.2f, crown * 1.2f * stretch, crown * 1.2f),

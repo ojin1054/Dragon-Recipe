@@ -47,8 +47,14 @@ namespace DragonRecipe.Nests
             return merged;
         }
 
-        /// <summary>나무 줄기: 밑동이 원점, +y로 높이 1. 밑동이 퍼지고 위로 갈수록 가늘다 (밑동 반지름 0.5쯤)</summary>
-        public static Mesh Trunk => Cached(1, () => Merge("Trunk", P(RockMesh.Spike(7, 7, 5), Vector3.zero, new Vector3(2.3f, 1f, 2.3f))));
+        /// <summary>
+        /// 나무 줄기: 밑동이 원점, +y로 높이 1, 밑동 지름 1. 뿌리 날개가 퍼지고 위로 가늘어지지만 꼭대기도 밑동의 60%쯤 굵다.
+        /// 예전에는 끝이 뾰족한 종유석 메시를 늘려 써서 키 큰 나무가 이쑤시개처럼 보였다 (R-395).
+        /// </summary>
+        public static Mesh Trunk => Cached(1, () => RockMesh.Bark(7));
+
+        /// <summary>줄기 밑동 지름 (m) = 줄기 가로 배율. 키와 잎 덩어리가 클수록 굵다</summary>
+        public static float TrunkGirth(float height, float crown) => Mathf.Clamp(height * 0.09f + crown * 0.1f, 0.8f, 3.2f);
 
         /// <summary>이 풍토의 나무 잎이 줄기 꼭대기에 얹는 덩어리(true)인지, 줄기 중간부터 감싸는 모양(false: 침엽수)인지</summary>
         public static bool CrownOnTop(NestBiome biome) => biome != NestBiome.MistForest && biome != NestBiome.RockCave;

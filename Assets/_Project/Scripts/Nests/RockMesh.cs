@@ -942,6 +942,54 @@ namespace DragonRecipe.Nests
         }
 
         /// <summary>
+        /// 나무 줄기: 밑동이 원점이고 +y로 높이 1. 밑동 반지름 0.5(뿌리 날개가 퍼진 곳은 더 넓다), 꼭대기 반지름 0.3쯤.
+        /// 끝이 뾰족해지지 않고 굵기를 지닌 채 잎 덩어리 속으로 들어간다. 둘레를 촘촘히 나누고 법선을 고르게 섞어 윤곽이 둥글다.
+        /// 나무껍질처럼 세로로 조금 울퉁불퉁하고, 몸통이 살짝 휜다. 색 묶음 1개.
+        /// </summary>
+        public static Mesh Bark(int seed, int sides = 14, int levels = 10)
+        {
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+            var off = new Vector3(seed * 0.61f, seed * 0.29f, seed * 0.93f);
+            float phase = Hash(seed, 7, 3) * Mathf.PI * 2f;
+            float bendX = (Hash(seed, 1, 9) - 0.5f) * 0.14f, bendZ = (Hash(seed, 4, 2) - 0.5f) * 0.14f;
+            for (int l = 0; l <= levels; l++)
+            {
+                float t = (float)l / levels;
+                float y = Mathf.Lerp(-0.04f, 1f, t);
+                float h = Mathf.Clamp01(y);
+                // 밑동에서 위로 가늘어지되 꼭대기도 밑동의 60%쯤은 남는다
+                float r = 0.3f + 0.2f * Mathf.Pow(1f - h, 1.6f);
+                float roots = Mathf.Pow(1f - h, 6f); // 땅 가까이만 퍼지는 뿌리 날개
+                var center = new Vector3(bendX * Mathf.Sin(h * Mathf.PI), y, bendZ * Mathf.Sin(h * Mathf.PI * 0.8f));
+                for (int k = 0; k < sides; k++)
+                {
+                    float a = (float)k / sides * Mathf.PI * 2f;
+                    var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                    float lobe = 0.5f + 0.5f * Mathf.Cos(a * 5f + phase);
+                    float grain = 0.05f * Noise(new Vector3(dir.x * 2.2f, h * 5f, dir.z * 2.2f) + off);
+                    float rr = r * (1f + 0.55f * roots * lobe * lobe + grain);
+                    verts.Add(center + dir * rr);
+                }
+            }
+            for (int l = 0; l < levels; l++)
+            for (int k = 0; k < sides; k++)
+            {
+                int k1 = (k + 1) % sides;
+                Quad(tris, l * sides + k, l * sides + k1, (l + 1) * sides + k, (l + 1) * sides + k1);
+            }
+            // 꼭대기 마개 (잎 덩어리 사이로 보여도 구멍이 나 있지 않게)
+            int top = verts.Count, last = levels * sides;
+            verts.Add(new Vector3(bendX * Mathf.Sin(Mathf.PI), 1.03f, bendZ * Mathf.Sin(Mathf.PI * 0.8f)));
+            for (int k = 0; k < sides; k++)
+            {
+                tris.Add(top); tris.Add(last + (k + 1) % sides); tris.Add(last + k);
+            }
+            // 감는 방향은 Quad가 이미 바깥을 보게 맞춘다 (안쪽 점으로 맞추면 땅으로 퍼진 뿌리 날개 면이 뒤집힐 수 있다)
+            return Shade("Bark", verts, tris, 1, null);
+        }
+
+        /// <summary>
         /// 돌 고리를 받치는 바위 기둥 (원점 = 땅 가운데, 꼭대기 높이 height, 굵기 반지름 radius).
         /// 밑동은 넓게 퍼져 땅속으로 묻히고, 허리는 바람에 깎인 듯 잘록하며, 꼭대기는 다시 조금 벌어져 고리 테를 받쳐 안는 오목한 자리다.
         /// 둘레를 촘촘히 나눠 윤곽이 둥글다. 색 묶음 2개: 0 = 바위, 1 = 위를 보는 면(이끼).
