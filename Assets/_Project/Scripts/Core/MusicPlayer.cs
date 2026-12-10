@@ -17,6 +17,14 @@ namespace DragonRecipe.Core
         float _fade = 1f;
         /// <summary>엇갈림을 시작할 때 앞 곡의 크기</summary>
         float _outFrom;
+        /// <summary>이번 넘어감에 걸리는 시간 (<see cref="MusicRules.FadeSeconds"/>)</summary>
+        float _fadeSeconds = MusicRules.CrossfadeSeconds;
+
+        /// <summary>
+        /// 화면이 로딩 화면으로 덮여 있는 동안 켜진다 (<c>LoadingScreen</c>가 설정). 이 동안에는 새 곡을 0에서 기다리게 해서,
+        /// 화면이 걷힐 때부터 페이드 인이 들리게 한다 (R-398). 앞 곡이 줄어드는 것은 멈추지 않는다.
+        /// </summary>
+        public static bool HoldFadeIn;
 
         static MusicPlayer _instance;
 
@@ -69,6 +77,7 @@ namespace DragonRecipe.Core
                 _cur = empty;
                 _curTrack = track;
                 _fade = 0f;
+                _fadeSeconds = MusicRules.CrossfadeSeconds;
                 return;
             }
             var clip = Resources.Load<AudioClip>(track);
@@ -80,6 +89,7 @@ namespace DragonRecipe.Core
             var next = _cur == _a ? _b : _a;
             if (next.isPlaying) next.Stop(); // 엇갈리는 중에 또 바뀌면 가장 오래된 곡을 끊는다
             _outFrom = _cur ? _cur.volume : 0f;
+            _fadeSeconds = MusicRules.FadeSeconds(_outFrom);
             next.clip = clip;
             next.volume = 0f;
             next.Play();
@@ -91,9 +101,10 @@ namespace DragonRecipe.Core
         void Update()
         {
             if (!_cur) return;
-            _fade = Mathf.MoveTowards(_fade, 1f, Time.unscaledDeltaTime / MusicRules.CrossfadeSeconds);
-            float target = _cur.clip ? SfxMix.MusicGain(_curTrack) : 0f;
             var other = _cur == _a ? _b : _a;
+            bool hold = HoldFadeIn && _cur.clip && !other.isPlaying; // 조용한 데서 들어오는 곡만 기다린다
+            if (!hold) _fade = Mathf.MoveTowards(_fade, 1f, Time.unscaledDeltaTime / _fadeSeconds);
+            float target = _cur.clip ? SfxMix.MusicGain(_curTrack) : 0f;
             _cur.volume = target * Mathf.SmoothStep(0f, 1f, _fade);
             if (other.isPlaying)
             {

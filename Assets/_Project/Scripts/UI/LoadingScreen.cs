@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using DragonRecipe.Core;
 using DragonRecipe.Nests;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -57,6 +58,7 @@ namespace DragonRecipe.UI
             SetProgress(0f);
             _group.blocksRaycasts = true;
             BlockInput();
+            MusicPlayer.HoldFadeIn = true; // 새 곡은 화면이 걷힐 때부터 커진다 (R-398)
             // 화면을 덮는다
             for (float t = 0f; t < FadeIn; t += Time.unscaledDeltaTime)
             {
@@ -93,6 +95,7 @@ namespace DragonRecipe.UI
             yield return null;
             _group.blocksRaycasts = false;
             UnblockInput();
+            MusicPlayer.HoldFadeIn = false;
             for (float t = 0f; t < FadeOut; t += Time.unscaledDeltaTime)
             {
                 _group.alpha = 1f - t / FadeOut;
@@ -123,7 +126,11 @@ namespace DragonRecipe.UI
         }
 
         // 도중에 꺼지거나 지워져도 입력이 꺼진 채로 남지 않게
-        void OnDisable() => UnblockInput();
+        void OnDisable()
+        {
+            UnblockInput();
+            MusicPlayer.HoldFadeIn = false;
+        }
 
         /// <summary>막대를 target 쪽으로 부드럽게 채운다 (뒤로 가지는 않는다)</summary>
         void Advance(float target, float speed = 1.2f)

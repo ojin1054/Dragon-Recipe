@@ -271,6 +271,15 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void Music_FadesInSlowlyFromSilence_CrossfadesQuicklyFromAnotherTrack()
+        {
+            // R-398: 조용하던 데서 들어오는 곡(비행 → 둥지, 게임 시작)은 천천히 커진다
+            Assert.AreEqual(MusicRules.FadeInSeconds, MusicRules.FadeSeconds(0f));
+            Assert.AreEqual(MusicRules.CrossfadeSeconds, MusicRules.FadeSeconds(0.4f));
+            Assert.Greater(MusicRules.FadeInSeconds, MusicRules.CrossfadeSeconds);
+        }
+
+        [Test]
         public void Mix_AssetListsEveryMusicTrack()
         {
             string text = File.ReadAllText(Path.Combine(FindResources(), "Audio", "SfxMix.asset")).Replace("\r\n", "\n");

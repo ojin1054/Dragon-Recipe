@@ -14,6 +14,11 @@ namespace DragonRecipe.Core
 
         /// <summary>곡이 바뀔 때 앞 곡이 사라지고 새 곡이 올라오는 시간 (초)</summary>
         public const float CrossfadeSeconds = 1.6f;
+        /// <summary>음악이 없던 상태에서 곡이 들어올 때 서서히 커지는 시간 (초, R-398)</summary>
+        public const float FadeInSeconds = 4f;
+
+        /// <summary>새 곡이 커지는 데 걸리는 시간: 앞 곡이 들리고 있었으면 엇갈림, 조용했으면 페이드 인 (R-398)</summary>
+        public static float FadeSeconds(float outgoingVolume) => outgoingVolume > 0.01f ? CrossfadeSeconds : FadeInSeconds;
         /// <summary>배경음악 기본 크기: 효과음 밑에 깔리게</summary>
         public const float DefaultVolume = 0.45f;
 
