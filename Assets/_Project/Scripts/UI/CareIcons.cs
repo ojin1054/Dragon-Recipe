@@ -76,6 +76,15 @@ namespace DragonRecipe.UI
                 var row = flow.AddRow().Icon(set.star).Icon(set.sprout, 1.3f).Icon(set.star); // 성장했어요
                 if (r.newForm != DragonForm.None) row.Gap().Icon(set.dragon, 1.4f, DragonLook.FormColor(r.newForm)); // 성체 모습
             }
+            // 스킬을 배움 (R-405): 별 + 속성 아이콘 (브레스는 바람을 곁들임)
+            if (r.learnedBolt || r.learnedBreath)
+            {
+                var elem = DragonCare.IsLoaded && SkillLearning.Element(DragonCare.State, out var t) ? set.Trait(t) : set.sparkle;
+                var row = flow.AddRow().Icon(set.star);
+                if (r.learnedBolt) row.Icon(elem, 1.3f, Good);
+                if (r.learnedBreath) row.Gap(8f).Icon(elem, 1.3f, Good).Icon(set.wind, 1.3f, Good);
+                row.Icon(set.star);
+            }
             // 새로 데려온 펫: 알(펫 둥지) + 날개 x 마릿수
             if (r.newPets.Count > 0) flow.AddRow().Icon(set.egg).Icon(set.wing).Text($"+{r.newPets.Count}", Good);
             // 둥지 습격: 습격대가 창고에서 털어 간 먹이

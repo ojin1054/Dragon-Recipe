@@ -43,6 +43,9 @@ namespace DragonRecipe.Care
         public List<Pet> newPets = new List<Pet>();
         public bool injured;
         public bool grew;
+        /// <summary>이번 비행으로 볼트·브레스를 배웠다 (R-405)</summary>
+        public bool learnedBolt;
+        public bool learnedBreath;
         public GrowthStage newStage;
         public DragonForm newForm;
     }
@@ -114,9 +117,10 @@ namespace DragonRecipe.Care
             if (s.generation <= 0) s.generation = 1;
             if (s.version < 4) CareLogic.RetagElements(s, ElementOf);
             if (s.version < 5) CareLogic.FoldHeldElements(s, Config.care, ElementOf); // 빛·어둠 보류 (R-375)
+            if (s.version < 6) SkillLearning.MigrateOldSave(s); // 이미 쓰던 스킬은 배운 것으로 (R-405)
             if (s.stage == GrowthStage.Adult && s.form == DragonForm.None)
             {
-                s.form = CareLogic.FormFor(s, Config.care);
+                s.form = SkillLearning.AdultForm(s, Config.care);
                 if (!s.codexForms.Contains(s.form)) s.codexForms.Add(s.form);
             }
             s.version = DragonState.CurrentVersion;
@@ -268,6 +272,14 @@ namespace DragonRecipe.Care
                 report.newStage = grow.newStage;
                 if (grow.newForm != DragonForm.None) report.newForm = grow.newForm;
             }
+
+            // 스킬 수련 (R-405): 원소 먹이를 잡아 오면 볼트, 드레이크가 되어 적을 쓰러뜨리면 브레스
+            int elementCatches = 0;
+            foreach (var c in result.caught)
+                if (c.food != null && !c.dropped && FoodElements.IsElement(c.food.trait)) elementCatches++;
+            var learned = SkillLearning.AfterFlight(State, Config.care, elementCatches, result.kills);
+            report.learnedBolt = learned.learnedBolt;
+            report.learnedBreath = learned.learnedBreath;
 
             // 생명의 둥지: 돌아오면 확률로 낫는다. 이번 비행에서 먹고 자랐으면 꼭 낫는다
             if (result.Injured)
@@ -952,6 +964,17 @@ namespace DragonRecipe.Care
                 State.AddTrait(trait, 100f);
             }
             State.form = stage == GrowthStage.Adult ? (form == DragonForm.None ? CareLogic.FormFor(State, c) : form) : DragonForm.None;
+            // 속성과 스킬: 그 단계에서 이미 배웠을 것을 배운 상태로 둔다 (R-405)
+            State.elementLocked = false;
+            State.boltLearned = stage >= GrowthStage.Juvenile;
+            State.breathLearned = stage == GrowthStage.Adult;
+            State.boltProgress = State.breathProgress = 0;
+            if (stage == GrowthStage.Adult && SkillLearning.FormElement(State.form, out var formTrait))
+            {
+                State.element = formTrait;
+                State.elementLocked = true;
+            }
+            else SkillLearning.LockElement(State);
             if (State.form != DragonForm.None && !State.codexForms.Contains(State.form)) State.codexForms.Add(State.form);
             State.hunger = c.maxHunger;
             State.injured = false;

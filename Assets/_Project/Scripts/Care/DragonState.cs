@@ -63,7 +63,8 @@ namespace DragonRecipe.Care
     public class DragonState
     {
         /// <summary>4: 먹이 성질 → 원소 (창고·농장 먹이의 원소를 먹이 id로 다시 붙임)</summary>
-        public const int CurrentVersion = 5;
+        /// <summary>6: 드레이크 속성 고정·볼트/브레스 수련 (R-405)</summary>
+        public const int CurrentVersion = 6;
 
         public int version = CurrentVersion;
         /// <summary>[안 씀] 예전 저장 데이터와 맞추려고 남겨 둔다. 둥지 제목은 성장 단계 이름만 보여 준다</summary>
@@ -83,6 +84,17 @@ namespace DragonRecipe.Care
         public float injuredHours;
         public int totalFlights;
         public List<TraitAmount> traits = new List<TraitAmount>();
+
+        /// <summary>드레이크가 되는 순간 정해진 속성 (R-405). 그 뒤로는 무엇을 먹어도 바뀌지 않는다</summary>
+        public bool elementLocked;
+        public FoodTrait element;
+
+        /// <summary>볼트 수련 (R-405): 해츨링부터. 잡아 온 원소 먹이 수</summary>
+        public bool boltLearned;
+        public int boltProgress;
+        /// <summary>브레스 수련 (R-405): 드레이크부터, 볼트를 배운 뒤. 쓰러뜨린 적 수</summary>
+        public bool breathLearned;
+        public int breathProgress;
 
         /// <summary>성체가 되는 순간 정해지는 모습</summary>
         public DragonForm form = DragonForm.None;

@@ -185,29 +185,32 @@ namespace DragonRecipe.Skills
     public static class SkillRules
     {
         /// <summary>
-        /// 구체 칸: 청소년부터 (성체도 그대로 이어 받음). 가장 많이 먹은 성질의 구체, 아직 아무것도 안 먹었으면 없음.
+        /// 구체(볼트) 칸: 해츨링부터 배울 수 있다 (R-405). 드래곤 속성의 구체, 아직 원소를 안 먹었으면 없음.
         /// </summary>
         public static SkillSpec PickOrb(SkillBook book, GrowthStage stage, bool hasTrait, FoodTrait trait)
         {
-            if (book == null || stage < GrowthStage.Juvenile || !hasTrait) return null;
+            if (book == null || !hasTrait) return null;
             return book.Orb(trait);
         }
 
-        /// <summary>브레스 칸: 성체만. 모든 모습에 같은 물 브레스</summary>
+        /// <summary>브레스 칸: 드레이크부터 배울 수 있다 (R-405). 모든 모습에 같은 물 브레스</summary>
         public static SkillSpec PickBreath(SkillBook book, GrowthStage stage, DragonForm form)
         {
-            if (book == null || stage != GrowthStage.Adult) return null;
+            if (book == null || stage < GrowthStage.Juvenile) return null;
             return book.Breath(form);
         }
 
+        /// <summary>배운 볼트 (R-405): 볼트 수련을 마쳐야 쏜다. 속성은 드레이크부터 고정</summary>
         public static SkillSpec PickOrb(SkillBook book, DragonState s)
         {
-            if (s == null) return null;
-            bool has = CareLogic.DominantTrait(s, out var trait, out _);
+            if (s == null || !s.boltLearned) return null;
+            bool has = SkillLearning.Element(s, out var trait);
             return PickOrb(book, s.stage, has, trait);
         }
 
-        public static SkillSpec PickBreath(SkillBook book, DragonState s) => s == null ? null : PickBreath(book, s.stage, s.form);
+        /// <summary>배운 브레스 (R-405): 브레스 수련을 마쳐야 뿜는다</summary>
+        public static SkillSpec PickBreath(SkillBook book, DragonState s) =>
+            s == null || !s.breathLearned ? null : PickBreath(book, s.stage, SkillLearning.BreathForm(s));
 
         /// <summary>구체를 쏠 수 있는지</summary>
         public static bool CanFireOrb(SkillSpec s, SkillCharges charges, float stamina) =>

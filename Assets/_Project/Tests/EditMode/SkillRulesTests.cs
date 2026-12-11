@@ -13,20 +13,20 @@ namespace DragonRecipe.Tests
         readonly SkillBook _book = new SkillBook();
 
         [Test]
-        public void Hatchling_HasNoSkill()
+        public void Hatchling_CanShootOrb_NoBreath()
         {
-            Assert.IsNull(SkillRules.PickOrb(_book, GrowthStage.Hatchling, true, FoodTrait.Fire));
+            Assert.AreSame(_book.fireOrb, SkillRules.PickOrb(_book, GrowthStage.Hatchling, true, FoodTrait.Fire));
             Assert.IsNull(SkillRules.PickBreath(_book, GrowthStage.Hatchling, DragonForm.None));
         }
 
         [Test]
-        public void Juvenile_ShootsOrbOfDominantTrait_NoBreath()
+        public void Juvenile_ShootsOrbOfTrait_AndCanBreathe()
         {
             Assert.AreSame(_book.rockOrb, SkillRules.PickOrb(_book, GrowthStage.Juvenile, true, FoodTrait.Earth));
             Assert.AreSame(_book.waterOrb, SkillRules.PickOrb(_book, GrowthStage.Juvenile, true, FoodTrait.Water));
             Assert.AreSame(_book.fireOrb, SkillRules.PickOrb(_book, GrowthStage.Juvenile, true, FoodTrait.Fire));
             Assert.AreSame(_book.seedOrb, SkillRules.PickOrb(_book, GrowthStage.Juvenile, true, FoodTrait.Wind));
-            Assert.IsNull(SkillRules.PickBreath(_book, GrowthStage.Juvenile, DragonForm.Ember));
+            Assert.AreSame(_book.waterJet, SkillRules.PickBreath(_book, GrowthStage.Juvenile, DragonForm.Ember));
         }
 
         [Test]
@@ -44,13 +44,19 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
-        public void Pick_FromState_UsesMostEatenTraitAndForm()
+        public void Pick_FromState_NeedsLearnedSkills()
         {
-            var s = new DragonState { stage = GrowthStage.Juvenile };
+            var s = new DragonState { stage = GrowthStage.Hatchling };
             s.AddTrait(FoodTrait.Water, 30f);
             s.AddTrait(FoodTrait.Fire, 10f);
-            Assert.AreSame(_book.waterOrb, SkillRules.PickOrb(_book, s));
-            Assert.IsNull(SkillRules.PickBreath(_book, s));
+            Assert.IsNull(SkillRules.PickOrb(_book, s), "볼트 수련 전");
+            s.boltLearned = true;
+            Assert.AreSame(_book.waterOrb, SkillRules.PickOrb(_book, s), "해츨링도 배우면 쏜다");
+            s.breathLearned = true;
+            Assert.IsNull(SkillRules.PickBreath(_book, s), "해츨링은 브레스를 못 뿜는다");
+            s.stage = GrowthStage.Juvenile;
+            SkillLearning.LockElement(s);
+            Assert.AreSame(_book.waterJet, SkillRules.PickBreath(_book, s), "드레이크부터 브레스");
             s.stage = GrowthStage.Adult;
             s.form = DragonForm.Tide;
             Assert.AreSame(_book.waterOrb, SkillRules.PickOrb(_book, s));

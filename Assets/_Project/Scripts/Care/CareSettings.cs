@@ -19,12 +19,18 @@ namespace DragonRecipe.Care
 
         [Header("성장")]
         [Tooltip("해츨링 → 드레이크에 필요한 누적 경험치")]
-        public float xpToJuvenile = 600f;
+        public float xpToJuvenile = 2400f;
         [Tooltip("드레이크 → 드래곤에 필요한 누적 경험치")]
-        public float xpToAdult = 2400f;
+        public float xpToAdult = 9600f;
 
         [Tooltip("먹이를 먹을 때 흡수한 포만도 1당 얻는 경험치. 0 = 먹어서는 자라지 않는다 (사냥·전투·아슬아슬한 비행으로 번 경험치로만 자란다)")]
         public float feedXpScale = 0f;
+
+        [Header("스킬 수련 (R-405)")]
+        [Tooltip("볼트를 배우려면 잡아 와야 하는 원소 먹이 수 (해츨링부터)")]
+        public int boltQuestGoal = 10;
+        [Tooltip("브레스를 배우려면 쓰러뜨려야 하는 적 수 (드레이크부터, 볼트를 배운 뒤)")]
+        public int breathQuestGoal = 8;
 
         [Header("굶주림 패널티")]
         [Tooltip("굶주린 상태에서 먹으면, 처음 이만큼의 포만도는 회복에만 쓰이고 경험치가 되지 않는다")]

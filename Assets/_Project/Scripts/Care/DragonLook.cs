@@ -161,7 +161,7 @@ namespace DragonRecipe.Care
             if (elementForm && source) return;
             Color body, wing;
             Color crest = _crestBase;
-            if (s.stage == GrowthStage.Juvenile && CareLogic.DominantTrait(s, out var trait, out float share) && share > 0f)
+            if (s.stage == GrowthStage.Juvenile && SkillLearning.Element(s, out var trait)) // 드레이크 빛깔은 정해진 속성 (R-405)
             {
                 (body, wing, crest) = DrakeColors(trait);
             }

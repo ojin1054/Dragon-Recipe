@@ -259,7 +259,7 @@ namespace DragonRecipe.UI
         {
             if (!DragonCare.IsLoaded) return;
             var s = DragonCare.State;
-            bool has = CareLogic.DominantTrait(s, out var trait, out _);
+            bool has = SkillLearning.Element(s, out var trait);
             foreach (var (c, img) in _buttons)
             {
                 bool on = c.stage == s.stage && c.stage switch

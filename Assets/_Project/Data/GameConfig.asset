@@ -18,9 +18,11 @@ MonoBehaviour:
     hungerDecayPerHour: 20
     offlineCapHours: 8
     hungryThreshold: 0.3
-    xpToJuvenile: 600
-    xpToAdult: 2400
+    xpToJuvenile: 2400
+    xpToAdult: 9600
     feedXpScale: 0
+    boltQuestGoal: 10
+    breathQuestGoal: 8
     starvationRecovery: 20
     hungerStaminaLossMax: 0.5
     starvingFlapLiftMultiplier: 0.8

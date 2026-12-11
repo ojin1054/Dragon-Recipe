@@ -209,7 +209,8 @@ namespace DragonRecipe.UI
         {
             if (!statsIcons || !icons) return;
             var st = CareStats.Current();
-            string key = $"{st.strength:0}|{st.stamina:0}|{st.health:0}|{st.attack:0}";
+            var ds = DragonCare.State;
+            string key = $"{st.strength:0}|{st.stamina:0}|{st.health:0}|{st.attack:0}|{ds.stage}|{ds.boltLearned}{ds.boltProgress}|{ds.breathLearned}{ds.breathProgress}|{ds.elementLocked}{ds.element}|{ds.TotalTraits > 0f}";
             if (key == _statsKey) return;
             _statsKey = key;
 
@@ -219,6 +220,28 @@ namespace DragonRecipe.UI
                 .Icon(icons.stamina).Text($"{st.stamina:0}").Gap(18f)
                 .Icon(icons.heart).Text($"{st.health:0}").Gap(18f)
                 .Icon(icons.claw).Text($"{st.attack:0}");
+            SkillLearnRow(ds);
+        }
+
+        static readonly Color SkillFaded = new Color(1f, 1f, 1f, 0.4f);
+        static readonly Color SkillDone = new Color(1f, 0.85f, 0.3f);
+
+        /// <summary>
+        /// 볼트·브레스 수련 (R-405): 배웠으면 체크, 수련 중이면 흐린 아이콘과 센 수, 아직 못 하는 단계면 흐린 아이콘과 금지 표시.
+        /// 브레스는 드레이크부터 보인다
+        /// </summary>
+        void SkillLearnRow(DragonState s)
+        {
+            var c = DragonCare.Care;
+            var elem = SkillLearning.Element(s, out var t) ? icons.Trait(t) : icons.meat;
+            var row = statsIcons.AddRow();
+            if (s.boltLearned) row.Icon(elem, 1f, SkillDone).Icon(icons.check);
+            else row.Icon(elem, 1f, SkillFaded).Text($"{s.boltProgress}/{c.boltQuestGoal}");
+            if (s.stage < GrowthStage.Juvenile) return;
+            row.Gap(28f);
+            if (s.breathLearned) row.Icon(elem, 1f, SkillDone).Icon(icons.wind, 1f, SkillDone).Icon(icons.check);
+            else if (!s.boltLearned) row.Icon(elem, 1f, SkillFaded).Icon(icons.wind, 1f, SkillFaded).Icon(icons.no);
+            else row.Icon(elem, 1f, SkillFaded).Icon(icons.wind, 1f, SkillFaded).Text($"{s.breathProgress}/{c.breathQuestGoal}");
         }
 
         void RefreshReportIcons(DragonState s)

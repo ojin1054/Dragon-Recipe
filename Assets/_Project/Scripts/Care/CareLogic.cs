@@ -108,7 +108,11 @@ namespace DragonRecipe.Care
             xp = Mathf.Min(xp, Mathf.Max(0f, XpCap(s, c) - s.growthXp));
             o.xpGained = xp;
             s.growthXp += xp;
-            if (FoodElements.IsElement(trait)) s.AddTrait(trait, o.absorbed); // 식물은 원소가 없다
+            if (FoodElements.IsElement(trait))
+            {
+                s.AddTrait(trait, o.absorbed); // 식물은 원소가 없다
+                SkillLearning.LockElement(s); // 원소를 먹기 전에 드레이크가 됐다면 처음 먹은 원소로 속성이 정해진다
+            }
 
             TryGrow(s, c, ref o);
             return o;
@@ -170,10 +174,11 @@ namespace DragonRecipe.Care
             o.stageChanged = true;
             o.newStage = next;
             s.injured = false; // 자라면서 다친 곳도 낫는다
+            SkillLearning.LockElement(s); // 드레이크가 되는 순간 속성이 정해진다 (R-405)
             if (next == GrowthStage.Adult)
             {
-                // 성체가 되는 순간, 지금까지 먹은 먹이로 모습이 정해진다
-                s.form = FormFor(s, c);
+                // 성체가 되는 순간, 드레이크 때 정해진 속성으로 모습이 정해진다
+                s.form = SkillLearning.AdultForm(s, c);
                 if (!s.codexForms.Contains(s.form)) s.codexForms.Add(s.form);
                 o.newForm = s.form;
             }

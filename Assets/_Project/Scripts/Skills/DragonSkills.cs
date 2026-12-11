@@ -572,7 +572,7 @@ namespace DragonRecipe.Skills
             float speed = Mathf.Max(1f, breathFrontSpeed + dragon.Model.Speed);
             _breathTime += dt;
             BreathReachNow = Mathf.Min(s.range, speed * _breathTime);
-            var element = BreathElements.Of(DragonCare.IsLoaded ? DragonCare.State.form : DragonForm.None);
+            var element = BreathElements.Of(DragonCare.IsLoaded ? SkillLearning.BreathForm(DragonCare.State) : DragonForm.None); // 드레이크는 정해진 속성 (R-405)
             if (_water == null || _water.Element != element)
             {
                 _water?.Dispose();

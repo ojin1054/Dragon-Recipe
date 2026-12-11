@@ -264,10 +264,10 @@ namespace DragonRecipe.Skills
             if (!icons) return null;
             if (spec.kind == SkillKind.Orb)
             {
-                if (DragonCare.IsLoaded && CareLogic.DominantTrait(DragonCare.State, out var trait, out _)) return icons.Trait(trait);
+                if (DragonCare.IsLoaded && SkillLearning.Element(DragonCare.State, out var trait)) return icons.Trait(trait);
                 return icons.meat;
             }
-            var form = DragonCare.IsLoaded ? DragonCare.State.form : DragonForm.Prism;
+            var form = DragonCare.IsLoaded ? SkillLearning.BreathForm(DragonCare.State) : DragonForm.Prism;
             return form switch
             {
                 DragonForm.Hunter => icons.claw,
