@@ -337,5 +337,5 @@
   - 난수 흐름은 건드리지 않아(자리 해시로 등급을 뽑음) 나무·바위 자리는 예전과 같다.
   - 주요 파일: `Nests/NestScatter.cs`(`TreeTier`·`TierAt`·`TierScale`·`ApplyTier`·`Grow`), `Nests/NestWorld.cs`(둥지 구역 나무)
 - 확인: EditMode `NestWildsTests.Trees_ComeInSmallMediumAndLargeSizes`(비율·등급 구별) · `Grow_GrowsTrees_ButCapsHeight` 추가, Unity 내장 Mono 실행기로 통과. Unity 화면에서는 못 봤다.
-- 커밋: (이 항목을 완료로 바꾼 커밋과 같음)
+- 커밋: d2000ce
 - 남은 일: 실제 맵에서 크기 차이가 잘 읽히는지, 큰 나무가 사냥·비행을 너무 막지 않는지, 저사양 프레임 확인.

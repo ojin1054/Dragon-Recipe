@@ -413,5 +413,5 @@
   - 길·풍경 비우기·산·거처 자리·주민·기병은 모두 부락 자리를 그대로 따라간다(따로 고친 곳 없음).
   - 주요 파일: `Tribes/TribeRoutes.cs`
 - 확인: EditMode `TribeRoutesTests.HamletsStandWellAwayFromTheirVillage` 추가(성벽~부락 70m 넘게, 절반 넘게 바라는 거리 가까이). 부락 수·폭풍 띠·겹침·길 테스트와 함께 Unity 내장 Mono 실행기로 통과. Unity 화면에서는 못 봤다.
-- 커밋: (이 항목을 완료로 바꾼 커밋과 같음)
+- 커밋: d2000ce
 - 남은 일: 실제 맵에서 멀어진 부락 자리와 길 길이 확인. 너무 멀면 `HamletDistance` 값만 줄이면 된다.

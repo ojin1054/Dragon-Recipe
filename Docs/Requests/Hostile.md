@@ -190,5 +190,5 @@
   - 싸움이 끝나 거처로 돌아오면(드래곤이 멀어지거나 내려앉음, 비행 끝) 먼지를 일으키며 다시 숨고 기운을 되찾는다. 새 비행이 시작될 때도 숨은 채로 시작한다.
   - 주요 파일: `Hostile/NamedMonsters.cs`(숨기·튀어나오기·낌새), `Care/NamedLogic.cs`(`RevealRange`·`RevealHeight`·`RustleRange`·`ShouldReveal`), `Hostile/NamedLair.cs`(설명)
 - 확인: EditMode `NamedPetTests.HiddenNamed_ComesOut_OnlyWhenTheDragonLooksCloseAndLow` 추가, Unity 내장 Mono 실행기로 통과. 런타임·PlayMode 컴파일 성공. 게임에서 돌려 보지는 못했다.
-- 커밋: (이 항목을 완료로 바꾼 커밋과 같음)
+- 커밋: d2000ce
 - 남은 일: 튀어나오는 거리·높이와 먼지 낌새가 찾기 알맞은지 플레이로 조정. 튀어나오는 소리는 효과음 시안부터.
