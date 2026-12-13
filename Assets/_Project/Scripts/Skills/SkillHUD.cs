@@ -28,7 +28,7 @@ namespace DragonRecipe.Skills
         public float size = 170f;
 
         RectTransform _root;
-        Image _bg, _ring, _icon, _badge, _shade;
+        Image _bg, _ring, _icon, _badge, _shade, _aura;
         readonly List<Image> _pips = new List<Image>();
         readonly List<RectTransform> _sparkles = new List<RectTransform>();
         float _pop;
@@ -98,6 +98,10 @@ namespace DragonRecipe.Skills
             _root.pivot = new Vector2(0.5f, 0.5f);
             _root.anchoredPosition = position;
             _root.sizeDelta = Vector2.one * size;
+
+            // 별미 고리 (R-407): 별미가 걸린 비행 동안 버튼 둘레에 그 원소 빛이 은은히 고동친다 (글 없이)
+            _aura = Layer("Delicacy", 1.32f, Color.clear, Circle);
+            _aura.enabled = false;
 
             _bg = Layer("Back", 1f, new Color(0.08f, 0.1f, 0.14f, 0.65f), Circle);
             _bg.raycastTarget = true; // 화면 버튼으로 누를 수 있게
@@ -210,12 +214,25 @@ namespace DragonRecipe.Skills
                 if (on) _pop = Mathf.Max(_pop, 0.25f + wave * 0.1f);
             }
 
+            UpdateAura();
+
             // 눌렀을 때 톡 튀는 크기
             _pop = Mathf.MoveTowards(_pop, 0f, dt * 4f);
             float unlock = Time.unscaledTime - _unlockAt;
             float big = unlock < 1.2f ? Mathf.Sin(Mathf.Clamp01(unlock / 1.2f) * Mathf.PI) * 0.35f : 0f;
             _root.localScale = Vector3.one * (1f + _pop * 0.15f + big);
             UpdateSparkles(unlock);
+        }
+
+        void UpdateAura()
+        {
+            bool on = DragonSkills.Delicacy(out var trait);
+            if (_aura.enabled != on) _aura.enabled = on;
+            if (!on) return;
+            var c = DragonLook.TraitColor(trait);
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 3.2f);
+            _aura.color = new Color(c.r, c.g, c.b, Mathf.Lerp(0.35f, 0.75f, pulse));
+            _aura.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.96f, 1.05f, pulse);
         }
 
         void Show(SkillSpec spec)

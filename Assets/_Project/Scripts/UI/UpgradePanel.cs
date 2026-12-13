@@ -253,7 +253,7 @@ namespace DragonRecipe.UI
             {
                 int lv = UpgradeLogic.LevelOf(v.node, s.upgrades);
                 v.level.text = $"{lv}/{v.node.maxLevel}";
-                v.level.color = lv >= v.node.maxLevel ? Gold : Soft;
+                v.level.color = lv >= v.node.maxLevel ? Gold : UpgradeLogic.IsStageCapped(v.node, s) ? GatedRing : Soft; // 성장 단계 상한에 막힘
             }
             if (v.badge)
             {
@@ -318,7 +318,6 @@ namespace DragonRecipe.UI
             // 가진 먹이 (값으로 낼 수 있는 것)
             string rk = "";
             foreach (var t in FoodElements.Display) rk += UpgradeLogic.CountTrait(s.storage, t) + ",";
-            rk += UpgradeLogic.CountRare(s.storage);
             if (rk != _resourceKey && _resources && _icons)
             {
                 _resourceKey = rk;
@@ -331,7 +330,6 @@ namespace DragonRecipe.UI
                     if (have == 0 && (t == FoodTrait.Light || t == FoodTrait.Dark)) continue;
                     row.Icon(_icons.Trait(t)).Text($"{have}").Gap(14f);
                 }
-                row.Icon(_icons.star).Text($"{UpgradeLogic.CountRare(s.storage)}");
             }
 
             var v = _selected;
@@ -362,13 +360,11 @@ namespace DragonRecipe.UI
                         int need = UpgradeLogic.CostNow(n, c, s); // 배울수록 오른 값
                         row.Icon(_icons.Trait(c.trait)).Text($"{have}/{need}", have >= need ? Good : Bad).Gap(18f);
                     }
-                    int rare = UpgradeLogic.RareNow(n, s); // 희귀 값은 첫 레벨에만
-                    if (rare > 0)
-                    {
-                        int have = UpgradeLogic.CountRare(s.storage);
-                        row.Icon(_icons.star).Text($"{have}/{rare}", have >= rare ? Good : Bad);
-                    }
                 }
+
+                // 스킬 가지: 지금 성장 단계에서 올릴 수 있는 레벨까지 다 올렸다 → 다음 단계 표시 (R-407)
+                if (UpgradeLogic.IsStageCapped(n, s) && s.stage < GrowthStage.Adult)
+                    _detailCost.AddRow().Icon(_icons.dragon).Text(CareLogic.StageName(s.stage + 1), Bad);
 
                 // 조건
                 if (n.minStage > GrowthStage.Hatchling && !owned)

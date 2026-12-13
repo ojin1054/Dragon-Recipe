@@ -460,6 +460,7 @@ namespace DragonRecipe.Tribes
             UpdateFlags(dt, st);
             UpdateBoundaryStone(st);
             UpdateQuest(dt, flying, dragon);
+            UpdateGifts(flying, dragon, st); // 희귀 동물 선물 (R-407). 퀘스트가 먼저 받는다
         }
 
         void UpdateMember(TribeMember m, float dt, TribeState st, bool flying, Vector3 target, Vector3 targetVel)

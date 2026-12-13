@@ -409,6 +409,28 @@ namespace DragonRecipe.Core
             return given;
         }
 
+        /// <summary>
+        /// 종족 선물 (R-407): 발톱에 매단 희귀 동물을 모두 마을에 준다. 준 먹이를 into에 더하고 준 수를 돌려준다
+        /// </summary>
+        public int GiveRare(System.Collections.Generic.List<CaughtFood> into)
+        {
+            if (Current != State.Flying) return 0;
+            int given = 0;
+            for (int i = 0; i < Result.caught.Count; i++)
+            {
+                var c = Result.caught[i];
+                if (!c.InClaws || !c.rare || !c.food) continue;
+                c.given = true;
+                Result.caught[i] = c;
+                into?.Add(c);
+                given++;
+            }
+            if (given == 0) return 0;
+            UpdatePayload();
+            CarryChanged?.Invoke();
+            return given;
+        }
+
         /// <summary>추락: 들고 있던 먹이 일부를 떨어뜨린다 (나중에 잡은 것부터)</summary>
         void DropCarried()
         {

@@ -161,21 +161,17 @@ namespace DragonRecipe.Upgrades
         public static bool IsDormant(UpgradeNode n, DragonState s, TribeSettings ts)
             => n.tribeGate && TribeLogic.StandingOf(s.tribes, n.tribe, ts) < Standing.Neutral;
 
+        /// <summary>값으로 낼 수 있는 이 성질의 먹이 수 (흔한 먹이만. 희귀·조합 먹이는 값으로 쓰지 않는다, R-407)</summary>
         public static int CountTrait(List<StoredFood> storage, FoodTrait t)
         {
             int n = 0;
             foreach (var f in storage)
-                if (!f.hybrid && f.trait == t) n++;
+                if (Payable(f, t)) n++;
             return n;
         }
 
-        public static int CountRare(List<StoredFood> storage)
-        {
-            int n = 0;
-            foreach (var f in storage)
-                if (!f.hybrid && f.rare) n++;
-            return n;
-        }
+        /// <summary>이 먹이를 성질 t의 값으로 낼 수 있는가</summary>
+        public static bool Payable(StoredFood f, FoodTrait t) => f != null && !f.hybrid && !f.rare && f.trait == t;
 
         // ───────── 배울수록 비싸진다 ─────────
 
@@ -233,9 +229,28 @@ namespace DragonRecipe.Upgrades
             return count;
         }
 
-        /// <summary>이 업그레이드의 성질 값 배율 (수집 업그레이드는 늘 1)</summary>
+        /// <summary>스킬 가지에서 배운 레벨 합</summary>
+        public static int SkillLevelsOwned(UpgradeState u, IReadOnlyList<UpgradeNode> all = null)
+        {
+            if (u == null) return 0;
+            int count = 0;
+            foreach (var n in all ?? UpgradeCatalog.All)
+                if (n.branch == UpgradeBranch.Skill) count += u.Level(n.id);
+            return count;
+        }
+
+        /// <summary>
+        /// 이 업그레이드의 성질 값 배율 (수집 업그레이드는 늘 1).
+        /// 스킬 가지는 스킬 가지에서 배운 레벨마다 SkillCostRisePerLevel이 더 곱해진다 (R-407)
+        /// </summary>
         public static float CostScale(UpgradeNode n, UpgradeState u, IReadOnlyList<UpgradeNode> all = null)
-            => IsCollection(n) ? 1f : 1f + UpgradeCatalog.CostRisePerUpgrade * PricedOwnedCount(u, all);
+        {
+            if (IsCollection(n)) return 1f;
+            float scale = 1f + UpgradeCatalog.CostRisePerUpgrade * PricedOwnedCount(u, all);
+            if (n != null && n.branch == UpgradeBranch.Skill)
+                scale *= 1f + UpgradeCatalog.SkillCostRisePerLevel * SkillLevelsOwned(u, all);
+            return scale;
+        }
 
         /// <summary>배율을 얹은 성질 값 (반올림, 원래 값보다 작아지지 않음)</summary>
         public static int ScaledCount(int count, float scale) => Mathf.Max(count, Mathf.RoundToInt(count * scale));
@@ -248,9 +263,24 @@ namespace DragonRecipe.Upgrades
         /// <summary>끝 레벨까지 배웠다</summary>
         public static bool IsMaxed(UpgradeNode n, UpgradeState u) => LevelOf(n, u) >= Mathf.Max(1, n.maxLevel);
 
-        /// <summary>이미 배웠고 레벨을 더 올릴 수 있다 (잠든 종족 업그레이드는 못 올림)</summary>
+        /// <summary>
+        /// 지금 성장 단계에서 올릴 수 있는 레벨 상한. 스킬 가지만 단계마다 막힌다 (해츨링 1 · 드레이크 2 · 드래곤 3, R-407)
+        /// </summary>
+        public static int LevelCap(UpgradeNode n, GrowthStage stage)
+        {
+            int max = Mathf.Max(1, n.maxLevel);
+            if (n.branch != UpgradeBranch.Skill) return max;
+            var caps = UpgradeCatalog.SkillLevelCapByStage;
+            return Mathf.Min(max, caps[Mathf.Clamp((int)stage, 0, caps.Length - 1)]);
+        }
+
+        /// <summary>배웠고 끝 레벨은 아닌데, 성장 단계 상한에 막혀 지금은 더 못 올린다</summary>
+        public static bool IsStageCapped(UpgradeNode n, DragonState s)
+            => n != null && s.upgrades.Has(n.id) && !IsMaxed(n, s.upgrades) && LevelOf(n, s.upgrades) >= LevelCap(n, s.stage);
+
+        /// <summary>이미 배웠고 레벨을 더 올릴 수 있다 (잠든 종족 업그레이드, 성장 단계 상한에 막힌 스킬은 못 올림)</summary>
         public static bool CanLevelUp(UpgradeNode n, DragonState s, TribeSettings ts)
-            => n != null && s.upgrades.Has(n.id) && !IsMaxed(n, s.upgrades) && !IsDormant(n, s, ts);
+            => n != null && s.upgrades.Has(n.id) && !IsMaxed(n, s.upgrades) && !IsDormant(n, s, ts) && !IsStageCapped(n, s);
 
         /// <summary>지금 (값만 치르면) 배우거나 레벨을 올릴 수 있다</summary>
         public static bool IsOpen(UpgradeNode n, DragonState s, TribeSettings ts)
@@ -263,9 +293,6 @@ namespace DragonRecipe.Upgrades
         /// <summary>레벨 배율을 얹은 성질 값 (최소 1)</summary>
         public static int LevelCount(UpgradeNode n, int count, int level)
             => n == null || n.maxLevel <= 1 ? count : Mathf.Max(1, Mathf.RoundToInt(count * LevelCostScale(n, level)));
-
-        /// <summary>희귀 값: 첫 레벨에만 낸다</summary>
-        public static int RareCostAt(UpgradeNode n, int level) => level <= 0 ? n.rareCost : 0;
 
         /// <summary>
         /// 예전 저장(한 번만 배우던 때)을 옮긴다: 배운 노드를 끝 레벨로 올려 예전 효과를 그대로 지닌다. 옮겼으면 true
@@ -287,13 +314,10 @@ namespace DragonRecipe.Upgrades
         public static int CostNow(UpgradeNode n, UpgradeCost c, DragonState s)
             => ScaledCount(LevelCount(n, c.count, LevelOf(n, s?.upgrades)), CostScale(n, s?.upgrades));
 
-        /// <summary>지금 내야 하는 희귀 값 (다음 레벨 값)</summary>
-        public static int RareNow(UpgradeNode n, DragonState s) => RareCostAt(n, LevelOf(n, s?.upgrades));
-
         /// <summary>
         /// 값으로 낼 창고 칸 번호들. 못 내면 null.
-        /// 성질 값은 흔한 먹이부터(포만도 낮은 것 먼저), 희귀 값은 남은 희귀 먹이에서 낸다.
-        /// costScale = 성질 값 배율 (CostScale). 희귀 값에는 얹지 않는다. level = 배우려는 레벨 (0부터)
+        /// 흔한 먹이만 낸다 (포만도 낮은 것 먼저). 희귀 먹이는 모자라도 대신 내지 않는다 (R-407).
+        /// costScale = 성질 값 배율 (CostScale). level = 배우려는 레벨 (0부터)
         /// </summary>
         public static List<int> PickPayment(UpgradeNode n, List<StoredFood> storage, float costScale = 1f, int level = 0)
         {
@@ -307,33 +331,14 @@ namespace DragonRecipe.Upgrades
                     for (int i = 0; i < storage.Count; i++)
                     {
                         var f = storage[i];
-                        if (f.hybrid || f.trait != cost.trait || picked.Contains(i)) continue;
-                        if (best < 0 || Cheaper(f, storage[best])) best = i;
+                        if (!Payable(f, cost.trait) || picked.Contains(i)) continue;
+                        if (best < 0 || f.satiety < storage[best].satiety) best = i;
                     }
                     if (best < 0) return null;
                     picked.Add(best);
                 }
             }
-            int rare = RareCostAt(n, level);
-            for (int k = 0; k < rare; k++)
-            {
-                int best = -1;
-                for (int i = 0; i < storage.Count; i++)
-                {
-                    var f = storage[i];
-                    if (f.hybrid || !f.rare || picked.Contains(i)) continue;
-                    if (best < 0 || f.satiety < storage[best].satiety) best = i;
-                }
-                if (best < 0) return null;
-                picked.Add(best);
-            }
             return picked;
-        }
-
-        static bool Cheaper(StoredFood a, StoredFood b)
-        {
-            if (a.rare != b.rare) return !a.rare;
-            return a.satiety < b.satiety;
         }
 
         public static bool CanAfford(UpgradeNode n, List<StoredFood> storage, float costScale = 1f, int level = 0) => PickPayment(n, storage, costScale, level) != null;

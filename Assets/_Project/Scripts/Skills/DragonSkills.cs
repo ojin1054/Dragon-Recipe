@@ -226,7 +226,14 @@ namespace DragonRecipe.Skills
 
         /// <summary>돌봄 상태에서 지금 스킬을 다시 고른다. refill이면 구체 충전도 가득 채운다</summary>
         SkillSpec _orbSrc, _breathSrc;
-        int _upgradeVersion = -1;
+        int _upgradeVersion = -1, _delicacy = -1;
+
+        /// <summary>지금 걸린 별미 원소 (없으면 false). 입가 빛·스킬 버튼 고리가 쓴다 (R-407)</summary>
+        public static bool Delicacy(out FoodTrait trait)
+        {
+            trait = FoodTrait.None;
+            return DragonCare.IsLoaded && DelicacyLogic.Active(DragonCare.State, out trait);
+        }
 
         public void Refresh(bool refill = false)
         {
@@ -235,14 +242,16 @@ namespace DragonRecipe.Skills
             var breathSrc = SkillRules.PickBreath(book, state);
             // 업그레이드를 반영한 사본을 쓴다. 고른 스킬과 업그레이드가 그대로면 사본도 그대로 둔다
             SkillSpec orb = Orb, breath = Breath;
-            if (orbSrc != _orbSrc || breathSrc != _breathSrc || DragonCare.UpgradeVersion != _upgradeVersion)
+            int delicacy = DelicacyLogic.Active(state, out var dt) ? (int)dt : -1;
+            if (orbSrc != _orbSrc || breathSrc != _breathSrc || DragonCare.UpgradeVersion != _upgradeVersion || delicacy != _delicacy)
             {
                 var bonus = DragonCare.Upgrades;
-                orb = bonus.Apply(orbSrc);
-                breath = bonus.Apply(breathSrc);
+                orb = DelicacyLogic.Apply(bonus.Apply(orbSrc), state); // 별미는 업그레이드 위에 얹는다 (R-407)
+                breath = DelicacyLogic.Apply(bonus.Apply(breathSrc), state);
                 _orbSrc = orbSrc;
                 _breathSrc = breathSrc;
                 _upgradeVersion = DragonCare.UpgradeVersion;
+                _delicacy = delicacy;
             }
             if (orb == Orb && breath == Breath)
             {
@@ -267,6 +276,13 @@ namespace DragonRecipe.Skills
             float dt = Time.deltaTime;
             Charges?.Tick(dt);
             AdvanceWater(dt);
+
+            // 별미 (R-407): 나는 동안 입가에 그 원소의 기운이 감돈다
+            if (dragon && session && session.Current == FlightSession.State.Flying && Delicacy(out var dish))
+            {
+                if (!_delicacyGlow) _delicacyGlow = DelicacyGlow.Create();
+                _delicacyGlow.Tick(Mouth, AimForward, dish, Scale);
+            }
 
             if (!CanAct)
             {
@@ -356,6 +372,7 @@ namespace DragonRecipe.Skills
         }
 
         ChargeFx _chargeFx;
+        DelicacyGlow _delicacyGlow;
 
         /// <summary>모으는 동안: 화면이 점점 세게 떨리고, 패드는 잘게 웅웅거린다</summary>
         void ChargeShake(float bonus)
@@ -455,6 +472,18 @@ namespace DragonRecipe.Skills
             // 추적 볼트 (업그레이드): 겨눈 대상이 있으면 그쪽으로 휘며 따라간다
             float homing = DragonCare.IsLoaded ? DragonCare.Upgrades.homingTurn : 0f;
             if (homing > 0f && pick >= 0) orb.Track(_aimPoints[pick], homing);
+
+            // 불 별미: 양옆으로 한 갈래씩 더 나간다 (피해 절반, R-407)
+            if (DragonCare.IsLoaded && DelicacyLogic.TripleBolt(DragonCare.State))
+            {
+                var side = DelicacyLogic.SideBolt(s);
+                for (int k = -1; k <= 1; k += 2)
+                {
+                    var sv = DelicacyLogic.SideVelocity(vel, k);
+                    var sgo = SkillFx.Bolt(from, sv, side, book);
+                    sgo.AddComponent<SkillOrb>().Init(this, side, sv);
+                }
+            }
 
         }
 

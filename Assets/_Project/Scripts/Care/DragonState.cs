@@ -96,6 +96,13 @@ namespace DragonRecipe.Care
         public bool breathLearned;
         public int breathProgress;
 
+        /// <summary>
+        /// 별미 (R-407): 둥지에서 희귀 동물을 먹이면 그 원소의 별미가 다음 비행 한 번 동안 걸린다.
+        /// delicacyFlights = 남은 비행 수 (0 = 없음)
+        /// </summary>
+        public FoodTrait delicacy;
+        public int delicacyFlights;
+
         /// <summary>성체가 되는 순간 정해지는 모습</summary>
         public DragonForm form = DragonForm.None;
         /// <summary>몇 번째로 키우는 드래곤인지 (새 알을 부화시킬 때마다 +1)</summary>

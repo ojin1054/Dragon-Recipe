@@ -101,6 +101,14 @@ namespace DragonRecipe.Tribes
         [Tooltip("난이도 중 물건 찾기: 마을에서 물건이 떨어진 거리 (m)")]
         public float questNearItemDistance = 230f;
 
+        [Header("희귀 동물 선물 (R-407)")]
+        [Tooltip("잡은 희귀 동물을 마을 광장에 내려놓으면 오르는 호감도 (공격으로 오르는 상한과 따로)")]
+        public float giftRep = 15f;
+        [Tooltip("그 종족이 좋아하는 원소의 희귀 동물이면 오르는 호감도")]
+        public float giftFavoriteRep = 25f;
+        [Tooltip("마을 가운데에서 이 거리(m) 안, questTalkAltitude 아래로 내려오면 선물로 내려놓는다")]
+        public float giftRadius = 22f;
+
         [Header("시간이 지나면")]
         [Tooltip("비행 한 번마다 호감도가 0 쪽으로 돌아가는 양")]
         public float decayPerFlight = 2f;

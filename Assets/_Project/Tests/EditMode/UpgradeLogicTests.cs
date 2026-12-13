@@ -93,7 +93,7 @@ namespace DragonRecipe.Tests
             {
                 Assert.IsTrue(seen.Add(n.id), n.id);
                 foreach (var req in n.requires) Assert.IsNotNull(UpgradeCatalog.Find(req), $"{n.id} → {req}");
-                Assert.IsTrue(n.costs.Count > 0 || n.rareCost > 0, $"{n.id}: 값이 없음");
+                Assert.IsTrue(n.costs.Count > 0, $"{n.id}: 값이 없음");
                 Assert.IsTrue(n.effects.Count > 0, $"{n.id}: 효과가 없음");
             }
         }
@@ -154,34 +154,42 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
-        public void RareCost_NeedsRareFoodBeyondTraitCost()
+        public void RareFood_NeverPaysForUpgrades()
         {
+            // R-407: 희귀 먹이는 값으로 쓰지 않는다. 흔한 먹이가 모자라면 희귀 먹이가 있어도 못 배운다
             var s = NewState();
             foreach (var id in new[] { "f_glide", "f_speed", "f_agility" }) s.upgrades.owned.Add(id);
-            var n = Node("f_health"); // 고기 4 + 희귀 1. 첫 레벨은 고기 4 x 0.4 = 2 (앞서 셋을 배워 x1.24 → 반올림 2)
+            var n = Node("f_health"); // 고기 6, 첫 레벨 0.6배 = 4, 앞서 셋을 배워 x1.15 → 5
             int earth = UpgradeLogic.CostNow(n, n.costs[0], s);
-            Assert.AreEqual(2, earth);
-            Assert.AreEqual(1, UpgradeLogic.RareNow(n, s));
-            Stock(s, FoodTrait.Earth, earth);
+            Assert.AreEqual(5, earth);
+            Stock(s, FoodTrait.Earth, earth - 1);
+            Stock(s, FoodTrait.Earth, 3, rare: true);
+            Assert.AreEqual(earth - 1, UpgradeLogic.CountTrait(s.storage, FoodTrait.Earth), "희귀 먹이는 세지 않는다");
             Assert.IsFalse(UpgradeLogic.CanAfford(n, s));
-            Stock(s, FoodTrait.Wind, 1, rare: true);
-            Assert.IsTrue(UpgradeLogic.CanAfford(n, s));
+            Stock(s, FoodTrait.Earth, 1);
             Assert.IsTrue(UpgradeLogic.Buy(n, s, _ts));
-            Assert.AreEqual(0, s.storage.Count);
-            // 다음 레벨은 희귀 값 없이 고기만
-            Assert.AreEqual(0, UpgradeLogic.RareNow(n, s));
-            Stock(s, FoodTrait.Earth, UpgradeLogic.CostNow(n, n.costs[0], s));
-            Assert.IsTrue(UpgradeLogic.Buy(n, s, _ts));
-            Assert.AreEqual(2, s.upgrades.Level("f_health"));
+            Assert.AreEqual(3, s.storage.Count, "희귀 먹이 셋은 그대로 남는다");
+            Assert.IsTrue(s.storage.TrueForAll(f => f.rare));
+        }
+
+        [Test]
+        public void Catalog_HasNoRareCosts()
+        {
+            // R-407: 희귀 값이 있던 노드는 그 대신 원소 값이 올랐다 (f_health: 고기 4 + 희귀 1 → 고기 6)
+            Assert.AreEqual(6, Node("f_health").costs[0].count);
         }
 
         [Test]
         public void StageGate_BlocksYoungDragon()
         {
+            // 볼트 강화는 해츨링부터, 브레스 강화는 드레이크부터 (R-407)
             var s = NewState(GrowthStage.Hatchling);
-            Assert.AreEqual(UpgradeStatus.Gated, UpgradeLogic.StatusOf(Node("s_cooldown"), s, _ts));
-            s.stage = GrowthStage.Juvenile;
             Assert.AreEqual(UpgradeStatus.Available, UpgradeLogic.StatusOf(Node("s_cooldown"), s, _ts));
+            s.upgrades.owned.Add("s_cooldown");
+            s.upgrades.owned.Add("s_charge");
+            Assert.AreEqual(UpgradeStatus.Gated, UpgradeLogic.StatusOf(Node("s_breath_range"), s, _ts));
+            s.stage = GrowthStage.Juvenile;
+            Assert.AreEqual(UpgradeStatus.Available, UpgradeLogic.StatusOf(Node("s_breath_range"), s, _ts));
         }
 
         [Test]
@@ -447,17 +455,16 @@ namespace DragonRecipe.Tests
             var statsOf = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.HashSet<string>>();
             foreach (var slot in slots)
             {
-                int cost = -1, rare = -1, effects = -1;
+                int cost = -1, effects = -1;
                 foreach (var prefix in new[] { "th", "to", "te" })
                 {
                     var n = Node($"{prefix}_{slot}");
                     Assert.IsNotNull(n, $"{prefix}_{slot}");
                     int c = 0;
                     foreach (var k in n.costs) c += k.count;
-                    // 같은 자리끼리 값(먹이 수 · 희귀 수)과 효과 수가 같다
-                    if (cost < 0) { cost = c; rare = n.rareCost; effects = n.effects.Count; }
+                    // 같은 자리끼리 값(먹이 수)과 효과 수가 같다
+                    if (cost < 0) { cost = c; effects = n.effects.Count; }
                     Assert.AreEqual(cost, c, $"{n.id} 값");
-                    Assert.AreEqual(rare, n.rareCost, $"{n.id} 희귀");
                     Assert.AreEqual(effects, n.effects.Count, $"{n.id} 효과 수");
 
                     if (!statsOf.TryGetValue(prefix, out var set)) statsOf[prefix] = set = new System.Collections.Generic.HashSet<string>();
@@ -549,11 +556,11 @@ namespace DragonRecipe.Tests
             var s = NewState();
             foreach (var id in new[] { "s_cooldown", "s_charge", "s_burst", "s_breath_range", "s_breath_cost" }) s.upgrades.owned.Add(id);
             Assert.AreEqual(UpgradeStatus.Available, UpgradeLogic.StatusOf(Node("s_control"), s, _ts));
-            Stock(s, FoodTrait.Fire, 4); // 불 3이 앞서 다섯을 배워 올라 4
-            Stock(s, FoodTrait.Fire, 1, rare: true);
-            Assert.IsTrue(UpgradeLogic.Buy(Node("s_power"), s, _ts));
+            var power = Node("s_power");
+            Stock(s, FoodTrait.Fire, UpgradeLogic.CostNow(power, power.costs[0], s)); // 앞서 다섯을 배워 오른 값
+            Assert.IsTrue(UpgradeLogic.Buy(power, s, _ts));
             Assert.AreEqual(UpgradeStatus.Excluded, UpgradeLogic.StatusOf(Node("s_control"), s, _ts));
-            Stock(s, FoodTrait.Wind, 4, rare: true);
+            Stock(s, FoodTrait.Wind, 60);
             Assert.IsFalse(UpgradeLogic.Buy(Node("s_control"), s, _ts));
         }
 
@@ -758,8 +765,6 @@ namespace DragonRecipe.Tests
             Assert.AreEqual(3, UpgradeLogic.LevelCount(n, 4, 1)); // 0.8배
             Assert.AreEqual(4, UpgradeLogic.LevelCount(n, 4, 2)); // 1.0배
             Assert.AreEqual(1, UpgradeLogic.LevelCount(n, 1, 0), "최소 1");
-            Assert.AreEqual(1, UpgradeLogic.RareCostAt(n, 0));
-            Assert.AreEqual(0, UpgradeLogic.RareCostAt(n, 1));
             var once = Node("n_storage2");
             Assert.AreEqual(2, UpgradeLogic.LevelCount(once, 2, 0), "한 번만 배우는 노드는 그대로");
         }

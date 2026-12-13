@@ -288,6 +288,7 @@ namespace DragonRecipe.Care
                 State.injuredHours = 0f; // 새로 다쳤으면 낫는 시간을 처음부터 센다
             }
             State.totalFlights++;
+            DelicacyLogic.AfterFlight(State); // 별미는 비행 한 번 동안 (R-407)
             // 버프는 비행 횟수로 유지된다: 한 번 날고 오면 1씩 줄어든다
             if (State.farm.buffs.Count > 0)
             {
@@ -361,6 +362,7 @@ namespace DragonRecipe.Care
             var food = index >= 0 && index < State.storage.Count ? State.storage[index] : null;
             if (!CareLogic.FeedFromStorage(State, Config.care, index, out var o)) return false;
             if (food != null) CareLogic.BigMeal(State, food.satiety, food.rare, Upgrades.bigMealHours, Upgrades.bigMealRare, Clock()); // 든든한 한 끼
+            if (food != null) DelicacyLogic.Serve(State, food.trait, food.rare, food.hybrid); // 별미: 희귀 동물이면 다음 비행 동안 (R-407)
             Save();
             Fed?.Invoke(o);
             if (o.stageChanged) StageChanged?.Invoke(o.newStage);
@@ -789,6 +791,16 @@ namespace DragonRecipe.Care
             if (!IsLoaded) return;
             TribeQuests.Complete(State.tribes, TribeSettings, tribe, difficulty);
             TribesChanged?.Invoke();
+        }
+
+        /// <summary>희귀 동물을 마을에 선물함 (R-407): 그 종족의 호감도가 오른다. 오른 양을 돌려준다</summary>
+        public static float ReportGift(Tribe tribe, FoodTrait trait)
+        {
+            if (!IsLoaded) return 0f;
+            float before = TribeLogic.Reputation(State.tribes, tribe);
+            TribeLogic.Add(State.tribes, tribe, TribeGifts.RepFor(tribe, trait, TribeSettings), TribeSettings);
+            TribesChanged?.Invoke();
+            return TribeLogic.Reputation(State.tribes, tribe) - before;
         }
 
         /// <summary>종족이 기르는 가축을 낚아챔: 그 종족의 호감도가 떨어진다</summary>
