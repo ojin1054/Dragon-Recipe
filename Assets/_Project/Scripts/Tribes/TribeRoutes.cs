@@ -91,7 +91,7 @@ namespace DragonRecipe.Tribes
 
     /// <summary>
     /// 종족 마을의 부락과 길 (R-403, 순수 계산 → 테스트 가능).
-    /// - 마을마다 같은 종족 부락이 수도 3 · 마을 2 · 전초기지 1개씩 딸려, 본 마을에서 약 88~112m 떨어져 선다.
+    /// - 마을마다 같은 종족 부락이 수도 3 · 마을 2 · 전초기지 1개씩 딸려, 본 마을에서 약 160~210m 떨어져 선다 (R-409).
     ///   폭풍 띠 안쪽, 사냥 구역 밖, 둥지 바위산·물·다른 마을을 피하고, 서로 고르게 벌어지게 고른다.
     /// - 종족 길: 본 마을 광장 가장자리 → 부락. 경계 길: 같은 구역의 다른 종족 마을끼리 (이동 무리·원정 군대가 다닌다).
     /// - 길은 곧지 않고 완만하게 굽는다 (시드 고정이라 같은 구역은 늘 같은 길).
@@ -111,7 +111,13 @@ namespace DragonRecipe.Tribes
 
         /// <summary>마을 크기별 부락 수와 본 마을에서 떨어진 거리</summary>
         public static int HamletCount(VillageKind kind) => kind == VillageKind.Capital ? 3 : kind == VillageKind.Village ? 2 : kind == VillageKind.Outpost ? 1 : 0;
-        public static float HamletDistance(VillageKind kind) => kind == VillageKind.Capital ? 112f : kind == VillageKind.Village ? 100f : 88f;
+        /// <summary>
+        /// 부락이 본 마을에서 떨어지고 싶은 거리 (R-409: 성 바로 옆이 아니라 들판 너머로, 112·100·88 → 210·185·160).
+        /// 그 거리에 자리가 없으면 HamletMinDistance까지 조금씩 당겨 다시 본다
+        /// </summary>
+        public static float HamletDistance(VillageKind kind) => kind == VillageKind.Capital ? 210f : kind == VillageKind.Village ? 185f : 160f;
+        /// <summary>자리가 없을 때 당겨 올 수 있는 가장 가까운 거리: 본 마을 성벽에서 부락 울타리까지 최소 70m는 벌어진다</summary>
+        public static float HamletMinDistance(VillageKind kind) => SettlementRadius(kind) + HamletRadius + 70f;
 
         /// <summary>마을 크기별 반지름 (TribeWorld가 쓰는 집 고리 기준, 울타리까지)</summary>
         public static float SettlementRadius(VillageKind kind) => kind == VillageKind.Capital ? 64f : kind == VillageKind.Village ? 51f : kind == VillageKind.Outpost ? 39f : 20f;
@@ -183,6 +189,7 @@ namespace DragonRecipe.Tribes
             inward.y = 0f;
             float inwardAng = inward.sqrMagnitude > 1f ? Mathf.Atan2(inward.z, inward.x) : 0f;
             const int Candidates = 36;
+            float minDist = Mathf.Min(dist, HamletMinDistance(main.site.kind));
             for (int k = 0; k < want; k++)
             {
                 float bestScore = float.MinValue, bestAng = 0f;
@@ -190,7 +197,12 @@ namespace DragonRecipe.Tribes
                 for (int i = 0; i < Candidates; i++)
                 {
                     float ang = i / (float)Candidates * Mathf.PI * 2f;
-                    var at = main.center + new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)) * dist;
+                    var dir = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang));
+                    // 그 방향에서 놓을 수 있는 가장 먼 자리 (바라는 거리부터 10m씩 당긴다)
+                    float d = dist;
+                    while (d > minDist && !HamletFree(main.center + dir * d, main, nest, placed, result)) d -= 10f;
+                    d = Mathf.Max(d, minDist);
+                    var at = main.center + dir * d;
                     if (!HamletFree(at, main, nest, placed, result)) continue;
                     float gap = Mathf.PI;
                     for (int t = 0; t < taken.Count; t++)
@@ -201,7 +213,8 @@ namespace DragonRecipe.Tribes
                         gap = Mathf.Min(gap, g);
                     }
                     float toward = Mathf.Cos(ang - inwardAng); // 사냥 구역 쪽이면 조금 더 좋게
-                    float score = gap + toward * 0.15f;
+                    // 멀리 놓일수록 좋게 (가까이 당겨진 자리는 다른 방향이 다 막혔을 때만)
+                    float score = gap + toward * 0.15f + (d - minDist) / Mathf.Max(1f, dist - minDist) * 0.6f;
                     if (score > bestScore)
                     {
                         bestScore = score;

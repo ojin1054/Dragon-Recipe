@@ -608,6 +608,11 @@ namespace DragonRecipe.Nests
                 var p = Spot(4f);
                 float th = Range(rng, look.treeMin, look.treeMax);
                 float crown = Range(rng, look.crownMin, look.crownMax);
+                // 작은·중간·큰 나무 (R-411): 자리마다 정해진 등급만큼 키와 잎을 함께 키운다
+                float grow = NestScatterLogic.TierScale(NestScatterLogic.TierAt(p), NestScatterLogic.Hash01(p, 977));
+                grow = Mathf.Min(grow, Mathf.Max(1f, NestScatterLogic.TierMaxHeight / th));
+                th *= grow;
+                crown *= grow;
                 var tree = new GameObject($"Tree_{site.id}_{i}").transform;
                 tree.SetParent(root, false);
                 tree.SetPositionAndRotation(p, Quaternion.Euler(0f, Range(rng, 0f, 360f), 0f));

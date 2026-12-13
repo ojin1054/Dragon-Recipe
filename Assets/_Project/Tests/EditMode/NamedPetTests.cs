@@ -11,6 +11,18 @@ namespace DragonRecipe.Tests
     public class NamedPetTests
     {
         [Test]
+        public void HiddenNamed_ComesOut_OnlyWhenTheDragonLooksCloseAndLow()
+        {
+            // R-410: 거처 위를 높이 지나가거나 멀리서는 나오지 않는다. 가까이 낮게 살피러 와야 튀어나온다
+            var lair = new Vector3(100f, 5f, 200f);
+            Assert.IsTrue(NamedLogic.ShouldReveal(lair + new Vector3(20f, 25f, -30f), lair), "가까이 낮게");
+            Assert.IsFalse(NamedLogic.ShouldReveal(lair + new Vector3(0f, NamedLogic.RevealHeight + 5f, 0f), lair), "바로 위라도 높으면 그대로 숨어 있다");
+            Assert.IsFalse(NamedLogic.ShouldReveal(lair + new Vector3(NamedLogic.RevealRange + 5f, 10f, 0f), lair), "조금만 멀어도 나오지 않는다");
+            Assert.Less(NamedLogic.RevealRange, NamedLogic.AggroRange * 0.5f, "예전(배회하다 150m에서 덤빔)보다 훨씬 가까이 와야 한다");
+            Assert.Greater(NamedLogic.RustleRange, NamedLogic.RevealRange * 2f, "튀어나오기 전에 낌새(흙먼지)를 먼저 본다");
+        }
+
+        [Test]
         public void EveryNestHasOneNamed_AndIdsAreUnique()
         {
             var nests = new HashSet<string>();

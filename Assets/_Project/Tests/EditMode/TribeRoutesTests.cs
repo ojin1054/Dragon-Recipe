@@ -34,6 +34,29 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void HamletsStandWellAwayFromTheirVillage()
+        {
+            // R-409: 부락이 성(본 마을) 바로 옆에 붙지 않는다. 성벽에서 부락 울타리까지 70m 넘게 벌어지고, 대부분은 바라는 거리 가까이에 선다
+            int total = 0, far = 0;
+            foreach (var nest in Nests())
+            {
+                var list = TribeRoutes.Settlements(nest);
+                foreach (var h in list)
+                {
+                    if (!h.IsHamlet) continue;
+                    var main = list.Find(m => !m.IsHamlet && m.site.name == h.site.name);
+                    float d = new Vector2(h.center.x - main.center.x, h.center.z - main.center.z).magnitude;
+                    Assert.GreaterOrEqual(d + 0.01f, TribeRoutes.HamletMinDistance(main.site.kind), $"{h.Name}: 성에서 너무 가깝다 ({d:0}m)");
+                    Assert.Greater(d - main.radius - TribeRoutes.HamletRadius, 69f, $"{h.Name}: 성벽과 부락 사이 들판");
+                    total++;
+                    if (d >= TribeRoutes.HamletDistance(main.site.kind) - 30f) far++;
+                }
+            }
+            Assert.Greater(total, 0);
+            Assert.GreaterOrEqual(far, total / 2, "부락 절반 이상은 바라는 거리 가까이에 선다");
+        }
+
+        [Test]
         public void HamletsStayClearOfStormNestAndEachOther()
         {
             foreach (var nest in Nests())

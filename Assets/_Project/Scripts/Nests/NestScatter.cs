@@ -185,6 +185,7 @@ namespace DragonRecipe.Nests
                         item.size = Mathf.Lerp(3.2f, 6f, c);
                         break;
                 }
+                ApplyTier(ref item, all); // 작은·중간·큰 나무 (R-411)
                 into.Add(item);
             }
 
@@ -313,12 +314,14 @@ namespace DragonRecipe.Nests
                 if (Blocked(p, 4f, all)) continue;
                 float tall = Mathf.Lerp(0.7f, 1f, w);
                 bool emergent = big < r.emergent && w > 0.5f;
-                into.Add(new ScatterItem
+                var tree = new ScatterItem
                 {
                     kind = ScatterKind.Tree, grove = true, biome = r.tree, pos = p, yaw = yaw, variant = yaw < 160f ? 1 : 0,
                     height = (emergent ? Mathf.Lerp(r.emergentMinH, r.emergentMaxH, h) : Mathf.Lerp(r.minH, r.maxH, h)) * tall,
                     size = Mathf.Lerp(r.minS, r.maxS, s) * (emergent ? 1.3f : 1f)
-                });
+                };
+                if (!emergent) ApplyTier(ref tree, all); // 작은·중간·큰 나무 (R-411). 솟은 거목은 이미 크다
+                into.Add(tree);
             }
 
             // 둘레 띠: 작은 무리로 들판 쪽에 번진다
@@ -332,11 +335,13 @@ namespace DragonRecipe.Nests
                 float f = NestWilds.Fringe(wild, p);
                 if (roll > f * r.fringeChance * density || Blocked(p, 4f, all)) continue;
                 float big = Mathf.Lerp(0.6f, 1f, f);
-                into.Add(new ScatterItem
+                var tree = new ScatterItem
                 {
                     kind = ScatterKind.Tree, grove = true, biome = r.tree, pos = p, yaw = yaw, variant = yaw < 180f ? 1 : 0,
                     height = Mathf.Lerp(r.minH, r.maxH, h) * big, size = Mathf.Lerp(r.minS, r.maxS, s) * Mathf.Lerp(0.8f, 1f, f)
-                });
+                };
+                ApplyTier(ref tree, all);
+                into.Add(tree);
             }
 
             // 바위 뿔·수정 기둥
@@ -550,6 +555,67 @@ namespace DragonRecipe.Nests
                 for (int i = i0; i < i1; i++)
                     into.Add((new Vector3((i + shift) * step, 0f, j * row), i, j));
             }
+        }
+
+        // ───────── 나무 크기 등급 (R-411) ─────────
+
+        /// <summary>나무 크기 등급: 작은 나무 · 중간 나무 · 큰 나무</summary>
+        public enum TreeTier { Small, Medium, Large }
+
+        /// <summary>등급별 비율 (작은 42% · 중간 38% · 큰 20%)</summary>
+        public const float SmallShare = 0.42f, MediumShare = 0.38f;
+        /// <summary>등급이 키워 줄 수 있는 가장 큰 키 (m): 원래 큰 숲 나무가 하늘을 다 막지 않게</summary>
+        public const float TierMaxHeight = 58f;
+        /// <summary>큰·중간 나무가 둘레에 더 비워 둘 거리 (m). 자리가 좁으면 한 등급 작아진다</summary>
+        public const float LargeRoom = 14f, MediumRoom = 8f;
+
+        /// <summary>자리마다 늘 같은 0~1 값 (salt로 다른 값을 뽑는다). 난수 흐름을 건드리지 않아 다른 풍경 자리는 그대로다</summary>
+        public static float Hash01(Vector3 p, int salt)
+        {
+            unchecked
+            {
+                uint h = (uint)Mathf.FloorToInt(p.x * 8f) * 73856093u ^ (uint)Mathf.FloorToInt(p.z * 8f) * 19349663u ^ (uint)salt * 83492791u;
+                h ^= h >> 13;
+                h *= 0x5bd1e995u;
+                h ^= h >> 15;
+                return (h & 0xffffff) / (float)0x1000000;
+            }
+        }
+
+        /// <summary>그 자리 나무의 등급 (자리마다 늘 같다)</summary>
+        public static TreeTier TierAt(Vector3 p)
+        {
+            float r = Hash01(p, 409);
+            return r < SmallShare ? TreeTier.Small : r < SmallShare + MediumShare ? TreeTier.Medium : TreeTier.Large;
+        }
+
+        /// <summary>등급별 크기 배율: 작은 1.0~1.2 · 중간 1.6~1.95 · 큰 2.5~3.0 (v = 0~1, 등급 안의 차이)</summary>
+        public static float TierScale(TreeTier tier, float v) => tier switch
+        {
+            TreeTier.Small => Mathf.Lerp(1f, 1.2f, v),
+            TreeTier.Medium => Mathf.Lerp(1.6f, 1.95f, v),
+            _ => Mathf.Lerp(2.5f, 3f, v)
+        };
+
+        /// <summary>
+        /// 나무에 크기 등급을 입힌다 (키·잎 크기를 같은 배율로). 큰 나무는 둘레가 넉넉해야 서고, 좁으면 한 등급씩 작아진다.
+        /// 키는 TierMaxHeight를 넘지 않는다 (이미 그보다 큰 나무는 그대로)
+        /// </summary>
+        public static void ApplyTier(ref ScatterItem item, IReadOnlyList<NestSite> all)
+        {
+            var tier = TierAt(item.pos);
+            if (tier == TreeTier.Large && Blocked(item.pos, LargeRoom, all)) tier = TreeTier.Medium;
+            if (tier == TreeTier.Medium && Blocked(item.pos, MediumRoom, all)) tier = TreeTier.Small;
+            Grow(ref item, tier);
+        }
+
+        /// <summary>그 등급만큼 키와 잎을 같은 배율로 키운다 (순수 계산). 키는 TierMaxHeight까지만</summary>
+        public static void Grow(ref ScatterItem item, TreeTier tier)
+        {
+            float k = TierScale(tier, Hash01(item.pos, 977));
+            if (item.height * k > TierMaxHeight) k = Mathf.Max(1f, TierMaxHeight / Mathf.Max(0.01f, item.height));
+            item.height *= k;
+            item.size *= k;
         }
 
         /// <summary>나무 하나의 생김새와 부딪히는 몸 (NestScatter가 그대로 세운다, 테스트가 같은 값을 본다)</summary>

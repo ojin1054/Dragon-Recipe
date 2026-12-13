@@ -11,8 +11,10 @@ using UnityEngine.SceneManagement;
 namespace DragonRecipe.Hostile
 {
     /// <summary>
-    /// 네임드 몬스터 (R-346, R-349): 둥지 구역마다 하나씩, 둥지에서 멀리 떨어진 서식지(NamedLair) 둘레를 배회한다.
-    /// 지도 표시가 없어 구역을 날아다니며 찾아야 하고, 서식지 가까이 오면 덤빈다 (해츨링은 상대하지 않는다: 쫓지도, 맞지도 않는다).
+    /// 네임드 몬스터 (R-346, R-349): 둥지 구역마다 하나씩, 둥지에서 멀리 떨어진 서식지(NamedLair)에 산다.
+    /// 평소에는 거처 안에 숨어 보이지 않는다 (R-410). 지도 표시가 없어 수상한 거처를 찾아 가까이 낮게 다가가거나 거처를 공격해야
+    /// 흙먼지를 일으키며 튀어나와 덤빈다 (해츨링은 상대하지 않는다: 쫓지도, 맞지도 않는다). 드래곤이 가까이 오면 거처에서 가끔 흙먼지가 인다.
+    /// 싸움이 끝나 거처로 돌아가면 다시 숨는다.
     /// - 날짐승: 드래곤과 맞먹는 빠르기로 공격 비행을 한다 (에이스 컴뱃처럼). 앞을 겨누고 정면으로 달려들며 탄을 쏘고,
     ///   스쳐 지나가면 급선회해 빠졌다가 다시 붙는다. 드래곤이 꼬리를 물면 좌우로 흔들며 떨쳐 내려 한다.
     /// - 땅짐승: 서식지 둘레를 달리며 하늘의 드래곤에게 탄을 쏘고, 낮게 오면 뛰어올라 문다.
@@ -36,7 +38,8 @@ namespace DragonRecipe.Hostile
         /// <summary>날짐승이 땅에서 띄우는 최소 높이 (m)</summary>
         const float MinClearance = 9f;
 
-        enum Mode { Roam, Fight, Stunned, Carried, Recover, Home }
+        /// <summary>Hidden = 거처 안에 숨어 있다 (몸이 보이지 않고 맞지도 않는다, R-410)</summary>
+        enum Mode { Roam, Fight, Stunned, Carried, Recover, Home, Hidden }
         /// <summary>날짐승 공중전: 달려들기 → (스쳐 지나가면) 급선회해 빠지기 → 다시 달려들기. 꼬리를 물리면 흔들어 떨치기</summary>
         enum Air { Attack, Break, Evade }
 
@@ -206,6 +209,7 @@ namespace DragonRecipe.Hostile
                 n.waypoint = start;
                 n.groundAt = GroundBelow(start);
                 n.vel = sp.flyer ? Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward * n.combat.cruise : Vector3.zero;
+                Hide(n, puff: false); // 거처 안에 숨어서 시작한다 (R-410)
                 _all.Add(n);
             }
         }
@@ -228,6 +232,17 @@ namespace DragonRecipe.Hostile
             foreach (var n in _all)
             {
                 if (!n.Root) continue;
+                if (n.mode == Mode.Hidden)
+                {
+                    if (!flying || hatchling) continue;
+                    var dp = dragon.Model.Position;
+                    if (NamedLogic.ShouldReveal(dp, n.lair)) Reveal(n, dp);
+                    else
+                    {
+                        Rustle(n, dp, dt);
+                        continue;
+                    }
+                }
                 switch (n.mode)
                 {
                     case Mode.Roam:
@@ -262,7 +277,12 @@ namespace DragonRecipe.Hostile
                         }
                         break;
                 }
-                if (n.mode == Mode.Home && Flat(n.Root.position, n.lair) < n.roam) n.mode = Mode.Roam;
+                // 거처에 돌아오면 다시 숨는다 (R-410)
+                if (n.mode == Mode.Home && Flat(n.Root.position, n.lair) < (n.species.flyer ? 24f : 8f))
+                {
+                    Hide(n, puff: true);
+                    continue;
+                }
                 bool limp = n.mode == Mode.Stunned || n.mode == Mode.Carried || (n.mode == Mode.Recover && !n.landed);
                 bool walking = !n.species.flyer && !limp && !n.leaping && n.mode != Mode.Recover;
                 float gait = walking ? Mathf.Clamp(new Vector2(n.vel.x, n.vel.z).magnitude / Mathf.Max(1f, n.combat.run), 0.25f, 1f) : 0f;
@@ -270,6 +290,54 @@ namespace DragonRecipe.Hostile
             }
             UpdateShots(dragon, body, dt);
         }
+
+        /// <summary>거처 안으로 숨는다: 몸을 감추고 기운을 되찾는다 (R-410)</summary>
+        void Hide(Named n, bool puff)
+        {
+            if (puff && n.Root.gameObject.activeSelf) SkillFx.Burst(n.Root.position, DustColor, n.species.size * 1.2f);
+            SkillFx.Clear(n.Root);
+            n.mode = Mode.Hidden;
+            n.hp = n.maxHp;
+            n.vel = Vector3.zero;
+            n.leaping = false;
+            n.volleyLeft = 0;
+            n.timer = Random.Range(1f, 3f);
+            n.Root.position = n.lair;
+            n.Root.gameObject.SetActive(false);
+        }
+
+        /// <summary>거처에서 튀어나온다: 드래곤 쪽 거처 가장자리에서 흙먼지와 함께 솟아 곧장 덤빈다 (R-410)</summary>
+        void Reveal(Named n, Vector3 dragonAt)
+        {
+            var dir = dragonAt - n.lair;
+            dir.y = 0f;
+            dir = dir.sqrMagnitude > 1f ? dir.normalized : Vector3.forward;
+            var start = n.lair + dir * (NamedLair.Radius * 0.35f);
+            n.groundAt = GroundBelow(start);
+            start.y = n.groundAt + n.species.size * 0.45f;
+            n.Root.gameObject.SetActive(true);
+            n.Root.SetPositionAndRotation(start, Quaternion.LookRotation(dir));
+            n.waypoint = start;
+            n.vel = n.species.flyer ? (dir * 0.45f + Vector3.up).normalized * n.combat.boost * 0.8f : Vector3.zero;
+            n.landed = false;
+            SkillFx.Burst(start, DustColor, n.species.size * 2.4f);
+            SkillFx.Burst(start + Vector3.up * n.species.size, n.species.color, n.species.size * 1.3f);
+            Haptics.Pulse(0.45f);
+            Engage(n);
+        }
+
+        /// <summary>숨은 채 드래곤이 근처(RustleRange)를 지나면 거처에서 가끔 흙먼지가 피어오른다: 무언가 있다는 낌새 (R-410)</summary>
+        void Rustle(Named n, Vector3 dragonAt, float dt)
+        {
+            if (Flat(dragonAt, n.lair) > NamedLogic.RustleRange || (n.timer -= dt) > 0f) return;
+            n.timer = Random.Range(2.2f, 4.5f);
+            float a = Random.Range(0f, Mathf.PI * 2f);
+            var at = n.lair + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * Random.Range(2f, NamedLair.Radius * 0.6f);
+            at.y = GroundBelow(at) + 0.6f;
+            SkillFx.Puff(at, Vector3.up * 2.5f + Random.insideUnitSphere, n.species.size * 0.35f, n.species.size * 0.9f, 1.1f, DustColor);
+        }
+
+        static readonly Color DustColor = new Color(0.75f, 0.7f, 0.62f);
 
         void Engage(Named n)
         {
@@ -819,6 +887,13 @@ namespace DragonRecipe.Hostile
             int count = 0;
             foreach (var n in _all)
             {
+                // 숨은 거처를 치면 튀어나온다 (R-410)
+                if (n.mode == Mode.Hidden && n.Root && (hit.damage > 0f || hit.stun > 0f || hit.burn > 0f || hit.push.sqrMagnitude > 0.01f)
+                    && area.Contains(n.lair, NamedLair.Radius * 0.8f) && _session.dragon)
+                {
+                    Reveal(n, _session.dragon.Model.Position);
+                    continue;
+                }
                 if (!Fighting(n) || !area.Contains(n.Root.position, n.Reach)) continue;
                 if (hit.damage <= 0f && hit.stun <= 0f && hit.sleep <= 0f && hit.slow <= 0f && hit.burn <= 0f && hit.push.sqrMagnitude < 0.01f) continue;
                 n.hp -= Mathf.Max(0f, hit.damage);

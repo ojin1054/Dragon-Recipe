@@ -137,10 +137,26 @@ namespace DragonRecipe.Care
 
         /// <summary>탄이 날아가는 시간 (초)</summary>
         public const float ShotLife = 5f;
-        /// <summary>네임드를 알아채는 거리: 서식지에서 이만큼 안으로 들어와야 덤빈다 (찾아가야 한다)</summary>
+        /// <summary>네임드를 알아채는 거리: 거처 밖에 나와 있을 때 서식지에서 이만큼 안으로 들어오면 덤빈다</summary>
         public const float AggroRange = 150f;
         /// <summary>서식지에서 이만큼 멀어지면 쫓기를 그만두고 돌아간다</summary>
         public const float LeashRange = 380f;
+
+        /// <summary>
+        /// 숨은 네임드가 튀어나오는 거리 (R-410): 드래곤이 거처에서 수평으로 이만큼 안, 거처 땅에서 RevealHeight 아래로 와야 한다.
+        /// 거처가 수상해서 낮게 살피러 가야 만난다 (높이 지나가기만 해서는 나오지 않는다)
+        /// </summary>
+        public const float RevealRange = 60f;
+        public const float RevealHeight = 70f;
+        /// <summary>숨은 네임드의 거처에서 가끔 흙먼지가 이는 거리 (무언가 있다는 낌새)</summary>
+        public const float RustleRange = 170f;
+
+        /// <summary>드래곤(위치)이 숨은 네임드를 깨울 만큼 거처(땅 위 자리)에 가까이 낮게 왔는지</summary>
+        public static bool ShouldReveal(Vector3 dragon, Vector3 lair)
+        {
+            float dx = dragon.x - lair.x, dz = dragon.z - lair.z;
+            return dx * dx + dz * dz <= RevealRange * RevealRange && dragon.y - lair.y <= RevealHeight;
+        }
 
         /// <summary>단계별 전투 수치 (1~5)</summary>
         public static NamedCombat Combat(int stage)
