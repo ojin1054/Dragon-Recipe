@@ -259,9 +259,9 @@ namespace DragonRecipe.Core
         public static SfxCue GrabRefused(GrowthStage stage, float jitter)
             => new SfxCue(Folder + "sfx_grab", 0.6f, 0.78f * BodyPitch(stage) * Jit(jitter));
 
-        /// <summary>먹기: 두 테이크를 번갈아</summary>
-        public static SfxCue Chomp(GrowthStage stage, int take, float jitter)
-            => new SfxCue($"{Folder}sfx_chomp_0{Take(take)}", 0.9f, BodyPitch(stage) * Jit(jitter));
+        /// <summary>먹기(삼키기): 사용자가 고른 한 소리만 쓴다 (R-408, 예전 2번 테이크)</summary>
+        public static SfxCue Chomp(GrowthStage stage, float jitter)
+            => new SfxCue(Folder + "sfx_chomp", 0.9f, BodyPitch(stage) * Jit(jitter));
 
         /// <summary>둥지에서 쉬는 숨 (반복). 쓰다듬으면 그르릉으로 넘어간다</summary>
         public const string RestBreathClip = Folder + "sfx_rest_breath_loop";

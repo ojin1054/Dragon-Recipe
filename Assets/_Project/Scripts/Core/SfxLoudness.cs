@@ -19,8 +19,7 @@ namespace DragonRecipe.Core
         {
             { "sfx_body_thud_01", -9.4f },
             { "sfx_body_thud_02", -13.2f },
-            { "sfx_chomp_01", -12.4f },
-            { "sfx_chomp_02", -11.9f },
+            { "sfx_chomp", -11.9f },
             { "sfx_crash_break_01", -8.8f },
             { "sfx_crash_break_02", -8.6f },
             { "sfx_dragon_hurt_adult", -7.9f },

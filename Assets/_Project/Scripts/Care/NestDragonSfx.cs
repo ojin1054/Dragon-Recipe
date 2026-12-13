@@ -7,7 +7,7 @@ namespace DragonRecipe.Care
     /// <summary>
     /// 둥지 드래곤 소리 (R-374). <see cref="NestDragonTouch"/>가 붙인다.
     /// - 쓰다듬으면 그르릉 (<see cref="DragonSfxRules.NestBreath"/>). 평소 쉬는 숨은 뺐다 (R-381).
-    /// - 먹이를 주면 먹는 소리 (<see cref="DragonCare.Fed"/>), 두 테이크를 번갈아.
+    /// - 먹이를 주면 먹는 소리 (<see cref="DragonCare.Fed"/>).
     /// 소리 높이는 성장 단계를 따른다.
     /// </summary>
     [RequireComponent(typeof(NestDragonTouch))]
@@ -15,7 +15,6 @@ namespace DragonRecipe.Care
     {
         NestDragonTouch _touch;
         SfxLoop _rest, _purr;
-        int _chompTake;
 
         static GrowthStage Stage => DragonCare.State != null ? DragonCare.State.stage : GrowthStage.Hatchling;
         static float Jitter => Random.Range(-1f, 1f);
@@ -59,6 +58,6 @@ namespace DragonRecipe.Care
             loop.Set(volume, pitch);
         }
 
-        void OnFed(FeedOutcome o) => Sfx.Play(DragonSfxRules.Chomp(Stage, _chompTake++, Jitter), transform.position);
+        void OnFed(FeedOutcome o) => Sfx.Play(DragonSfxRules.Chomp(Stage, Jitter), transform.position);
     }
 }

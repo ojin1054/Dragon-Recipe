@@ -25,7 +25,6 @@ namespace DragonRecipe.Flight
         float _pendingStepAt = float.PositiveInfinity;
         float _pendingRun01;
         bool _wasCrouching, _wasEating;
-        int _chompTake;
 
         GrowthStage Stage => _c && _c.stage ? _c.stage.stage : GrowthStage.Hatchling;
         static float Jitter => Random.Range(-1f, 1f);
@@ -92,7 +91,7 @@ namespace DragonRecipe.Flight
             if (!_c || GamePause.IsPaused) return;
             UpdateRunUp();
             bool eating = _c.IsEating;
-            if (eating && !_wasEating) Sfx.Play(DragonSfxRules.Chomp(Stage, _chompTake++, Jitter), transform.position);
+            if (eating && !_wasEating) Sfx.Play(DragonSfxRules.Chomp(Stage, Jitter), transform.position);
             _wasEating = eating;
             bool airborne = _c.IsFlying && !_c.IsUnderwater && _c.Model != null;
             if (!airborne)

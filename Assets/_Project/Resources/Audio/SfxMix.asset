@@ -78,11 +78,8 @@ MonoBehaviour:
   - label: "낚아채기"
     clip: sfx_grab
     volume: 1
-  - label: "먹기 1"
-    clip: sfx_chomp_01
-    volume: 1
-  - label: "먹기 2"
-    clip: sfx_chomp_02
+  - label: "먹기"
+    clip: sfx_chomp
     volume: 1
   - label: "구슬 발사 (불)"
     clip: sfx_magic_shot_fire
