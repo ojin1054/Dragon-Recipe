@@ -8,8 +8,8 @@ namespace DragonRecipe.Care
     /// 별미 (R-407): 둥지에서 희귀 동물을 먹이면 다음 비행 한 번 동안 볼트·브레스가 그 동물의 원소에 맞게 바뀐다.
     /// 드래곤 속성과 상관없이 먹은 동물의 원소를 따르고, 새로 먹이면 덮어쓴다. 순수 계산이라 테스트할 수 있다.
     /// - 불: 볼트가 세 갈래로 나간다 (양옆 갈래는 피해 절반)
-    /// - 물: 맞은 적이 느려지고, 기절·잠·화상이 30% 오래 간다
-    /// - 땅: 볼트 폭발 범위 +40%, 맞은 적을 밀어낸다
+    /// - 물: 볼트·브레스 스태미나 소모 -40%, 브레스 거리 +25% (사용자가 바꾸자고 함, 효과는 기본값)
+    /// - 땅: 볼트 폭발 범위 1.5배, 맞은 적을 밀어낸다
     /// - 바람: 볼트 충전 +1, 30% 빨리 찬다
     /// </summary>
     public static class DelicacyLogic
@@ -19,8 +19,9 @@ namespace DragonRecipe.Care
 
         public const float SideBoltAngle = 12f;
         public const float SideBoltDamage = 0.5f;
-        public const float WaterDuration = 1.3f;
-        public const float EarthBurst = 1.4f;
+        public const float WaterStamina = 0.6f;
+        public const float WaterBreathRange = 1.25f;
+        public const float EarthBurst = 1.5f;
         public const float EarthPush = 14f;
         public const float WindCooldown = 0.7f;
 
@@ -63,8 +64,12 @@ namespace DragonRecipe.Care
                 case FoodTrait.Water:
                 {
                     var c = spec.Clone();
-                    c.enemyEffects |= SkillEffect.Slow;
-                    c.effectDuration = Mathf.Max(c.effectDuration, 1.5f) * WaterDuration;
+                    if (orb) c.staminaCost *= WaterStamina;
+                    else
+                    {
+                        c.staminaPerSecond *= WaterStamina;
+                        c.range *= WaterBreathRange;
+                    }
                     return c;
                 }
                 case FoodTrait.Earth when orb:

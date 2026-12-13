@@ -115,8 +115,12 @@ namespace DragonRecipe.Tests
 
             DelicacyLogic.Serve(s, FoodTrait.Water, true);
             var water = DelicacyLogic.Apply(orb, s);
-            Assert.IsTrue((water.enemyEffects & SkillEffect.Slow) != 0);
-            Assert.Greater(water.effectDuration, orb.effectDuration);
+            Assert.AreEqual(orb.staminaCost * DelicacyLogic.WaterStamina, water.staminaCost, 1e-4f);
+            var breath = book.Breath(DragonForm.Tide);
+            var wb = DelicacyLogic.Apply(breath, s);
+            Assert.AreEqual(breath.staminaPerSecond * DelicacyLogic.WaterStamina, wb.staminaPerSecond, 1e-4f);
+            Assert.AreEqual(breath.range * DelicacyLogic.WaterBreathRange, wb.range, 1e-3f);
+            Assert.AreEqual(1.5f, DelicacyLogic.EarthBurst, 1e-5f, "땅 별미는 범위 150%");
 
             DelicacyLogic.Serve(s, FoodTrait.Fire, true);
             Assert.AreSame(orb, DelicacyLogic.Apply(orb, s), "불은 갈래만 늘고 수치는 그대로");
