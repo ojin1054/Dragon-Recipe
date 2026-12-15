@@ -363,7 +363,7 @@
   - 그림: [CobraCamera.png](../Art/Flight/CobraCamera.png)(카메라 옆모습), [CobraWingTimeline.png](../Art/Flight/CobraWingTimeline.png)(동작 시간표, 갱신)
   - 주요 파일: `Flight/FlightModel.cs`, `Flight/FlightParams.cs`, `CameraRig/FollowCamera.cs`, `CameraRig/SpeedJuice.cs`, `Core/FlightTrickDriver.cs`
 - 확인: EditMode `Cobra_OvershootsPastVertical_ThenNoseDipsBelowLevelOnRecovery` 추가, 기존 코브라·제동 테스트와 함께 Mono 실행기로 통과(전체 495 통과, 실패 94는 엔진 호출 테스트). PlayMode 테스트 컴파일 성공. 카메라·흔들림·비행운은 Unity 화면에서 못 봤다.
-- 커밋: (작업 트리 반영)
+- 커밋: 562b954
 - 남은 일: Unity에서 카메라가 너무 낮아 땅이 가리지 않는지(`cobraLower`), 다가가는 정도(`cobraCloseIn`), 떨림 세기(`cobraRumble`), 비행운 양 확인. 에이스 컴뱃 7의 쿨빗(계속 당기면 뒤로 한 바퀴)은 아직 없다.
 
 ## 질문 (구현 요청 아님)
