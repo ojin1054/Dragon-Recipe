@@ -913,8 +913,8 @@ namespace DragonRecipe.Tests
         {
             var p = new FlightParams();
             var run = new RunUpModel(100f);
-            for (int i = 0; i < 4; i++) run.Tap(p);
-            Assert.AreEqual(p.runTapAccel * 4f, run.RunSpeed, 1e-4f);
+            for (int i = 0; i < 3; i++) run.Tap(p);
+            Assert.AreEqual(p.runTapAccel * 3f, run.RunSpeed, 1e-4f);
             float before = run.RunSpeed;
             for (int i = 0; i < 25; i++) run.Step(Dt, p);
             Assert.Less(run.RunSpeed, before, "탭을 멈추면 느려져야 함");

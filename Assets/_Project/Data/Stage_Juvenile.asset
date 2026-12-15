@@ -35,7 +35,7 @@ MonoBehaviour:
     stallSpeed: 8
     maxSpeed: 45
     diveMaxSpeedBonus: 20
-    runTapAccel: 1.5
+    runTapAccel: 3
     runMaxSpeed: 11
     runFriction: 3
     launchSpeed: 12

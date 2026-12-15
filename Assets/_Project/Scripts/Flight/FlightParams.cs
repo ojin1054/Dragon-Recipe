@@ -39,7 +39,7 @@ namespace DragonRecipe.Flight
 
         [Header("이륙: 달리기 (= 파워 → 출발 속도)")]
         [Tooltip("탭 한 번에 붙는 달리기 속도 (m/s)")]
-        public float runTapAccel = 1.5f;
+        public float runTapAccel = 3f;
         public float runMaxSpeed = 11f;
         [Tooltip("탭을 멈추면 줄어드는 달리기 속도 (m/s²)")]
         public float runFriction = 3f;

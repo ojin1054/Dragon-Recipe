@@ -35,7 +35,7 @@ MonoBehaviour:
     maxSpeed: 75
     diveDragScale: 0.35
     diveMaxSpeedBonus: 23.4
-    runTapAccel: 1.5
+    runTapAccel: 3
     runMaxSpeed: 11
     runFriction: 3
     launchSpeed: 18
