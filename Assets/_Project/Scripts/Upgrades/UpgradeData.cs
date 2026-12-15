@@ -348,7 +348,7 @@ namespace DragonRecipe.Upgrades
                 .Steps("최대 체력 +8%", "최대 체력 +10%, 땅에 닿을 때 피해 -4%", "최대 체력 +12%, 스태미나 회복 +6%")
                 .Cost(Earth, 6).StatLv(BuffStat.MaxHealth, 1.08f, 1.1f, 1.12f).StatAt(1, BuffStat.DamageTaken, 0.96f).StatAt(2, BuffStat.StaminaRegen, 1.06f),
             N("f_agility2", "코브라 기동", "코브라 기동 · 기동 소모 · 기동 뒤 속도", UpgradeBranch.Flight, "target", 0, 0, "f_agility")
-                .Steps("코브라 기동: 기수를 빠르게 두 번 당기면 몸을 세워 급제동", "코브라 기동 스태미나 -30%, 기수 반응 +10%", "코브라 기동 뒤 남는 속도 +30%")
+                .Steps("코브라 기동: 제동하며 기수를 끝까지 당기면 몸을 세워 급제동", "코브라 기동 스태미나 -30%, 기수 반응 +10%", "코브라 기동 뒤 남는 속도 +30%")
                 .Cost(Water, 3).Cost(Fire, 1).FxAt(0, UpgradeEffectKind.Cobra, 1f)
                 .StatAt(1, BuffStat.CobraCost, 0.7f).StatAt(1, BuffStat.Pitch, 1.1f).StatAt(2, BuffStat.CobraKeep, 1.3f),
             // 출발: 달리기(출발 속도)와 웅크리기(뛰어오르는 높이)

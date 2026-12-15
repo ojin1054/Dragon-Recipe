@@ -103,13 +103,20 @@ namespace DragonRecipe.Flight
         /// </summary>
         public float PoseAngle { get; private set; }
         /// <summary>코브라 기동 중 (몸을 세워 급제동)</summary>
-        public bool InCobra => _cobraLeft > 0f;
+        public bool InCobra => _cobraAge >= 0f;
+        /// <summary>코브라 기동을 계속 버틴다 (제동을 누른 채 기수를 당기고 있다). 조종 쪽이 매 걸음 넣어 준다</summary>
+        public bool HoldCobra;
+        /// <summary>제동을 누르고 있다: 날개를 펴 천천히 감속한다. 조종 쪽이 매 걸음 넣어 준다</summary>
+        public bool WantBrake;
         /// <summary>정지 비행 중</summary>
         public bool Hovering { get; private set; }
         /// <summary>정지 비행을 원한다 (날갯짓을 꾹 누르고 있다). 조종 쪽이 매 걸음 넣어 준다</summary>
         public bool WantHover;
 
-        float _cobraLeft;
+        /// <summary>코브라를 시작한 뒤 흐른 시간 (-1 = 기동 중 아님)</summary>
+        float _cobraAge = -1f;
+        /// <summary>몸을 다시 눕히기 시작한 때 (_cobraAge 기준, 무한 = 아직 버티는 중)</summary>
+        float _cobraReleaseAt = float.PositiveInfinity;
         float _cobraTarget;
         float _cobraDecel;
         const float PoseReturnRate = 240f;
@@ -355,7 +362,7 @@ namespace DragonRecipe.Flight
             _lastExertTime = float.NegativeInfinity;
             _rollRate = 0f;
             PoseAngle = 0f;
-            _cobraLeft = 0f;
+            _cobraAge = -1f;
             Hovering = false;
             WantHover = false;
         }
@@ -377,41 +384,80 @@ namespace DragonRecipe.Flight
             var p = Params;
             Stamina -= p.cobraStaminaCost;
             Exert();
-            _cobraLeft = Mathf.Max(0.1f, p.cobraDuration);
+            float duration = Mathf.Max(0.1f, p.cobraDuration);
+            _cobraAge = 0f;
+            _cobraReleaseAt = float.PositiveInfinity;
             _cobraTarget = Mathf.Min(Speed, Mathf.Max(p.stallSpeed * 1.15f, Speed * Mathf.Clamp01(p.cobraSpeedKeep)));
             // 몸을 세우고 버티는 앞 60% 동안 다 줄인다
-            _cobraDecel = (Speed - _cobraTarget) / (_cobraLeft * CobraBrakePart);
+            _cobraDecel = (Speed - _cobraTarget) / (duration * CobraBrakePart);
             return true;
         }
 
         const float CobraRisePart = 0.3f, CobraBrakePart = 0.6f;
 
-        /// <summary>기동 진행(0~1)에 따른 몸 세움 비율: 빠르게 세우고, 버티다가, 천천히 눕힌다</summary>
-        public static float CobraShape(float t)
-        {
-            t = Mathf.Clamp01(t);
-            float k = t < CobraRisePart ? t / CobraRisePart
-                : t < CobraBrakePart ? 1f
-                : 1f - (t - CobraBrakePart) / (1f - CobraBrakePart);
-            return Mathf.SmoothStep(0f, 1f, k);
-        }
-
-        /// <summary>코브라 한 걸음: 자세와 제동. 기동 중이면 true (양력을 잃지 않는다)</summary>
+        /// <summary>
+        /// 코브라 한 걸음: 자세와 제동. 기동 중이면 true (양력을 잃지 않는다).
+        /// 빠르게 몸을 세우고(앞 30%), 적어도 60%까지 버틴다. 그 뒤로도 HoldCobra면 cobraMaxHold까지 더 버티며
+        /// 속도가 더 빠지고 스태미나가 든다. 놓으면 남은 40% 동안 몸을 다시 눕힌다.
+        /// </summary>
         bool StepCobra(float dt)
         {
-            if (_cobraLeft <= 0f)
+            var p = Params;
+            if (_cobraAge < 0f)
             {
-                PoseAngle = Mathf.MoveTowards(PoseAngle, 0f, PoseReturnRate * dt);
+                float rest = WantBrake && !Grounded ? p.airBrakePose : 0f;
+                PoseAngle = Mathf.MoveTowards(PoseAngle, rest, PoseReturnRate * dt);
                 return false;
             }
-            float duration = Mathf.Max(0.1f, Params.cobraDuration);
-            float t = 1f - _cobraLeft / duration;
-            PoseAngle = Params.cobraMaxAngle * CobraShape(t);
-            if (t < CobraBrakePart && Speed > _cobraTarget)
-                Speed = Mathf.Max(_cobraTarget, Speed - _cobraDecel * dt);
-            _cobraLeft = Mathf.Max(0f, _cobraLeft - dt);
+            float duration = Mathf.Max(0.1f, p.cobraDuration);
+            float rise = duration * CobraRisePart, minHold = duration * CobraBrakePart, fall = duration - minHold;
+            _cobraAge += dt;
+            bool released = _cobraAge >= _cobraReleaseAt;
+            if (!released && _cobraAge >= minHold
+                && (!HoldCobra || Stamina <= 0f || _cobraAge >= minHold + Mathf.Max(0f, p.cobraMaxHold)))
+            {
+                _cobraReleaseAt = _cobraAge;
+                released = true;
+            }
+
+            float k;
+            if (released)
+            {
+                k = 1f - (_cobraAge - _cobraReleaseAt) / fall;
+                if (k <= 0f)
+                {
+                    _cobraAge = -1f;
+                    PoseAngle = 0f;
+                    return false;
+                }
+            }
+            else k = Mathf.Min(1f, _cobraAge / rise);
+            PoseAngle = p.cobraMaxAngle * Mathf.SmoothStep(0f, 1f, k);
+
+            if (!released)
+            {
+                if (_cobraAge <= minHold)
+                {
+                    if (Speed > _cobraTarget) Speed = Mathf.Max(_cobraTarget, Speed - _cobraDecel * dt);
+                }
+                else
+                {
+                    // 더 버티면 실속 바로 위까지 더 빠진다 (놓은 뒤 날갯짓으로 다시 붙여야 한다)
+                    // 바닥은 고정값: 공기 저항으로 조금씩 깎인 만큼 따라 내려가면 실속해 기수가 떨어진다
+                    Speed = Mathf.Max(p.stallSpeed * 1.05f, Speed - _cobraDecel * 0.5f * dt);
+                    Stamina = Mathf.Max(0f, Stamina - p.cobraHoldStaminaPerSecond * dt);
+                }
+            }
             Exert(); // 몸을 세우고 버티는 동안은 스태미나가 차지 않는다
             return true;
+        }
+
+        /// <summary>제동: 날개를 펴 공기를 받아 천천히 감속한다 (실속하지 않을 만큼은 남긴다)</summary>
+        void StepAirBrake(float dt)
+        {
+            var p = Params;
+            float floor = Mathf.Max(p.minSpeed, p.stallSpeed * 1.2f);
+            if (Speed > floor) Speed = Mathf.Max(floor, Speed - p.airBrakeDecel * dt);
         }
 
         // ───────── 정지 비행 ─────────
@@ -586,7 +632,7 @@ namespace DragonRecipe.Flight
             InHighGTurn = false;
             _turnAccum = 0f;
             PoseAngle = 0f;
-            _cobraLeft = 0f;
+            _cobraAge = -1f;
             Hovering = false;
             WantHover = false;
             ApplyLaunch(plan);
@@ -794,7 +840,7 @@ namespace DragonRecipe.Flight
                 InHighGTurn = false;
                 if (Hovering) EndHover();
                 PoseAngle = 0f;
-                _cobraLeft = 0f;
+                _cobraAge = -1f;
                 Swim(dt, stick);
                 return;
             }
@@ -806,6 +852,9 @@ namespace DragonRecipe.Flight
                 InHighGTurn = false;
                 return;
             }
+
+            // 코브라 중에는 당기는 입력이 버티기에 쓰인다: 가는 방향은 그대로 둔다
+            if (InCobra) stick = Vector2.zero;
 
             // 기수: 스틱은 기수를 "돌리는" 입력. 손을 떼면 그 각도를 그대로 유지한다 (자동 수평 복귀 없음)
             // 몸 기준: 기울인 채 당기면 등 쪽으로 돈다 (왼쪽 90도 기울이고 당기면 왼쪽으로 꺾임)
@@ -870,6 +919,7 @@ namespace DragonRecipe.Flight
                 Speed = Mathf.Max(Speed, p.minSpeed);
             }
             bool cobra = StepCobra(dt);
+            if (!cobra && WantBrake) StepAirBrake(dt);
 
             // 수직: 양력이 모자란 만큼 가라앉는다 (코브라 기동 중에는 세운 몸이 공기를 받아 가라앉지 않는다)
             float lift = cobra ? 1f : LiftFraction(Speed) * LiftLoadMultiplier;

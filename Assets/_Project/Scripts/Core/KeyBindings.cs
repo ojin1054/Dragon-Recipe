@@ -21,7 +21,8 @@ namespace DragonRecipe.Core
             Eat,
             Bolt,
             Breath,
-            LookCenter
+            LookCenter,
+            Brake
         }
 
         public struct Entry
@@ -39,6 +40,7 @@ namespace DragonRecipe.Core
             new Entry { key = Key.Right, label = "오른쪽", defaultPath = "<Keyboard>/d" },
             new Entry { key = Key.Flap, label = "날갯짓", defaultPath = "<Keyboard>/space" },
             new Entry { key = Key.Crouch, label = "웅크리기", defaultPath = "<Keyboard>/leftShift" },
+            new Entry { key = Key.Brake, label = "제동", defaultPath = "<Keyboard>/leftCtrl" },
             new Entry { key = Key.Eat, label = "먹기", defaultPath = "<Keyboard>/e" },
             new Entry { key = Key.Bolt, label = "볼트", defaultPath = "<Mouse>/leftButton" },
             new Entry { key = Key.Breath, label = "브레스", defaultPath = "<Mouse>/rightButton" },

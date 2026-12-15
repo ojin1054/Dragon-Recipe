@@ -101,7 +101,13 @@ namespace DragonRecipe.Flight
         [Tooltip("스틱을 끝까지 밀었을 때 몸이 기울어지는 속도 (deg/s). 손을 떼면 그 기울기를 유지")]
         public float bankResponse = 90f;
 
-        [Header("코브라 기동 (기수를 빠르게 두 번 당기면 몸을 세워 급제동)")]
+        [Header("제동 (왼쪽 Ctrl / 패드 LT)")]
+        [Tooltip("제동을 누르는 동안 줄어드는 속도 (m/s²). 실속 속도 × 1.2 아래로는 줄이지 않는다")]
+        public float airBrakeDecel = 8f;
+        [Tooltip("제동하는 동안 몸을 드는 각도 (deg, 날개를 펴 공기를 받는 자세)")]
+        public float airBrakePose = 18f;
+
+        [Header("코브라 기동 (제동을 누른 채 기수를 끝까지 당기면 몸을 세워 급제동, 누르는 동안 버틴다)")]
         [Tooltip("선회 버프·업그레이드가 쌓인 배율 (1 = 없음). 코브라 기동을 쓸 수 있는지 가른다")]
         public float agility = 1f;
         [Tooltip("코브라 기동을 배웠다 (업그레이드). 배우지 않아도 선회 배율이 cobraMinAgility 이상이면 쓸 수 있다")]
@@ -110,8 +116,12 @@ namespace DragonRecipe.Flight
         public float cobraMinAgility = 1.15f;
         [Tooltip("이 속도 이상에서만 코브라 기동이 나온다 (m/s)")]
         public float cobraMinSpeed = 16f;
-        [Tooltip("몸을 세웠다가 다시 눕히기까지 (초)")]
+        [Tooltip("짧게 눌렀을 때 몸을 세웠다가 다시 눕히기까지 (초). 앞 60%는 세우고 버티고, 뒤 40%는 눕힌다")]
         public float cobraDuration = 0.9f;
+        [Tooltip("그 뒤로 더 버틸 수 있는 시간 (초). 버티는 동안 속도가 더 빠진다")]
+        public float cobraMaxHold = 2f;
+        [Tooltip("더 버티는 동안 초당 드는 스태미나")]
+        public float cobraHoldStaminaPerSecond = 14f;
         [Tooltip("몸을 세우는 각도 (deg). 가는 방향은 그대로다")]
         public float cobraMaxAngle = 95f;
         [Tooltip("기동이 끝났을 때 남는 속도 비율")]

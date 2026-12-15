@@ -23,6 +23,7 @@ namespace DragonRecipe.Flight
         readonly System.Collections.Generic.List<Action> _unbind = new System.Collections.Generic.List<Action>();
 
         InputAction _crouch;
+        InputAction _brake;
         InputAction _pause;
         InputAction _eat;
         bool _flapBuffered;
@@ -65,6 +66,9 @@ namespace DragonRecipe.Flight
 
         /// <summary>웅크리기 / 공중 하이 G 턴 버튼을 지금 누르고 있는지</summary>
         public bool CrouchHeld => !GamePause.IsPaused && _crouch != null && _crouch.IsPressed();
+
+        /// <summary>제동 버튼(왼쪽 Ctrl / 패드 LT)을 지금 누르고 있는지. 기수를 끝까지 당기면 코브라 기동</summary>
+        public bool BrakeHeld => !GamePause.IsPaused && _brake != null && _brake.IsPressed();
 
         public bool HighGHeld => CrouchHeld || (!GamePause.IsPaused && Keyboard.current != null && Keyboard.current.shiftKey.isPressed);
 
@@ -152,6 +156,10 @@ namespace DragonRecipe.Flight
             _crouch.AddBinding("<Gamepad>/buttonEast");
             _crouch.AddBinding("<Gamepad>/rightTrigger");
 
+            _brake = new InputAction("Brake", InputActionType.Button);
+            _brake.AddBinding(KeyBindings.DefaultPath(KeyBindings.Key.Brake)); // 0: 키 설정
+            _brake.AddBinding("<Gamepad>/leftTrigger");
+
             _pause = new InputAction("Pause", InputActionType.Button);
             // 모바일의 Esc는 뒤로가기 버튼이라 종료 확인 팝업(ExitConfirmPopup)이 받는다
             if (!Application.isMobilePlatform) _pause.AddBinding("<Keyboard>/escape");
@@ -165,6 +173,7 @@ namespace DragonRecipe.Flight
             _unbind.Add(KeyBindings.Apply(_move, 5, KeyBindings.Key.Right));
             _unbind.Add(KeyBindings.Apply(_flap, 0, KeyBindings.Key.Flap));
             _unbind.Add(KeyBindings.Apply(_crouch, 0, KeyBindings.Key.Crouch));
+            _unbind.Add(KeyBindings.Apply(_brake, 0, KeyBindings.Key.Brake));
             _unbind.Add(KeyBindings.Apply(_eat, 0, KeyBindings.Key.Eat));
             _unbind.Add(KeyBindings.Apply(_lookCenter, 0, KeyBindings.Key.LookCenter));
         }
@@ -177,6 +186,7 @@ namespace DragonRecipe.Flight
             _lookStick.Enable();
             _lookCenter.Enable();
             _crouch.Enable();
+            _brake.Enable();
             _pause.Enable();
             _eat.Enable();
         }
@@ -190,6 +200,7 @@ namespace DragonRecipe.Flight
             _lookCenter.Disable();
             _lookCenterBuffered = false;
             _crouch.Disable();
+            _brake.Disable();
             _pause.Disable();
             _eat.Disable();
             _flapBuffered = false;
@@ -206,6 +217,7 @@ namespace DragonRecipe.Flight
             _lookStick.Dispose();
             _lookCenter.Dispose();
             _crouch.Dispose();
+            _brake.Dispose();
             _pause.Dispose();
             _eat.Dispose();
         }

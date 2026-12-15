@@ -338,6 +338,48 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void Cobra_HoldingKeepsItUp_AndBleedsMoreSpeed()
+        {
+            float Run(bool hold, out float upFor, out float stamina)
+            {
+                var m = NewAgile(speed: 30f);
+                m.Params.airFatiguePerSecond = 0f;
+                m.HoldCobra = hold;
+                Assert.IsTrue(m.TryCobra());
+                upFor = 0f;
+                for (float t = 0; t < 4f && m.InCobra; t += Dt)
+                {
+                    m.Step(Dt, new Vector2(0f, 1f));
+                    if (m.PoseAngle > m.Params.cobraMaxAngle - 1f) upFor += Dt;
+                }
+                stamina = m.Stamina;
+                Assert.IsFalse(m.InCobra, "끝내 몸을 눕힌다");
+                Assert.AreEqual(0f, m.Pitch, 1e-3f, "당기고 있어도 가는 방향은 그대로");
+                return m.Speed;
+            }
+            float tapSpeed = Run(false, out float tapUp, out float tapStamina);
+            float holdSpeed = Run(true, out float holdUp, out float holdStamina);
+            Assert.Greater(holdUp, tapUp + 1f, "누르는 동안 몸을 세운 채 버틴다");
+            Assert.Less(holdSpeed, tapSpeed, "오래 버티면 속도가 더 빠진다");
+            Assert.Less(holdStamina, tapStamina, "버티는 동안 스태미나가 든다");
+        }
+
+        [Test]
+        public void AirBrake_SlowsDown_ButNeverStalls()
+        {
+            var m = NewAgile(speed: 30f);
+            m.WantBrake = true;
+            for (float t = 0; t < 1f; t += Dt) m.Step(Dt, Vector2.zero);
+            Assert.Less(m.Speed, 26f, "누르는 동안 감속한다");
+            Assert.Greater(m.PoseAngle, 5f, "날개를 펴며 몸을 조금 든다");
+            for (float t = 0; t < 10f; t += Dt) m.Step(Dt, Vector2.zero);
+            Assert.GreaterOrEqual(m.Speed, m.Params.stallSpeed * 1.2f - 0.5f, "실속 아래로는 줄이지 않는다");
+            m.WantBrake = false;
+            for (float t = 0; t < 1f; t += Dt) m.Step(Dt, Vector2.zero);
+            Assert.AreEqual(0f, m.PoseAngle, 0.01f, "놓으면 몸을 다시 눕힌다");
+        }
+
+        [Test]
         public void Cobra_RearsUp_BrakesHard_AndKeepsHeading()
         {
             var m = NewAgile(speed: 30f);
@@ -363,17 +405,6 @@ namespace DragonRecipe.Tests
             Assert.Greater(m.Position.z, 5f, "앞으로 계속 나아간다");
             Assert.Greater(m.Position.y, y0 - 3f, "기동 중에 푹 꺼지지 않는다");
         }
-
-        [Test]
-        public void CobraShape_RisesHoldsAndFalls()
-        {
-            Assert.AreEqual(0f, FlightModel.CobraShape(0f), 1e-4f);
-            Assert.AreEqual(1f, FlightModel.CobraShape(0.45f), 1e-4f);
-            Assert.AreEqual(0f, FlightModel.CobraShape(1f), 1e-4f);
-            Assert.Greater(FlightModel.CobraShape(0.15f), 0f);
-        }
-
-        // ───────── 정지 비행 ─────────
 
         [Test]
         public void Hover_NeedsTheUpgrade()
@@ -445,55 +476,6 @@ namespace DragonRecipe.Tests
         }
 
         // ───────── 입력 동작 ─────────
-
-        [Test]
-        public void DoubleTap_FiresOnSecondQuickPress_Only()
-        {
-            var d = new DoubleTap();
-            Assert.IsFalse(d.Feed(1f, 0f));
-            Assert.IsFalse(d.Feed(1f, 0.05f), "누르고 있는 것은 한 번");
-            Assert.IsFalse(d.Feed(0f, 0.1f));
-            Assert.IsTrue(d.Feed(1f, 0.2f), "빠르게 두 번");
-            Assert.IsFalse(d.Feed(0f, 0.25f));
-            Assert.IsFalse(d.Feed(1f, 0.3f), "터진 뒤에는 처음부터 다시 센다");
-
-            var slow = new DoubleTap();
-            slow.Feed(1f, 0f);
-            slow.Feed(0f, 0.1f);
-            Assert.IsFalse(slow.Feed(1f, 1f), "느리게 두 번은 아니다");
-
-            // R-393: 0.3초 간격은 이제 두 번으로 치지 않는다
-            var loose = new DoubleTap();
-            loose.Feed(1f, 0f);
-            loose.Feed(0f, 0.1f);
-            Assert.IsFalse(loose.Feed(1f, 0.3f), "0.3초 간격은 너무 느리다");
-        }
-
-        /// <summary>코브라: 뒤 → 오른쪽 → 뒤는 두 번 누른 것이 아니다 (뒤·뒤만 인정)</summary>
-        [Test]
-        public void DoubleTap_SideStickBetweenTaps_DoesNotFire()
-        {
-            var d = new DoubleTap();
-            d.Feed(1f, 0f, 0f);            // 뒤
-            d.Feed(0f, 0.08f, 1f);         // 오른쪽
-            d.Feed(0f, 0.14f, 0f);         // 놓음
-            Assert.IsFalse(d.Feed(1f, 0.2f, 0f), "뒤 → 오른쪽 → 뒤");
-
-            var roll = new DoubleTap();
-            roll.Feed(1f, 0f, 0f);          // 뒤
-            roll.Feed(0.2f, 0.08f, 0.9f);   // 뒤에서 오른쪽으로 굴림
-            Assert.IsFalse(roll.Feed(1f, 0.16f, 0f), "스틱을 오른쪽으로 굴렸다가 뒤");
-
-            var diag = new DoubleTap();
-            diag.Feed(1f, 0f, 0f);          // 뒤
-            diag.Feed(0f, 0.08f, 0f);
-            Assert.IsFalse(diag.Feed(1f, 0.16f, 1f), "두 번째가 뒤+오른쪽 대각선");
-
-            var clean = new DoubleTap();
-            clean.Feed(1f, 0f, 0.2f);       // 약간 옆으로 흔들린 것은 괜찮다
-            clean.Feed(0f, 0.08f, 0f);
-            Assert.IsTrue(clean.Feed(1f, 0.16f, 0.1f), "뒤 · 뒤");
-        }
 
         [Test]
         public void MouseSteer_CenterIsNeutral_EdgesAreFullStick()

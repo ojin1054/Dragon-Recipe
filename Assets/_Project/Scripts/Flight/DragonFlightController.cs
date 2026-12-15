@@ -157,7 +157,10 @@ namespace DragonRecipe.Flight
         /// <summary>스태미나가 바닥나 정지 비행이 풀렸다: 버튼을 뗐다가 다시 눌러야 한다</summary>
         bool _hoverSpent;
         float _hoverBeatAt;
-        readonly DoubleTap _cobraTap = new DoubleTap();
+        /// <summary>코브라를 건 뒤 제동이나 당기기를 놓기 전까지는 다시 걸지 않는다</summary>
+        bool _cobraLatched;
+        /// <summary>이만큼 당겨야 끝까지 당긴 것 (코브라)</summary>
+        const float CobraPull = 0.75f;
         Vector3 _runStart;
         Vector3 _parkPosition;
 
@@ -342,7 +345,7 @@ namespace DragonRecipe.Flight
             _eatUntil = -1f;
             _flapHeldFor = 0f;
             _hoverSpent = false;
-            _cobraTap.Reset();
+            _cobraLatched = false;
             input?.ConsumeFlap();
             Launched?.Invoke(plan);
             return plan;
@@ -400,11 +403,19 @@ namespace DragonRecipe.Flight
             bool wasHovering = Model.Hovering;
             Model.WantHover = held && !_hoverSpent && _flapHeldFor >= HoverHoldTime;
 
-            // 기수를 빠르게 두 번 당기면 코브라 기동
-            // 좌우를 넣어 주면 뒤 → 옆 → 뒤는 두 번으로 치지 않는다
+            // 제동(왼쪽 Ctrl / 패드 LT): 누르면 감속, 누른 채 기수를 끝까지 당기면 코브라 기동 (누르는 동안 버틴다)
             bool highGHeld = !scripted && !eating && input && input.HighGHeld && Model.Params.Tricks.highGPitchBonus > 0f;
-            if (highGHeld) _cobraTap.Reset();
-            else if (!scripted && _cobraTap.Feed(move.y, Time.time, move.x) && Model.TryCobra()) CobraStarted?.Invoke();
+            bool brake = !scripted && !eating && input && input.BrakeHeld;
+            bool pull = move.y >= CobraPull;
+            Model.WantBrake = brake && !highGHeld;
+            Model.HoldCobra = brake && pull;
+            if (!(brake && pull)) _cobraLatched = false;
+            else if (!_cobraLatched && !highGHeld && !Model.InCobra)
+            {
+                // 걸린 뒤에는 놓기 전까지 다시 걸지 않는다 (속도가 모자라 안 걸렸으면 계속 노린다)
+                _cobraLatched = Model.TryCobra();
+                if (_cobraLatched) CobraStarted?.Invoke();
+            }
 
             Vector3 from = Model.Position;
             Model.Step(dt, move, highGHeld);
