@@ -214,6 +214,6 @@
   - 숨기·튀어나오기·흙먼지 낌새(R-410)는 그대로다. 거처 생김새(R-402)도 그대로다.
   - 주요 파일: `Hostile/NamedLair.Hideout.cs`(새 파일), `Hostile/NamedMonsters.cs`(`BuildLairs`), `Hostile/NamedLair.cs`(예비 자리에 마을 피하기)
 - 확인: EditMode `NamedLairPlacementTests`에 산자락 자리(자락 끝에서 22m, 산을 등짐)와 바닷가 자리(물 밖, 물을 등짐) 테스트 2개 추가, Unity 내장 Mono 실행기로 통과. 런타임·PlayMode 컴파일 성공. 실제 산 배치는 엔진 호출(NestBarrier)에 닿아 Unity 밖에서 계산하지 못했다. 게임에서 각 네임드가 어느 산에 붙었는지는 보지 못했다.
-- 커밋: (이 커밋)
+- 커밋: 87e63ed
 - 남은 일: Unity에서 여섯 거처가 실제로 산자락·바닷가에 섰는지 확인(못 찾으면 예전 구역 안 자리로 돌아간다). 너무 멀면 `SearchReach`(750m)를 줄인다. 거처 생김새를 산을 판 굴 모양으로 바꿀지 결정.
 
