@@ -79,7 +79,10 @@ namespace DragonRecipe.Skills
         {
             var go = GameObject.CreatePrimitive(type);
             go.name = name;
-            Object.DestroyImmediate(go.GetComponent<Collider>());
+            // 낚아채기(트리거 콜백) 중에도 불리므로 DestroyImmediate는 못 쓴다 → 바로 끄고 프레임 끝에 지운다
+            var col = go.GetComponent<Collider>();
+            col.enabled = false;
+            Object.Destroy(col);
             var t = go.transform;
             if (parent) t.SetParent(parent, false);
             t.localPosition = pos;

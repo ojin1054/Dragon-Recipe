@@ -15,17 +15,30 @@ namespace DragonRecipe.Skills
 
         Transform _halo;
         Light _light;
-        float _diameter, _peak, _seed;
+        float _diameter, _peak, _seed, _minAngular = MinAngular;
 
         public static void Attach(GameObject bolt, SkillSpec spec, Color color)
         {
             var glow = bolt.AddComponent<BoltGlow>();
             glow._diameter = spec.BoltDiameter;
             glow._seed = Random.value * 10f;
-            glow.Build(color);
+            glow.Build(color, true);
         }
 
-        void Build(Color color)
+        /// <summary>
+        /// 적 탄용: 빛무리와 반짝이만 붙인다 (탄이 많아 빛은 켜지 않는다).
+        /// minAngular는 멀어져도 화면에서 유지하는 최소 크기 (카메라 거리에 곱하는 값)
+        /// </summary>
+        public static void Attach(GameObject bolt, float diameter, Color color, float minAngular)
+        {
+            var glow = bolt.AddComponent<BoltGlow>();
+            glow._diameter = diameter;
+            glow._minAngular = minAngular;
+            glow._seed = Random.value * 10f;
+            glow.Build(color, false);
+        }
+
+        void Build(Color color, bool withLight)
         {
             Color tint = Color.Lerp(color, Color.white, .3f);
             // 빛무리: 볼트에 붙어 다니는 큰 빛 한 장 + 하얗게 달아오른 작은 속
@@ -55,6 +68,7 @@ namespace DragonRecipe.Skills
             sizes.enabled = true;
             sizes.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0f));
             sparks.Play();
+            if (!withLight) return;
 
             // 지나가는 땅·물·드래곤을 비추는 빛
             var lightGo = new GameObject("Bolt light");
@@ -122,7 +136,7 @@ namespace DragonRecipe.Skills
             if (cam)
             {
                 float dist = Vector3.Distance(cam.transform.position, transform.position);
-                scale = Mathf.Max(1f, dist * MinAngular / (HaloSize * _diameter));
+                scale = Mathf.Max(1f, dist * _minAngular / (HaloSize * _diameter));
             }
             _halo.localScale = Vector3.one * (scale * flicker);
             if (_light) _light.intensity = _peak * flicker;

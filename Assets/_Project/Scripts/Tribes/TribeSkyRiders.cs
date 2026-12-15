@@ -302,15 +302,36 @@ namespace DragonRecipe.Tribes
             go.transform.SetPositionAndRotation(from, Quaternion.LookRotation(dir));
             DragonRecipe.Nests.LandscapeArt.Place(r.tribe == Tribe.Orc ? "SkyJavelin" : "SkyBolt", go.transform, Vector3.zero, Quaternion.identity,
                 Vector3.one * (r.tribe == Tribe.Elf ? 0.85f : 1f));
+            Dress(go, r.tribe);
+            _bolts.Add(new Bolt { t = go.transform, vel = dir * speed + r.fwd * r.speed * 0.5f, damage = BoltDamage(r.tribe) });
+        }
+
+        /// <summary>종족별 탄 빛깔: 하늘·숲·바위 어디서 날아와도 눈에 띄게 채도를 높였다</summary>
+        static Color BoltColor(Tribe t) =>
+            t == Tribe.Elf ? new Color(0.35f, 1f, 0.65f) : t == Tribe.Orc ? new Color(1f, 0.42f, 0.12f) : new Color(1f, 0.82f, 0.3f);
+
+        /// <summary>
+        /// 날아오는 탄이 잘 보이게: 하얗게 달아오른 머리에서 종족 빛깔로 식어 가는 긴 꼬리,
+        /// 탄을 감싼 빛무리(멀어져도 화면에서 일정 크기 아래로 줄지 않는다), 지나간 자리의 반짝이
+        /// </summary>
+        static void Dress(GameObject go, Tribe tribe)
+        {
+            var c = BoltColor(tribe);
+            bool orc = tribe == Tribe.Orc;
             var trail = go.AddComponent<TrailRenderer>();
             trail.sharedMaterial = BoltMat;
-            trail.time = 0.22f;
-            trail.widthMultiplier = r.tribe == Tribe.Orc ? 0.22f : 0.13f;
-            var c = r.tribe == Tribe.Elf ? new Color(0.8f, 1f, 0.9f) : r.tribe == Tribe.Orc ? new Color(1f, 0.75f, 0.55f) : new Color(1f, 0.93f, 0.8f);
-            trail.startColor = new Color(c.r, c.g, c.b, 0.85f);
-            trail.endColor = new Color(c.r, c.g, c.b, 0f);
+            trail.time = orc ? 0.55f : 0.45f;
+            trail.minVertexDistance = 0.4f;
+            trail.widthMultiplier = orc ? 0.55f : 0.38f;
+            trail.widthCurve = new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(0.25f, 0.7f), new Keyframe(1f, 0f));
+            var g = new Gradient();
+            g.SetKeys(
+                new[] { new GradientColorKey(Color.Lerp(c, Color.white, 0.75f), 0f), new GradientColorKey(c, 0.2f), new GradientColorKey(c * 0.8f, 1f) },
+                new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0.8f, 0.3f), new GradientAlphaKey(0f, 1f) });
+            trail.colorGradient = g;
             trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            _bolts.Add(new Bolt { t = go.transform, vel = dir * speed + r.fwd * r.speed * 0.5f, damage = BoltDamage(r.tribe) });
+            trail.receiveShadows = false;
+            BoltGlow.Attach(go, orc ? 0.45f : 0.32f, c, 0.035f);
         }
 
         static void HostileLead(Vector3 from, Vector3 target, Vector3 vel, float speed, out Vector3 dir)
@@ -428,8 +449,10 @@ namespace DragonRecipe.Tribes
         public int ApplySkill(SkillArea area, SkillHit hit, List<Transform> hits)
         {
             int n = 0;
-            foreach (var r in _riders)
+            // 떨어뜨리면 경보가 울려 새 기수가 목록에 붙는다 → 맞기 전 숫자까지만 돈다
+            for (int i = 0, count = _riders.Count; i < count; i++)
             {
+                var r = _riders[i];
                 if (!r.root || r.down || !area.Contains(Body(r), 1.8f)) continue;
                 float dmg = Mathf.Max(0f, hit.damage) + Mathf.Max(0f, hit.burn) * 0.6f;
                 // 기절·잠은 탈것이 날갯짓을 멈춰 그대로 떨어진다
