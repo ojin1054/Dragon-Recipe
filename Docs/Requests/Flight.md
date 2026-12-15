@@ -297,7 +297,7 @@
   - 뒤 두 번 당기기(`DoubleTap`)와 그 테스트를 지웠다. 업그레이드 설명도 "제동하며 기수를 끝까지 당기면"으로 고쳤다.
   - 주요 파일: `Core/KeyBindings.cs`, `Flight/DragonInput.cs`, `Flight/DragonFlightController.cs`, `Flight/FlightModel.cs`, `Flight/FlightParams.cs`, `Flight/StickGestures.cs`, `Upgrades/UpgradeData.cs`
 - 확인: EditMode `Cobra_HoldingKeepsItUp_AndBleedsMoreSpeed`, `AirBrake_SlowsDown_ButNeverStalls` 추가, 기존 코브라 테스트와 함께 Mono 실행기로 통과(전체 492 통과, 실패 94는 엔진 호출 테스트). 런타임 컴파일 성공. Unity 화면에서는 못 봤다.
-- 커밋: (작업 트리 반영)
+- 커밋: 1f53675
 - 남은 일: 플레이로 버티는 느낌과 제동 세기 확인. 키 설정 화면에 키가 하나 늘어 두 줄 배치가 맞는지 확인. 터치 화면(APK)에는 제동 버튼이 없어 코브라를 못 쓴다.
 
 ## 질문 (구현 요청 아님)
