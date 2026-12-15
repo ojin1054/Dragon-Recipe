@@ -470,5 +470,5 @@
   - 함께 고친 오류: 기수를 스킬로 떨어뜨리면 경보로 새 기수가 목록에 붙어 `ApplySkill`이 "Collection was modified"로 멈췄다 → 맞기 전 숫자까지만 돈다. 낚아채기(트리거 콜백) 중 기수가 뜰 때 흙먼지 효과의 `SkillFx.Shape`가 `DestroyImmediate`를 불러 오류가 났다 → 충돌체를 끄고 프레임 끝에 지운다.
   - 주요 파일: `Tribes/TribeSkyRiders.cs`, `Skills/BoltGlow.cs`, `Skills/SkillFx.cs`
 - 확인: 런타임·EditMode 테스트 프로젝트 컴파일 성공. Unity 화면에서는 못 봤다.
-- 커밋: (작업 트리 반영)
+- 커밋: b19e7f5
 - 남은 일: Unity에서 기수와 싸우며 탄이 피할 만큼 보이는지 확인. 너무 화려하면 `Dress`의 꼬리 시간·굵기나 빛무리 최소 크기(0.035)를 줄인다.
