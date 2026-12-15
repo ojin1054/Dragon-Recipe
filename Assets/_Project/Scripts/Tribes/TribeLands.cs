@@ -50,8 +50,11 @@ namespace DragonRecipe.Tribes
     {
         /// <summary>마을 가운데에서 이 거리까지가 그 종족의 땅 (마을 + 가축이 도는 들판)</summary>
         public const float Radius = 150f;
-        /// <summary>마을(성벽 안팎)이 차지하는 반지름. 평지 풍경은 이 안에 놓지 않는다 (R-403: 수도 성벽이 64m로 넓어짐)</summary>
-        public const float VillageRadius = 72f;
+        /// <summary>
+        /// 마을(성벽 안팎)이 차지하는 반지름. 평지 풍경은 이 안에 놓지 않는다 (R-403: 수도 성벽이 64m로 넓어짐).
+        /// R-412: 성벽이 각지고 굽어 바깥으로 튀어나오므로 72 → 86 (수도 테두리는 84m까지)
+        /// </summary>
+        public const float VillageRadius = 86f;
 
         // 먼 둥지 구역 안의 자리: 둥지 바위산(구역 뒤, 남쪽)과 강(구역 동서 끝으로 빠짐)을 피하고,
         // 폭풍 띠 안쪽(300m)에 넓어진 마을 전체가 들어가게 가운데에서 약 212m (R-403: 232 → 210)

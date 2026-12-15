@@ -328,7 +328,7 @@ namespace DragonRecipe.Tribes
             {
                 var d = p - v.center;
                 d.y = 0f;
-                if (d.magnitude < v.radius + pad) return true;
+                if (d.magnitude < v.EdgeToward(d) + pad) return true; // 굽은 테두리 (R-412)
             }
             return false;
         }

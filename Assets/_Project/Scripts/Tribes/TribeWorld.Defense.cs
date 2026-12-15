@@ -105,7 +105,7 @@ namespace DragonRecipe.Tribes
                 dir.y = 0f;
                 dir = dir.sqrMagnitude > 0.01f ? dir.normalized : Vector3.forward;
                 Vector3 side = Vector3.Cross(Vector3.up, dir);
-                Vector3 from = v.center + dir * (v.radius + 6f);
+                Vector3 from = v.center + dir * (v.EdgeToward(dir) + 6f);
                 int n = Mathf.Max(1, Settings.nestRaidSize);
                 for (int i = 0; i < n; i++)
                 {

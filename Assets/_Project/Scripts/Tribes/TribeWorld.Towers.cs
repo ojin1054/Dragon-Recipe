@@ -90,7 +90,8 @@ namespace DragonRecipe.Tribes
                 for (int i = 0; i < n; i++)
                 {
                     float ang = (i - (n - 1) * 0.5f) * 26f;
-                    Vector3 at = v.center + Quaternion.AngleAxis(ang, Vector3.up) * dir * (v.radius + 10f);
+                    var towerDir = Quaternion.AngleAxis(ang, Vector3.up) * dir;
+                    Vector3 at = v.center + towerDir * (v.EdgeToward(towerDir) + 10f);
                     BuildTower(t, DryNear(at, 4f), dir);
                 }
             }

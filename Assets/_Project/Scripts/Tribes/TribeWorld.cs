@@ -57,8 +57,14 @@ namespace DragonRecipe.Tribes
             public GameObject shrine;
             public float flash;
             public float shownRep;
-            /// <summary>마을 테두리(울타리)까지의 거리 (m)</summary>
+            /// <summary>마을 테두리(울타리)까지의 거리 (m). 실제 테두리는 이보다 조금 안쪽 ~ 바깥으로 굽는다 (wall)</summary>
             public float radius = 22f;
+            /// <summary>성벽·방책·숲 테두리의 실제 모양 (R-412). 없으면 radius 동그라미 (전쟁 맵)</summary>
+            public WallOutline wall;
+            /// <summary>그 방향(마을 가운데에서의 각, 라디안)의 테두리까지 거리</summary>
+            public float EdgeAt(float angle) => wall != null ? wall.RadiusAt(angle) : radius;
+            /// <summary>그 방향(수평 벡터)의 테두리까지 거리</summary>
+            public float EdgeToward(Vector3 dir) => EdgeAt(Mathf.Atan2(dir.z, dir.x));
             /// <summary>마을에 딸린 부락 (R-403). 본 마을은 -1</summary>
             public int hamlet = -1;
             /// <summary>이 구역 Settlements 목록 번호 (길 끝을 찾을 때)</summary>
@@ -1057,8 +1063,10 @@ namespace DragonRecipe.Tribes
                     tribe == Tribe.Human ? 2.4f : tribe == Tribe.Orc ? 2.1f : 0.6f);
             }
 
+            // 테두리 모양: 종족·마을마다 다르고 땅을 따른다 (R-412). 전쟁 맵 마을은 라인 배치에 맞춘 동그라미 그대로
+            if (!_warMap) v.wall = PlanOutline(v, root.name, hamlet);
             // 성벽: 인간은 돌 성벽, 오크는 통나무 방책. 엘프는 벽 없이 숲이 마을을 감싼다
-            if (tribe != Tribe.Elf) BuildWall(tribe, root, center, v.radius, hamlet);
+            if (tribe != Tribe.Elf) BuildWall(tribe, root, center, v.radius, hamlet, v.wall);
             // 밭(성벽 밖)·장작 패는 자리·집 앞 쉼터 (R-400)
             BuildOutskirts(v, rng, houses);
 
@@ -1086,7 +1094,8 @@ namespace DragonRecipe.Tribes
                 for (int i = 0; i < trees; i++)
                 {
                     float ang = (i + R(0f, 0.8f)) / trees * Mathf.PI * 2f;
-                    float dist = R(v.radius + 1f, v.radius + (hamlet ? 9f : 16f));
+                    float edge = v.EdgeAt(ang); // 숲 가장자리도 굽이친다 (R-412)
+                    float dist = R(edge + 1f, edge + (hamlet ? 9f : 16f));
                     if (InWater(center + new Vector3(Mathf.Cos(ang) * dist, 0f, Mathf.Sin(ang) * dist), 3f)) continue;
                     if (OnRoad(new Vector3(Mathf.Cos(ang) * dist, 0f, Mathf.Sin(ang) * dist), 4f)) continue;
                     var t = new GameObject("ForestTree").transform;
@@ -1151,16 +1160,51 @@ namespace DragonRecipe.Tribes
         const float WallStep = 6f;
 
         /// <summary>
-        /// 마을 둘레 성벽. 앞뒤 두 군데는 성문으로 비우고 양옆에 문탑을 세운다. 물에 걸치는 칸은 세우지 않는다.
-        /// - 인간: 회색 돌 성벽 + 위에 톱니(총안).
+        /// 마을 테두리 모양을 정한다 (R-412): 사람 = 모서리가 튀어나온 각진 돌 성벽, 오크 = 땅을 따라 구불구불한 방책, 엘프 = 크게 굽이치는 숲 가장자리.
+        /// 마을 이름이 씨앗이라 마을마다 모양이 다르고 같은 마을은 늘 같다. 물은 피하고, 마을 바닥보다 높거나 낮은 땅을 비켜 테두리를 안팎으로 옮긴다.
+        /// 안쪽 집 고리(radius − 6)를 넘지 않게 radius − 3부터, 풍경을 비운 마을 자리 안까지만 굽는다
+        /// </summary>
+        WallOutline PlanOutline(Village v, string name, bool hamlet)
+        {
+            var style = v.tribe == Tribe.Human ? WallStyle.Bastion : v.tribe == Tribe.Orc ? WallStyle.Palisade : WallStyle.Grove;
+            float minR = v.radius - 3f;
+            float cap = hamlet ? TribeRoutes.HamletRadius - 1f : TribeLands.VillageRadius - 2f;
+            float maxR = Mathf.Max(minR, Mathf.Min(v.radius * 1.4f, cap));
+            var center = v.center;
+            float Cost(float ang, float r)
+            {
+                var p = center + new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)) * r;
+                if (InWater(p, 2f)) return TribeWallPlan.Blocked;
+                return Mathf.Abs(GroundProbe(p, center.y) - center.y) * 0.35f;
+            }
+            return TribeWallPlan.Plan(StableHash(name) * 31 + (int)v.tribe, style, minR, maxR, WallSegments((minR + maxR) * 0.5f), Cost);
+        }
+
+        /// <summary>테두리 한 바퀴를 몇 칸으로 나눌지 (칸 길이 약 WallStep, 짝수: 앞뒤 성문이 마주 선다)</summary>
+        static int WallSegments(float radius)
+        {
+            int n = Mathf.Max(10, Mathf.RoundToInt(Mathf.PI * 2f * radius / WallStep));
+            return n % 2 == 1 ? n + 1 : n;
+        }
+
+        /// <summary>그 자리 땅 높이 (마을 풍경 높이 근처에서 위아래로 잰다). 못 재면 fallback</summary>
+        static float GroundProbe(Vector3 p, float fallback)
+        {
+            var from = new Vector3(p.x, fallback + 60f, p.z);
+            return Physics.Raycast(from, Vector3.down, out var hit, 160f, ~0, QueryTriggerInteraction.Ignore) && hit.normal.y > 0.5f ? hit.point.y : fallback;
+        }
+
+        /// <summary>
+        /// 마을 둘레 성벽. 앞뒤 두 군데와 길이 나가는 칸은 성문으로 비우고 양옆에 문탑을 세운다. 물에 걸치는 칸은 세우지 않는다.
+        /// - 인간: 회색 돌 성벽 + 위에 톱니(총안). 각진 성벽은 모서리마다 둥근 벽탑 (R-412).
         /// - 오크: 검은 통나무 방책 + 위에 뼈 가시, 문탑에 해골.
+        /// 테두리 모양(outline)이 있으면 그 굽이를 따르고, 칸마다 땅 높이에 맞춰 세운다 (R-412). 없으면 radius 동그라미.
         /// 벽은 모양만 있다 (콜라이더 없음: 드래곤·주민·동물이 걸리지 않는다).
         /// </summary>
-        void BuildWall(Tribe tribe, Transform root, Vector3 center, float radius, bool low = false)
+        void BuildWall(Tribe tribe, Transform root, Vector3 center, float radius, bool low = false, WallOutline outline = null)
         {
             bool orc = tribe == Tribe.Orc;
-            int n = Mathf.Max(10, Mathf.RoundToInt(Mathf.PI * 2f * radius / WallStep));
-            if (n % 2 == 1) n++;
+            int n = outline != null ? outline.Count : WallSegments(radius);
             // 길이 나가는 쪽 칸도 성문으로 비운다 (R-403)
             var roadGates = new HashSet<int>();
             foreach (float a in _buildRoadAngles)
@@ -1176,53 +1220,66 @@ namespace DragonRecipe.Tribes
             wall.SetParent(root, false);
             Vector3 At(int i)
             {
+                if (outline != null) return outline.Point(i);
                 float ang = i / (float)n * Mathf.PI * 2f;
                 return new Vector3(Mathf.Cos(ang) * radius, 0f, Mathf.Sin(ang) * radius);
             }
+            // 땅 높이를 따른다: 마을 바닥보다 조금 높거나 낮은 땅에서도 벽이 뜨거나 묻히지 않게 (조금 묻어 세운다)
+            Vector3 OnGround(Vector3 local) => outline == null ? local
+                : new Vector3(local.x, Mathf.Clamp(GroundProbe(center + local, center.y) - center.y, -3f, 5f) - 0.15f, local.z);
+            bool IsGate(int i) => i % gate == 0 || roadGates.Contains(((i % n) + n) % n);
+            // 각진 성벽의 모서리 칸 (벽탑을 세운다)
+            var cornerAt = new HashSet<int>();
+            if (outline != null)
+                foreach (var c in outline.corners)
+                    cornerAt.Add(Mathf.RoundToInt(Mathf.Repeat(c / (Mathf.PI * 2f), 1f) * n) % n);
             for (int i = 0; i < n; i++)
             {
                 Vector3 p = At(i), q = At((i + 1) % n);
-                bool isGate = i % gate == 0 || roadGates.Contains(i);
+                bool isGate = IsGate(i);
                 if (isGate)
                 {
                     // 성문: 칸을 비우고 양옆에 문탑
                     foreach (var corner in new[] { p, q })
                     {
                         if (InWater(center + corner, 1.5f)) continue;
+                        var c = OnGround(corner);
                         // 사람 성문은 파란 고깔 지붕을 인 둥근 문탑 (R-400)
-                        if (!orc && DragonRecipe.Nests.LandscapeArt.Place("HumanWallTower", wall, corner, Quaternion.LookRotation(corner.normalized), Vector3.one * (low ? 0.6f : 0.9f)))
+                        if (!orc && DragonRecipe.Nests.LandscapeArt.Place("HumanWallTower", wall, c, Quaternion.LookRotation(corner.normalized), Vector3.one * (low ? 0.6f : 0.9f)))
                             continue;
-                        Part(PrimitiveType.Cube, "GateTower", wall, corner + Vector3.up * ((h + 2.2f) * 0.5f), new Vector3(2.4f, h + 2.2f, 2.4f), body)
+                        Part(PrimitiveType.Cube, "GateTower", wall, c + Vector3.up * ((h + 2.2f) * 0.5f), new Vector3(2.4f, h + 2.2f, 2.4f), body)
                             .transform.localRotation = Quaternion.LookRotation(corner.normalized);
                         if (orc)
-                            Part(PrimitiveType.Sphere, "GateSkull", wall, corner + Vector3.up * (h + 2.9f), Vector3.one * 1.3f, top);
+                            Part(PrimitiveType.Sphere, "GateSkull", wall, c + Vector3.up * (h + 2.9f), Vector3.one * 1.3f, top);
                         else
-                            Part(PrimitiveType.Cube, "GateCap", wall, corner + Vector3.up * (h + 2.5f), new Vector3(3f, 0.6f, 3f), top)
+                            Part(PrimitiveType.Cube, "GateCap", wall, c + Vector3.up * (h + 2.5f), new Vector3(3f, 0.6f, 3f), top)
                                 .transform.localRotation = Quaternion.LookRotation(corner.normalized);
                     }
                     continue;
                 }
                 var mid = (p + q) * 0.5f;
                 if (InWater(center + mid, 2f)) continue;
-                // 사람 성벽: 성문 사이 가운데쯤마다 둥근 벽탑 (R-400)
-                if (!orc && !low && i % gate == gate / 2 && !InWater(center + p, 2f) && !roadGates.Contains(i) && !roadGates.Contains((i + n - 1) % n))
-                    DragonRecipe.Nests.LandscapeArt.Place("HumanWallTower", wall, p, Quaternion.LookRotation(p.normalized), Vector3.one);
+                // 사람 성벽 벽탑 (R-400): 각진 성벽은 모서리마다, 동그란 성벽은 성문 사이 가운데쯤
+                bool tower = outline != null && outline.corners.Length > 0 ? cornerAt.Contains(i) : i % gate == gate / 2;
+                if (!orc && !low && tower && !InWater(center + p, 2f) && !IsGate(i - 1))
+                    DragonRecipe.Nests.LandscapeArt.Place("HumanWallTower", wall, OnGround(p), Quaternion.LookRotation(p.normalized), Vector3.one);
                 float len = (q - p).magnitude + 0.25f;
                 var look = Quaternion.LookRotation((q - p).normalized);
-                var section = DragonRecipe.Nests.LandscapeArt.Place(orc ? "LogWall" : "StoneWall", wall, mid, look, new Vector3(1f, low ? 0.7f : 1f, len / 6f));
+                var m = OnGround(mid);
+                var section = DragonRecipe.Nests.LandscapeArt.Place(orc ? "LogWall" : "StoneWall", wall, m, look, new Vector3(1f, low ? 0.7f : 1f, len / 6f));
                 if (section) continue;
-                Part(PrimitiveType.Cube, "WallSeg", wall, mid + Vector3.up * (h * 0.5f), new Vector3(thick, h, len), body).transform.localRotation = look;
+                Part(PrimitiveType.Cube, "WallSeg", wall, m + Vector3.up * (h * 0.5f), new Vector3(thick, h, len), body).transform.localRotation = look;
                 if (orc)
                 {
                     // 끝을 깎은 통나무처럼 뼈 가시 두 개
                     for (int k = -1; k <= 1; k += 2)
-                        Part(PrimitiveType.Cube, "Spike", wall, mid + (q - p).normalized * (k * len * 0.25f) + Vector3.up * (h + 0.45f),
+                        Part(PrimitiveType.Cube, "Spike", wall, m + (q - p).normalized * (k * len * 0.25f) + Vector3.up * (h + 0.45f),
                             new Vector3(0.28f, 0.9f, 0.28f), top).transform.localRotation = look * Quaternion.Euler(0f, 45f, 0f);
                 }
                 else
                 {
                     // 톱니: 칸마다 가운데 하나
-                    Part(PrimitiveType.Cube, "Merlon", wall, mid + Vector3.up * (h + 0.4f), new Vector3(thick, 0.8f, len * 0.45f), top).transform.localRotation = look;
+                    Part(PrimitiveType.Cube, "Merlon", wall, m + Vector3.up * (h + 0.4f), new Vector3(thick, 0.8f, len * 0.45f), top).transform.localRotation = look;
                 }
             }
         }

@@ -201,7 +201,7 @@ namespace DragonRecipe.Tribes
                 for (int k = 0; k < fields; k++)
                 {
                     float a = (k % 2 == 0 ? 0.5f : 1.5f) * Mathf.PI + (k / 2) * 0.42f * (k % 4 < 2 ? 1 : -1) + R(-0.08f, 0.08f);
-                    float dist = v.radius + 9f;
+                    float dist = v.EdgeAt(a) + 9f; // 굽은 성벽 바로 밖 (R-412)
                     var at = new Vector3(Mathf.Cos(a) * dist, 0f, Mathf.Sin(a) * dist);
                     if (InWater(v.center + at, 7f)) continue;
                     if (OnRoad(at, 6f)) continue; // 길 위에는 밭을 두지 않는다 (R-403)
