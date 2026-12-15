@@ -136,7 +136,9 @@ namespace DragonRecipe.CameraRig
         public float cobraRumble = 0.55f;
         [Tooltip("놓고 기수가 넘어가는 순간 시야각이 튀는 정도 (deg)")]
         public float cobraRecoverFov = 4f;
-        bool _wasCobra, _wasRecovering;
+        [Tooltip("쿨빗으로 넘어가는 순간 카메라가 툭 튀는 세기")]
+        public float kulbitKick = 0.4f;
+        bool _wasCobra, _wasRecovering, _wasKulbit;
 
         /// <summary>
         /// 코브라: 거는 순간 툭(패드도 한 번 울림), 버티는 동안 세운 몸에 부딪는 바람으로 계속 떨리고,
@@ -154,6 +156,15 @@ namespace DragonRecipe.CameraRig
             }
             if (cobra && !recovering)
                 Rumble(cobraRumble * Mathf.Clamp01(m.PoseAngle / 90f));
+            // 쿨빗: 넘어가는 순간 한 번 더 툭(패드는 세게), 도는 동안은 버틸 때보다 조금 더 떨린다
+            bool kulbit = cobra && m.InKulbit;
+            if (kulbit && !_wasKulbit)
+            {
+                Kick(kulbitKick, 0f);
+                DragonRecipe.Core.Haptics.Pulse(0.7f);
+            }
+            if (kulbit) Rumble(cobraRumble * 1.2f);
+            _wasKulbit = kulbit;
             if (recovering && !_wasRecovering)
             {
                 Kick(cobraKick * 0.5f, cobraRecoverFov);

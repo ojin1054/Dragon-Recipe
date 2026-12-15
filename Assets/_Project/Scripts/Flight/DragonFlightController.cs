@@ -409,6 +409,8 @@ namespace DragonRecipe.Flight
             bool pull = move.y >= CobraPull;
             Model.WantBrake = brake && !highGHeld;
             Model.HoldCobra = brake && pull;
+            // 쿨빗: 코브라로 세운 뒤 제동만 놓고 계속 당긴다
+            Model.PullThrough = !brake && pull && !scripted && !eating;
             if (!(brake && pull)) _cobraLatched = false;
             else if (!_cobraLatched && !highGHeld && !Model.InCobra)
             {

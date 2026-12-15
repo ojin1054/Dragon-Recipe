@@ -222,6 +222,8 @@ namespace DragonRecipe.Flight
         public const float CobraTuckTime = 0.09f, CobraSpreadTime = 0.24f;
         /// <summary>코브라로 세운 몸 앞에서 날개를 치켜드는 각도·앞으로 내미는 각도 (deg)</summary>
         public const float CobraWingLift = 40f, CobraWingSweep = 30f;
+        /// <summary>쿨빗으로 넘어가는 동안 더 치켜드는 각도·더 내미는 각도</summary>
+        public const float KulbitWingLift = 14f, KulbitWingSweep = 12f;
 
         /// <summary>
         /// 코브라 날개 (제동 자세에서 이어진다): 움츠림 → 앞위로 홱 펼침 → 버티며 떨림 → 크게 내려쳐 돌아옴.
@@ -264,6 +266,14 @@ namespace DragonRecipe.Flight
                 sweep = Mathf.Lerp(4f, CobraWingSweep, EaseOut(k)) * (1f + over);
                 shudder = 0.05f * EaseOut(k);
                 return Mathf.Lerp(rest - 12f, hold, EaseOut(k)) + over * CobraWingLift * 0.6f;
+            }
+            if (m.InKulbit)
+            {
+                // 쿨빗: 펼친 날개를 더 치켜들고 앞으로 감싸 공기를 퍼 올리며 넘어간다 (끝나면 그대로 내려치기로 이어진다)
+                float arc = Mathf.Sin(Mathf.PI * m.KulbitProgress);
+                sweep = CobraWingSweep + KulbitWingSweep * arc + sway;
+                shudder = 0.03f * arc;
+                return hold + KulbitWingLift * arc + flutter * (1f - 0.6f * arc);
             }
             // 버팀: 세운 몸에 부딪는 바람으로 날개막이 거세게 떨린다 (느린 일렁임 + 빠른 떨림)
             sweep = CobraWingSweep + sway;

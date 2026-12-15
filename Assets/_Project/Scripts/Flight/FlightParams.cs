@@ -124,6 +124,13 @@ namespace DragonRecipe.Flight
         public float cobraMaxHold = 2f;
         [Tooltip("더 버티는 동안 초당 드는 스태미나")]
         public float cobraHoldStaminaPerSecond = 14f;
+
+        [Header("쿨빗 (코브라로 세운 뒤 제동만 놓고 계속 당기면 제자리에서 뒤로 한 바퀴)")]
+        public bool allowKulbit = true;
+        [Tooltip("세운 자세에서 뒤로 넘어가 한 바퀴를 마치기까지 (초)")]
+        public float kulbitDuration = 1.05f;
+        [Tooltip("쿨빗에 드는 스태미나 (한 번에). 모자라면 코브라로 버티기만 한다")]
+        public float kulbitStaminaCost = 22f;
         [Tooltip("몸을 세우는 각도 (deg). 가는 방향은 그대로다. 수직(90)을 넘겨 배를 앞으로 내민다 (에이스 컴뱃 7 코브라)")]
         public float cobraMaxAngle = 110f;
         [Tooltip("세울 때 넘쳤다가 자리 잡는 각도 (deg)")]

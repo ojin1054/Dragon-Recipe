@@ -182,7 +182,8 @@ namespace DragonRecipe.CameraRig
         {
             if (!target.IsFlying || target.Model == null || target.IsUnderwater) return 0f;
             var m = target.Model;
-            if (m.InCobra) return Mathf.Clamp01(m.PoseAngle / 90f);
+            if (m.InKulbit) return 1f; // 쿨빗: 카메라는 가는 방향을 지킨 채 화면 앞에서 도는 드래곤을 올려다본다
+            if (m.InCobra) return Mathf.Clamp01(Mathf.Min(m.PoseAngle, 360f - m.PoseAngle) / 90f);
             return m.Braking ? brakeShare : 0f;
         }
 

@@ -427,6 +427,68 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void Kulbit_PullingThroughAfterCobra_FlipsAFullTurnBackwards_InPlace()
+        {
+            var m = NewAgile(speed: 30f);
+            var p = m.Params;
+            bool started = false;
+            m.KulbitStarted += () => started = true;
+            m.HoldCobra = true;
+            Assert.IsTrue(m.TryCobra());
+            float before = 0f;
+            for (float t = 0; t < 0.4f; t += Dt) m.Step(Dt, Vector2.zero);
+            before = m.Stamina;
+            // 제동만 놓고 계속 당긴다
+            m.HoldCobra = false;
+            m.PullThrough = true;
+            m.Step(Dt, Vector2.zero);
+            Assert.IsTrue(m.InKulbit && started, "몸을 세운 뒤 제동을 놓고 당기면 쿨빗");
+            Assert.AreEqual(before - p.kulbitStaminaCost, m.Stamina, 0.5f);
+            float last = m.PoseAngle, peak = 0f;
+            bool monotonic = true;
+            while (m.InKulbit)
+            {
+                m.Step(Dt, Vector2.zero);
+                if (!m.InKulbit) break;
+                if (m.PoseAngle < last - 1e-3f) monotonic = false;
+                last = m.PoseAngle;
+                peak = Mathf.Max(peak, m.PoseAngle);
+            }
+            Assert.IsTrue(monotonic, "한 방향으로 계속 넘어간다");
+            Assert.Greater(peak, 350f, "뒤로 한 바퀴를 채운다");
+            m.PullThrough = false;
+            for (float t = 0; t < 1f; t += Dt) m.Step(Dt, Vector2.zero);
+            Assert.IsFalse(m.InCobra);
+            Assert.AreEqual(0f, m.PoseAngle, 0.01f, "원래 자세로 돌아온다");
+            Assert.AreEqual(0f, m.Yaw, 1e-3f, "가는 방향은 그대로");
+            Assert.Less(m.Speed, p.stallSpeed * 1.6f, "거의 실속 직전까지 느려져 나온다");
+        }
+
+        [Test]
+        public void Kulbit_NeedsPullThrough_AndStamina()
+        {
+            var m = NewAgile(speed: 30f);
+            m.HoldCobra = true;
+            Assert.IsTrue(m.TryCobra());
+            for (float t = 0; t < 1.5f; t += Dt) { m.Step(Dt, Vector2.zero); Assert.IsFalse(m.InKulbit, "제동하며 버티면 코브라 그대로"); }
+
+            var weak = NewAgile(speed: 30f);
+            weak.HoldCobra = true;
+            Assert.IsTrue(weak.TryCobra());
+            for (float t = 0; t < 0.4f; t += Dt) weak.Step(Dt, Vector2.zero);
+            weak.Stamina = weak.Params.kulbitStaminaCost * 0.5f;
+            weak.HoldCobra = false;
+            weak.PullThrough = true;
+            for (float t = 0; t < 0.5f; t += Dt) { weak.Step(Dt, Vector2.zero); Assert.IsFalse(weak.InKulbit, "스태미나가 모자라면 못 돈다"); }
+
+            var early = NewAgile(speed: 30f);
+            early.PullThrough = true;
+            Assert.IsTrue(early.TryCobra());
+            early.Step(Dt, Vector2.zero);
+            Assert.IsFalse(early.InKulbit, "몸을 다 세우기 전에는 넘어가지 않는다");
+        }
+
+        [Test]
         public void AirBrake_SlowsDown_ButNeverStalls()
         {
             var m = NewAgile(speed: 30f);

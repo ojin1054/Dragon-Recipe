@@ -4,7 +4,8 @@
 
 ## 남은 일 · 예정 · 보류
 
-- ✅ [R-421](#r-421) 에이스 컴뱃 7식 코브라 모션·카메라 — Unity에서 카메라 높이·다가감·떨림·비행운 확인. 쿨빗은 아직 없음
+- ✅ [R-422](#r-422) 쿨빗 — Unity에서 도는 빠르기·고개·카메라 확인
+- ✅ [R-421](#r-421) 에이스 컴뱃 7식 코브라 모션·카메라 — Unity에서 카메라 높이·다가감·떨림·비행운 확인. 쿨빗은 R-422
 - ✅ [R-420](#r-420) 제동→코브라 고유 애니메이션 — Unity에서 날개 내미는 방향, 고개·꼬리 자세 확인
 - ✅ [R-419](#r-419) 웅크리기 키 = 날 때 제동, 하이 G 턴은 Shift — Unity에서 땅·공중에서 Ctrl, Shift가 각각 맞게 도는지 확인
 - ✅ [R-418](#r-418) 제동 키 겹침 정리·제동 날개 연출 — Unity에서 Ctrl로 감속되는지, 날개를 앞으로 내미는 방향이 맞는지 확인
@@ -32,6 +33,7 @@
 
 - [R-417](#r-417) 코브라 기동은 제동(왼쪽 Ctrl / 패드 LT)을 누른 채 기수를 끝까지 당겨서 건다(에이스 컴뱃식). 누르는 동안 버티고, 뒤 두 번 당기기는 없앴다.
 - [R-419](#r-419) 제동은 따로 키를 두지 않고 웅크리기 키를 쓴다: 땅에서는 웅크리기, 날 때는 제동(왼쪽 Ctrl / 패드 B·LT). 하이 G 턴은 자기 키(왼쪽 Shift / 패드 RT)를 가진다.
+- 📌 쿨빗은 코브라로 세운 뒤 제동만 놓고 계속 당기면 나간다 (제동+당기기는 코브라 버티기) — [R-422](#r-422)
 
 ## 기록 (요청일 순)
 
@@ -364,7 +366,24 @@
   - 주요 파일: `Flight/FlightModel.cs`, `Flight/FlightParams.cs`, `CameraRig/FollowCamera.cs`, `CameraRig/SpeedJuice.cs`, `Core/FlightTrickDriver.cs`
 - 확인: EditMode `Cobra_OvershootsPastVertical_ThenNoseDipsBelowLevelOnRecovery` 추가, 기존 코브라·제동 테스트와 함께 Mono 실행기로 통과(전체 495 통과, 실패 94는 엔진 호출 테스트). PlayMode 테스트 컴파일 성공. 카메라·흔들림·비행운은 Unity 화면에서 못 봤다.
 - 커밋: 562b954
-- 남은 일: Unity에서 카메라가 너무 낮아 땅이 가리지 않는지(`cobraLower`), 다가가는 정도(`cobraCloseIn`), 떨림 세기(`cobraRumble`), 비행운 양 확인. 에이스 컴뱃 7의 쿨빗(계속 당기면 뒤로 한 바퀴)은 아직 없다.
+- 남은 일: Unity에서 카메라가 너무 낮아 땅이 가리지 않는지(`cobraLower`), 다가가는 정도(`cobraCloseIn`), 떨림 세기(`cobraRumble`), 비행운 양 확인. 쿨빗은 R-422로 만들었다.
+
+### R-422 쿨빗 (코브라에서 이어지는 뒤로 한 바퀴)
+- 상태: ✅ 완료
+- 요청일: 2026-12-15
+- 요청: 에이스 컴뱃 7의 쿨빗도 만들어 달라.
+- 처리
+  - 📌 입력: 코브라로 몸을 다 세운 뒤(세우는 앞 30%가 지난 뒤) **제동만 놓고 기수를 계속 끝까지 당기면** 쿨빗. 제동+당기기로 버티는 코브라(R-417)와 겹치지 않게 했다. 스태미나 22(`kulbitStaminaCost`)가 모자라면 그냥 코브라를 마친다. 한 번 넘어가기 시작하면 손을 떼도 한 바퀴를 마친다.
+  - 모델(`FlightModel`): 세운 자세(110°)에서 이어 1.05초(`kulbitDuration`) 동안 360°까지 뒤로 넘어간다. 곡선은 멈칫 없이 이어서 빨라졌다가 끝에서 부드럽게 자리 잡는다(`KulbitCurve`). 가는 방향은 그대로이고, 도는 동안 실속 바로 위까지 느려진다. 한 바퀴 뒤에는 코브라 마무리(기수가 살짝 떨어졌다 자리 잡음, 날개 내려치기)로 이어진다. `InKulbit`, `KulbitProgress`, `KulbitStarted`, `PullThrough`를 새로 두었다. `allowKulbit`로 끌 수 있다.
+  - 조종(`DragonFlightController`): `PullThrough = !brake && pull`.
+  - 날개(`DragonVisual`): 펼친 날개를 14° 더 치켜들고 12° 더 앞으로 감싸며 넘어간다. 끝나면 코브라의 내려치기로 이어진다.
+  - 고개·꼬리(`DragonPosture`): 넘어가는 동안 고개를 젖혀 도는 안쪽을 보고, 꼬리는 반대로 편다.
+  - 카메라(`FollowCamera`): 도는 동안 코브라 카메라를 끝까지 쓴다. 가는 방향을 지키므로 드래곤이 화면 앞에서 뒤로 돈다.
+  - 손맛(`SpeedJuice`): 넘어가는 순간 화면 툭 + 패드 진동(0.7), 도는 동안 코브라보다 조금 센 떨림.
+  - 그림: [KulbitTimeline.png](../Art/Flight/KulbitTimeline.png)
+- 확인: EditMode `Kulbit_PullingThroughAfterCobra_FlipsAFullTurnBackwards_InPlace`, `Kulbit_NeedsPullThrough_AndStamina` 추가, 전체 497 통과(실패 94는 엔진 호출 테스트). PlayMode 컴파일 성공. Unity 화면에서는 못 봤다.
+- 커밋: (작업 트리 반영)
+- 남은 일: Unity에서 도는 빠르기(`kulbitDuration`), 고개 젖힘, 카메라가 도는 몸을 잘 담는지 확인. 터치(APK)에는 제동 버튼이 없어 코브라·쿨빗을 못 쓴다.
 
 ## 질문 (구현 요청 아님)
 

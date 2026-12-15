@@ -203,9 +203,20 @@ namespace DragonRecipe.Flight
                 {
                     // 제동·코브라: 몸을 세운 만큼 고개는 숙여 앞(쫓아오던 상대)을 계속 본다.
                     // 꼬리는 배 쪽으로 말아 세운 몸 밑에서 방향타처럼 버틴다
-                    float rear = Mathf.Max(0f, model.PoseAngle);
-                    look.x = Mathf.Min(56f, look.x + rear * 0.55f);
-                    tail.x -= Mathf.Min(30f, rear * 0.3f);
+                    // 쿨빗(한 바퀴)이면 넘어가는 동안 고개를 젖혀 도는 안쪽을 보고, 꼬리는 반대로 펴 몸을 돌리는 추가 된다
+                    float pose = model.PoseAngle;
+                    float rear = pose > 180f ? Mathf.Max(0f, 360f - pose) : Mathf.Clamp(pose, 0f, 120f);
+                    if (model.InKulbit)
+                    {
+                        float swing = Mathf.Sin(Mathf.PI * model.KulbitProgress);
+                        look.x = Mathf.Lerp(Mathf.Min(56f, look.x + rear * 0.55f), -38f, swing);
+                        tail.x += 26f * swing;
+                    }
+                    else
+                    {
+                        look.x = Mathf.Min(56f, look.x + rear * 0.55f);
+                        tail.x -= Mathf.Min(30f, rear * 0.3f);
+                    }
                 }
                 // 둘러보기: 바라보는 쪽으로 고개를 돌린다 (목 한계까지 돌리면 고개도 그만큼 많이 돈다)
                 if (!_freeLook) _freeLook = FreeLook.Of(controller);

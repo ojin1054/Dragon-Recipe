@@ -106,8 +106,16 @@ namespace DragonRecipe.Flight
         public bool InCobra => _cobraAge >= 0f;
         /// <summary>코브라 기동을 계속 버틴다 (제동을 누른 채 기수를 당기고 있다). 조종 쪽이 매 걸음 넣어 준다</summary>
         public bool HoldCobra;
+        /// <summary>코브라 중 제동은 놓고 기수만 끝까지 당기고 있음 → 몸을 다 세웠으면 쿨빗으로 넘어간다</summary>
+        public bool PullThrough;
         /// <summary>제동을 누르고 있다: 날개를 펴 천천히 감속한다. 조종 쪽이 매 걸음 넣어 준다</summary>
         public bool WantBrake;
+        /// <summary>쿨빗으로 뒤로 한 바퀴 도는 중</summary>
+        public bool InKulbit => _cobraAge >= 0f && _cobraAge >= _kulbitAt && !_kulbitDone;
+        /// <summary>쿨빗 진행 (0~1, 도는 중이 아니면 0). 연출이 읽는다</summary>
+        public float KulbitProgress => InKulbit ? Mathf.Clamp01((_cobraAge - _kulbitAt) / Mathf.Max(0.1f, Params.kulbitDuration)) : 0f;
+        /// <summary>쿨빗을 시작함 (연출·소리)</summary>
+        public event System.Action KulbitStarted;
         /// <summary>코브라를 시작한 뒤 흐른 시간 (초, 기동 중이 아니면 -1). 연출이 읽는다</summary>
         public float CobraTime => _cobraAge;
         /// <summary>코브라에서 몸을 다시 눕히는 진행 (0 = 아직 버티는 중, 1 = 다 눕힘). 연출이 읽는다</summary>
@@ -134,6 +142,10 @@ namespace DragonRecipe.Flight
         float _cobraTarget;
         /// <summary>코브라를 건 순간의 몸 각도 (제동하며 든 자세에서 이어서 세운다)</summary>
         float _cobraFromPose;
+        /// <summary>쿨빗을 시작한 때 (_cobraAge 기준, 무한 = 안 함)</summary>
+        float _kulbitAt = float.PositiveInfinity;
+        /// <summary>쿨빗으로 한 바퀴를 다 돌았다 (남은 것은 기수를 자리 잡는 마무리)</summary>
+        bool _kulbitDone;
         float _cobraDecel;
         const float PoseReturnRate = 240f;
 
@@ -404,6 +416,8 @@ namespace DragonRecipe.Flight
             _cobraAge = 0f;
             _cobraReleaseAt = float.PositiveInfinity;
             _cobraFromPose = Mathf.Clamp(PoseAngle, 0f, p.cobraMaxAngle);
+            _kulbitAt = float.PositiveInfinity;
+            _kulbitDone = false;
             _cobraTarget = Mathf.Min(Speed, Mathf.Max(p.stallSpeed * 1.15f, Speed * Mathf.Clamp01(p.cobraSpeedKeep)));
             // 몸을 세우고 버티는 앞 60% 동안 다 줄인다
             _cobraDecel = (Speed - _cobraTarget) / (duration * CobraBrakePart);
@@ -430,7 +444,26 @@ namespace DragonRecipe.Flight
             float rise = duration * CobraRisePart, minHold = duration * CobraBrakePart, fall = duration - minHold;
             _cobraAge += dt;
             bool released = _cobraAge >= _cobraReleaseAt;
-            if (!released && _cobraAge >= minHold
+
+            // 쿨빗: 몸을 다 세운 뒤 제동만 놓고 계속 당기면 뒤로 넘어가 한 바퀴 돈다 (스태미나가 모자라면 그냥 코브라를 마친다)
+            if (!released && float.IsPositiveInfinity(_kulbitAt) && p.allowKulbit && PullThrough
+                && _cobraAge >= rise && Stamina >= p.kulbitStaminaCost)
+            {
+                _kulbitAt = _cobraAge;
+                Stamina -= p.kulbitStaminaCost;
+                KulbitStarted?.Invoke();
+            }
+            bool kulbit = _cobraAge >= _kulbitAt && !_kulbitDone;
+            if (kulbit && _cobraAge >= _kulbitAt + Mathf.Max(0.1f, p.kulbitDuration))
+            {
+                // 한 바퀴를 다 돌았다: 놓았든 아니든 기수를 자리 잡는 마무리로 넘어간다
+                _kulbitDone = true;
+                kulbit = false;
+                _cobraReleaseAt = _cobraAge;
+                released = true;
+            }
+
+            if (!released && !kulbit && _cobraAge >= minHold
                 && (!HoldCobra || Stamina <= 0f || _cobraAge >= minHold + Mathf.Max(0f, p.cobraMaxHold)))
             {
                 _cobraReleaseAt = _cobraAge;
@@ -453,9 +486,23 @@ namespace DragonRecipe.Flight
             float from = released ? 0f : _cobraFromPose;
             // 눕힐 때는 앞 3/4 동안 수평까지 내리고, 마지막에 기수가 아래로 살짝 떨어졌다 돌아온다
             float kp = released ? Mathf.Clamp01((k - 0.25f) / 0.75f) : k;
-            PoseAngle = Mathf.Lerp(from, p.cobraMaxAngle, Mathf.SmoothStep(0f, 1f, kp)) + CobraPoseAccent(_cobraAge, rise, released ? 1f - k : -1f);
+            if (kulbit)
+            {
+                // 세운 자세(넘친 각도 포함)에서 그대로 뒤로 넘어가 한 바퀴(360°)를 채운다. 가는 방향은 그대로
+                float u = (_cobraAge - _kulbitAt) / Mathf.Max(0.1f, p.kulbitDuration);
+                PoseAngle = Mathf.Lerp(p.cobraMaxAngle, 360f, KulbitCurve(u));
+            }
+            else if (_kulbitDone)
+                PoseAngle = CobraPoseAccent(_cobraAge, rise, 1f - k); // 한 바퀴 뒤(360° = 0°): 기수가 살짝 떨어졌다 자리 잡는다
+            else
+                PoseAngle = Mathf.Lerp(from, p.cobraMaxAngle, Mathf.SmoothStep(0f, 1f, kp)) + CobraPoseAccent(_cobraAge, rise, released ? 1f - k : -1f);
 
-            if (!released)
+            if (kulbit)
+            {
+                // 도는 동안 실속 바로 위까지 빠진다 (나오면 날갯짓으로 다시 붙여야 한다)
+                Speed = Mathf.Max(p.stallSpeed * 1.05f, Speed - _cobraDecel * 0.6f * dt);
+            }
+            else if (!released)
             {
                 if (_cobraAge <= minHold)
                 {
@@ -471,6 +518,17 @@ namespace DragonRecipe.Flight
             }
             Exert(); // 몸을 세우고 버티는 동안은 스태미나가 차지 않는다
             return true;
+        }
+
+        /// <summary>
+        /// 쿨빗 회전 진행 (0~1 → 0~1): 세운 자세에서 이어서 빨라지고(뒤집힌 꼭대기에서 가장 빠름), 끝에서 부드럽게 자리 잡는다.
+        /// 시작 기울기를 0이 아닌 값으로 두어 코브라로 세운 자세에서 멈칫하지 않고 바로 넘어간다
+        /// </summary>
+        public static float KulbitCurve(float u)
+        {
+            u = Mathf.Clamp01(u);
+            // 시작 기울기 0.5, 끝 기울기 0인 3차 곡선
+            return 0.5f * u + 1.5f * u * u - u * u * u;
         }
 
         /// <summary>
