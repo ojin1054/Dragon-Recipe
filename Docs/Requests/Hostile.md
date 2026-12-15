@@ -212,6 +212,7 @@
   - 피하는 곳: 종족 마을 땅 둘레 + 120m, 길·부락, 착지대 150m, 모든 둥지의 폭풍 돔, 둥지 동굴, 다른 산 속, 물속, 다른 거처 200m.
   - 조건에 맞는 곳 중 그 둥지 구역에 가장 가까운 곳을 고른다. 끝내 없을 때만 예전 구역 안 자리를 쓰고, 그때도 마을 땅은 피한다.
   - 숨기·튀어나오기·흙먼지 낌새(R-410)는 그대로다. 거처 생김새(R-402)도 그대로다.
+  - 위에서 본 지도(예전 자리 → 바뀐 자리): [Docs/Art/NamedLairs/LairMap.png](../Art/NamedLairs/LairMap.png). 게임 코드로 계산한 좌표이고 땅 높이 검사는 빠져 있다. 예전 자리는 마을에서 10~57m, 바뀐 자리는 263~1838m 떨어진다. 서펜트는 둥지 가까이에 바다가 없어 산자락에 붙었다.
   - 주요 파일: `Hostile/NamedLair.Hideout.cs`(새 파일), `Hostile/NamedMonsters.cs`(`BuildLairs`), `Hostile/NamedLair.cs`(예비 자리에 마을 피하기)
 - 확인: EditMode `NamedLairPlacementTests`에 산자락 자리(자락 끝에서 22m, 산을 등짐)와 바닷가 자리(물 밖, 물을 등짐) 테스트 2개 추가, Unity 내장 Mono 실행기로 통과. 런타임·PlayMode 컴파일 성공. 실제 산 배치는 엔진 호출(NestBarrier)에 닿아 Unity 밖에서 계산하지 못했다. 게임에서 각 네임드가 어느 산에 붙었는지는 보지 못했다.
 - 커밋: 87e63ed
