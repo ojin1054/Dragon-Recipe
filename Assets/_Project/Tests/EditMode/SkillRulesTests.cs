@@ -159,6 +159,19 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void Breaths_NeverPush()
+        {
+            // R-414: 브레스에 맞아도 밀려나지 않는다 (밀기가 붙은 값이 남아 있어도)
+            foreach (var b in new[] { _book.fireBreath, _book.waterJet, _book.pollenMist, _book.roar, _book.rainbowBreath })
+            {
+                var spec = b.Clone();
+                spec.enemyEffects |= SkillEffect.Push;
+                spec.pushForce = 30f;
+                Assert.AreEqual(Vector3.zero, SkillRules.EnemyHit(spec, Vector3.forward).push, b.id);
+            }
+        }
+
+        [Test]
         public void PreyHold_OnlyForStoppingEffects()
         {
             Assert.Greater(SkillRules.PreyHold(_book.rockOrb), 0f);

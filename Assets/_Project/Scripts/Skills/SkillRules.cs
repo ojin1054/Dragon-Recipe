@@ -236,7 +236,8 @@ namespace DragonRecipe.Skills
             if ((e & SkillEffect.Sleep) != 0) hit.sleep = s.effectDuration;
             if ((e & SkillEffect.Slow) != 0) hit.slow = s.effectDuration;
             if ((e & SkillEffect.Burn) != 0) hit.burn = s.effectDuration;
-            if ((e & SkillEffect.Push) != 0 && pushDir.sqrMagnitude > 1e-6f) hit.push = pushDir.normalized * s.pushForce;
+            // 브레스는 맞은 대상을 밀지 않는다 (R-414). 밀기는 구체만 (땅 별미로 붙은 밀기도 브레스에는 없다)
+            if ((e & SkillEffect.Push) != 0 && s.kind != SkillKind.Breath && pushDir.sqrMagnitude > 1e-6f) hit.push = pushDir.normalized * s.pushForce;
             hit.clearArrows = (e & SkillEffect.ClearArrows) != 0;
             return hit;
         }

@@ -140,8 +140,8 @@ namespace DragonRecipe.Skills
         public SkillSpec waterJet = new SkillSpec
         {
             id = "breath_water", kind = SkillKind.Breath, shape = SkillShape.Line, color = new Color(0.35f, 0.72f, 1f),
-            preyEffects = SkillEffect.Stun, enemyEffects = SkillEffect.Push | SkillEffect.ClearArrows,
-            range = 160f, width = 4.4f, damage = 1.2f, effectDuration = 1.5f, pushForce = 30f, staminaPerSecond = 20f
+            preyEffects = SkillEffect.Stun, enemyEffects = SkillEffect.ClearArrows,
+            range = 160f, width = 4.4f, damage = 1.2f, effectDuration = 1.5f, staminaPerSecond = 20f
         };
 
         public SkillSpec pollenMist = new SkillSpec
@@ -162,8 +162,8 @@ namespace DragonRecipe.Skills
         {
             id = "breath_rainbow", kind = SkillKind.Breath, shape = SkillShape.Cone, color = new Color(0.85f, 0.7f, 1f),
             preyEffects = SkillEffect.Cook | SkillEffect.Stun,
-            enemyEffects = SkillEffect.Burn | SkillEffect.Push | SkillEffect.Slow | SkillEffect.ClearArrows,
-            range = 58f, width = 42f, damage = 1.4f, effectDuration = 2f, pushForce = 12f
+            enemyEffects = SkillEffect.Burn | SkillEffect.Slow | SkillEffect.ClearArrows,
+            range = 58f, width = 42f, damage = 1.4f, effectDuration = 2f
         };
 
         public SkillSpec Orb(FoodTrait t) => t switch
