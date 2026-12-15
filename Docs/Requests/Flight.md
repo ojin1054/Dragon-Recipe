@@ -327,7 +327,7 @@
   - 키 겹침 정리(`KeyBindings.MigrateOnce`, R-418의 것을 일반화): 기본값이 바뀐 버튼을 다른 키가 직접 쓰고 있으면 그 키를 기본값으로 되돌린다. 한 번만 한다(`key_migrated_v2`).
   - 주요 파일: `Core/KeyBindings.cs`, `Flight/DragonInput.cs`, `Flight/DragonFlightController.cs`
 - 확인: 런타임·테스트 컴파일 성공, EditMode 492 통과(실패 94는 엔진 호출 테스트, 키 설정 테스트도 PlayerPrefs라 Unity 밖에서 못 돈다). Unity 화면에서는 못 봤다.
-- 커밋: (작업 트리 반영)
+- 커밋: 9848d68
 - 남은 일: Unity에서 땅에서 Ctrl로 웅크렸다 도약하기, 날 때 Ctrl 제동·Ctrl+당기기 코브라, Shift 하이 G 턴이 각각 되는지 확인. 키 설정 화면 두 줄 배치 확인.
 
 ## 질문 (구현 요청 아님)
