@@ -124,8 +124,12 @@ namespace DragonRecipe.Flight
         public float cobraMaxHold = 2f;
         [Tooltip("더 버티는 동안 초당 드는 스태미나")]
         public float cobraHoldStaminaPerSecond = 14f;
-        [Tooltip("몸을 세우는 각도 (deg). 가는 방향은 그대로다")]
-        public float cobraMaxAngle = 95f;
+        [Tooltip("몸을 세우는 각도 (deg). 가는 방향은 그대로다. 수직(90)을 넘겨 배를 앞으로 내민다 (에이스 컴뱃 7 코브라)")]
+        public float cobraMaxAngle = 110f;
+        [Tooltip("세울 때 넘쳤다가 자리 잡는 각도 (deg)")]
+        public float cobraOvershoot = 7f;
+        [Tooltip("눕힐 때 기수가 수평 아래로 살짝 떨어졌다 돌아오는 각도 (deg)")]
+        public float cobraNoseDip = 10f;
         [Tooltip("기동이 끝났을 때 남는 속도 비율")]
         [Range(0.1f, 1f)] public float cobraSpeedKeep = 0.45f;
         public float cobraStaminaCost = 18f;

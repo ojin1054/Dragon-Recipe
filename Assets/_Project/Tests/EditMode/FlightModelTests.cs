@@ -408,6 +408,25 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void Cobra_OvershootsPastVertical_ThenNoseDipsBelowLevelOnRecovery()
+        {
+            var m = NewAgile(speed: 30f);
+            var p = m.Params;
+            m.HoldCobra = true;
+            Assert.IsTrue(m.TryCobra());
+            float peak = 0f, low = 0f;
+            for (float t = 0; t < 1.2f; t += Dt) { m.Step(Dt, Vector2.zero); peak = Mathf.Max(peak, m.PoseAngle); }
+            Assert.Greater(peak, 90f, "수직을 넘겨 배를 앞으로 내민다");
+            Assert.Greater(peak, p.cobraMaxAngle + 1f, "홱 세운 기수가 조금 넘쳤다가");
+            Assert.AreEqual(p.cobraMaxAngle, m.PoseAngle, 0.5f, "자리 잡는다");
+            m.HoldCobra = false;
+            while (m.InCobra) { m.Step(Dt, Vector2.zero); low = Mathf.Min(low, m.PoseAngle); }
+            Assert.Less(low, -p.cobraNoseDip * 0.5f, "놓으면 기수가 수평 아래로 살짝 떨어졌다가");
+            for (float t = 0; t < 0.5f; t += Dt) m.Step(Dt, Vector2.zero);
+            Assert.AreEqual(0f, m.PoseAngle, 0.01f, "돌아온다");
+        }
+
+        [Test]
         public void AirBrake_SlowsDown_ButNeverStalls()
         {
             var m = NewAgile(speed: 30f);

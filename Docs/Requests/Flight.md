@@ -4,6 +4,7 @@
 
 ## 남은 일 · 예정 · 보류
 
+- ✅ [R-421](#r-421) 에이스 컴뱃 7식 코브라 모션·카메라 — Unity에서 카메라 높이·다가감·떨림·비행운 확인. 쿨빗은 아직 없음
 - ✅ [R-420](#r-420) 제동→코브라 고유 애니메이션 — Unity에서 날개 내미는 방향, 고개·꼬리 자세 확인
 - ✅ [R-419](#r-419) 웅크리기 키 = 날 때 제동, 하이 G 턴은 Shift — Unity에서 땅·공중에서 Ctrl, Shift가 각각 맞게 도는지 확인
 - ✅ [R-418](#r-418) 제동 키 겹침 정리·제동 날개 연출 — Unity에서 Ctrl로 감속되는지, 날개를 앞으로 내미는 방향이 맞는지 확인
@@ -349,6 +350,21 @@
 - 확인: EditMode `Cobra_ReportsItsTimeline_ForTheAnimation`, `Cobra_FromBrake_RisesFromTheBrakePose_WithoutDipping` 추가, Mono 실행기로 통과(전체 494 통과, 실패 94은 엔진 호출 테스트). 런타임 컴파일 성공. 날개 각도는 코드와 같은 식으로 그린 시간표로만 봤고, Unity 화면에서는 못 봤다.
 - 커밋: 4e75a57
 - 남은 일: Unity에서 날개를 앞으로 내미는 방향(반대면 `BrakeWingSweep`·`CobraWingSweep` 부호), 고개 숙임(0.55배)과 꼬리 말기(최대 30°)가 어색하지 않은지 확인.
+
+### R-421 코브라를 에이스 컴뱃 7 모션·카메라 앵글처럼
+- 상태: ✅ 완료
+- 요청일: 2026-12-15
+- 요청: 최대한 에이스 컴뱃 7의 모션과 카메라 앵글을 감안해서 만들어 달라.
+- 처리
+  - 모션(`FlightModel`): 몸을 수직 너머 110°까지 세워 배를 앞으로 내민다(95 → 110°, `cobraMaxAngle`). 홱 세운 기수가 7°(`cobraOvershoot`) 넘쳤다가 자리 잡고, 놓으면 앞 3/4 동안 수평까지 내린 뒤 기수가 수평 아래로 10°(`cobraNoseDip`) 떨어졌다 돌아온다. 넘침·떨어짐은 제곱 사인 곡선이라 꺾이지 않는다.
+  - 카메라(`FollowCamera`): 에이스 컴뱃 7처럼 기수가 아니라 날아가는 방향을 지킨다(원래 그랬다). 코브라로 몸을 세운 만큼 22% 다가가고(급제동에 따라붙는 느낌) 65% 내려가 세운 배를 올려다보며, 바라보는 곳을 몸 크기 1.4배 올려 세운 몸을 화면에 담고, 시야각을 6° 좁힌다. 제동만 할 때는 25%만 쓴다. 세울 때는 빠르게, 풀 때는 천천히 바뀐다.
+  - 손맛(`SpeedJuice.StepCobra`): 거는 순간 카메라가 툭 튀고 패드가 한 번 울린다. 버티는 동안 세운 몸에 부딪는 바람으로 계속 떨린다. 놓고 기수가 넘어가는 순간 다시 툭 + 시야각 4° 벌어짐 + 약한 진동.
+  - 비행운(`FlightTrickDriver`): 몸을 40° 넘게 세운 동안 날개 끝에서 하얀 비행운이 끌리고, 등 위에 공기가 뭉개진 안개가 핀다.
+  - 그림: [CobraCamera.png](../Art/Flight/CobraCamera.png)(카메라 옆모습), [CobraWingTimeline.png](../Art/Flight/CobraWingTimeline.png)(동작 시간표, 갱신)
+  - 주요 파일: `Flight/FlightModel.cs`, `Flight/FlightParams.cs`, `CameraRig/FollowCamera.cs`, `CameraRig/SpeedJuice.cs`, `Core/FlightTrickDriver.cs`
+- 확인: EditMode `Cobra_OvershootsPastVertical_ThenNoseDipsBelowLevelOnRecovery` 추가, 기존 코브라·제동 테스트와 함께 Mono 실행기로 통과(전체 495 통과, 실패 94는 엔진 호출 테스트). PlayMode 테스트 컴파일 성공. 카메라·흔들림·비행운은 Unity 화면에서 못 봤다.
+- 커밋: (작업 트리 반영)
+- 남은 일: Unity에서 카메라가 너무 낮아 땅이 가리지 않는지(`cobraLower`), 다가가는 정도(`cobraCloseIn`), 떨림 세기(`cobraRumble`), 비행운 양 확인. 에이스 컴뱃 7의 쿨빗(계속 당기면 뒤로 한 바퀴)은 아직 없다.
 
 ## 질문 (구현 요청 아님)
 

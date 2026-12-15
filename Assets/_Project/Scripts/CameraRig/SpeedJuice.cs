@@ -129,6 +129,40 @@ namespace DragonRecipe.CameraRig
             _punch = Mathf.Max(_punch, Mathf.Max(0f, fov));
         }
 
+        [Header("코브라")]
+        [Tooltip("코브라를 거는 순간 카메라가 툭 튀는 세기")]
+        public float cobraKick = 0.32f;
+        [Tooltip("코브라로 버티는 동안 이어지는 떨림 (0~1)")]
+        public float cobraRumble = 0.55f;
+        [Tooltip("놓고 기수가 넘어가는 순간 시야각이 튀는 정도 (deg)")]
+        public float cobraRecoverFov = 4f;
+        bool _wasCobra, _wasRecovering;
+
+        /// <summary>
+        /// 코브라: 거는 순간 툭(패드도 한 번 울림), 버티는 동안 세운 몸에 부딪는 바람으로 계속 떨리고,
+        /// 놓고 기수가 넘어가는 순간 시야각이 살짝 벌어지며 다시 내달린다
+        /// </summary>
+        void StepCobra(DragonFlightController dragon, bool flying)
+        {
+            var m = flying ? dragon.Model : null;
+            bool cobra = m != null && m.InCobra;
+            bool recovering = cobra && m.CobraRecover > 0f;
+            if (cobra && !_wasCobra)
+            {
+                Kick(cobraKick, 0f);
+                DragonRecipe.Core.Haptics.Pulse(0.55f);
+            }
+            if (cobra && !recovering)
+                Rumble(cobraRumble * Mathf.Clamp01(m.PoseAngle / 90f));
+            if (recovering && !_wasRecovering)
+            {
+                Kick(cobraKick * 0.5f, cobraRecoverFov);
+                DragonRecipe.Core.Haptics.Pulse(0.35f);
+            }
+            _wasCobra = cobra;
+            _wasRecovering = recovering;
+        }
+
         static Material _mat;
 
         void Awake()
@@ -163,6 +197,7 @@ namespace DragonRecipe.CameraRig
                 Intensity = Mathf.Max(Intensity, SurgeLevel);
             }
 
+            StepCobra(dragon, flying);
             UpdateTiers(speed, top, flying);
             UpdateStreaks();
             UpdateShake(dt);

@@ -25,6 +25,18 @@ namespace DragonRecipe.CameraRig
         [Tooltip("추가 속도(연속 사냥 보상)가 붙어 있는 동안 더 넓어지는 시야각")]
         public float boostFov = 8f;
 
+        [Header("코브라 (에이스 컴뱃 7처럼: 카메라는 가는 방향을 지키고, 세운 배를 낮은 데서 올려다본다)")]
+        [Tooltip("코브라로 몸을 다 세웠을 때 카메라가 다가오는 비율 (급제동에 카메라가 따라붙는 느낌)")]
+        [Range(0f, 0.6f)] public float cobraCloseIn = 0.22f;
+        [Tooltip("코브라 때 카메라를 내리는 비율 (배 쪽을 올려다보게)")]
+        [Range(0f, 1f)] public float cobraLower = 0.65f;
+        [Tooltip("코브라 때 바라보는 곳을 올리는 높이 (몸 크기 배수, 세운 몸이 화면에 담기게)")]
+        public float cobraLookUp = 1.4f;
+        [Tooltip("코브라 때 좁히는 시야각 (deg)")]
+        public float cobraFovTighten = 6f;
+        [Tooltip("제동만 할 때 위 연출을 쓰는 비율")]
+        [Range(0f, 1f)] public float brakeShare = 0.25f;
+
         [Header("공중제비")]
         [Tooltip("드래곤 등 뒤를 따라 도는 정도가 바뀌는 빠르기 (1초에 이만큼). 작을수록 뒤집혔다 바로 설 때 화면이 천천히 돈다")]
         public float loopBlendSpeed = 2f;
@@ -37,6 +49,10 @@ namespace DragonRecipe.CameraRig
         /// <summary>지금 드래곤 자세를 따라 도는 정도 (0~1). 목표(<see cref="LoopFollow"/>)를 천천히 따라간다</summary>
         float _loop;
         FreeLook _freeLook;
+        /// <summary>코브라 카메라를 쓰는 정도 (0~1, 부드럽게 따라감)</summary>
+        float _cobra;
+        /// <summary>지금 코브라 카메라를 쓰는 정도 (0~1)</summary>
+        public float CobraBlend => _cobra;
 
         /// <summary>흔들림 (카메라 기준 로컬 위치). <see cref="SpeedJuice"/>가 매 프레임 정한다</summary>
         public Vector3 ShakeOffset { get; set; }
@@ -73,6 +89,9 @@ namespace DragonRecipe.CameraRig
 
             // 따라 도는 정도는 한 번에 바뀌지 않는다 (뒤집힌 채 옆으로 굴러 똑바로 설 때 화면이 휙 돌지 않게)
             _loop = Mathf.MoveTowards(_loop, LoopFollow(), loopBlendSpeed * Time.deltaTime);
+            // 코브라: 세울 때는 빠르게 따라붙고, 풀 때는 조금 느리게 빠진다
+            float cobraGoal = CobraGoal();
+            _cobra = Mathf.MoveTowards(_cobra, cobraGoal, (cobraGoal > _cobra ? 5f : 2.2f) * Time.deltaTime);
             ComputeGoal(out var pos, out var rot, t);
             float k = 1f - Mathf.Exp(-positionSmoothing * Time.deltaTime);
             float kr = 1f - Mathf.Exp(-rotationSmoothing * Time.deltaTime);
@@ -95,7 +114,7 @@ namespace DragonRecipe.CameraRig
             transform.SetPositionAndRotation(_rigPos + (shake ? _rigRot * ShakeOffset : Vector3.zero),
                 shake ? _rigRot * Quaternion.Euler(0f, 0f, ShakeRoll) : _rigRot);
             float boost = target.IsFlying && target.Model.IsBoosting ? boostFov : 0f;
-            _fov = Mathf.Lerp(_fov <= 0f ? _cam.fieldOfView : _fov, Mathf.Lerp(baseFov, maxFov, t) + boost, k);
+            _fov = Mathf.Lerp(_fov <= 0f ? _cam.fieldOfView : _fov, Mathf.Lerp(baseFov, maxFov, t) + boost - cobraFovTighten * _cobra, k);
             _cam.fieldOfView = _fov + ExtraFov;
         }
 
@@ -106,7 +125,8 @@ namespace DragonRecipe.CameraRig
             float yaw = target.Model != null ? target.Model.Yaw : tr.eulerAngles.y;
             Vector3 flatForward = Quaternion.Euler(0, yaw, 0) * Vector3.forward;
             float scale = Mathf.Max(0.1f, tr.localScale.x); // 성장해서 커지면 카메라도 물러남
-            float dist = (distance + extraDistanceAtMaxSpeed * speedT) * scale;
+            float dist = (distance + extraDistanceAtMaxSpeed * speedT) * scale * (1f - cobraCloseIn * _cobra);
+            float camHeight = height * (1f - cobraLower * _cobra);
 
             // 공중제비: 기수가 높이 들릴수록 카메라도 같이 돌아 드래곤 등 뒤를 계속 따라간다 (뒤집히면 화면도 뒤집힘)
             Vector3 back = flatForward, up = Vector3.up;
@@ -124,7 +144,7 @@ namespace DragonRecipe.CameraRig
             var lookTurn = _freeLook ? _freeLook.Offset : Quaternion.identity;
             back = lookTurn * back;
 
-            pos = tr.position - back * dist + up * (height * scale);
+            pos = tr.position - back * dist + up * (camHeight * scale);
             // 산비탈을 타고 내려갈 때처럼 뒤쪽 지형이 드래곤보다 높으면 카메라가 산 속에 묻힌다:
             // 드래곤에서 카메라 자리까지 지형에 막히면, 카메라를 점점 위로 올리고 당겨서 드래곤과 그 아래 땅이 보이는 자리를 찾는다
             var focus = tr.position + up * (0.6f * scale);
@@ -134,7 +154,7 @@ namespace DragonRecipe.CameraRig
                 for (int i = 1; i <= 4 && !found; i++)
                 {
                     float lift = i / 4f;
-                    var cand = tr.position - back * (dist * (1f - 0.45f * lift)) + up * (height * scale + dist * lift);
+                    var cand = tr.position - back * (dist * (1f - 0.45f * lift)) + up * (camHeight * scale + dist * lift);
                     if (BlockedBy(focus, cand, out _)) continue;
                     pos = cand;
                     found = true;
@@ -149,8 +169,21 @@ namespace DragonRecipe.CameraRig
             // 드래곤이 물속이면 카메라도 물속 (연못 가장자리 안쪽, 바닥과 수면 사이)
             if (Underwater) pos = WaterRules.KeepInWater(target.Ponds, tr.position, pos, surfaceY: target.WaterSurfaceY);
 
-            Vector3 look = tr.position + lookTurn * (target.IsFlying ? target.Model.Velocity.normalized : flatForward) * lookAhead;
+            Vector3 look = tr.position + lookTurn * (target.IsFlying ? target.Model.Velocity.normalized : flatForward) * lookAhead
+                           + Vector3.up * (cobraLookUp * scale * _cobra);
             rot = Quaternion.LookRotation(look - pos, up);
+        }
+
+        /// <summary>
+        /// 코브라 카메라를 얼마나 쓸지: 몸을 세운 만큼 (수직까지 1), 제동만 하면 brakeShare.
+        /// 가는 방향(기수가 아니라 속도)은 그대로 따라가므로, 세운 몸의 배가 화면 앞으로 솟는다
+        /// </summary>
+        float CobraGoal()
+        {
+            if (!target.IsFlying || target.Model == null || target.IsUnderwater) return 0f;
+            var m = target.Model;
+            if (m.InCobra) return Mathf.Clamp01(m.PoseAngle / 90f);
+            return m.Braking ? brakeShare : 0f;
         }
 
         static readonly RaycastHit[] Hits = new RaycastHit[24];

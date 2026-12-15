@@ -48,6 +48,7 @@ namespace DragonRecipe.Core
         float _fearReadyAt;
         float _nextGlow;
         float _nextTurnWake;
+        float _nextCobraVapor;
 
         static readonly Color WindColor = new Color(0.85f, 0.97f, 1f, 0.85f);
         static readonly Color BreathColor = new Color(1f, 1f, 1f, 0.9f);
@@ -123,6 +124,24 @@ namespace DragonRecipe.Core
                 {
                     var tip = t.position + t.right * (side * 1.8f * Scale);
                     SkillFx.Puff(tip, -t.forward * 5f, 0.32f * Scale, 0.04f, 0.4f, WindColor);
+                }
+            }
+
+            // 코브라: 세운 날개 끝에서 하얀 비행운이 길게 끌리고, 등(날개 사이)에 공기가 뭉개진 안개가 핀다
+            if (m.InCobra && m.PoseAngle > 40f && Time.time >= _nextCobraVapor)
+            {
+                _nextCobraVapor = Time.time + 0.05f;
+                var t = _dragon.transform;
+                var flow = -m.Velocity.normalized * Mathf.Max(4f, m.Speed * 0.6f);
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    var tip = t.position + t.right * (side * 2.1f * Scale) + t.up * (0.4f * Scale);
+                    SkillFx.Puff(tip, flow, 0.38f * Scale, 0.05f, 0.55f, WindColor);
+                }
+                if (Random.value < 0.6f)
+                {
+                    var backMist = t.position + t.up * (0.9f * Scale) + Random.insideUnitSphere * (0.5f * Scale);
+                    SkillFx.Puff(backMist, flow * 0.5f + t.up * 1.5f, 0.7f * Scale, 0.12f, 0.35f, new Color(1f, 1f, 1f, 0.45f));
                 }
             }
 

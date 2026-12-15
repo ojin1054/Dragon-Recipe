@@ -451,7 +451,9 @@ namespace DragonRecipe.Flight
             else k = Mathf.Min(1f, _cobraAge / rise);
             // 세울 때는 제동하며 들어 둔 자세에서 이어서, 눕힐 때는 0까지
             float from = released ? 0f : _cobraFromPose;
-            PoseAngle = Mathf.Lerp(from, p.cobraMaxAngle, Mathf.SmoothStep(0f, 1f, k));
+            // 눕힐 때는 앞 3/4 동안 수평까지 내리고, 마지막에 기수가 아래로 살짝 떨어졌다 돌아온다
+            float kp = released ? Mathf.Clamp01((k - 0.25f) / 0.75f) : k;
+            PoseAngle = Mathf.Lerp(from, p.cobraMaxAngle, Mathf.SmoothStep(0f, 1f, kp)) + CobraPoseAccent(_cobraAge, rise, released ? 1f - k : -1f);
 
             if (!released)
             {
@@ -469,6 +471,22 @@ namespace DragonRecipe.Flight
             }
             Exert(); // 몸을 세우고 버티는 동안은 스태미나가 차지 않는다
             return true;
+        }
+
+        /// <summary>
+        /// 에이스 컴뱃 7 코브라의 손맛: 홱 세운 기수가 조금 넘쳤다가 자리 잡고(세운 직후),
+        /// 놓으면 기수가 수평 아래로 살짝 떨어졌다가 돌아온다(back = 눕히는 진행 0~1, 버티는 중이면 음수)
+        /// </summary>
+        float CobraPoseAccent(float age, float rise, float back)
+        {
+            if (back >= 0f)
+            {
+                float dip = Mathf.Sin(Mathf.PI * Mathf.InverseLerp(0.5f, 1f, back));
+                return -Params.cobraNoseDip * dip * dip; // 제곱: 들어가고 나올 때 꺾이지 않게
+            }
+            float u = Mathf.InverseLerp(rise * 0.8f, rise * 1.9f, age);
+            float bump = Mathf.Sin(Mathf.PI * u);
+            return Params.cobraOvershoot * bump * bump;
         }
 
         /// <summary>제동: 날개를 펴 공기를 받아 천천히 감속한다 (실속하지 않을 만큼은 남긴다)</summary>
