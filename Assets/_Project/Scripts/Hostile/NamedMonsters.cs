@@ -286,7 +286,8 @@ namespace DragonRecipe.Hostile
                 bool limp = n.mode == Mode.Stunned || n.mode == Mode.Carried || (n.mode == Mode.Recover && !n.landed);
                 bool walking = !n.species.flyer && !limp && !n.leaping && n.mode != Mode.Recover;
                 float gait = walking ? Mathf.Clamp(new Vector2(n.vel.x, n.vel.z).magnitude / Mathf.Max(1f, n.combat.run), 0.25f, 1f) : 0f;
-                NamedLook.Animate(n.body, Time.time + n.phase, limp, n.mode == Mode.Fight ? 1.4f : 1f, gait);
+                if (walking && n.body.cockatrice != null && n.vel.sqrMagnitude < 0.04f) gait = 0f;
+                NamedLook.Animate(n.body, Time.time + n.phase, limp, n.mode == Mode.Fight ? 1.4f : 1f, gait, walking);
             }
             UpdateShots(dragon, body, dt);
         }

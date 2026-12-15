@@ -9,6 +9,7 @@ namespace DragonRecipe.Hostile
     {
         public Transform root, visual, wingL, wingR, head, tail;
         public Renderer[] eyes;
+        internal CockatriceRig cockatrice;
         /// <summary>날갯짓 폭 (deg)과 빠르기</summary>
         public float flapAmp = 38f, flapSpeed = 4.2f;
     }
@@ -24,7 +25,7 @@ namespace DragonRecipe.Hostile
     ///  · 바위굴 바위껍질 가고일: 웅크린 바위 몸, 굵은 뿔과 팔, 돌 막 날개
     /// size 1 = 몸길이 2m쯤. 원점은 몸통 가운데, +z가 앞.
     /// </summary>
-    public static class NamedLook
+    public static partial class NamedLook
     {
         static Material _mat;
         static readonly Dictionary<Color, Material> _glows = new Dictionary<Color, Material>();
@@ -79,9 +80,14 @@ namespace DragonRecipe.Hostile
         /// 날갯짓·숨쉬기·꼬리 흔들기 (phase = 시간, calm = 기절해 축 늘어짐).
         /// gait &gt; 0이면 땅에서 달린다: 날개를 등 뒤로 접고 몸이 걸음마다 들썩인다 (gait = 걸음 빠르기 0~1)
         /// </summary>
-        public static void Animate(NamedBody b, float time, bool limp, float flapScale = 1f, float gait = 0f)
+        public static void Animate(NamedBody b, float time, bool limp, float flapScale = 1f, float gait = 0f, bool grounded = false)
         {
             if (b == null) return;
+            if (b.cockatrice != null)
+            {
+                b.cockatrice.Pose(limp, grounded || gait > 0f, gait, flapScale);
+                return;
+            }
             if (gait > 0f && !limp)
             {
                 // 날개 접기: 등 뒤로 젖히고 살짝 들썩인다
@@ -107,6 +113,7 @@ namespace DragonRecipe.Hostile
                     b.visual.localRotation = Quaternion.identity;
                 }
             }
+
             if (b.head) b.head.localRotation = Quaternion.Euler(limp ? 25f : Mathf.Sin(time * 1.3f) * 6f, Mathf.Sin(time * 0.7f) * (limp ? 2f : 12f), 0f);
             if (b.tail) b.tail.localRotation = Quaternion.Euler(Mathf.Sin(time * 1.1f) * (limp ? 2f : 8f), Mathf.Sin(time * 1.6f) * (limp ? 3f : 18f), 0f);
         }
@@ -167,36 +174,6 @@ namespace DragonRecipe.Hostile
             b.wingR = Pivot(b.visual, "WingR", shoulder);
             Piece(b.wingL, "Wing", wing, Vector3.zero, V(0f, sweep, 0f), V(-scale, scale, scale), c);
             Piece(b.wingR, "Wing", wing, Vector3.zero, V(0f, -sweep, 0f), V(scale, scale, scale), c);
-        }
-
-        // ───────── 고향: 돌깃 코카트리스 ─────────
-
-        static void Cockatrice(NamedBody b)
-        {
-            var v = b.visual;
-            var body = new Color(0.78f, 0.62f, 0.42f);
-            var feather = new Color(0.55f, 0.52f, 0.47f);
-            var comb = new Color(0.85f, 0.2f, 0.15f);
-            var beak = new Color(0.95f, 0.75f, 0.25f);
-            var scale = new Color(0.45f, 0.5f, 0.32f);
-            Piece(v, "Torso", Torso("Cockatrice", (-0.7f, 0.05f, 0.18f, 0.2f), (-0.4f, 0f, 0.42f, 0.42f), (0f, 0f, 0.52f, 0.5f), (0.35f, 0.08f, 0.46f, 0.46f), (0.62f, 0.22f, 0.3f, 0.32f)), Vector3.zero, Vector3.zero, Vector3.one, body);
-            // 가슴 깃털 덧층
-            Piece(v, "Ruff", BeastMesh.Egg(0.4f, 0.4f), V(0f, -0.08f, 0.32f), V(-10f, 0f, 0f), V(0.82f, 0.74f, 0.6f), feather);
-            b.head = Pivot(v, "Head", V(0f, 0.42f, 0.7f));
-            Piece(b.head, "Neck", BeastMesh.Taper(0.2f, 0.16f, 0.05f), V(0f, -0.25f, -0.1f), V(-55f, 0f, 0f), V(1f, 1f, 0.45f), body);
-            Piece(b.head, "Skull", BeastMesh.Egg(0.25f), V(0f, 0.08f, 0.08f), Vector3.zero, V(0.32f, 0.3f, 0.36f), body);
-            Piece(b.head, "Beak", BeastMesh.Taper(0.09f, 0.005f, -0.12f), V(0f, 0.04f, 0.26f), Vector3.zero, V(1f, 0.8f, 0.3f), beak);
-            Piece(b.head, "Comb", BeastMesh.Fin(0.22f, 3), V(0f, 0.2f, -0.06f), V(-90f, 0f, 90f), V(1f, 1f, 0.32f), comb);
-            Piece(b.head, "Wattle", BeastMesh.Egg(), V(0f, -0.09f, 0.2f), Vector3.zero, V(0.08f, 0.14f, 0.08f), comb);
-            b.eyes = new[] { Eye(b.head, V(-0.13f, 0.12f, 0.16f), 0.08f, new Color(1f, 0.85f, 0.2f)), Eye(b.head, V(0.13f, 0.12f, 0.16f), 0.08f, new Color(1f, 0.85f, 0.2f)) };
-            // 뱀 꼬리: 비늘 줄무늬를 두르고 끝이 위로 말린다
-            b.tail = Pivot(v, "Tail", V(0f, 0.04f, -0.7f));
-            var tail = BeastMesh.Tube("NamedCockTail", u => Mathf.Lerp(0.17f, 0.02f, u) * (1f + 0.1f * Mathf.Sin(u * 40f)), u => 0.25f * u * u * u);
-            Piece(b.tail, "Snake", tail, Vector3.zero, V(0f, 180f, 0f), V(1f, 1f, 1.7f), scale);
-            foreach (int s in new[] { -1, 1 })
-                Leg(v, V(s * 0.24f, -0.25f, 0.05f), s, 0.62f, 0.09f, beak, new Color(0.35f, 0.3f, 0.25f), bird: true);
-            Wings(b, V(0.32f, 0.3f, 0.12f), BeastMesh.FeatherWing(1.55f, 0.85f, 10), 1f, feather);
-            b.flapAmp = 42f;
         }
 
         // ───────── 안개 숲: 이끼뿔 페리톤 ─────────
