@@ -433,5 +433,5 @@
   - 위에서 본 비교: [Docs/Art/VillageWalls/Outlines.png](../Art/VillageWalls/Outlines.png)
   - 주요 파일: `Tribes/TribeWallPlan.cs`(새 파일), `Tribes/TribeWorld.cs`(`PlanOutline`·`BuildWall`·엘프 숲), `Tribes/TribeLands.cs`, `TribeWorld.Life/Defense/Towers/Roads.cs`
 - 확인: EditMode `TribeWallPlanTests` 4개(범위 안, 동그라미가 아니고 마을마다 다름, 각진 성벽의 곧은 벽과 모서리 수, 물을 피하고 언덕 앞에서 비킴)와 부락·길·마을 배치 테스트를 Unity 내장 Mono 실행기로 돌려 통과. 실패는 엔진 호출(NestBarrier 등)에 닿아 Unity 밖에서 못 도는 테스트뿐. 런타임·PlayMode 컴파일 성공. Unity 화면에서는 못 봤다.
-- 커밋: (이 항목을 완료로 바꾼 커밋과 같음)
+- 커밋: cf4fe39
 - 남은 일: Unity에서 굽은 벽 칸 이음새, 비탈 위 벽 높이, 넓어진 마을 자리 확인. 굽이 크기는 `PlanOutline`의 radius × 1.4와 `TribeWallPlan`의 굽이 세기로 조정.
