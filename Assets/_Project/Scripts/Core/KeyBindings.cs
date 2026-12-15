@@ -22,7 +22,8 @@ namespace DragonRecipe.Core
             Bolt,
             Breath,
             LookCenter,
-            Brake
+            /// <summary>하이 G 턴 (R-419: 웅크리기 키에서 떼어 냄)</summary>
+            HighG
         }
 
         public struct Entry
@@ -39,8 +40,9 @@ namespace DragonRecipe.Core
             new Entry { key = Key.Left, label = "왼쪽", defaultPath = "<Keyboard>/a" },
             new Entry { key = Key.Right, label = "오른쪽", defaultPath = "<Keyboard>/d" },
             new Entry { key = Key.Flap, label = "날갯짓", defaultPath = "<Keyboard>/space" },
-            new Entry { key = Key.Crouch, label = "웅크리기", defaultPath = "<Keyboard>/leftShift" },
-            new Entry { key = Key.Brake, label = "제동", defaultPath = "<Keyboard>/leftCtrl" },
+            // 땅에서는 웅크리기, 날 때는 제동 (누른 채 기수를 끝까지 당기면 코브라)
+            new Entry { key = Key.Crouch, label = "웅크리기 · 제동", defaultPath = "<Keyboard>/leftCtrl" },
+            new Entry { key = Key.HighG, label = "하이 G 턴", defaultPath = "<Keyboard>/leftShift" },
             new Entry { key = Key.Eat, label = "먹기", defaultPath = "<Keyboard>/e" },
             new Entry { key = Key.Bolt, label = "볼트", defaultPath = "<Mouse>/leftButton" },
             new Entry { key = Key.Breath, label = "브레스", defaultPath = "<Mouse>/rightButton" },
@@ -72,24 +74,26 @@ namespace DragonRecipe.Core
             return PlayerPrefs.GetString(PrefKey(k), DefaultPath(k));
         }
 
-        const string BrakeMigratedKey = "key_migrated_brake";
+        const string MigratedKey = "key_migrated_v2";
         static bool _migrated;
 
         /// <summary>
-        /// 제동 키(왼쪽 Ctrl)를 새로 넣기 전에 다른 키를 왼쪽 Ctrl로 바꿔 둔 사람: 그 키를 기본값으로 되돌린다 (R-417).
-        /// 그대로 두면 Ctrl 하나가 웅크리기(하이 G 턴)와 제동을 함께 눌러 제동이 먹지 않았다. 한 번만 한다
+        /// 기본값이 바뀌었을 때(R-419: 웅크리기·제동 = 왼쪽 Ctrl, 하이 G 턴 = 왼쪽 Shift) 직접 바꿔 둔 다른 키가 그 버튼을 쓰고 있으면
+        /// 한 버튼이 두 일을 하지 않게 그 키를 기본값으로 되돌린다. 한 번만 한다
         /// </summary>
         static void MigrateOnce()
         {
             if (_migrated) return;
             _migrated = true;
-            if (PlayerPrefs.GetInt(BrakeMigratedKey, 0) == 1) return;
-            PlayerPrefs.SetInt(BrakeMigratedKey, 1);
-            string brake = DefaultPath(Key.Brake);
-            if (!PlayerPrefs.HasKey(PrefKey(Key.Brake)))
+            if (PlayerPrefs.GetInt(MigratedKey, 0) == 1) return;
+            PlayerPrefs.SetInt(MigratedKey, 1);
+            foreach (var k in All)
+            {
+                if (PlayerPrefs.HasKey(PrefKey(k.key))) continue;
                 foreach (var e in All)
-                    if (e.key != Key.Brake && PlayerPrefs.GetString(PrefKey(e.key), null) == brake)
+                    if (e.key != k.key && PlayerPrefs.GetString(PrefKey(e.key), null) == k.defaultPath)
                         PlayerPrefs.DeleteKey(PrefKey(e.key));
+            }
             PlayerPrefs.Save();
         }
 

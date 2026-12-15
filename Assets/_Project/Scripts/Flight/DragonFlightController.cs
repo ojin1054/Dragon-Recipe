@@ -403,7 +403,7 @@ namespace DragonRecipe.Flight
             bool wasHovering = Model.Hovering;
             Model.WantHover = held && !_hoverSpent && _flapHeldFor >= HoverHoldTime;
 
-            // 제동(왼쪽 Ctrl / 패드 LT): 누르면 감속, 누른 채 기수를 끝까지 당기면 코브라 기동 (누르는 동안 버틴다)
+            // 제동(웅크리기 키 = 왼쪽 Ctrl / 패드 B·LT): 누르면 감속, 누른 채 기수를 끝까지 당기면 코브라 기동 (누르는 동안 버틴다)
             bool highGHeld = !scripted && !eating && input && input.HighGHeld && Model.Params.Tricks.highGPitchBonus > 0f;
             bool brake = !scripted && !eating && input && input.BrakeHeld;
             bool pull = move.y >= CobraPull;

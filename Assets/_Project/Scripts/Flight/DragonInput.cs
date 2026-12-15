@@ -23,7 +23,7 @@ namespace DragonRecipe.Flight
         readonly System.Collections.Generic.List<Action> _unbind = new System.Collections.Generic.List<Action>();
 
         InputAction _crouch;
-        InputAction _brake;
+        InputAction _highG;
         InputAction _pause;
         InputAction _eat;
         bool _flapBuffered;
@@ -64,13 +64,14 @@ namespace DragonRecipe.Flight
             }
         }
 
-        /// <summary>웅크리기 / 공중 하이 G 턴 버튼을 지금 누르고 있는지</summary>
+        /// <summary>웅크리기 · 제동 버튼(왼쪽 Ctrl / 패드 B·LT)을 지금 누르고 있는지. 땅에서는 웅크리기, 날 때는 제동</summary>
         public bool CrouchHeld => !GamePause.IsPaused && _crouch != null && _crouch.IsPressed();
 
-        /// <summary>제동 버튼(왼쪽 Ctrl / 패드 LT)을 지금 누르고 있는지. 기수를 끝까지 당기면 코브라 기동</summary>
-        public bool BrakeHeld => !GamePause.IsPaused && _brake != null && _brake.IsPressed();
+        /// <summary>날 때의 제동 = 웅크리기 버튼. 누른 채 기수를 끝까지 당기면 코브라 기동</summary>
+        public bool BrakeHeld => CrouchHeld;
 
-        public bool HighGHeld => CrouchHeld || (!GamePause.IsPaused && Keyboard.current != null && Keyboard.current.shiftKey.isPressed);
+        /// <summary>하이 G 턴 버튼(왼쪽 Shift / 패드 RT)을 지금 누르고 있는지</summary>
+        public bool HighGHeld => !GamePause.IsPaused && _highG != null && _highG.IsPressed();
 
         /// <summary>날갯짓 버튼을 지금 누르고 있는지 (꾹 누르면 정지 비행)</summary>
         public bool FlapHeld
@@ -154,11 +155,11 @@ namespace DragonRecipe.Flight
             _crouch = new InputAction("Crouch", InputActionType.Button);
             _crouch.AddBinding(KeyBindings.DefaultPath(KeyBindings.Key.Crouch)); // 0: 키 설정
             _crouch.AddBinding("<Gamepad>/buttonEast");
-            _crouch.AddBinding("<Gamepad>/rightTrigger");
+            _crouch.AddBinding("<Gamepad>/leftTrigger");
 
-            _brake = new InputAction("Brake", InputActionType.Button);
-            _brake.AddBinding(KeyBindings.DefaultPath(KeyBindings.Key.Brake)); // 0: 키 설정
-            _brake.AddBinding("<Gamepad>/leftTrigger");
+            _highG = new InputAction("HighG", InputActionType.Button);
+            _highG.AddBinding(KeyBindings.DefaultPath(KeyBindings.Key.HighG)); // 0: 키 설정
+            _highG.AddBinding("<Gamepad>/rightTrigger");
 
             _pause = new InputAction("Pause", InputActionType.Button);
             // 모바일의 Esc는 뒤로가기 버튼이라 종료 확인 팝업(ExitConfirmPopup)이 받는다
@@ -173,7 +174,7 @@ namespace DragonRecipe.Flight
             _unbind.Add(KeyBindings.Apply(_move, 5, KeyBindings.Key.Right));
             _unbind.Add(KeyBindings.Apply(_flap, 0, KeyBindings.Key.Flap));
             _unbind.Add(KeyBindings.Apply(_crouch, 0, KeyBindings.Key.Crouch));
-            _unbind.Add(KeyBindings.Apply(_brake, 0, KeyBindings.Key.Brake));
+            _unbind.Add(KeyBindings.Apply(_highG, 0, KeyBindings.Key.HighG));
             _unbind.Add(KeyBindings.Apply(_eat, 0, KeyBindings.Key.Eat));
             _unbind.Add(KeyBindings.Apply(_lookCenter, 0, KeyBindings.Key.LookCenter));
         }
@@ -186,7 +187,7 @@ namespace DragonRecipe.Flight
             _lookStick.Enable();
             _lookCenter.Enable();
             _crouch.Enable();
-            _brake.Enable();
+            _highG.Enable();
             _pause.Enable();
             _eat.Enable();
         }
@@ -200,7 +201,7 @@ namespace DragonRecipe.Flight
             _lookCenter.Disable();
             _lookCenterBuffered = false;
             _crouch.Disable();
-            _brake.Disable();
+            _highG.Disable();
             _pause.Disable();
             _eat.Disable();
             _flapBuffered = false;
@@ -217,7 +218,7 @@ namespace DragonRecipe.Flight
             _lookStick.Dispose();
             _lookCenter.Dispose();
             _crouch.Dispose();
-            _brake.Dispose();
+            _highG.Dispose();
             _pause.Dispose();
             _eat.Dispose();
         }
