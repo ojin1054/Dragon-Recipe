@@ -108,6 +108,8 @@ namespace DragonRecipe.Flight
         public bool HoldCobra;
         /// <summary>제동을 누르고 있다: 날개를 펴 천천히 감속한다. 조종 쪽이 매 걸음 넣어 준다</summary>
         public bool WantBrake;
+        /// <summary>지금 제동 중 (날개를 펴 공기를 받는다). 연출이 읽는다</summary>
+        public bool Braking { get; private set; }
         /// <summary>정지 비행 중</summary>
         public bool Hovering { get; private set; }
         /// <summary>정지 비행을 원한다 (날갯짓을 꾹 누르고 있다). 조종 쪽이 매 걸음 넣어 준다</summary>
@@ -832,6 +834,7 @@ namespace DragonRecipe.Flight
         {
             var p = Params;
             stick = Vector2.ClampMagnitude(stick, 1f);
+            Braking = false;
             if (!Grounded && !Submerged && !ScriptHover) Tire(dt); // 이야기를 듣는 동안은 지치지 않는다
             FeedOverflow();
             CheckSecondWind();
@@ -919,10 +922,13 @@ namespace DragonRecipe.Flight
                 Speed = Mathf.Max(Speed, p.minSpeed);
             }
             bool cobra = StepCobra(dt);
-            if (!cobra && WantBrake) StepAirBrake(dt);
+            Braking = !cobra && WantBrake;
+            if (Braking) StepAirBrake(dt);
 
             // 수직: 양력이 모자란 만큼 가라앉는다 (코브라 기동 중에는 세운 몸이 공기를 받아 가라앉지 않는다)
             float lift = cobra ? 1f : LiftFraction(Speed) * LiftLoadMultiplier;
+            // 제동: 활짝 편 날개가 공기를 받아 느려진 만큼 덜 가라앉는다 (높이를 지키며 속도만 빠진다)
+            if (Braking) lift = Mathf.Lerp(lift, 1f, Mathf.Clamp01(Params.airBrakeLift));
             VerticalSpeed += -p.gravity * (1f - lift) * dt;
             VerticalSpeed -= VerticalSpeed * p.verticalDamping * dt;
             VerticalSpeed = Mathf.Clamp(VerticalSpeed, -p.maxSinkSpeed, p.maxRiseSpeed);

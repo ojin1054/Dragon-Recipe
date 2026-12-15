@@ -66,7 +66,32 @@ namespace DragonRecipe.Core
             return k.ToString();
         }
 
-        public static string Path(Key k) => PlayerPrefs.GetString(PrefKey(k), DefaultPath(k));
+        public static string Path(Key k)
+        {
+            MigrateOnce();
+            return PlayerPrefs.GetString(PrefKey(k), DefaultPath(k));
+        }
+
+        const string BrakeMigratedKey = "key_migrated_brake";
+        static bool _migrated;
+
+        /// <summary>
+        /// 제동 키(왼쪽 Ctrl)를 새로 넣기 전에 다른 키를 왼쪽 Ctrl로 바꿔 둔 사람: 그 키를 기본값으로 되돌린다 (R-417).
+        /// 그대로 두면 Ctrl 하나가 웅크리기(하이 G 턴)와 제동을 함께 눌러 제동이 먹지 않았다. 한 번만 한다
+        /// </summary>
+        static void MigrateOnce()
+        {
+            if (_migrated) return;
+            _migrated = true;
+            if (PlayerPrefs.GetInt(BrakeMigratedKey, 0) == 1) return;
+            PlayerPrefs.SetInt(BrakeMigratedKey, 1);
+            string brake = DefaultPath(Key.Brake);
+            if (!PlayerPrefs.HasKey(PrefKey(Key.Brake)))
+                foreach (var e in All)
+                    if (e.key != Key.Brake && PlayerPrefs.GetString(PrefKey(e.key), null) == brake)
+                        PlayerPrefs.DeleteKey(PrefKey(e.key));
+            PlayerPrefs.Save();
+        }
 
         public static void Set(Key k, string path)
         {
@@ -148,6 +173,10 @@ namespace DragonRecipe.Core
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => Changed = null;
+        static void ResetStatics()
+        {
+            Changed = null;
+            _migrated = false;
+        }
     }
 }

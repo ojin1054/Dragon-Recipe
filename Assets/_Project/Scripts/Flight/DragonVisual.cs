@@ -301,6 +301,7 @@ namespace DragonRecipe.Flight
             bool openGlide = false;
             bool flapping = false;
             float glideBlend = 1f; // 활공 자세(날개 뒤로 젖힘)로 넘어간 정도
+            float brakeSweep = 0f; // 제동: 날개를 앞으로 내미는 각도
             if (run != null && p != null && run.IsCrouching)
             {
                 // 웅크릴수록 몸을 낮추고 날개를 치켜든다. 끝까지 웅크리면 부르르 떨림
@@ -368,6 +369,15 @@ namespace DragonRecipe.Flight
                 flightBobTarget = (target - glideAngle) * 0.008f;
                 _current = target; // 날갯짓은 즉시 반영
             }
+            else if (controller.Model != null && (controller.Model.Braking || controller.Model.InCobra))
+            {
+                // 제동·코브라: 날개를 치켜들고 앞으로 펼쳐 공기를 받는다. 바람에 날개막이 떨린다
+                bool cobra = controller.Model.InCobra;
+                float flare = cobra ? 1f : 0.8f;
+                target = GlideRest + Mathf.Lerp(18f, 30f, cobra ? 1f : 0f) + Mathf.Sin(Time.time * 21f) * 2.2f * flare;
+                brakeSweep = 16f * flare;
+                flightBobTarget = Mathf.Sin(Time.time * 9f) * 0.02f * flare;
+            }
             else if (controller.Model != null && controller.Model.IsBoosting)
             {
                 target = Mathf.Lerp(glideAngle, foldedAngle, 0.4f); // 추가 속도: 날개를 반쯤 접고 쏜살같이
@@ -412,6 +422,7 @@ namespace DragonRecipe.Flight
             }
             bool gatheringWings = !flying && !_running;
             float sweep = openGlide && !eating ? -22f * glideBlend : 0f;
+            if (!eating) sweep += brakeSweep;
             _wingSweep = Mathf.Lerp(_wingSweep, sweep, 1f - Mathf.Exp(-10f * Time.deltaTime));
             if (_soft)
             {

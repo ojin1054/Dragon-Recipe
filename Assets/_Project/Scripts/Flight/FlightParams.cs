@@ -103,9 +103,11 @@ namespace DragonRecipe.Flight
 
         [Header("제동 (왼쪽 Ctrl / 패드 LT)")]
         [Tooltip("제동을 누르는 동안 줄어드는 속도 (m/s²). 실속 속도 × 1.2 아래로는 줄이지 않는다")]
-        public float airBrakeDecel = 8f;
+        public float airBrakeDecel = 12f;
         [Tooltip("제동하는 동안 몸을 드는 각도 (deg, 날개를 펴 공기를 받는 자세)")]
-        public float airBrakePose = 18f;
+        public float airBrakePose = 28f;
+        [Tooltip("제동하는 동안 모자란 양력을 채우는 정도 (0~1). 1이면 느려져도 가라앉지 않는다")]
+        [Range(0f, 1f)] public float airBrakeLift = 0.7f;
 
         [Header("코브라 기동 (제동을 누른 채 기수를 끝까지 당기면 몸을 세워 급제동, 누르는 동안 버틴다)")]
         [Tooltip("선회 버프·업그레이드가 쌓인 배율 (1 = 없음). 코브라 기동을 쓸 수 있는지 가른다")]
