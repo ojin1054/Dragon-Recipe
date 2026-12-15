@@ -38,5 +38,42 @@ namespace DragonRecipe.Tests
                 Assert.Greater(site.FlatDistance(p), site.FlatDistance(site.areaCenter) + 200f, site.id);
             }
         }
+
+        [Test]
+        public void Hideouts_HugTheRockFoot_AndBackOntoIt()
+        {
+            // R-415: 산자락 후보는 자락 끝에서 FootGap만큼 밖, 등지는 쪽이 산
+            var round = new Peak { kind = PeakKind.Mountain, pos = new Vector3(500f, 0f, 300f), radius = 80f, height = 200f, seed = 3 };
+            var lng = new Peak { kind = PeakKind.Range, pos = new Vector3(-400f, 0f, 900f), radius = 60f, length = 500f, yaw = 30f, height = 150f, seed = 7 };
+            foreach (var k in new[] { round, lng })
+            {
+                var spots = NamedLair.FootSpots(k);
+                Assert.GreaterOrEqual(spots.Count, 8);
+                foreach (var h in spots)
+                {
+                    Assert.AreEqual(NamedLair.FootGap, k.Distance(h.point), 0.5f, k.kind.ToString());
+                    // 등 뒤로 조금 가면 산에 더 가까워진다
+                    Assert.Less(k.Distance(h.point + h.back * 5f), k.Distance(h.point), k.kind.ToString());
+                }
+            }
+            Assert.IsTrue(NamedLair.IsRock(PeakKind.Cliff));
+            Assert.IsFalse(NamedLair.IsRock(PeakKind.Hill));
+            Assert.IsFalse(NamedLair.IsRock(PeakKind.Arch));
+        }
+
+        [Test]
+        public void ShoreHideouts_SitJustOutOfTheWater_FacingAwayFromIt()
+        {
+            var bay = new Vector3(420f, 330f, 170f);
+            var c = new Vector3(bay.x, 0f, bay.y);
+            foreach (var h in NamedLair.ShoreSpots(bay))
+            {
+                float d = new Vector2(h.point.x - c.x, h.point.z - c.z).magnitude;
+                Assert.Greater(d, bay.z + NamedLair.Radius, "물 밖");
+                Assert.Less(d, bay.z + NamedLair.FootGap + 10f, "물가 바로 앞");
+                Assert.Greater(Vector3.Dot(h.back, c - h.point), 0f, "물을 등진다");
+                Assert.IsTrue(h.shore);
+            }
+        }
     }
 }

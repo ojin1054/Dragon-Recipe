@@ -164,12 +164,20 @@ namespace DragonRecipe.Hostile
             _lairs.Clear();
             _lairRoot = new GameObject("NamedLairs").transform;
             _lairRoot.SetParent(transform, false);
+            var taken = new List<Vector3>();
             foreach (var sp in NamedLogic.All)
             {
                 var site = NestCatalog.Find(sp.nestId);
-                if (site == null || !NamedLair.FindSpot(site, out var ground)) continue;
-                NamedLair.Build(sp, ground, _lairRoot, site.nestFloor);
+                if (site == null) continue;
+                // 구역 밖 산자락·바닷가에 숨긴다 (R-415). 못 찾을 때만 예전처럼 구역 안 평지
+                if (!NamedLair.FindHideout(sp, site, taken, out var ground, out var face))
+                {
+                    if (!NamedLair.FindSpot(site, out ground)) continue;
+                    face = site.nestFloor;
+                }
+                NamedLair.Build(sp, ground, _lairRoot, face);
                 _lairs[sp.id] = ground;
+                taken.Add(ground);
             }
         }
 
