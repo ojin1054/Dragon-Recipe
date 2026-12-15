@@ -312,7 +312,7 @@
   - 날개 연출(`DragonVisual`): 제동·코브라 중에는 날개를 치켜들고(제동 +18°, 코브라 +30°) 앞으로 16° 내밀어 공기를 받는다. 날개막이 바람에 떨리고 몸이 살짝 흔들린다. `FlightModel.Braking`을 읽는다.
   - 주요 파일: `Core/KeyBindings.cs`, `Flight/FlightModel.cs`, `Flight/FlightParams.cs`, `Flight/DragonVisual.cs`
 - 확인: `AirBrake_SlowsDown_ButNeverStalls`에 제동 표시·덜 가라앉음 확인을 더해 Mono 실행기로 통과(전체 492 통과, 실패 94는 엔진 호출 테스트). 키 겹침 정리는 PlayerPrefs를 써서 Unity 밖에서는 못 돌렸다. Unity 화면에서는 못 봤다.
-- 커밋: (작업 트리 반영)
+- 커밋: e4a1cf3
 - 남은 일: Unity에서 Ctrl로 감속되는지, 날개를 앞으로 내미는 방향이 맞는지(반대로 젖혀지면 `brakeSweep` 부호를 바꾼다) 확인.
 
 ## 질문 (구현 요청 아님)
