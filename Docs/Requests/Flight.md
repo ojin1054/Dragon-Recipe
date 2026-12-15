@@ -347,7 +347,7 @@
   - 시간표 그림: [CobraWingTimeline.png](../Art/Flight/CobraWingTimeline.png)
   - 주요 파일: `Flight/DragonVisual.cs`, `Flight/DragonPosture.cs`, `Flight/FlightModel.cs`
 - 확인: EditMode `Cobra_ReportsItsTimeline_ForTheAnimation`, `Cobra_FromBrake_RisesFromTheBrakePose_WithoutDipping` 추가, Mono 실행기로 통과(전체 494 통과, 실패 94은 엔진 호출 테스트). 런타임 컴파일 성공. 날개 각도는 코드와 같은 식으로 그린 시간표로만 봤고, Unity 화면에서는 못 봤다.
-- 커밋: (작업 트리 반영)
+- 커밋: 4e75a57
 - 남은 일: Unity에서 날개를 앞으로 내미는 방향(반대면 `BrakeWingSweep`·`CobraWingSweep` 부호), 고개 숙임(0.55배)과 꼬리 말기(최대 30°)가 어색하지 않은지 확인.
 
 ## 질문 (구현 요청 아님)
