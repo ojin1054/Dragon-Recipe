@@ -382,7 +382,7 @@
   - 손맛(`SpeedJuice`): 넘어가는 순간 화면 툭 + 패드 진동(0.7), 도는 동안 코브라보다 조금 센 떨림.
   - 그림: [KulbitTimeline.png](../Art/Flight/KulbitTimeline.png)
 - 확인: EditMode `Kulbit_PullingThroughAfterCobra_FlipsAFullTurnBackwards_InPlace`, `Kulbit_NeedsPullThrough_AndStamina` 추가, 전체 497 통과(실패 94는 엔진 호출 테스트). PlayMode 컴파일 성공. Unity 화면에서는 못 봤다.
-- 커밋: (작업 트리 반영)
+- 커밋: 8abbba2
 - 남은 일: Unity에서 도는 빠르기(`kulbitDuration`), 고개 젖힘, 카메라가 도는 몸을 잘 담는지 확인. 터치(APK)에는 제동 버튼이 없어 코브라·쿨빗을 못 쓴다.
 
 ## 질문 (구현 요청 아님)
