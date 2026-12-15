@@ -612,7 +612,7 @@ namespace DragonRecipe.Flight
         }
 
         /// <summary>이 자리의 용암 깊이 (용암 밖이면 0)</summary>
-        float LavaAt(Vector3 p)
+        public float LavaAt(Vector3 p)
         {
             var lavas = _waterMap != null ? _waterMap.lavas : null;
             if (lavas == null || lavas.Count == 0) return 0f;
