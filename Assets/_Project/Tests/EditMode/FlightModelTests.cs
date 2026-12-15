@@ -365,6 +365,49 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void Cobra_ReportsItsTimeline_ForTheAnimation()
+        {
+            var m = NewAgile(speed: 30f);
+            Assert.AreEqual(-1f, m.CobraTime, 1e-4f, "기동 전에는 -1");
+            m.HoldCobra = true;
+            Assert.IsTrue(m.TryCobra());
+            m.Step(Dt, Vector2.zero);
+            Assert.Greater(m.CobraTime, 0f);
+            Assert.AreEqual(0f, m.CobraRecover, 1e-4f, "버티는 동안은 0");
+            for (float t = 0; t < 1.5f; t += Dt) m.Step(Dt, Vector2.zero);
+            Assert.AreEqual(0f, m.CobraRecover, 1e-4f, "누르고 있으면 계속 버틴다");
+            m.HoldCobra = false;
+            float last = 0f;
+            bool rose = false;
+            while (m.InCobra)
+            {
+                m.Step(Dt, Vector2.zero);
+                if (m.InCobra) { Assert.GreaterOrEqual(m.CobraRecover, last - 1e-4f, "돌아오는 진행은 줄지 않는다"); rose |= m.CobraRecover > 0.5f; last = m.CobraRecover; }
+            }
+            Assert.IsTrue(rose, "놓으면 0에서 1로 돌아온다");
+            Assert.AreEqual(-1f, m.CobraTime, 1e-4f);
+        }
+
+        [Test]
+        public void Cobra_FromBrake_RisesFromTheBrakePose_WithoutDipping()
+        {
+            var m = NewAgile(speed: 30f);
+            m.WantBrake = true;
+            for (float t = 0; t < 0.5f; t += Dt) m.Step(Dt, Vector2.zero);
+            float brakePose = m.PoseAngle;
+            Assert.Greater(brakePose, 10f);
+            m.HoldCobra = true;
+            Assert.IsTrue(m.TryCobra());
+            float last = brakePose;
+            for (float t = 0; t < 0.3f; t += Dt)
+            {
+                m.Step(Dt, Vector2.zero);
+                Assert.GreaterOrEqual(m.PoseAngle, last - 1e-3f, "제동하며 든 몸에서 이어서 세운다 (내려갔다 올라가지 않는다)");
+                last = m.PoseAngle;
+            }
+        }
+
+        [Test]
         public void AirBrake_SlowsDown_ButNeverStalls()
         {
             var m = NewAgile(speed: 30f);

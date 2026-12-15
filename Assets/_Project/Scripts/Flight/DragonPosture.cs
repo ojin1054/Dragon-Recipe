@@ -199,6 +199,14 @@ namespace DragonRecipe.Flight
                 look.x = Mathf.Clamp(look.x + 28f * downLook, -PostureMath.LookPitchLimit, 56f);
                 roll = PostureMath.HeadRoll(-model.Bank); // Rotation = Euler(-Pitch, Yaw, -Bank)
                 tail = PostureMath.TailBend(_angular, tailGain);
+                if (model.InCobra || model.Braking)
+                {
+                    // 제동·코브라: 몸을 세운 만큼 고개는 숙여 앞(쫓아오던 상대)을 계속 본다.
+                    // 꼬리는 배 쪽으로 말아 세운 몸 밑에서 방향타처럼 버틴다
+                    float rear = Mathf.Max(0f, model.PoseAngle);
+                    look.x = Mathf.Min(56f, look.x + rear * 0.55f);
+                    tail.x -= Mathf.Min(30f, rear * 0.3f);
+                }
                 // 둘러보기: 바라보는 쪽으로 고개를 돌린다 (목 한계까지 돌리면 고개도 그만큼 많이 돈다)
                 if (!_freeLook) _freeLook = FreeLook.Of(controller);
                 if (_freeLook && _freeLook.Look.sqrMagnitude > 0.01f)

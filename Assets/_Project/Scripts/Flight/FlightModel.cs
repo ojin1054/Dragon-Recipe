@@ -108,6 +108,18 @@ namespace DragonRecipe.Flight
         public bool HoldCobra;
         /// <summary>제동을 누르고 있다: 날개를 펴 천천히 감속한다. 조종 쪽이 매 걸음 넣어 준다</summary>
         public bool WantBrake;
+        /// <summary>코브라를 시작한 뒤 흐른 시간 (초, 기동 중이 아니면 -1). 연출이 읽는다</summary>
+        public float CobraTime => _cobraAge;
+        /// <summary>코브라에서 몸을 다시 눕히는 진행 (0 = 아직 버티는 중, 1 = 다 눕힘). 연출이 읽는다</summary>
+        public float CobraRecover
+        {
+            get
+            {
+                if (_cobraAge < 0f || _cobraAge < _cobraReleaseAt) return 0f;
+                float fall = Mathf.Max(0.05f, Mathf.Max(0.1f, Params.cobraDuration) * (1f - CobraBrakePart));
+                return Mathf.Clamp01((_cobraAge - _cobraReleaseAt) / fall);
+            }
+        }
         /// <summary>지금 제동 중 (날개를 펴 공기를 받는다). 연출이 읽는다</summary>
         public bool Braking { get; private set; }
         /// <summary>정지 비행 중</summary>
@@ -120,6 +132,8 @@ namespace DragonRecipe.Flight
         /// <summary>몸을 다시 눕히기 시작한 때 (_cobraAge 기준, 무한 = 아직 버티는 중)</summary>
         float _cobraReleaseAt = float.PositiveInfinity;
         float _cobraTarget;
+        /// <summary>코브라를 건 순간의 몸 각도 (제동하며 든 자세에서 이어서 세운다)</summary>
+        float _cobraFromPose;
         float _cobraDecel;
         const float PoseReturnRate = 240f;
 
@@ -389,6 +403,7 @@ namespace DragonRecipe.Flight
             float duration = Mathf.Max(0.1f, p.cobraDuration);
             _cobraAge = 0f;
             _cobraReleaseAt = float.PositiveInfinity;
+            _cobraFromPose = Mathf.Clamp(PoseAngle, 0f, p.cobraMaxAngle);
             _cobraTarget = Mathf.Min(Speed, Mathf.Max(p.stallSpeed * 1.15f, Speed * Mathf.Clamp01(p.cobraSpeedKeep)));
             // 몸을 세우고 버티는 앞 60% 동안 다 줄인다
             _cobraDecel = (Speed - _cobraTarget) / (duration * CobraBrakePart);
@@ -434,7 +449,9 @@ namespace DragonRecipe.Flight
                 }
             }
             else k = Mathf.Min(1f, _cobraAge / rise);
-            PoseAngle = p.cobraMaxAngle * Mathf.SmoothStep(0f, 1f, k);
+            // 세울 때는 제동하며 들어 둔 자세에서 이어서, 눕힐 때는 0까지
+            float from = released ? 0f : _cobraFromPose;
+            PoseAngle = Mathf.Lerp(from, p.cobraMaxAngle, Mathf.SmoothStep(0f, 1f, k));
 
             if (!released)
             {

@@ -216,6 +216,64 @@ namespace DragonRecipe.Flight
         /// <summary>활공할 때 쉬는 날개 각도 (성체는 수평)</summary>
         float GlideRest => UsesOpenGlide ? 0f : glideAngle;
 
+        /// <summary>제동할 때 날개를 치켜드는 각도·앞으로 내미는 각도 (deg)</summary>
+        public const float BrakeWingLift = 18f, BrakeWingSweep = 13f;
+        /// <summary>코브라: 움츠리는 시간, 펼치는 시간 (초, 기동 시작부터)</summary>
+        public const float CobraTuckTime = 0.09f, CobraSpreadTime = 0.24f;
+        /// <summary>코브라로 세운 몸 앞에서 날개를 치켜드는 각도·앞으로 내미는 각도 (deg)</summary>
+        public const float CobraWingLift = 40f, CobraWingSweep = 30f;
+
+        /// <summary>
+        /// 코브라 날개 (제동 자세에서 이어진다): 움츠림 → 앞위로 홱 펼침 → 버티며 떨림 → 크게 내려쳐 돌아옴.
+        /// sweep = 날개를 앞으로 내민 각도, shudder = 몸 떨림, stroke = 내려치는 중 (팔꿈치가 같이 접힌다)
+        /// </summary>
+        float CobraWing(FlightModel m, out float sweep, out float shudder, out bool stroke)
+        {
+            float rest = GlideRest, t = m.CobraTime, back = m.CobraRecover;
+            float hold = rest + CobraWingLift;
+            stroke = false;
+            // 버티는 동안의 떨림은 펼친 뒤 서서히 커지고, 놓으면 내려치기 첫머리에서 잦아든다 (각도가 튀지 않게)
+            float settle = Mathf.SmoothStep(0f, 1f, (t - CobraSpreadTime) / 0.18f) * (1f - Mathf.SmoothStep(0f, 1f, back / 0.25f));
+            float flutter = (Mathf.Sin(Time.time * 27f) * 3.2f + Mathf.Sin(Time.time * 6.3f) * 2.4f) * settle;
+            float sway = Mathf.Sin(Time.time * 4.1f) * 3f * settle;
+            if (back > 0f)
+            {
+                // 놓음: 치켜든 날개를 끝까지 내려쳤다가 활공 자리로 되돌린다 (몸이 앞으로 넘어가는 힘)
+                float down = Mathf.Lerp(flapDownAngle, rest, 0.15f);
+                float angle = back < 0.55f
+                    ? Mathf.Lerp(hold + flutter, down, EaseIn(back / 0.55f))
+                    : Mathf.Lerp(down, rest, Mathf.SmoothStep(0f, 1f, (back - 0.55f) / 0.45f));
+                sweep = Mathf.Lerp(CobraWingSweep + sway, 0f, Mathf.SmoothStep(0f, 1f, back / 0.6f));
+                shudder = 0f;
+                stroke = back < 0.8f;
+                return angle;
+            }
+            if (t < CobraTuckTime)
+            {
+                // 움츠림: 제동하던 날개를 잠깐 아래로 당겨 힘을 모은다
+                float k = Mathf.SmoothStep(0f, 1f, t / CobraTuckTime);
+                sweep = Mathf.Lerp(BrakeWingSweep, 4f, k);
+                shudder = -0.04f * k;
+                return Mathf.Lerp(rest + BrakeWingLift, rest - 12f, k);
+            }
+            if (t < CobraSpreadTime)
+            {
+                // 펼침: 앞위로 홱 (조금 넘쳤다가 자리 잡는다)
+                float k = (t - CobraTuckTime) / (CobraSpreadTime - CobraTuckTime);
+                float over = Mathf.Sin(k * Mathf.PI) * 0.18f;
+                sweep = Mathf.Lerp(4f, CobraWingSweep, EaseOut(k)) * (1f + over);
+                shudder = 0.05f * EaseOut(k);
+                return Mathf.Lerp(rest - 12f, hold, EaseOut(k)) + over * CobraWingLift * 0.6f;
+            }
+            // 버팀: 세운 몸에 부딪는 바람으로 날개막이 거세게 떨린다 (느린 일렁임 + 빠른 떨림)
+            sweep = CobraWingSweep + sway;
+            shudder = 0.05f * (1f - settle) + Mathf.Sin(Time.time * 23f) * 0.025f * settle;
+            return hold + flutter;
+        }
+
+        static float EaseOut(float x) { x = Mathf.Clamp01(x); return 1f - (1f - x) * (1f - x) * (1f - x); }
+        static float EaseIn(float x) { x = Mathf.Clamp01(x); return x * x; }
+
         float SettleWingAngle(float t, float dt)
         {
             float strength = Mathf.Min(_flapStrength, 1.3f);
@@ -356,6 +414,16 @@ namespace DragonRecipe.Flight
                 // 헤엄: 날개를 몸에 바짝 붙이고 물고기처럼 몸과 꼬리로 나아간다
                 target = foldedAngle + Mathf.Sin(_swimPhase * 2f) * 3f;
             }
+            else if (controller.Model != null && controller.Model.InCobra)
+            {
+                // 코브라: 제동하던 날개를 한 번 아래로 움츠렸다가 앞위로 홱 펼쳐 세운 몸 앞에서 공기를 움켜쥐고,
+                // 버티는 동안은 바람에 날개막이 거세게 떨리며, 놓으면 크게 한 번 내려쳐 몸을 앞으로 되돌린다
+                target = CobraWing(controller.Model, out brakeSweep, out float shudder, out bool stroke);
+                flightBobTarget = shudder;
+                flapping = stroke;
+                _flapT = 1f; // 코브라가 끝나도 끊겼던 날갯짓이 다시 이어지지 않게
+                _current = target; // 움츠림·펼침·내려치기는 박자가 빨라 바로 반영한다
+            }
             else if (_flapT < 1f)
             {
                 _flapT = Mathf.Min(1f, _flapT + Time.deltaTime / _beatDuration);
@@ -369,14 +437,12 @@ namespace DragonRecipe.Flight
                 flightBobTarget = (target - glideAngle) * 0.008f;
                 _current = target; // 날갯짓은 즉시 반영
             }
-            else if (controller.Model != null && (controller.Model.Braking || controller.Model.InCobra))
+            else if (controller.Model != null && controller.Model.Braking)
             {
-                // 제동·코브라: 날개를 치켜들고 앞으로 펼쳐 공기를 받는다. 바람에 날개막이 떨린다
-                bool cobra = controller.Model.InCobra;
-                float flare = cobra ? 1f : 0.8f;
-                target = GlideRest + Mathf.Lerp(18f, 30f, cobra ? 1f : 0f) + Mathf.Sin(Time.time * 21f) * 2.2f * flare;
-                brakeSweep = 16f * flare;
-                flightBobTarget = Mathf.Sin(Time.time * 9f) * 0.02f * flare;
+                // 제동: 날개를 치켜들고 앞으로 펼쳐 공기를 받는다. 바람에 날개막이 떨린다
+                target = GlideRest + BrakeWingLift + Mathf.Sin(Time.time * 21f) * 1.8f;
+                brakeSweep = BrakeWingSweep;
+                flightBobTarget = Mathf.Sin(Time.time * 9f) * 0.016f;
             }
             else if (controller.Model != null && controller.Model.IsBoosting)
             {
