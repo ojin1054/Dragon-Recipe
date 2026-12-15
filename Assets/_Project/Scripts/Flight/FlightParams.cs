@@ -77,6 +77,8 @@ namespace DragonRecipe.Flight
         public float perfectDiveAcceleration = 1.4f;
         [Tooltip("모두 완벽하면 그 비행 동안 최대로 숙였을 때 최고 속도에 더 붙는 값 (m/s)")]
         public float perfectDiveSpeedBonus = 10f;
+        [Tooltip("모두 완벽하면 출발할 때 최대 스태미나의 이 비율만큼 넘치는 스태미나를 더 준다 (0.3 = 30%)")]
+        public float perfectLaunchOverflow = 0.3f;
 
         [Header("조종")]
         [Tooltip("공중제비 허용: 켜면 기수를 계속 당겨 세로로 한 바퀴 돌 수 있다 (maxPitchUp은 카메라가 따라 돌기 시작하는 각도로만 쓰임)")]

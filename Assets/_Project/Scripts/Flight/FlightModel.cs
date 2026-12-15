@@ -788,6 +788,7 @@ namespace DragonRecipe.Flight
             }
 
             PerfectLaunch = RunUpModel.IsAllPerfect(plan, p);
+            if (PerfectLaunch) Overflow += p.maxStamina * Mathf.Max(0f, p.perfectLaunchOverflow); // 모두 완벽: 넘치는 스태미나 (HUD 스태미나 바 위로 보임)
             float h = Mathf.Clamp01(plan.height);
             float bonus = plan.grade == LaunchGrade.Perfect ? p.launchPerfectBonus : 1f;
             Pitch = Mathf.Clamp(Mathf.Lerp(0f, p.launchMaxPitch, h) * bonus, -p.maxPitchDown, p.maxPitchUp);

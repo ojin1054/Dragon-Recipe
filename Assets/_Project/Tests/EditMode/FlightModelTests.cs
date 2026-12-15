@@ -958,6 +958,18 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void AllPerfectLaunch_GivesOverflowStamina()
+        {
+            var p = new FlightParams();
+            var perfect = new FlightModel(p);
+            var good = new FlightModel(p);
+            perfect.Launch(Vector3.up * 500f, 0f, RunUpModel.Evaluate(p.runMaxSpeed, 0.5f, p.crouchFullTime, p));
+            good.Launch(Vector3.up * 500f, 0f, RunUpModel.Evaluate(p.runMaxSpeed * 0.7f, 0.5f, p.crouchFullTime, p));
+            Assert.AreEqual(p.maxStamina * p.perfectLaunchOverflow, perfect.Overflow, 1e-3f, "모두 완벽이면 넘치는 스태미나");
+            Assert.AreEqual(0f, good.Overflow, 1e-4f, "덜 달리면 없음");
+        }
+
+        [Test]
         public void AllPerfectLaunch_DivesFaster()
         {
             var p = new FlightParams();
