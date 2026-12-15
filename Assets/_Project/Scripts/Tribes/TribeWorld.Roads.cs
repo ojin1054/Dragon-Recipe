@@ -686,14 +686,7 @@ namespace DragonRecipe.Tribes
             TribeMember foe = m.foe && !m.foe.IsDown && foes.Contains(m.foe) ? m.foe : null;
             if (!foe || Time.time >= m.nextFoeSearch)
             {
-                foe = null;
-                float best = float.MaxValue;
-                foreach (var o in foes)
-                {
-                    if (!o || o.IsDown) continue;
-                    float d2 = (o.transform.position - pos).sqrMagnitude * (o.melee ? 1f : 1.8f);
-                    if (d2 < best) { best = d2; foe = o; }
-                }
+                foe = PickBrawlFoe(m, pos, foes, float.MaxValue, false); // 난투 (R-413)
                 m.foe = foe;
                 m.nextFoeSearch = Time.time + MeleeRetarget * Random.Range(0.7f, 1.3f);
             }
@@ -705,22 +698,8 @@ namespace DragonRecipe.Tribes
             face = dir;
             if (m.melee)
             {
-                m.aimOffset = dir * 2f + Vector3.up * 0.3f;
-                if (dist > meleeReach)
-                {
-                    move = dir;
-                    speed = meleeSpeed;
-                    hop = Mathf.Abs(Mathf.Sin(Time.time * 11f + m.phase)) * 0.18f;
-                }
-                else if (Time.time >= m.nextStrike)
-                {
-                    m.nextStrike = Time.time + Random.Range(0.7f, 1.2f);
-                    m.lungeUntil = Time.time + 0.2f;
-                    m.aim = 0.3f;
-                    Knockback(foe, dir * Random.Range(3.5f, 6f));
-                    if (Random.value < meleeDownChance) Fell(foe);
-                    DragonRecipe.Skills.SkillFx.Burst(foe.transform.position + Vector3.up * 1.2f, new Color(1f, 0.95f, 0.8f), 0.7f);
-                }
+                // 원정군과 수비대도 기세가 오간다 (수비대 = A편)
+                BrawlStrike(m, foe, dt, pos, SurgeOf(m.defender), ref move, ref speed, ref face, ref hop);
             }
             else
             {

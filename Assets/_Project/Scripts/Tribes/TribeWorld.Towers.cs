@@ -420,21 +420,16 @@ namespace DragonRecipe.Tribes
             hop = Mathf.Abs(Mathf.Sin(Time.time * 7f + m.phase)) * 0.12f;
         }
 
-        /// <summary>전쟁터 뒷줄: 사거리 안에 적 병사가 있으면 멈춰서 쏘고(맞으면 쓰러짐), 없으면 진군한다</summary>
+        /// <summary>
+        /// 전쟁터 뒷줄: 사거리 안에 적 병사가 있으면 쏘고(맞으면 쓰러짐), 없으면 진군한다.
+        /// 난투 (R-413): 병사마다 두려는 거리가 달라 다가가며 쏘고, 근접 병사가 파고들면 물러나며 쏜다.
+        /// </summary>
         void Volley(TribeMember m, float dt, Vector3 pos, ref Vector3 move, ref float speed, ref Vector3 face, ref float hop)
         {
             TribeMember foe = m.foe && !m.foe.IsDown ? m.foe : null;
             if (!foe || Time.time >= m.nextFoeSearch)
             {
-                foe = null;
-                float best = VolleySight * VolleySight;
-                foreach (var o in _members)
-                {
-                    if (!o || !o.IsWarParty || o.Tribe == m.Tribe || o.IsDown) continue;
-                    Vector3 d = o.transform.position - pos;
-                    float d2 = d.x * d.x + d.z * d.z;
-                    if (d2 < best) { best = d2; foe = o; }
-                }
+                foe = PickBrawlFoe(m, pos, WarFighters(), VolleySight, true);
                 m.foe = foe;
                 m.nextFoeSearch = Time.time + MeleeRetarget * Random.Range(0.7f, 1.3f);
             }
@@ -446,8 +441,23 @@ namespace DragonRecipe.Tribes
             Vector3 aim = foe.transform.position + Vector3.up * 1f;
             m.aimOffset = aim - pos;
             face = new Vector3(m.aimOffset.x, 0f, m.aimOffset.z);
+            float dist = face.magnitude;
+            Vector3 dir = dist > 0.01f ? face / dist : m.warFacing;
             hop = Mathf.Abs(Mathf.Sin(Time.time * 6f + m.phase)) * 0.15f;
+            if (foe.melee && dist < m.brawlKeep * 0.4f)
+            {
+                // 근접 병사가 파고들면 비스듬히 물러난다
+                move = (Quaternion.Euler(0f, 35f * m.brawlCircle, 0f) * -dir).normalized;
+                speed = meleeSpeed * 0.85f;
+            }
+            else if (dist > m.brawlKeep && m.aim <= 0f)
+            {
+                // 시위를 당기지 않을 때는 제 거리까지 다가간다
+                move = dir;
+                speed = Settings.warMarchSpeed * m.brawlPace;
+            }
             if (m.IsSoldier) AimAndFire(m, dt, aim, Vector3.zero, false, null, null, foe.Tribe);
+            SpreadFromAllies(m, pos, ref move, ref speed);
         }
 
         /// <summary>전쟁터 병사가 쓰러짐: warFallChance 확률로 이번 비행 동안 일어나지 못한다(전사)</summary>

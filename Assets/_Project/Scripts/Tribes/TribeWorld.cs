@@ -617,15 +617,13 @@ namespace DragonRecipe.Tribes
             AnimateWeapon(m, dt);
         }
 
-        /// <summary>전쟁터에서 한 줄에 서는 병사 수</summary>
-        const int WarRow = 10;
         /// <summary>근접 병사가 맞붙을 적을 다시 고르는 간격 (s). 매 프레임 전부 훑으면 100명 전투에서 무겁다</summary>
         const float MeleeRetarget = 0.5f;
 
         /// <summary>
-        /// 근접전: 시야 안에서 서 있는 가장 가까운 적 전쟁터 병사에게 달려들어, 닿으면 내려친다.
+        /// 근접전: 시야 안의 적 전쟁터 병사에게 휘어 들어가 붙고, 둘레를 돌며 내려친다 (난투, R-413).
         /// 맞은 병사는 밀려나고 가끔 쓰러졌다가 다시 일어난다 (전쟁의 승패는 따로 정해지므로 연출이다).
-        /// 싸울 적이 없으면 제 자리로 돌아가 마주 선다.
+        /// 싸울 적이 없으면 적 마을 쪽으로 진군한다.
         /// </summary>
         void Melee(TribeMember m, float dt, Vector3 pos, ref Vector3 move, ref float speed, ref Vector3 face, ref float hop)
         {
@@ -634,17 +632,7 @@ namespace DragonRecipe.Tribes
             TribeMember foe = m.foe && !m.foe.IsDown ? m.foe : null;
             if (!foe || Time.time >= m.nextFoeSearch)
             {
-                foe = null;
-                float best = meleeSight * meleeSight;
-                foreach (var o in _members)
-                {
-                    if (!o || o == m || !o.IsWarParty || o.Tribe == m.Tribe || o.IsDown) continue;
-                    Vector3 d = o.transform.position - pos;
-                    float d2 = d.x * d.x + d.z * d.z;
-                    // 근접 병사끼리 먼저 맞붙는다 (뒷줄 궁수는 조금 멀게 친다)
-                    if (!o.melee) d2 *= 2.2f;
-                    if (d2 < best) { best = d2; foe = o; }
-                }
+                foe = PickBrawlFoe(m, pos, WarFighters(), meleeSight, true); // 난투 (R-413)
                 m.foe = foe;
                 m.nextFoeSearch = Time.time + MeleeRetarget * Random.Range(0.7f, 1.3f);
             }
@@ -654,33 +642,8 @@ namespace DragonRecipe.Tribes
                 March(m, dt, pos, ref move, ref speed, ref face, ref hop);
                 return;
             }
-            Vector3 to = foe.transform.position - pos;
-            to.y = 0f;
-            float dist = to.magnitude;
-            Vector3 dir = dist > 0.01f ? to / dist : m.warFacing;
-            face = dir;
-            m.aimOffset = dir * 2f + Vector3.up * 0.3f;
-            if (dist > meleeReach)
-            {
-                move = dir;
-                speed = meleeSpeed;
-                hop = Mathf.Abs(Mathf.Sin(Time.time * 11f + m.phase)) * 0.18f;
-            }
-            else if (Time.time >= m.nextStrike)
-            {
-                m.nextStrike = Time.time + Random.Range(0.7f, 1.2f);
-                m.lungeUntil = Time.time + 0.2f;
-                m.aim = 0.3f; // 무기를 앞으로 내지르고 끝이 빨개진다
-                Knockback(foe, dir * Random.Range(3.5f, 6f));
-                if (Random.value < meleeDownChance) Fell(foe); // 가끔은 다시 일어나지 못한다 (전사)
-                DragonRecipe.Skills.SkillFx.Burst(foe.transform.position + Vector3.up * 1.2f, new Color(1f, 0.95f, 0.8f), 0.7f);
-            }
-            if (Time.time < m.lungeUntil)
-            {
-                hop = 0.3f;
-                move = dir;
-                speed = 2f; // 내려치며 몸을 내민다
-            }
+            BrawlStrike(m, foe, dt, pos, WarSurge(m), ref move, ref speed, ref face, ref hop);
+            SpreadFromAllies(m, pos, ref move, ref speed);
         }
 
         /// <summary>시위를 당기는 동안 무기가 조준점(aimOffset) 쪽으로 들리고 끝이 빨개진다</summary>
@@ -945,24 +908,20 @@ namespace DragonRecipe.Tribes
                     axis.y = 0f;
                     axis = axis.sqrMagnitude > 0.01f ? axis.normalized : Vector3.right;
                     Vector3 side = Vector3.Cross(Vector3.up, axis);
-                    // 편마다 앞줄(근접)과 뒷줄(활·창 던지기)로 선다
-                    // 인원이 많으면 한 줄에 WarRow명씩 여러 줄로 선다 (근접 줄들이 앞, 원거리 줄들이 그 뒤)
+                    // 편마다 절반은 근접, 절반은 활·창 던지기 (원거리는 덩어리 뒤쪽에 선다)
                     int party = TribeLogic.WarPartySize(war.scale);
                     int front = (party + 1) / 2;
-                    int meleeRows = (front + WarRow - 1) / WarRow;
+                    // 난투 (R-413): 줄 맞춘 격자 대신 편마다 몇 덩어리로 흩어 서서, 도착이 엇갈리고 여기저기서 붙는다
+                    _brawlSeed = Random.Range(0f, 100f);
+                    var clumpsA = BrawlClumps(party);
+                    var clumpsB = BrawlClumps(party);
                     for (int i = 0; i < party; i++)
                     {
                         bool melee = i < front;
-                        int group = melee ? front : party - front;
-                        int k = melee ? i : i - front;
-                        int line = k / WarRow, col = k % WarRow;
-                        int inLine = Mathf.Min(WarRow, group - line * WarRow);
-                        float lateral = (col - (inLine - 1) * 0.5f) * 2.6f;
-                        float back = (melee ? 5f + line * 2.6f : 5f + meleeRows * 2.6f + 5f + line * 2.6f) + s.warMarchStart;
-                        var ma = Spawn(a, mid - axis * back + side * lateral, true, true);
-                        if (ma) { ma.warFacing = axis; ma.melee = melee; }
-                        var mb = Spawn(b, mid + axis * back + side * lateral, true, true);
-                        if (mb) { mb.warFacing = -axis; mb.melee = melee; }
+                        var ma = Spawn(a, BrawlSpawnSpot(mid, axis, side, -1f, melee, i, party, clumpsA), true, true);
+                        if (ma) { ma.warFacing = axis; ma.melee = melee; Temper(ma); }
+                        var mb = Spawn(b, BrawlSpawnSpot(mid, axis, side, 1f, melee, i, party, clumpsB), true, true);
+                        if (mb) { mb.warFacing = -axis; mb.melee = melee; Temper(mb); }
                     }
                 }
             }

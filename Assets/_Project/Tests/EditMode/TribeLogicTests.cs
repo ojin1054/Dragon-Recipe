@@ -406,6 +406,24 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void BrawlSurge_SwingsBetweenSides()
+        {
+            // 난투 (R-413): 기세가 한쪽에 머물지 않고 두 편 사이를 오간다
+            float min = 1f, max = -1f;
+            for (float t = 0f; t < 120f; t += 0.5f)
+            {
+                float v = TribeLogic.BrawlSurge(t, 3.7f);
+                Assert.LessOrEqual(Math.Abs(v), 1f);
+                min = Math.Min(min, v);
+                max = Math.Max(max, v);
+            }
+            Assert.Greater(max, 0.4f);
+            Assert.Less(min, -0.4f);
+            // 몇 초 사이에는 크게 튀지 않는다 (밀고 밀리는 흐름)
+            Assert.Less(Math.Abs(TribeLogic.BrawlSurge(10f, 3.7f) - TribeLogic.BrawlSurge(11f, 3.7f)), 0.25f);
+        }
+
+        [Test]
         public void TribeLands_AreFarApart()
         {
             var sites = TribeLands.Sites;

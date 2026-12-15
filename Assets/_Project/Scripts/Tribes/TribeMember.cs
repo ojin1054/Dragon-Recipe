@@ -67,6 +67,16 @@ namespace DragonRecipe.Tribes
         internal TribeMember foe;
         internal float nextFoeSearch;
 
+        // ───── 난투 기질 (R-413): 병사마다 달라서 대열이 한 줄로 맞부딪치지 않는다 ─────
+        /// <summary>달리고 내려치는 빠르기 배율 (0이면 아직 안 정함)</summary>
+        internal float brawlPace;
+        /// <summary>적에게 다가갈 때 옆으로 휘어 드는 각도 (도). 멀 때만 휘고 붙을수록 곧게 든다</summary>
+        internal float brawlFlank;
+        /// <summary>맞붙은 적 둘레를 도는 쪽 (+1 / -1)</summary>
+        internal float brawlCircle = 1f;
+        /// <summary>궁수가 적과 두려는 거리 (m)</summary>
+        internal float brawlKeep = 18f;
+
         // ───── 마을 살림 (R-400) ─────
         /// <summary>일터 번호 (마을 살림의 work 목록). 없으면 -1</summary>
         internal int workSpot = -1;

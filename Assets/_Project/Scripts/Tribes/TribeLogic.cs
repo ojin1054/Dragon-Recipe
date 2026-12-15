@@ -399,6 +399,16 @@ namespace DragonRecipe.Tribes
         public static int WarPartySize(WarScale scale)
             => scale == WarScale.Large ? 50 : scale == WarScale.Medium ? 35 : 20;
 
+        /// <summary>
+        /// 전쟁터 기세 (R-413): -1 ~ 1. 양수면 A편이, 음수면 B편이 밀어붙인다 (B편은 부호를 뒤집어 쓴다).
+        /// 느린 물결 두 개를 겹쳐 수십 초마다 기세가 넘어가므로, 두 편이 늘 똑같이 맞서지 않고 밀고 밀린다.
+        /// </summary>
+        public static float BrawlSurge(float time, float seed)
+        {
+            float v = 0.65f * Mathf.Sin(time * 0.11f + seed) + 0.35f * Mathf.Sin(time * 0.29f + seed * 1.7f + 1.3f);
+            return Mathf.Clamp(v, -1f, 1f);
+        }
+
         /// <summary>전쟁을 일으킨다. 드래곤과 사이가 좋은 편은 참여를 요청한다</summary>
         public static void StartWar(TribeState state, TribeSettings s, (Tribe a, Tribe b) sides, WarScale scale = WarScale.Medium)
         {
