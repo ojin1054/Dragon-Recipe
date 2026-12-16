@@ -13,7 +13,7 @@ namespace DragonRecipe.Tests
             Assert.AreEqual(BreathElement.Fire, BreathElements.Of(DragonForm.Ember));
             Assert.AreEqual(BreathElement.Water, BreathElements.Of(DragonForm.Tide));
             Assert.AreEqual(BreathElement.Wind, BreathElements.Of(DragonForm.Grove));
-            Assert.AreEqual(BreathElement.Earth, BreathElements.Of(DragonForm.Hunter));
+            Assert.AreEqual(BreathElement.Ice, BreathElements.Of(DragonForm.Frost));
         }
 
         [Test]

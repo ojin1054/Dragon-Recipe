@@ -105,12 +105,12 @@ namespace DragonRecipe.Tests
         public void OldSave_KeepsSkillsItAlreadyUsed()
         {
             var drake = new DragonState { stage = GrowthStage.Juvenile };
-            drake.AddTrait(FoodTrait.Earth, 10f);
+            drake.AddTrait(FoodTrait.Ice, 10f);
             SkillLearning.MigrateOldSave(drake);
             Assert.IsTrue(drake.boltLearned);
             Assert.IsFalse(drake.breathLearned);
             Assert.IsTrue(drake.elementLocked);
-            Assert.AreEqual(FoodTrait.Earth, drake.element);
+            Assert.AreEqual(FoodTrait.Ice, drake.element);
 
             var adult = new DragonState { stage = GrowthStage.Adult, form = DragonForm.Tide };
             adult.AddTrait(FoodTrait.Fire, 10f);

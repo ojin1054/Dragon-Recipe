@@ -39,21 +39,21 @@ namespace DragonRecipe.EditorTools
             (FoodTrait, float)[] traits, params (BuffStat, float)[] buffs)
             => new H { id = id, name = name, satiety = satiety, flights = flights, traits = traits, buffs = buffs };
 
-        const FoodTrait Earth = FoodTrait.Earth, Water = FoodTrait.Water, Fire = FoodTrait.Fire, Wind = FoodTrait.Wind;
+        const FoodTrait Ice = FoodTrait.Ice, Water = FoodTrait.Water, Fire = FoodTrait.Fire, Wind = FoodTrait.Wind;
 
         // ───────────── 조합 동물 ─────────────
         static readonly H[] Hybrids =
         {
             // 같은 성질끼리: 성공률 높고 빠름, 그 성질을 진하게 담는다
-            Hy("iron_boar",    "철갑 멧돼지", 8, 3, new[] { (Earth, 1f) },  (BuffStat.MaxHealth, 1.3f)),
+            Hy("iron_boar",    "철갑 멧돼지", 8, 3, new[] { (Ice, 1f) },  (BuffStat.MaxHealth, 1.3f)),
             Hy("cloud_carp",   "구름 잉어",   6, 3, new[] { (Water, 1f) },  (BuffStat.Glide, 1.12f)),
             Hy("sun_lizard",   "태양 도마뱀", 5, 3, new[] { (Fire, 1f) },  (BuffStat.StaminaRegen, 1.4f)),
             Hy("breeze_deer",  "바람잎 사슴", 5, 3, new[] { (Wind, 1f) }, (BuffStat.Agility, 1.25f)),
 
             // 다른 성질끼리: 성공률 낮고 오래 걸림, 두 성질을 반씩 담는다
-            Hy("sea_ox",       "바다 황소",   8, 3, new[] { (Earth, .5f), (Water, .5f) },  (BuffStat.CarryStrength, 1.5f)),
-            Hy("ember_ram",    "숯불 숫양",   7, 3, new[] { (Earth, .5f), (Fire, .5f) },  (BuffStat.FlapLift, 1.15f)),
-            Hy("moss_boar",    "이끼 멧돼지", 8, 3, new[] { (Earth, .5f), (Wind, .5f) }, (BuffStat.MaxHealth, 1.15f), (BuffStat.DamageTaken, 0.8f)),
+            Hy("sea_ox",       "바다 황소",   8, 3, new[] { (Ice, .5f), (Water, .5f) },  (BuffStat.CarryStrength, 1.5f)),
+            Hy("ember_ram",    "숯불 숫양",   7, 3, new[] { (Ice, .5f), (Fire, .5f) },  (BuffStat.FlapLift, 1.15f)),
+            Hy("moss_boar",    "이끼 멧돼지", 8, 3, new[] { (Ice, .5f), (Wind, .5f) }, (BuffStat.MaxHealth, 1.15f), (BuffStat.DamageTaken, 0.8f)),
             Hy("steam_eel",    "증기 장어",   6, 3, new[] { (Water, .5f), (Fire, .5f) },  (BuffStat.Speed, 1.12f)),
             Hy("lotus_frog",   "연잎 개구리", 5, 3, new[] { (Water, .5f), (Wind, .5f) }, (BuffStat.DamageTaken, 0.6f)),
             Hy("cinder_sheep", "불씨 버섯양", 6, 3, new[] { (Fire, .5f), (Wind, .5f) }, (BuffStat.MaxStamina, 1.25f)),
@@ -70,14 +70,14 @@ namespace DragonRecipe.EditorTools
         // ───────────── 조합표 ─────────────
         static readonly R[] Recipes =
         {
-            new R { id = "meat_meat",   a = T(Earth),  b = T(Earth),  result = "iron_boar",    chance = .80f, minutes = 20 },
+            new R { id = "meat_meat",   a = T(Ice),  b = T(Ice),  result = "iron_boar",    chance = .80f, minutes = 20 },
             new R { id = "fish_fish",   a = T(Water),  b = T(Water),  result = "cloud_carp",   chance = .80f, minutes = 20 },
             new R { id = "fire_fire",   a = T(Fire),  b = T(Fire),  result = "sun_lizard",   chance = .80f, minutes = 20 },
             new R { id = "plant_plant", a = T(Wind), b = T(Wind), result = "breeze_deer",  chance = .80f, minutes = 20 },
 
-            new R { id = "meat_fish",   a = T(Earth),  b = T(Water),  result = "sea_ox",       chance = .65f, minutes = 35 },
-            new R { id = "meat_fire",   a = T(Earth),  b = T(Fire),  result = "ember_ram",    chance = .65f, minutes = 35 },
-            new R { id = "meat_plant",  a = T(Earth),  b = T(Wind), result = "moss_boar",    chance = .65f, minutes = 35 },
+            new R { id = "meat_fish",   a = T(Ice),  b = T(Water),  result = "sea_ox",       chance = .65f, minutes = 35 },
+            new R { id = "meat_fire",   a = T(Ice),  b = T(Fire),  result = "ember_ram",    chance = .65f, minutes = 35 },
+            new R { id = "meat_plant",  a = T(Ice),  b = T(Wind), result = "moss_boar",    chance = .65f, minutes = 35 },
             new R { id = "fish_fire",   a = T(Water),  b = T(Fire),  result = "steam_eel",    chance = .60f, minutes = 40 },
             new R { id = "fish_plant",  a = T(Water),  b = T(Wind), result = "lotus_frog",   chance = .65f, minutes = 35 },
             new R { id = "fire_plant",  a = T(Fire),  b = T(Wind), result = "cinder_sheep", chance = .60f, minutes = 40 },

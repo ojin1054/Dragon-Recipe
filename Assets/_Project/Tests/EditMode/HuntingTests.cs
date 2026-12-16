@@ -165,8 +165,8 @@ namespace DragonRecipe.Tests
         {
             var c = Care();
             var s = DragonState.CreateNew(c, T0);
-            for (int i = 0; i < 3; i++) Assert.IsTrue(CareLogic.Store(s, c, "sheep", 10f, FoodTrait.Earth, false));
-            Assert.IsFalse(CareLogic.Store(s, c, "sheep", 10f, FoodTrait.Earth, false));
+            for (int i = 0; i < 3; i++) Assert.IsTrue(CareLogic.Store(s, c, "sheep", 10f, FoodTrait.Ice, false));
+            Assert.IsFalse(CareLogic.Store(s, c, "sheep", 10f, FoodTrait.Ice, false));
             Assert.AreEqual(3, s.storage.Count);
         }
 
@@ -197,7 +197,7 @@ namespace DragonRecipe.Tests
             var c = Care();
             var s = DragonState.CreateNew(c, T0);
             s.AddTrait(FoodTrait.Water, 60f);
-            s.AddTrait(FoodTrait.Earth, 40f);
+            s.AddTrait(FoodTrait.Ice, 40f);
             Assert.AreEqual(DragonForm.Tide, CareLogic.FormFor(s, c));
         }
 
@@ -255,7 +255,7 @@ namespace DragonRecipe.Tests
             s.totalFlights = 12;
             s.AddTrait(FoodTrait.Wind, 300f);
             CareLogic.RecordCatch(s, "golden_melon", false);
-            CareLogic.Store(s, c, "sheep", 10f, FoodTrait.Earth, false);
+            CareLogic.Store(s, c, "sheep", 10f, FoodTrait.Ice, false);
 
             var egg = CareLogic.HatchNewEgg(s, c, T0);
             Assert.AreEqual(GrowthStage.Hatchling, egg.stage);

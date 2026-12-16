@@ -5,12 +5,13 @@ namespace DragonRecipe.Food
 {
     /// <summary>
     /// 먹이 원소. 어떤 원소를 많이 먹었는지로 성체 외형이 갈리고, 업그레이드 값도 원소로 치른다.
-    /// 숫자는 저장 데이터와 맞춰 둔다 (예전 고기 = 땅, 물고기 = 물, 불 = 불, 식물 = 바람).
+    /// 숫자는 저장 데이터와 맞춰 둔다 (예전 고기 = 땅 → 얼음(R-428), 물고기 = 물, 불 = 불, 식물 = 바람).
     /// 식물(버섯·멜론)은 원소가 없는 조합 재료라 None.
     /// </summary>
     public enum FoodTrait
     {
-        Earth = 0,
+        /// <summary>얼음 (예전 땅, R-428). 저장 값 0 그대로</summary>
+        Ice = 0,
         Water = 1,
         Fire = 2,
         Wind = 3,
@@ -21,26 +22,26 @@ namespace DragonRecipe.Food
 
     public static class FoodElements
     {
-        // 빛·어둠은 보류 (R-374): 게임에서 쓰는 원소는 물·불·땅·바람 넷이다.
+        // 빛·어둠은 보류 (R-374): 게임에서 쓰는 원소는 물·불·얼음·바람 넷이다 (땅은 R-428에서 얼음으로).
         // 열거값은 예전 저장을 읽으려고 남겨 두고, 남아 있던 빛·어둠은 Fold로 넷 중 하나로 옮긴다.
 
         /// <summary>게임에서 쓰는 원소 넷 (숫자 순서)</summary>
         public static readonly FoodTrait[] All =
-            { FoodTrait.Earth, FoodTrait.Water, FoodTrait.Fire, FoodTrait.Wind };
+            { FoodTrait.Ice, FoodTrait.Water, FoodTrait.Fire, FoodTrait.Wind };
 
-        /// <summary>화면에 늘어놓는 순서: 불 · 물 · 땅 · 바람</summary>
+        /// <summary>화면에 늘어놓는 순서: 불 · 물 · 얼음 · 바람</summary>
         public static readonly FoodTrait[] Display =
-            { FoodTrait.Fire, FoodTrait.Water, FoodTrait.Earth, FoodTrait.Wind };
+            { FoodTrait.Fire, FoodTrait.Water, FoodTrait.Ice, FoodTrait.Wind };
 
-        /// <summary>보류한 원소를 쓰는 원소로 옮긴다: 빛 → 불, 어둠 → 땅. 나머지는 그대로</summary>
+        /// <summary>보류한 원소를 쓰는 원소로 옮긴다: 빛 → 불, 어둠 → 얼음. 나머지는 그대로</summary>
         public static FoodTrait Fold(FoodTrait t) => t switch
         {
             FoodTrait.Light => FoodTrait.Fire,
-            FoodTrait.Dark => FoodTrait.Earth,
+            FoodTrait.Dark => FoodTrait.Ice,
             _ => t
         };
 
-        public static bool IsElement(FoodTrait t) => t >= FoodTrait.Earth && t <= FoodTrait.Dark;
+        public static bool IsElement(FoodTrait t) => t >= FoodTrait.Ice && t <= FoodTrait.Dark;
     }
 
     [CreateAssetMenu(menuName = "Dragon Recipe/Food", fileName = "Food_")]
@@ -54,7 +55,7 @@ namespace DragonRecipe.Food
         [Tooltip("허기를 채우는 양")]
         public int satiety = 10;
         [Tooltip("원소. 원소 없는 식물(조합 재료)은 None")]
-        public FoodTrait trait = FoodTrait.Earth;
+        public FoodTrait trait = FoodTrait.Ice;
         [Tooltip("식물: 원소가 있어도 식물로 친다 (도감의 식물 칸, 텃밭에서 거둔다). 원소가 None이면 켜지 않아도 식물")]
         public bool plant;
 

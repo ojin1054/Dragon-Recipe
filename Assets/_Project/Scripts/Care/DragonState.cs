@@ -18,8 +18,8 @@ namespace DragonRecipe.Care
     {
         /// <summary>아직 성체가 아님</summary>
         None,
-        /// <summary>땅 원소를 많이 먹음: 큰 뿔과 등 가시</summary>
-        Hunter,
+        /// <summary>얼음 원소를 많이 먹음: 얼음 결정 같은 뿔과 등 가시 (예전 땅 모습 Hunter, R-428. 저장 값 그대로)</summary>
+        Frost,
         /// <summary>물 원소를 많이 먹음: 등지느러미와 물빛 비늘</summary>
         Tide,
         /// <summary>불 원소를 많이 먹음: 불꽃 갈기</summary>

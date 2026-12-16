@@ -203,7 +203,7 @@ namespace DragonRecipe.Tribes
                 float borderAt = roads[r].border ? roads[r].borderAt * (sum / Mathf.Max(1f, roads[r].Length)) : sum;
                 var root = new GameObject($"Road_{roads[r].tribe}{(roads[r].border ? "_" + roads[r].other : "")}_{r}").transform;
                 root.SetParent(_roadsRoot, false);
-                TribeRoadMesh.Build(root, "Paving", path.pts, roads[r], borderAt, RoadGround, p => InWater(p, 0.5f), 31 + r * 7);
+                TribeRoadMesh.Build(root, "Paving", path.pts, RoadGround, p => InWater(p, 0.5f), 31 + r * 7);
                 DressRoad(root, path, borderAt);
                 _roadPaths.Add(path);
             }

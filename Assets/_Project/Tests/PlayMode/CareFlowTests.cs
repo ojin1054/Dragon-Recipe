@@ -463,14 +463,14 @@ namespace DragonRecipe.Tests
         {
             var now = DateTime.UtcNow;
             var s = new DragonState { hunger = 40f, lastTickUtc = now.Ticks };
-            s.storage.Add(new StoredFood { id = "sheep", satiety = 12f, trait = FoodTrait.Earth });
-            s.farm.animals.Add(new DragonRecipe.Farm.FarmAnimal { uid = "pen1", id = "boar", trait = FoodTrait.Earth, satiety = 10f });
+            s.storage.Add(new StoredFood { id = "sheep", satiety = 12f, trait = FoodTrait.Ice });
+            s.farm.animals.Add(new DragonRecipe.Farm.FarmAnimal { uid = "pen1", id = "boar", trait = FoodTrait.Ice, satiety = 10f });
             long ready = now.AddMinutes(20).Ticks;
             s.farm.jobs.Add(new DragonRecipe.Farm.CombineJob
             {
                 recipeId = "meat_meat",
-                inputA = new DragonRecipe.Farm.FarmAnimal { uid = "a", id = "boar", trait = FoodTrait.Earth },
-                inputB = new DragonRecipe.Farm.FarmAnimal { uid = "b", id = "sheep", trait = FoodTrait.Earth },
+                inputA = new DragonRecipe.Farm.FarmAnimal { uid = "a", id = "boar", trait = FoodTrait.Ice },
+                inputB = new DragonRecipe.Farm.FarmAnimal { uid = "b", id = "sheep", trait = FoodTrait.Ice },
                 startUtcTicks = now.Ticks,
                 readyUtcTicks = ready,
                 success = true
@@ -527,12 +527,12 @@ namespace DragonRecipe.Tests
             // 우리 동물도 놓아줄 수 있다
             DragonCare.MoveStorageToFarm(0);
             yield return null;
-            DragonCare.State.storage.Add(new StoredFood { id = "sheep", satiety = 12f, trait = FoodTrait.Earth });
+            DragonCare.State.storage.Add(new StoredFood { id = "sheep", satiety = 12f, trait = FoodTrait.Ice });
             Assert.IsTrue(DragonCare.ReleaseFarmAnimal(DragonCare.Farm.animals[0].uid));
             Assert.AreEqual(0, DragonCare.Farm.animals.Count);
             Assert.IsFalse(DragonCare.ReleaseFarmAnimal("none"));
             Assert.IsFalse(DragonCare.ReleaseFromStorage(5));
-            DragonCare.State.storage.Add(new StoredFood { id = "boar", satiety = 10f, trait = FoodTrait.Earth });
+            DragonCare.State.storage.Add(new StoredFood { id = "boar", satiety = 10f, trait = FoodTrait.Ice });
 
             // 조합 탭: 진행 중인 조합을 고르고 바구니 양을 넣으면 일반 동물만큼 줄어든다
             farm.box.Find("TabCombine").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
@@ -559,8 +559,8 @@ namespace DragonRecipe.Tests
         public IEnumerator Nest_StorageButtons_FeedDragon()
         {
             var s = new DragonState { hunger = 40f, lastTickUtc = DateTime.UtcNow.Ticks };
-            s.storage.Add(new StoredFood { id = "sheep", satiety = 12f, trait = FoodTrait.Earth });
-            s.storage.Add(new StoredFood { id = "sheep", satiety = 12f, trait = FoodTrait.Earth });
+            s.storage.Add(new StoredFood { id = "sheep", satiety = 12f, trait = FoodTrait.Ice });
+            s.storage.Add(new StoredFood { id = "sheep", satiety = 12f, trait = FoodTrait.Ice });
             SaveSystem.Save(s);
 
             yield return SceneManager.LoadSceneAsync("Nest");
@@ -609,7 +609,7 @@ namespace DragonRecipe.Tests
             feed.onClick.Invoke();
             Assert.AreEqual(52f, DragonCare.State.hunger, 0.5f);
             Assert.AreEqual(1, DragonCare.State.storage.Count);
-            Assert.Greater(DragonCare.State.GetTrait(FoodTrait.Earth), 0f);
+            Assert.Greater(DragonCare.State.GetTrait(FoodTrait.Ice), 0f);
             farm.Close();
 
             var codex = UnityEngine.Object.FindFirstObjectByType<DragonRecipe.UI.CodexPanel>();

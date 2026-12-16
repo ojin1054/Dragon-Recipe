@@ -287,7 +287,7 @@ namespace DragonRecipe.Farm
         /// <summary>조합 동물에서 비율이 가장 큰 성질 (아이콘 표시용)</summary>
         public static FoodTrait MainTrait(HybridAnimalData h)
         {
-            var best = FoodTrait.Earth;
+            var best = FoodTrait.Ice;
             float share = -1f;
             foreach (var t in h.traits)
             {

@@ -15,7 +15,7 @@ namespace DragonRecipe.Care
     /// 드레이크 속성 고정과 볼트·브레스 수련 (R-405, 순수 로직).
     /// - 속성: 해츨링 동안은 가장 많이 먹은 원소를 따라 바뀌고, 드레이크가 되는 순간 정해져 그 뒤로는 바뀌지 않는다.
     ///   성체 모습도 이 속성을 따른다.
-    /// - 볼트 수련 (해츨링부터): 원소 먹이(물·불·땅·바람)를 boltQuestGoal마리 잡아 오면 볼트를 배운다.
+    /// - 볼트 수련 (해츨링부터): 원소 먹이(물·불·얼음·바람)를 boltQuestGoal마리 잡아 오면 볼트를 배운다.
     /// - 브레스 수련 (드레이크부터, 볼트를 배운 뒤): 적을 breathQuestGoal번 쓰러뜨리면 브레스를 배운다.
     /// 배운 스킬은 그 드래곤의 것이라 새 알을 부화시키면 다시 배운다.
     /// </summary>
@@ -37,7 +37,7 @@ namespace DragonRecipe.Care
         /// </summary>
         public static bool Element(DragonState s, out FoodTrait trait)
         {
-            trait = FoodTrait.Earth;
+            trait = FoodTrait.Ice;
             if (s == null) return false;
             if (s.elementLocked && s.stage >= GrowthStage.Juvenile)
             {
@@ -124,10 +124,10 @@ namespace DragonRecipe.Care
         /// <summary>성체 모습의 원소 (골고루 먹은 모습은 없음)</summary>
         public static bool FormElement(DragonForm f, out FoodTrait t)
         {
-            t = FoodTrait.Earth;
+            t = FoodTrait.Ice;
             switch (f)
             {
-                case DragonForm.Hunter: t = FoodTrait.Earth; return true;
+                case DragonForm.Frost: t = FoodTrait.Ice; return true;
                 case DragonForm.Tide: t = FoodTrait.Water; return true;
                 case DragonForm.Ember: t = FoodTrait.Fire; return true;
                 case DragonForm.Grove: t = FoodTrait.Wind; return true;

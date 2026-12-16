@@ -62,7 +62,7 @@ namespace DragonRecipe.Tests
 
         CombineTable Table()
         {
-            _ironBoar = Hybrid("iron_boar", 8, 3, new[] { (FoodTrait.Earth, 1f) }, (BuffStat.MaxHealth, 1.3f));
+            _ironBoar = Hybrid("iron_boar", 8, 3, new[] { (FoodTrait.Ice, 1f) }, (BuffStat.MaxHealth, 1.3f));
             _lotusFrog = Hybrid("lotus_frog", 6, 3, new[] { (FoodTrait.Water, .5f), (FoodTrait.Wind, .5f) },
                 (BuffStat.DamageTaken, 0.6f));
             _goldenKoi = Hybrid("golden_koi", 8, 4, new[] { (FoodTrait.Water, .5f), (FoodTrait.Wind, .5f) },
@@ -76,7 +76,7 @@ namespace DragonRecipe.Tests
             t.failReturnsOne = true;
             t.recipes = new List<CombineRecipe>
             {
-                new CombineRecipe { id = "meat_meat", a = T(FoodTrait.Earth), b = T(FoodTrait.Earth), result = _ironBoar,
+                new CombineRecipe { id = "meat_meat", a = T(FoodTrait.Ice), b = T(FoodTrait.Ice), result = _ironBoar,
                     successChance = 0.8f, durationMinutes = 20 },
                 new CombineRecipe { id = "fish_plant", a = T(FoodTrait.Water), b = T(FoodTrait.Wind), result = _lotusFrog,
                     successChance = 0.65f, durationMinutes = 35 },
@@ -122,10 +122,10 @@ namespace DragonRecipe.Tests
             for (int i = 0; i < 3; i++)
             {
                 var a = Add(f, s, "mushroom", FoodTrait.Wind);
-                var b = Add(f, s, "rabbit", FoodTrait.Earth);
+                var b = Add(f, s, "rabbit", FoodTrait.Ice);
                 Assert.IsNotNull(FarmLogic.StartCombine(f, s, t, a.uid, b.uid, T0, Succeed));
                 // 우리를 가득 채워도 약은 거둘 수 있어야 한다
-                while (FarmLogic.HasPenRoom(f, s)) Add(f, s, "sheep", FoodTrait.Earth);
+                while (FarmLogic.HasPenRoom(f, s)) Add(f, s, "sheep", FoodTrait.Ice);
                 var results = FarmLogic.CollectReady(f, s, t, T0.AddMinutes(3));
                 Assert.AreEqual(1, results.Count);
                 Assert.IsTrue(results[0].potion);
@@ -153,8 +153,8 @@ namespace DragonRecipe.Tests
             var s = Settings();
             Assert.AreEqual(0, PenLessons.Buff(f, t).effects.Count, "빈 우리는 배울 게 없다");
 
-            Add(f, s, "rabbit", FoodTrait.Earth);
-            Add(f, s, "rabbit", FoodTrait.Earth);
+            Add(f, s, "rabbit", FoodTrait.Ice);
+            Add(f, s, "rabbit", FoodTrait.Ice);
             var lesson = PenLessons.Buff(f, t);
             Assert.AreEqual(1, lesson.effects.Count, "같은 종은 한 번만");
             Assert.AreEqual(BuffStat.Agility, lesson.effects[0].stat);
@@ -162,7 +162,7 @@ namespace DragonRecipe.Tests
             Assert.Greater(p.turnRate, 100f);
 
             // 희귀 개체가 더 세다
-            Add(f, s, "rabbit", FoodTrait.Earth, rare: true);
+            Add(f, s, "rabbit", FoodTrait.Ice, rare: true);
             Assert.Greater(PenLessons.Buff(f, t).effects[0].multiplier, lesson.effects[0].multiplier);
 
             // 조합 동물은 먹였을 때 버프의 절반
@@ -183,8 +183,8 @@ namespace DragonRecipe.Tests
         {
             var f = new FarmState();
             var s = Settings();
-            for (int i = 0; i < 4; i++) Assert.IsNotNull(Add(f, s, "sheep", FoodTrait.Earth));
-            Assert.IsNull(Add(f, s, "sheep", FoodTrait.Earth));
+            for (int i = 0; i < 4; i++) Assert.IsNotNull(Add(f, s, "sheep", FoodTrait.Ice));
+            Assert.IsNull(Add(f, s, "sheep", FoodTrait.Ice));
             Assert.AreEqual(4, f.animals.Count);
         }
 
@@ -235,7 +235,7 @@ namespace DragonRecipe.Tests
             var t = Table();
             var f = new FarmState();
             var s = Settings();
-            var boar = Add(f, s, "boar", FoodTrait.Earth);
+            var boar = Add(f, s, "boar", FoodTrait.Ice);
             var hybrid = FarmLogic.NewHybrid(_ironBoar); // 성질은 고기지만 조합 동물
             f.animals.Add(hybrid);
             Assert.AreEqual(CombineBlock.NoRecipe, FarmLogic.CanCombine(f, s, t, boar.uid, hybrid.uid, out _));
@@ -246,8 +246,8 @@ namespace DragonRecipe.Tests
         {
             var t = Table();
             var r = t.ById("meat_meat");
-            var plain = new FarmAnimal { trait = FoodTrait.Earth };
-            var rare = new FarmAnimal { trait = FoodTrait.Earth, rare = true };
+            var plain = new FarmAnimal { trait = FoodTrait.Ice };
+            var rare = new FarmAnimal { trait = FoodTrait.Ice, rare = true };
             Assert.AreEqual(0.8f, t.SuccessChance(r, plain, plain, 0), 1e-4f);
             Assert.AreEqual(0.9f, t.SuccessChance(r, rare, plain, 0), 1e-4f);
             Assert.AreEqual(0.9f, t.SuccessChance(r, plain, plain, 1), 1e-4f);
@@ -262,10 +262,10 @@ namespace DragonRecipe.Tests
             var t = Table();
             var f = new FarmState();
             var s = Settings();
-            var a = Add(f, s, "boar", FoodTrait.Earth);
-            var b = Add(f, s, "sheep", FoodTrait.Earth);
-            var c = Add(f, s, "boar", FoodTrait.Earth);
-            var d = Add(f, s, "sheep", FoodTrait.Earth);
+            var a = Add(f, s, "boar", FoodTrait.Ice);
+            var b = Add(f, s, "sheep", FoodTrait.Ice);
+            var c = Add(f, s, "boar", FoodTrait.Ice);
+            var d = Add(f, s, "sheep", FoodTrait.Ice);
             Assert.IsNotNull(FarmLogic.StartCombine(f, s, t, a.uid, b.uid, T0, Succeed));
             Assert.AreEqual(CombineBlock.NoSlot, FarmLogic.CanCombine(f, s, t, c.uid, d.uid, out _));
             Assert.AreEqual(CombineBlock.SameAnimal, FarmLogic.CanCombine(f, s, t, c.uid, c.uid, out _));
@@ -277,10 +277,10 @@ namespace DragonRecipe.Tests
             var t = Table();
             var f = new FarmState();
             var s = Settings();
-            while (FarmLogic.HasPenRoom(f, s)) Add(f, s, "boar", FoodTrait.Earth);
+            while (FarmLogic.HasPenRoom(f, s)) Add(f, s, "boar", FoodTrait.Ice);
             int full = f.animals.Count;
             var penBoar = f.animals[0];
-            var basketSheep = FarmLogic.FromStorage("sheep", FoodTrait.Earth, 10f, false);
+            var basketSheep = FarmLogic.FromStorage("sheep", FoodTrait.Ice, 10f, false);
 
             Assert.AreEqual(CombineBlock.None, FarmLogic.CanCombine(f, s, t, penBoar, basketSheep, out var recipe));
             Assert.IsNotNull(recipe);
@@ -290,7 +290,7 @@ namespace DragonRecipe.Tests
             Assert.IsFalse(f.animals.Contains(basketSheep));
 
             // 시작하지 못하면 (칸이 참) 바구니 먹이는 우리에 들어가지 않는다
-            var other = FarmLogic.FromStorage("sheep", FoodTrait.Earth, 10f, false);
+            var other = FarmLogic.FromStorage("sheep", FoodTrait.Ice, 10f, false);
             Assert.AreEqual(CombineBlock.NoSlot, FarmLogic.CanCombine(f, s, t, f.animals[0], other, out _));
             Assert.IsNull(FarmLogic.StartCombine(f, s, t, f.animals[0], other, T0, Succeed));
             Assert.IsFalse(f.animals.Contains(other));
@@ -309,7 +309,7 @@ namespace DragonRecipe.Tests
                 Assert.IsNotNull(r, id);
                 Assert.IsTrue(r.result.healsInjury, $"숲버섯 + {id}는 물약이어야 함");
             }
-            Assert.IsNull(t.Find(mushroom, FarmLogic.FromStorage("sheep", FoodTrait.Earth, 10f, false)));
+            Assert.IsNull(t.Find(mushroom, FarmLogic.FromStorage("sheep", FoodTrait.Ice, 10f, false)));
         }
 
         [Test]
@@ -322,19 +322,19 @@ namespace DragonRecipe.Tests
             s.boostMinutesCommon = 5f;
             s.boostMinutesRare = 12f;
             s.boostMinutesHybrid = 25f;
-            var a = Add(f, s, "boar", FoodTrait.Earth);
-            var b = Add(f, s, "sheep", FoodTrait.Earth);
+            var a = Add(f, s, "boar", FoodTrait.Ice);
+            var b = Add(f, s, "sheep", FoodTrait.Ice);
             var job = FarmLogic.StartCombine(f, s, t, a.uid, b.uid, T0, Succeed);
             long ready = job.readyUtcTicks; // 20분짜리
 
             // 일반 동물(우리) → 5분, 우리에서 빠진다
-            var common = Add(f, s, "rabbit", FoodTrait.Earth);
+            var common = Add(f, s, "rabbit", FoodTrait.Ice);
             Assert.IsTrue(FarmLogic.BoostCombine(f, s, job, common, T0));
             Assert.AreEqual(ready - TimeSpan.FromMinutes(5).Ticks, job.readyUtcTicks);
             Assert.IsNull(FarmLogic.Find(f, common.uid));
 
             // 희귀 동물(바구니) → 12분
-            var rare = FarmLogic.FromStorage("deer", FoodTrait.Earth, 10f, true);
+            var rare = FarmLogic.FromStorage("deer", FoodTrait.Ice, 10f, true);
             Assert.IsTrue(FarmLogic.BoostCombine(f, s, job, rare, T0));
             Assert.AreEqual(ready - TimeSpan.FromMinutes(17).Ticks, job.readyUtcTicks);
 
@@ -345,7 +345,7 @@ namespace DragonRecipe.Tests
             Assert.IsTrue(job.IsReady(T0));
 
             // 끝난 조합에는 넣을 수 없다
-            var more = Add(f, s, "rabbit", FoodTrait.Earth);
+            var more = Add(f, s, "rabbit", FoodTrait.Ice);
             Assert.IsFalse(FarmLogic.BoostCombine(f, s, job, more, T0));
             Assert.IsNotNull(FarmLogic.Find(f, more.uid), "넣지 못했으면 우리에 남는다");
         }
@@ -355,7 +355,7 @@ namespace DragonRecipe.Tests
         {
             var f = new FarmState();
             var s = Settings();
-            var a = Add(f, s, "boar", FoodTrait.Earth);
+            var a = Add(f, s, "boar", FoodTrait.Ice);
             Assert.AreSame(a, FarmLogic.RemoveAnimal(f, a.uid));
             Assert.AreEqual(0, f.animals.Count);
             Assert.IsNull(FarmLogic.RemoveAnimal(f, a.uid));
@@ -367,8 +367,8 @@ namespace DragonRecipe.Tests
             var t = Table();
             var f = new FarmState();
             var s = Settings();
-            var a = Add(f, s, "boar", FoodTrait.Earth);
-            var b = Add(f, s, "sheep", FoodTrait.Earth);
+            var a = Add(f, s, "boar", FoodTrait.Ice);
+            var b = Add(f, s, "sheep", FoodTrait.Ice);
 
             var job = FarmLogic.StartCombine(f, s, t, a.uid, b.uid, T0, Succeed);
             Assert.AreEqual(0, f.animals.Count, "재료는 우리에서 빠진다");
@@ -392,8 +392,8 @@ namespace DragonRecipe.Tests
             var t = Table();
             var f = new FarmState();
             var s = Settings();
-            var a = Add(f, s, "boar", FoodTrait.Earth);
-            var b = Add(f, s, "sheep", FoodTrait.Earth);
+            var a = Add(f, s, "boar", FoodTrait.Ice);
+            var b = Add(f, s, "sheep", FoodTrait.Ice);
             var job = FarmLogic.StartCombine(f, s, t, a.uid, b.uid, T0, Fail(returned: 1));
             Assert.IsFalse(job.success);
             Assert.AreEqual(1, job.returnedInput);
@@ -405,8 +405,8 @@ namespace DragonRecipe.Tests
             var t = Table();
             var f = new FarmState();
             var s = Settings();
-            var a = Add(f, s, "boar", FoodTrait.Earth);
-            var b = Add(f, s, "sheep", FoodTrait.Earth);
+            var a = Add(f, s, "boar", FoodTrait.Ice);
+            var b = Add(f, s, "sheep", FoodTrait.Ice);
             FarmLogic.StartCombine(f, s, t, a.uid, b.uid, T0, Fail(returned: 1));
 
             var results = FarmLogic.CollectReady(f, s, t, T0.AddHours(1));
@@ -418,7 +418,7 @@ namespace DragonRecipe.Tests
             Assert.AreEqual(1, f.Record("meat_meat").failStreak);
             Assert.IsFalse(f.Discovered("meat_meat"));
 
-            var c = Add(f, s, "boar", FoodTrait.Earth);
+            var c = Add(f, s, "boar", FoodTrait.Ice);
             Assert.AreEqual(0.9f, FarmLogic.SuccessChance(f, t, b, c), 1e-4f);
         }
 
@@ -429,8 +429,8 @@ namespace DragonRecipe.Tests
             t.failReturnsOne = false;
             var f = new FarmState();
             var s = Settings();
-            var a = Add(f, s, "boar", FoodTrait.Earth);
-            var b = Add(f, s, "sheep", FoodTrait.Earth);
+            var a = Add(f, s, "boar", FoodTrait.Ice);
+            var b = Add(f, s, "sheep", FoodTrait.Ice);
             FarmLogic.StartCombine(f, s, t, a.uid, b.uid, T0, Fail());
 
             var results = FarmLogic.CollectReady(f, s, t, T0.AddHours(1));
@@ -446,8 +446,8 @@ namespace DragonRecipe.Tests
             var f = new FarmState();
             var s = Settings();
             f.recipes.Add(new RecipeRecord { recipeId = "meat_meat", failStreak = 2 });
-            var a = Add(f, s, "boar", FoodTrait.Earth);
-            var b = Add(f, s, "sheep", FoodTrait.Earth);
+            var a = Add(f, s, "boar", FoodTrait.Ice);
+            var b = Add(f, s, "sheep", FoodTrait.Ice);
             FarmLogic.StartCombine(f, s, t, a.uid, b.uid, T0, Succeed);
             FarmLogic.CollectReady(f, s, t, T0.AddHours(1));
             Assert.AreEqual(0, f.Record("meat_meat").failStreak);
@@ -460,8 +460,8 @@ namespace DragonRecipe.Tests
             var t = Table();
             var f = new FarmState();
             var s = Settings();
-            var a = Add(f, s, "boar", FoodTrait.Earth);
-            var b = Add(f, s, "sheep", FoodTrait.Earth);
+            var a = Add(f, s, "boar", FoodTrait.Ice);
+            var b = Add(f, s, "sheep", FoodTrait.Ice);
             FarmLogic.StartCombine(f, s, t, a.uid, b.uid, T0, Succeed);
             for (int i = 0; i < 4; i++) Add(f, s, "salmon", FoodTrait.Water);
 
@@ -480,8 +480,8 @@ namespace DragonRecipe.Tests
             var t = Table();
             var f = new FarmState();
             var s = Settings();
-            var a = Add(f, s, "boar", FoodTrait.Earth);
-            var b = Add(f, s, "sheep", FoodTrait.Earth);
+            var a = Add(f, s, "boar", FoodTrait.Ice);
+            var b = Add(f, s, "sheep", FoodTrait.Ice);
             FarmLogic.StartCombine(f, s, t, a.uid, b.uid, T0, Succeed);
 
             var basket = new List<FarmAnimal>();
@@ -490,8 +490,8 @@ namespace DragonRecipe.Tests
             Assert.IsTrue(basket[0].hybrid);
             Assert.IsEmpty(f.animals, "우리에는 안 들어간다");
 
-            var c = Add(f, s, "boar", FoodTrait.Earth);
-            var d = Add(f, s, "sheep", FoodTrait.Earth);
+            var c = Add(f, s, "boar", FoodTrait.Ice);
+            var d = Add(f, s, "sheep", FoodTrait.Ice);
             FarmLogic.StartCombine(f, s, t, c.uid, d.uid, T0, Succeed);
             Assert.AreEqual(1, FarmLogic.CollectReady(f, s, t, T0.AddHours(1), x => false).Count);
             Assert.AreEqual(1, f.animals.Count, "바구니가 꽉 차면 우리로");
@@ -508,12 +508,12 @@ namespace DragonRecipe.Tests
             var s = Settings();
             var care = Care();
             var dragon = DragonState.CreateNew(care, T0);
-            var boar = Add(f, s, "boar", FoodTrait.Earth);
+            var boar = Add(f, s, "boar", FoodTrait.Ice);
 
             Assert.IsTrue(FarmLogic.Feed(f, s, t, dragon, care, boar.uid, out var o));
 
             Assert.AreEqual(60f, dragon.hunger, 1e-3f);
-            Assert.AreEqual(10f, dragon.GetTrait(FoodTrait.Earth), 1e-3f);
+            Assert.AreEqual(10f, dragon.GetTrait(FoodTrait.Ice), 1e-3f);
             Assert.IsNull(o.buff);
             Assert.IsEmpty(f.animals);
             Assert.IsEmpty(f.buffs);
@@ -549,7 +549,7 @@ namespace DragonRecipe.Tests
             var care = Care();
             var dragon = DragonState.CreateNew(care, T0);
             dragon.hunger = care.maxHunger;
-            var boar = Add(f, s, "boar", FoodTrait.Earth);
+            var boar = Add(f, s, "boar", FoodTrait.Ice);
 
             Assert.IsFalse(FarmLogic.Feed(f, s, t, dragon, care, boar.uid, out _));
             Assert.AreEqual(1, f.animals.Count);
@@ -623,7 +623,7 @@ namespace DragonRecipe.Tests
             Table();
             var f = new FarmState();
             var s = Settings();
-            Add(f, s, "boar", FoodTrait.Earth);
+            Add(f, s, "boar", FoodTrait.Ice);
             f.penUpgradeLevel = 1;
             FarmLogic.AddBuff(f, s, _ironBoar, out _);
 
@@ -640,8 +640,8 @@ namespace DragonRecipe.Tests
             var t = Table();
             var f = new FarmState();
             var s = Settings();
-            var a = Add(f, s, "boar", FoodTrait.Earth, rare: true);
-            var b = Add(f, s, "sheep", FoodTrait.Earth);
+            var a = Add(f, s, "boar", FoodTrait.Ice, rare: true);
+            var b = Add(f, s, "sheep", FoodTrait.Ice);
             Add(f, s, "salmon", FoodTrait.Water);
             FarmLogic.StartCombine(f, s, t, a.uid, b.uid, T0, Fail(returned: 0));
             FarmLogic.AddBuff(f, s, _ironBoar, out _);
@@ -663,16 +663,16 @@ namespace DragonRecipe.Tests
             var t = Table();
             var s = Settings();
             var f = new FarmState();
-            var a = Add(f, s, "boar", FoodTrait.Earth);
-            var b = Add(f, s, "sheep", FoodTrait.Earth);
+            var a = Add(f, s, "boar", FoodTrait.Ice);
+            var b = Add(f, s, "sheep", FoodTrait.Ice);
             var job = FarmLogic.StartCombine(f, s, t, a.uid, b.uid, T0, new FixedRandom(0, 0.0, 0.05), 1f, 0.1f);
             Assert.IsTrue(job.inspired, "영감 (R-347)");
             Assert.IsTrue(job.IsReady(T0), "바로 끝난다");
             Assert.IsTrue(job.success, "성공 여부는 그대로");
 
             var g = new FarmState();
-            var c = Add(g, s, "boar", FoodTrait.Earth);
-            var d = Add(g, s, "sheep", FoodTrait.Earth);
+            var c = Add(g, s, "boar", FoodTrait.Ice);
+            var d = Add(g, s, "sheep", FoodTrait.Ice);
             var slow = FarmLogic.StartCombine(g, s, t, c.uid, d.uid, T0, new FixedRandom(0, 0.0, 0.5), 1f, 0.1f);
             Assert.IsFalse(slow.inspired);
             Assert.IsFalse(slow.IsReady(T0));

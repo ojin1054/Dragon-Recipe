@@ -9,12 +9,12 @@ namespace DragonRecipe.Tribes
     /// </summary>
     public static class TribeGifts
     {
-        /// <summary>종족이 좋아하는 원소 (사람 땅 · 오크 불 · 엘프 바람)</summary>
+        /// <summary>종족이 좋아하는 원소 (사람 얼음 · 오크 불 · 엘프 바람)</summary>
         public static FoodTrait Favorite(Tribe t) => t switch
         {
             Tribe.Orc => FoodTrait.Fire,
             Tribe.Elf => FoodTrait.Wind,
-            _ => FoodTrait.Earth
+            _ => FoodTrait.Ice
         };
 
         /// <summary>희귀 동물 하나를 주면 오르는 호감도</summary>

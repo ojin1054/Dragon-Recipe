@@ -29,8 +29,9 @@ namespace DragonRecipe.Skills
         static readonly Color FireCore = new Color(1f, .93f, .62f), FireFlame = new Color(1f, .46f, .1f);
         static readonly Color Ember = new Color(1f, .62f, .22f);
         static readonly Color WindStreak = new Color(.88f, .98f, 1f), WindTint = new Color(.62f, .9f, .84f);
-        static readonly Color Dust = new Color(.64f, .52f, .38f), DustDark = new Color(.42f, .32f, .22f);
-        static readonly Color Rock = new Color(.55f, .47f, .39f);
+        // 얼음 (예전 땅, R-428): 서리 안개와 얼음 조각
+        static readonly Color Frost = new Color(.86f, .95f, 1f), FrostDeep = new Color(.52f, .74f, .94f);
+        static readonly Color IceShard = new Color(.74f, .92f, 1f);
         static readonly Color[] Leaves = { new Color(.45f, .74f, .26f), new Color(.68f, .82f, .3f), new Color(.33f, .6f, .24f), new Color(.86f, .7f, .27f) };
 
         public BreathFx(Transform owner, BreathElement element)
@@ -43,11 +44,11 @@ namespace DragonRecipe.Skills
             _surface = skin.AddComponent<TorrentSurface>();
             _surface.Element = element;
             _main = NewSystem(_root.transform, "Breath particles");
-            _mainRate = element switch { BreathElement.Fire => 560f, BreathElement.Wind => 430f, BreathElement.Earth => 330f, _ => 760f };
+            _mainRate = element switch { BreathElement.Fire => 560f, BreathElement.Wind => 430f, BreathElement.Ice => 330f, _ => 760f };
             SetupMain();
             if (element != BreathElement.Water)
             {
-                _accent = NewSystem(_root.transform, element switch { BreathElement.Fire => "Embers", BreathElement.Wind => "Leaves", _ => "Rocks" });
+                _accent = NewSystem(_root.transform, element switch { BreathElement.Fire => "Embers", BreathElement.Wind => "Leaves", _ => "Ice shards" });
                 _accentRate = element switch { BreathElement.Fire => 190f, BreathElement.Wind => 46f, _ => 64f };
                 SetupAccent();
             }
@@ -150,8 +151,8 @@ namespace DragonRecipe.Skills
                     r.velocityScale = .014f;
                     r.lengthScale = 2.4f;
                     break;
-                case BreathElement.Earth:
-                    // 흙먼지: 뭉게뭉게 퍼지며 커진다
+                case BreathElement.Ice:
+                    // 서리 안개: 뭉게뭉게 퍼지며 커진다
                     Fade(_main, Ramp(new[] { white, (Color.white, 1f) }, new[] { (0f, 0f), (.8f, .08f), (.6f, .55f), (0f, 1f) }));
                     Grow(_main, .3f, .85f, 1.2f);
                     Style(r, 7f);
@@ -280,7 +281,7 @@ namespace DragonRecipe.Skills
         {
             BreathElement.Fire => FireFlame,
             BreathElement.Wind => WindStreak,
-            BreathElement.Earth => Dust,
+            BreathElement.Ice => Frost,
             _ => color,
         };
 
@@ -375,9 +376,9 @@ namespace DragonRecipe.Skills
                     p.startColor = c;
                     break;
                 }
-                case BreathElement.Earth:
+                case BreathElement.Ice:
                 {
-                    // 흙먼지는 무거워 조금 느리게 가고, 가운데 진한 흙 · 바깥 옅은 모래
+                    // 서리 안개는 무거워 조금 느리게 가고, 가운데 짙은 냉기 · 바깥 옅은 서리
                     float pace = Mathf.Lerp(.95f, .8f, radius);
                     Vector3 velocity = speed * pace * (forward + side * spread * .8f);
                     float life = range / (speed * pace) - age;
@@ -386,7 +387,7 @@ namespace DragonRecipe.Skills
                     p.velocity = velocity;
                     p.startLifetime = life * Mathf.Lerp(1f, 1.25f, variation);
                     p.startSize = Mathf.Lerp(.5f, 1f, variation) * Mathf.Lerp(.25f, .55f, Mathf.Sqrt(radius)) * endRadius * (range / fullRange);
-                    Color c = Color.Lerp(DustDark, Dust, radius * .7f + variation * .3f);
+                    Color c = Color.Lerp(FrostDeep, Frost, radius * .7f + variation * .3f);
                     c.a = Mathf.Lerp(.75f, .45f, radius);
                     p.startColor = c;
                     p.rotation = variation * 360f;
@@ -450,7 +451,7 @@ namespace DragonRecipe.Skills
                 }
                 default:
                 {
-                    // 돌은 조금 느리게 날아가 무게로 떨어진다. 떨어진 뒤에도 잠깐 구른다
+                    // 얼음 조각은 조금 느리게 날아가 무게로 떨어진다. 가늘고 길쭉한 결정 모양
                     float pace = Mathf.Lerp(.6f, .85f, variation);
                     Vector3 velocity = speed * pace * (forward + side * spread * .55f) + Vector3.up * (4f * radius);
                     float life = range / (speed * pace) + .9f - age;
@@ -459,8 +460,8 @@ namespace DragonRecipe.Skills
                     p.velocity = velocity;
                     p.startLifetime = life;
                     float size = Mathf.Lerp(.45f, 1.7f, variation * variation);
-                    p.startSize3D = new Vector3(size, size * Mathf.Lerp(.7f, 1.1f, radius), size);
-                    p.startColor = Color.Lerp(Rock, DustDark, radius * .6f);
+                    p.startSize3D = new Vector3(size * .5f, size * Mathf.Lerp(1.3f, 1.8f, radius), size * .5f);
+                    p.startColor = Color.Lerp(IceShard, FrostDeep, radius * .6f);
                     p.rotation3D = new Vector3(variation * 360f, radius * 360f, (variation + radius) * 180f);
                     p.angularVelocity3D = new Vector3(Mathf.Lerp(-400f, 400f, radius), Mathf.Lerp(-300f, 300f, variation), 120f);
                     break;
@@ -483,7 +484,7 @@ namespace DragonRecipe.Skills
             {
                 case BreathElement.Fire: FireSplash(at, normal, along, tangent, side, radius, power); return;
                 case BreathElement.Wind: WindSplash(at, normal, along, tangent, side, radius, power); return;
-                case BreathElement.Earth: EarthSplash(at, normal, along, tangent, side, radius, power); return;
+                case BreathElement.Ice: IceSplash(at, normal, along, tangent, side, radius, power); return;
             }
             Color foamTint = Color.Lerp(color, Color.white, .8f);
             Color dropTint = Color.Lerp(color, Color.white, .45f);
@@ -580,13 +581,13 @@ namespace DragonRecipe.Skills
         }
 
         /// <summary>땅: 닿은 자리에서 흙먼지가 뭉게뭉게 피어오르고, 돌이 튀어 올랐다 떨어진다</summary>
-        void EarthSplash(Vector3 at, Vector3 normal, Vector3 along, Vector3 tangent, Vector3 side, float radius, float power)
+        void IceSplash(Vector3 at, Vector3 normal, Vector3 along, Vector3 tangent, Vector3 side, float radius, float power)
         {
             for (int i = 0; i < 44; i++)
             {
                 Burst(tangent, side, out var radial, out float u, out float v);
                 Vector3 dir = (radial + normal * Mathf.Lerp(.15f, .9f, u) + along * .45f).normalized;
-                Color c = Color.Lerp(DustDark, Dust, v);
+                Color c = Color.Lerp(FrostDeep, Frost, v);
                 c.a = Mathf.Lerp(.5f, .8f, u);
                 _main.Emit(new ParticleSystem.EmitParams {
                     position = at + normal * 1.2f + radial * (radius * .1f),
@@ -605,8 +606,8 @@ namespace DragonRecipe.Skills
                     position = at + normal * 1f,
                     velocity = dir * Mathf.Lerp(9f, 18f, u) * power,
                     startLifetime = Mathf.Lerp(1.4f, 2f, v),
-                    startSize3D = new Vector3(size, size * .8f, size),
-                    startColor = Color.Lerp(Rock, DustDark, u * .5f),
+                    startSize3D = new Vector3(size * .5f, size * 1.6f, size * .5f),
+                    startColor = Color.Lerp(IceShard, FrostDeep, u * .5f),
                     rotation3D = new Vector3(u * 360f, v * 360f, 0f),
                     angularVelocity3D = new Vector3(Mathf.Lerp(-500f, 500f, u), 200f, Mathf.Lerp(-300f, 300f, v)) }, 1);
             }

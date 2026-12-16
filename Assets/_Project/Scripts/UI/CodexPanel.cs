@@ -46,7 +46,7 @@ namespace DragonRecipe.UI
         /// <summary>도감에 늘어놓는 성체 모습 순서 (원소 순서 + 골고루). 빛·어둠 성체는 보류 (R-374)</summary>
         public static readonly DragonForm[] Forms =
         {
-            DragonForm.Ember, DragonForm.Tide, DragonForm.Hunter, DragonForm.Grove, DragonForm.Prism
+            DragonForm.Ember, DragonForm.Tide, DragonForm.Frost, DragonForm.Grove, DragonForm.Prism
         };
 
         const float Cell = 104f;

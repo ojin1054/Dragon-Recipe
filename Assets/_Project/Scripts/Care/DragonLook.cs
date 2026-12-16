@@ -37,7 +37,7 @@ namespace DragonRecipe.Care
 
         public static Color TraitColor(FoodTrait t) => t switch
         {
-            FoodTrait.Earth => new Color(0.62f, 0.44f, 0.26f),
+            FoodTrait.Ice => new Color(0.6f, 0.86f, 1f),
             FoodTrait.Water => new Color(0.25f, 0.5f, 0.92f),
             FoodTrait.Fire => new Color(1f, 0.45f, 0.1f),
             FoodTrait.Wind => new Color(0.45f, 0.85f, 0.72f),
@@ -48,7 +48,7 @@ namespace DragonRecipe.Care
 
         public static Color FormColor(DragonForm f) => f switch
         {
-            DragonForm.Hunter => TraitColor(FoodTrait.Earth),
+            DragonForm.Frost => TraitColor(FoodTrait.Ice),
             DragonForm.Tide => TraitColor(FoodTrait.Water),
             DragonForm.Ember => TraitColor(FoodTrait.Fire),
             DragonForm.Grove => TraitColor(FoodTrait.Wind),
@@ -191,7 +191,7 @@ namespace DragonRecipe.Care
         {
             FoodTrait.Fire  => (Rgb(171, 61, 49), Rgb(255, 157, 63), Rgb(87, 44, 52)),
             FoodTrait.Water => (Rgb(43, 103, 154), Rgb(120, 218, 226), Rgb(34, 68, 113)),
-            FoodTrait.Earth => (Rgb(137, 99, 66), Rgb(211, 174, 106), Rgb(78, 69, 58)),
+            FoodTrait.Ice => (Rgb(118, 166, 204), Rgb(214, 244, 255), Rgb(60, 92, 138)),
             FoodTrait.Light => (Rgb(234, 218, 171), Rgb(255, 203, 89), Rgb(168, 124, 65)),
             FoodTrait.Dark  => (Rgb(73, 55, 100), Rgb(166, 114, 198), Rgb(45, 41, 68)),
             _               => (Rgb(54, 125, 105), Rgb(237, 172, 113), Rgb(33, 86, 79))

@@ -61,7 +61,7 @@ namespace DragonRecipe.Tests
             for (int i = 0; i < 10; i++)
             {
                 s.hunger = 0.5f;
-                CareLogic.Feed(s, c, 90f, FoodTrait.Earth);
+                CareLogic.Feed(s, c, 90f, FoodTrait.Ice);
             }
             Assert.AreEqual(GrowthStage.Adult, s.stage, "관문 둥지 사냥 없이 경험치만으로 자란다");
             Assert.Greater(s.growthXp, c.xpToAdult - 0.01f, "경험치가 문턱에서 멈추지 않는다");

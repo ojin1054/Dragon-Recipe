@@ -287,7 +287,7 @@ namespace DragonRecipe.Skills
             var form = DragonCare.IsLoaded ? SkillLearning.BreathForm(DragonCare.State) : DragonForm.Prism;
             return form switch
             {
-                DragonForm.Hunter => icons.claw,
+                DragonForm.Frost => icons.claw,
                 DragonForm.Tide => icons.fish,
                 DragonForm.Ember => icons.flame,
                 DragonForm.Grove => icons.wind,

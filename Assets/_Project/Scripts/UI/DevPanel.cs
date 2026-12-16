@@ -32,12 +32,12 @@ namespace DragonRecipe.UI
             {
                 new Choice { label = "드레이크\n불", stage = GrowthStage.Juvenile, trait = FoodTrait.Fire },
                 new Choice { label = "드레이크\n물", stage = GrowthStage.Juvenile, trait = FoodTrait.Water },
-                new Choice { label = "드레이크\n땅", stage = GrowthStage.Juvenile, trait = FoodTrait.Earth },
+                new Choice { label = "드레이크\n얼음", stage = GrowthStage.Juvenile, trait = FoodTrait.Ice },
                 new Choice { label = "드레이크\n바람", stage = GrowthStage.Juvenile, trait = FoodTrait.Wind },
             },
             new[]
             {
-                new Choice { label = "드래곤\n사냥꾼", stage = GrowthStage.Adult, form = DragonForm.Hunter },
+                new Choice { label = "드래곤\n사냥꾼", stage = GrowthStage.Adult, form = DragonForm.Frost },
                 new Choice { label = "드래곤\n물빛", stage = GrowthStage.Adult, form = DragonForm.Tide },
                 new Choice { label = "드래곤\n불꽃", stage = GrowthStage.Adult, form = DragonForm.Ember },
                 new Choice { label = "드래곤\n바람", stage = GrowthStage.Adult, form = DragonForm.Grove },

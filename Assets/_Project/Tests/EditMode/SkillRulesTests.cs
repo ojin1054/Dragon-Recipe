@@ -22,17 +22,17 @@ namespace DragonRecipe.Tests
         [Test]
         public void Juvenile_ShootsOrbOfTrait_AndCanBreathe()
         {
-            Assert.AreSame(_book.rockOrb, SkillRules.PickOrb(_book, GrowthStage.Juvenile, true, FoodTrait.Earth));
+            Assert.AreSame(_book.iceOrb, SkillRules.PickOrb(_book, GrowthStage.Juvenile, true, FoodTrait.Ice));
             Assert.AreSame(_book.waterOrb, SkillRules.PickOrb(_book, GrowthStage.Juvenile, true, FoodTrait.Water));
             Assert.AreSame(_book.fireOrb, SkillRules.PickOrb(_book, GrowthStage.Juvenile, true, FoodTrait.Fire));
-            Assert.AreSame(_book.seedOrb, SkillRules.PickOrb(_book, GrowthStage.Juvenile, true, FoodTrait.Wind));
+            Assert.AreSame(_book.poisonOrb, SkillRules.PickOrb(_book, GrowthStage.Juvenile, true, FoodTrait.Wind));
             Assert.AreSame(_book.waterJet, SkillRules.PickBreath(_book, GrowthStage.Juvenile, DragonForm.Ember));
         }
 
         [Test]
         public void Juvenile_WithoutTraits_HasNoSkill()
         {
-            Assert.IsNull(SkillRules.PickOrb(_book, GrowthStage.Juvenile, false, FoodTrait.Earth));
+            Assert.IsNull(SkillRules.PickOrb(_book, GrowthStage.Juvenile, false, FoodTrait.Ice));
         }
 
         [Test]
@@ -84,7 +84,7 @@ namespace DragonRecipe.Tests
         [Test]
         public void Orb_NeedsChargeAndStamina()
         {
-            var s = _book.rockOrb;
+            var s = _book.iceOrb;
             var c = new SkillCharges(s.maxCharges, s.cooldown);
             Assert.IsTrue(SkillRules.CanFireOrb(s, c, s.staminaCost));
             Assert.IsFalse(SkillRules.CanFireOrb(s, c, s.staminaCost - 0.1f));
@@ -140,7 +140,7 @@ namespace DragonRecipe.Tests
         [Test]
         public void Breaths_ReachFartherThanOrbBursts()
         {
-            float maxBurst = Mathf.Max(_book.rockOrb.burstRadius, _book.waterOrb.burstRadius, _book.fireOrb.burstRadius, _book.seedOrb.burstRadius);
+            float maxBurst = Mathf.Max(_book.iceOrb.burstRadius, _book.waterOrb.burstRadius, _book.fireOrb.burstRadius, _book.poisonOrb.burstRadius);
             foreach (var b in new[] { _book.fireBreath, _book.waterJet, _book.pollenMist, _book.roar, _book.rainbowBreath })
                 Assert.Greater(b.range, maxBurst * 4f, b.id);
         }
@@ -174,8 +174,8 @@ namespace DragonRecipe.Tests
         [Test]
         public void PreyHold_OnlyForStoppingEffects()
         {
-            Assert.Greater(SkillRules.PreyHold(_book.rockOrb), 0f);
-            Assert.Greater(SkillRules.PreyHold(_book.seedOrb), 0f);
+            Assert.Greater(SkillRules.PreyHold(_book.iceOrb), 0f);
+            Assert.Greater(SkillRules.PreyHold(_book.poisonOrb), 0f);
             Assert.AreEqual(0f, SkillRules.PreyHold(_book.fireOrb));
             Assert.Greater(SkillRules.PreyHold(_book.pollenMist), _book.pollenMist.effectDuration);
         }

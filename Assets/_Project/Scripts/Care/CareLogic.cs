@@ -199,7 +199,7 @@ namespace DragonRecipe.Care
         /// <summary>가장 많이 먹은 성질. 아무것도 안 먹었으면 false</summary>
         public static bool DominantTrait(DragonState s, out FoodTrait trait, out float share)
         {
-            trait = FoodTrait.Earth;
+            trait = FoodTrait.Ice;
             share = 0f;
             float total = 0f;
             foreach (var t in FoodElements.All) total += s.GetTrait(t);
@@ -224,7 +224,7 @@ namespace DragonRecipe.Care
 
         public static DragonForm FormOf(FoodTrait t) => t switch
         {
-            FoodTrait.Earth => DragonForm.Hunter,
+            FoodTrait.Ice => DragonForm.Frost,
             FoodTrait.Water => DragonForm.Tide,
             FoodTrait.Fire => DragonForm.Ember,
             FoodTrait.Wind => DragonForm.Grove,
@@ -262,7 +262,7 @@ namespace DragonRecipe.Care
         }
 
         /// <summary>
-        /// 빛·어둠 보류 (R-374): 예전 저장에 남은 빛·어둠을 물·불·땅·바람으로 옮긴다.
+        /// 빛·어둠 보류 (R-374): 예전 저장에 남은 빛·어둠을 물·불·얼음·바람으로 옮긴다.
         /// 먹이·농장 동물은 먹이 id로 다시 붙이고(먹이 데이터가 이미 넷 중 하나), 조합 동물과 모르는 id는 Fold로 옮긴다.
         /// 먹은 원소 기록도 옮기고, 빛·어둠 성체였으면 다시 정한다
         /// </summary>
@@ -410,7 +410,7 @@ namespace DragonRecipe.Care
         public static DragonStats FormStatBonus(DragonForm form) => form switch
         {
             // 고기: 힘과 공격력
-            DragonForm.Hunter => new DragonStats { strength = 15f, stamina = 0f, health = 10f, attack = 10f },
+            DragonForm.Frost => new DragonStats { strength = 15f, stamina = 0f, health = 10f, attack = 10f },
             // 물고기: 지구력
             DragonForm.Tide => new DragonStats { strength = 0f, stamina = 50f, health = 10f, attack = 0f },
             // 불: 공격력

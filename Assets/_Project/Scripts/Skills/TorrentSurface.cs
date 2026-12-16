@@ -176,7 +176,7 @@ namespace DragonRecipe.Skills
                     core = .5f; shell = 1.12f; breakup = .2f; wobble = .5f;
                     twist = (sheath ? 1f : -1.4f) * (distance * .06f + s.birth * 5f);
                     break;
-                case BreathElement.Earth: core = .3f; shell = 1.1f; breakup = .6f; wobble = 1.3f; break;     // 흙 줄기를 감싼 먼지
+                case BreathElement.Ice: core = .36f; shell = 1.12f; breakup = .35f; wobble = .7f; break;     // 냉기 줄기를 감싼 서리 안개
                 default: core = .42f; shell = 1.2f; breakup = .5f; break;
             }
             width *= sheath ? shell : core;

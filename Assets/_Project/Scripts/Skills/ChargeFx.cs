@@ -40,8 +40,8 @@ namespace DragonRecipe.Skills
         static Palette PaletteOf(BoltElement e) => e switch
         {
             BoltElement.Water => new Palette { core = new Color(.9f, 1f, 1f), main = new Color(.38f, .76f, 1f), deep = new Color(.12f, .4f, .88f), extra = new Color(.8f, .95f, 1f) },
-            BoltElement.Rock => new Palette { core = new Color(1f, .86f, .6f), main = new Color(.76f, .6f, .42f), deep = new Color(.42f, .33f, .25f), extra = new Color(.6f, .52f, .42f) },
-            BoltElement.Seed => new Palette { core = new Color(1f, 1f, .8f), main = new Color(.52f, .9f, .36f), deep = new Color(.2f, .55f, .18f), extra = new Color(1f, .92f, .45f) },
+            BoltElement.Ice => new Palette { core = new Color(.95f, 1f, 1f), main = new Color(.6f, .88f, 1f), deep = new Color(.28f, .52f, .84f), extra = new Color(.82f, .96f, 1f) },
+            BoltElement.Poison => new Palette { core = new Color(.86f, 1f, .5f), main = new Color(.62f, .32f, .9f), deep = new Color(.28f, .1f, .44f), extra = new Color(.55f, .85f, .3f) },
             _ => new Palette { core = new Color(1f, .96f, .74f), main = new Color(1f, .58f, .16f), deep = new Color(.9f, .22f, .05f), extra = new Color(1f, .8f, .3f) }
         };
 
@@ -68,7 +68,7 @@ namespace DragonRecipe.Skills
 
             UpdateCore(coreD, c, full);
             Inflow(coreD, c, dt);
-            if (_element == BoltElement.Rock) UpdateRocks(coreD, c);
+            if (_element == BoltElement.Ice) UpdateRocks(coreD, c);
             if (full && !_wasFull) FullFlash(coreD);
             _wasFull = full;
 
@@ -116,7 +116,7 @@ namespace DragonRecipe.Skills
             float beat = full ? 1f + .12f * Mathf.Sin(_age * 22f) : 1f + .05f * Mathf.Sin(_age * 9f);
             float flick = _element == BoltElement.Fire ? 1f + .08f * Mathf.Sin(_age * 37f + 1.3f) : 1f;
             Color hot = full ? Color.Lerp(_pal.core, Color.white, .5f) : _pal.core;
-            bool rock = _element == BoltElement.Rock;
+            bool rock = _element == BoltElement.Ice;
             // 빛무리 (크고 옅게) · 덩어리 · 하얀 속
             Set(0, coreD * (rock ? 2.4f : 3.2f) * beat, WithAlpha(_element == BoltElement.Fire ? _pal.deep : _pal.main, Mathf.Lerp(.3f, .6f, c) * (rock ? .6f : 1f)));
             Set(1, coreD * 1.5f * beat * flick, WithAlpha(Color.Lerp(_pal.main, hot, .35f), rock ? .55f : .95f));
@@ -192,15 +192,15 @@ namespace DragonRecipe.Skills
                             WithAlpha(_pal.main, .5f), Random.Range(0f, 360f), 0f));
                     break;
                 }
-                case BoltElement.Rock:
+                case BoltElement.Ice:
                 {
-                    // 흙먼지가 소용돌이쳐 빨려 든다
+                    // 서리 안개가 소용돌이쳐 빨려 들고, 둘레에 얼음 조각이 돈다
                     float speed = travel / .5f;
                     SetPull(_inflow, speed, 150f);
                     Spawn(ref _emitCarry, Mathf.Lerp(14f, 34f, c), dt, () =>
                         Emit(_inflow, Random.onUnitSphere * shell * 1.1f, _diameter * Random.Range(.4f, .75f), travel * 1.1f / speed,
                             WithAlpha(Color.Lerp(_pal.extra, _pal.deep, Random.value * .5f), .8f), Random.Range(0f, 360f), Random.Range(-60f, 60f)));
-                    // 작은 돌가루가 툭툭 끌려 온다
+                    // 작은 눈송이가 반짝이며 끌려 온다
                     Spawn(ref _sparkCarry, Mathf.Lerp(10f, 30f, c), dt, () =>
                     {
                         var dir = Random.onUnitSphere;
@@ -326,14 +326,15 @@ namespace DragonRecipe.Skills
                     _sparks = System("Droplets", 6f, true, Billboard.Stretch, sizeEnd: .7f);
                     _rings = System("Ripples", 8f, true, Billboard.Flat, sizeEnd: .3f);
                     break;
-                case BoltElement.Rock:
-                    _inflow = System("Dust", 7f, false, Billboard.Facing, sizeEnd: .3f, pull: true);
-                    _sparks = System("Grit", 6f, false, Billboard.Stretch, sizeEnd: .6f);
+                case BoltElement.Ice:
+                    _inflow = System("Frost mist", 7f, false, Billboard.Facing, sizeEnd: .3f, pull: true);
+                    _sparks = System("Snow glints", 6f, true, Billboard.Stretch, sizeEnd: .6f);
                     BuildRocks();
                     break;
                 default:
-                    _inflow = System("Leaves", 10f, false, Billboard.Facing, sizeEnd: .5f, pull: true);
-                    _sparks = System("Pollen", 12f, true, Billboard.Facing, sizeEnd: .4f);
+                    // 독: 보랏빛 독기가 빨려 들고 초록 독방울이 맺힌다
+                    _inflow = System("Venom fumes", 7f, false, Billboard.Facing, sizeEnd: .5f, pull: true);
+                    _sparks = System("Venom drops", 12f, true, Billboard.Facing, sizeEnd: .4f);
                     break;
             }
             _shock = System("Charged ring", 11f, true, Billboard.Flat, sizeStart: .35f, sizeEnd: 1f);

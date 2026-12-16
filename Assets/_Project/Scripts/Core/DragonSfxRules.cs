@@ -63,8 +63,8 @@ namespace DragonRecipe.Core
         public static string ElementName(BoltElement e) => e switch
         {
             BoltElement.Water => "water",
-            BoltElement.Rock => "rock",
-            BoltElement.Seed => "seed",
+            BoltElement.Ice => "rock", // 얼음 구슬 소리는 아직 없어 바위 소리를 쓴다 (R-428)
+            BoltElement.Poison => "seed", // 독 구슬 소리는 아직 없어 씨앗 소리를 쓴다 (R-428)
             _ => "fire",
         };
 

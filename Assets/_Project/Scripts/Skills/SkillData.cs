@@ -101,9 +101,9 @@ namespace DragonRecipe.Skills
     [Serializable]
     public class SkillBook
     {
-        public SkillSpec rockOrb = new SkillSpec
+        public SkillSpec iceOrb = new SkillSpec
         {
-            id = "orb_rock", color = new Color(0.62f, 0.5f, 0.4f),
+            id = "orb_ice", color = new Color(0.62f, 0.88f, 1f),
             preyEffects = SkillEffect.Stun, enemyEffects = SkillEffect.Stun,
             projectileSpeed = 36f, gravity = 10f, projectileSize = 0.85f, damage = 3f, effectDuration = 3f, burstRadius = 2.6f
         };
@@ -123,9 +123,9 @@ namespace DragonRecipe.Skills
             projectileSpeed = 44f, gravity = 4f, damage = 1f, effectDuration = 3f, burstRadius = 4f
         };
 
-        public SkillSpec seedOrb = new SkillSpec
+        public SkillSpec poisonOrb = new SkillSpec
         {
-            id = "orb_seed", color = new Color(0.45f, 0.8f, 0.3f),
+            id = "orb_poison", color = new Color(0.62f, 0.34f, 0.9f),
             preyEffects = SkillEffect.Bind, enemyEffects = SkillEffect.Slow,
             projectileSpeed = 40f, gravity = 7f, damage = 1f, effectDuration = 4f, burstRadius = 4.5f
         };
@@ -168,10 +168,10 @@ namespace DragonRecipe.Skills
 
         public SkillSpec Orb(FoodTrait t) => t switch
         {
-            FoodTrait.Earth => rockOrb,
+            FoodTrait.Ice => iceOrb,
             FoodTrait.Water => waterOrb,
             FoodTrait.Fire => fireOrb,
-            _ => seedOrb
+            _ => poisonOrb
         };
 
         public SkillSpec Breath(DragonForm f) => waterJet;

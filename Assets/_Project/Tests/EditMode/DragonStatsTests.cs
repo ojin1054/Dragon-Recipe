@@ -24,9 +24,9 @@ namespace DragonRecipe.Tests
         public void AdultForm_AddsStats_ChildDoesNot()
         {
             var baseStats = new DragonStats { strength = 60f, stamina = 200f, health = 170f, attack = 22f };
-            var hunter = new DragonState { stage = GrowthStage.Adult, form = DragonForm.Hunter };
+            var hunter = new DragonState { stage = GrowthStage.Adult, form = DragonForm.Frost };
             var tide = new DragonState { stage = GrowthStage.Adult, form = DragonForm.Tide };
-            var child = new DragonState { stage = GrowthStage.Juvenile, form = DragonForm.Hunter };
+            var child = new DragonState { stage = GrowthStage.Juvenile, form = DragonForm.Frost };
 
             var h = CareLogic.StatsFor(baseStats, hunter);
             var t = CareLogic.StatsFor(baseStats, tide);

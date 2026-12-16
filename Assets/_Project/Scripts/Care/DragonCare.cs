@@ -996,7 +996,7 @@ namespace DragonRecipe.Care
 
         static FoodTrait FormTrait(DragonForm form, FoodTrait fallback) => form switch
         {
-            DragonForm.Hunter => FoodTrait.Earth,
+            DragonForm.Frost => FoodTrait.Ice,
             DragonForm.Tide => FoodTrait.Water,
             DragonForm.Ember => FoodTrait.Fire,
             DragonForm.Grove => FoodTrait.Wind,

@@ -315,7 +315,7 @@ namespace DragonRecipe.Upgrades
             return null;
         }
 
-        const FoodTrait Earth = FoodTrait.Earth, Water = FoodTrait.Water, Fire = FoodTrait.Fire, Wind = FoodTrait.Wind;
+        const FoodTrait Ice = FoodTrait.Ice, Water = FoodTrait.Water, Fire = FoodTrait.Fire, Wind = FoodTrait.Wind;
 
         static List<UpgradeNode> Build() => new List<UpgradeNode>
         {
@@ -325,13 +325,13 @@ namespace DragonRecipe.Upgrades
                 .Cost(Water, 2).StatLv(BuffStat.Glide, 1.06f, 1.07f, 1.08f).StatAt(1, BuffStat.Sink, 0.92f).StatAt(2, BuffStat.Stall, 0.9f),
             N("f_stamina1", "단련된 폐", "최대 스태미나 · 회복 대기 · 날갯짓 박자", UpgradeBranch.Flight, "stamina", -680, 1, "f_glide")
                 .Steps("최대 스태미나 +7%", "최대 스태미나 +8%, 회복 대기 -20%", "최대 스태미나 +9%, 날갯짓 박자 폭 +20%")
-                .Cost(Earth, 2).StatLv(BuffStat.MaxStamina, 1.07f, 1.08f, 1.09f).StatAt(1, BuffStat.RegenDelay, 0.8f).StatAt(2, BuffStat.Rhythm, 1.2f),
+                .Cost(Ice, 2).StatLv(BuffStat.MaxStamina, 1.07f, 1.08f, 1.09f).StatAt(1, BuffStat.RegenDelay, 0.8f).StatAt(2, BuffStat.Rhythm, 1.2f),
             N("f_speed", "질풍의 날개", "최고 속도 · 날갯짓 가속 · 내리꽂기 가속", UpgradeBranch.Flight, "wing", -440, 1, "f_glide")
                 .Steps("최고 속도 +6%", "최고 속도 +7%, 날갯짓 가속 +10%", "최고 속도 +8%, 내리꽂기 가속 +15%")
                 .Cost(Fire, 2).StatLv(BuffStat.Speed, 1.06f, 1.07f, 1.08f).StatAt(1, BuffStat.Thrust, 1.1f).StatAt(2, BuffStat.Dive, 1.15f),
             N("f_stamina2", "무한의 폐", "두 번째 숨 · 차오르는 양 · 횟수", UpgradeBranch.Flight, "stamina", -740, 2, "f_stamina1")
                 .Steps("두 번째 숨: 스태미나가 바닥나면 한 번 30% 다시 차오른다", "두 번째 숨으로 차오르는 양 +10%p", "두 번째 숨을 비행마다 두 번")
-                .Cost(Earth, 3).Cost(Wind, 1).FxAt(0, UpgradeEffectKind.SecondWind, 0.3f).FxAt(0, UpgradeEffectKind.SecondWindCount, 1f)
+                .Cost(Ice, 3).Cost(Wind, 1).FxAt(0, UpgradeEffectKind.SecondWind, 0.3f).FxAt(0, UpgradeEffectKind.SecondWindCount, 1f)
                 .FxAt(1, UpgradeEffectKind.SecondWind, 0.1f).FxAt(2, UpgradeEffectKind.SecondWindCount, 1f),
             N("f_regen", "되살아나는 숨", "스태미나 회복 · 회복 대기 · 최대 스태미나", UpgradeBranch.Flight, "sprout", -620, 2, "f_stamina1")
                 .Steps("스태미나 회복 +9%", "스태미나 회복 +11%, 회복 대기 -15%", "스태미나 회복 +13%, 최대 스태미나 +5%")
@@ -343,10 +343,10 @@ namespace DragonRecipe.Upgrades
                 .FxAt(2, UpgradeEffectKind.TurnSlingshot, 2f).StatAt(2, BuffStat.Bank, 1.1f),
             N("f_tough", "강철 비늘", "땅에 닿을 때 피해 · 안전 착지 · 최대 체력", UpgradeBranch.Flight, "bandage", -680, 3, "f_stamina2")
                 .Steps("땅에 닿을 때 피해 -8%", "땅에 닿을 때 피해 -10%, 안전 착지 +10%", "땅에 닿을 때 피해 -12%, 최대 체력 +5%")
-                .Cost(Earth, 3).Cost(Fire, 2).StatLv(BuffStat.DamageTaken, 0.92f, 0.9f, 0.88f).StatAt(1, BuffStat.Landing, 1.1f).StatAt(2, BuffStat.MaxHealth, 1.05f),
+                .Cost(Ice, 3).Cost(Fire, 2).StatLv(BuffStat.DamageTaken, 0.92f, 0.9f, 0.88f).StatAt(1, BuffStat.Landing, 1.1f).StatAt(2, BuffStat.MaxHealth, 1.05f),
             N("f_health", "용의 심장", "최대 체력 · 받는 피해 · 스태미나 회복", UpgradeBranch.Flight, "heart", -440, 3, "f_agility")
                 .Steps("최대 체력 +8%", "최대 체력 +10%, 땅에 닿을 때 피해 -4%", "최대 체력 +12%, 스태미나 회복 +6%")
-                .Cost(Earth, 6).StatLv(BuffStat.MaxHealth, 1.08f, 1.1f, 1.12f).StatAt(1, BuffStat.DamageTaken, 0.96f).StatAt(2, BuffStat.StaminaRegen, 1.06f),
+                .Cost(Ice, 6).StatLv(BuffStat.MaxHealth, 1.08f, 1.1f, 1.12f).StatAt(1, BuffStat.DamageTaken, 0.96f).StatAt(2, BuffStat.StaminaRegen, 1.06f),
             N("f_agility2", "코브라 기동", "코브라 기동 · 기동 소모 · 기동 뒤 속도", UpgradeBranch.Flight, "target", 0, 0, "f_agility")
                 .Steps("코브라 기동: 제동하며 기수를 끝까지 당기면 몸을 세워 급제동", "코브라 기동 스태미나 -30%, 기수 반응 +10%", "코브라 기동 뒤 남는 속도 +30%")
                 .Cost(Water, 3).Cost(Fire, 1).FxAt(0, UpgradeEffectKind.Cobra, 1f)
@@ -354,16 +354,16 @@ namespace DragonRecipe.Upgrades
             // 출발: 달리기(출발 속도)와 웅크리기(뛰어오르는 높이)
             N("f_run1", "굳건한 뒷다리", "출발 속도 · 달리기 최고 속도 · 도약 높이", UpgradeBranch.Flight, "wing", 0, 0, "f_glide")
                 .Steps("달리기 가속·출발 속도 +7%", "달리기 가속·출발 속도 +8%, 달리기 최고 속도 +10%", "달리기 가속·출발 속도 +9%, 도약 높이 +15%")
-                .Cost(Fire, 2).Cost(Earth, 1).StatLv(BuffStat.Run, 1.07f, 1.08f, 1.09f).StatAt(1, BuffStat.RunTop, 1.1f).StatAt(2, BuffStat.Rise, 1.15f),
+                .Cost(Fire, 2).Cost(Ice, 1).StatLv(BuffStat.Run, 1.07f, 1.08f, 1.09f).StatAt(1, BuffStat.RunTop, 1.1f).StatAt(2, BuffStat.Rise, 1.15f),
             N("f_run2", "맹렬한 돌진", "들판 착지 · 땅에서 쉬기 · 다시 날기 횟수", UpgradeBranch.Flight, "wing", 0, 0, "f_run1")
                 .Steps("들판 착지: 땅에 내려앉아도 비행이 이어지고, 달려서 한 번 다시 날아오른다", "땅에 서 있는 동안 피로가 풀린다", "다시 날기 비행마다 두 번")
-                .Cost(Fire, 5).Cost(Earth, 2).FxAt(0, UpgradeEffectKind.Reflight, 1f).FxAt(1, UpgradeEffectKind.GroundRest, 4f).FxAt(2, UpgradeEffectKind.Reflight, 1f),
+                .Cost(Fire, 5).Cost(Ice, 2).FxAt(0, UpgradeEffectKind.Reflight, 1f).FxAt(1, UpgradeEffectKind.GroundRest, 4f).FxAt(2, UpgradeEffectKind.Reflight, 1f),
             N("f_crouch1", "웅크린 맹수", "웅크리기 · 완벽한 도약 거리 · 도약 높이", UpgradeBranch.Flight, "wind", 0, 0, "f_glide")
                 .Steps("웅크리기 7% 빠르게, 도약 각도 +7%", "웅크리기·도약 각도 8%, 완벽한 도약 거리 +15%", "웅크리기·도약 각도 9%, 도약 높이 +12%")
-                .Cost(Earth, 2).Cost(Wind, 1).StatLv(BuffStat.Crouch, 1.07f, 1.08f, 1.09f).StatAt(1, BuffStat.JumpZone, 1.15f).StatAt(2, BuffStat.Rise, 1.12f),
+                .Cost(Ice, 2).Cost(Wind, 1).StatLv(BuffStat.Crouch, 1.07f, 1.08f, 1.09f).StatAt(1, BuffStat.JumpZone, 1.15f).StatAt(2, BuffStat.Rise, 1.12f),
             N("f_crouch2", "천공 도약", "넘치는 스태미나 · 완벽한 도약 거리 · 넘치는 양", UpgradeBranch.Flight, "wind", 0, 0, "f_crouch1")
                 .Steps("완벽한 도약이면 스태미나가 20% 넘치게 차고 잠깐 빨라진다", "완벽한 도약 거리 +25%", "넘치는 스태미나 +20%p")
-                .Cost(Earth, 5).Cost(Wind, 2).FxAt(0, UpgradeEffectKind.LaunchOverflow, 0.2f).FxAt(0, UpgradeEffectKind.LaunchBoost, 3f)
+                .Cost(Ice, 5).Cost(Wind, 2).FxAt(0, UpgradeEffectKind.LaunchOverflow, 0.2f).FxAt(0, UpgradeEffectKind.LaunchBoost, 3f)
                 .StatAt(1, BuffStat.JumpZone, 1.25f).FxAt(2, UpgradeEffectKind.LaunchOverflow, 0.2f),
             // 회전(배럴 롤, 예전 이름 구르기): 처음엔 느리게 돌고, 배우면 빨라진다
             N("f_roll1", "소용돌이 날개", "회전 · 최대 기울기 · 기수 반응", UpgradeBranch.Flight, "wind", 0, 0, "f_agility")
@@ -381,14 +381,14 @@ namespace DragonRecipe.Upgrades
                 .Stat(BuffStat.Roll, 1.15f).Stat(BuffStat.Thrust, 1.06f).Fx(UpgradeEffectKind.SpiralTips, 1f),
             // 정지 비행: 날갯짓을 꾹 누르면 스태미나를 쓰며 제자리에 떠서 둘러보고 공격한다
             N("f_hover", "벌새의 날개", "꾹 누르는 날갯짓으로 공중에 멈춰 선다", UpgradeBranch.Flight, "wing", 0, 0, "f_stamina2")
-                .Stage(GrowthStage.Juvenile).Cost(Wind, 6).Cost(Earth, 3).Fx(UpgradeEffectKind.Hover, 1f),
+                .Stage(GrowthStage.Juvenile).Cost(Wind, 6).Cost(Ice, 3).Fx(UpgradeEffectKind.Hover, 1f),
             N("f_tough2", "흑요석 비늘", "튕겨 오르기 · 다시 튕기는 시간 · 남는 속도", UpgradeBranch.Flight, "bandage", 0, 0, "f_tough")
                 .Steps("튕겨 오르기: 땅에 세게 부딪히면 다치지 않고 튕겨 오른다 (20초마다)", "튕겨 오르기 12초마다", "튕겨 오를 때 속도를 잃지 않는다")
-                .Cost(Earth, 3).Cost(Fire, 3).FxAt(0, UpgradeEffectKind.GroundBounce, 20f).FxAt(1, UpgradeEffectKind.GroundBounce, 12f).FxAt(2, UpgradeEffectKind.BounceKeep, 1f),
+                .Cost(Ice, 3).Cost(Fire, 3).FxAt(0, UpgradeEffectKind.GroundBounce, 20f).FxAt(1, UpgradeEffectKind.GroundBounce, 12f).FxAt(2, UpgradeEffectKind.BounceKeep, 1f),
             // 지치지 않는 날개: 공중 피로 · 배고픔 피로 · 먹어서 풀리는 피로 (레벨마다 다른 피로를 줄인다)
             N("f_endure", "지치지 않는 날개", "공중 피로 · 배고픔 피로 · 먹어서 풀리는 피로", UpgradeBranch.Flight, "stamina", 0, 0, "f_regen")
                 .Steps("공중에서 쌓이는 피로 -20%", "배고파서 줄어드는 스태미나 -30%", "공중에서 먹으면 피로가 30% 더 풀린다")
-                .Cost(Wind, 3).Cost(Earth, 2).StatAt(0, BuffStat.Fatigue, 0.8f).StatAt(1, BuffStat.HungerFatigue, 0.7f).StatAt(2, BuffStat.EatRecovery, 1.3f),
+                .Cost(Wind, 3).Cost(Ice, 2).StatAt(0, BuffStat.Fatigue, 0.8f).StatAt(1, BuffStat.HungerFatigue, 0.7f).StatAt(2, BuffStat.EatRecovery, 1.3f),
             N("f_thrift1", "깃털 날갯짓", "날갯짓 소모 · 날갯짓 박자 · 날갯짓 상승력", UpgradeBranch.Flight, "stamina", 0, 0, "f_regen")
                 .Steps("날갯짓 스태미나 소모 -6%", "날갯짓 스태미나 소모 -7%, 날갯짓 박자 폭 +10%", "날갯짓 스태미나 소모 -8%, 날갯짓 상승력 +5%")
                 .Cost(Wind, 2).Cost(Water, 2).StatLv(BuffStat.StaminaCost, 0.94f, 0.93f, 0.92f).StatAt(1, BuffStat.Rhythm, 1.1f).StatAt(2, BuffStat.FlapLift, 1.05f),
@@ -411,14 +411,14 @@ namespace DragonRecipe.Upgrades
                 .Steps("구체가 7% 빨리 찬다", "구체가 9% 빨리 찬다, 구체 폭발 범위 +5%", "구체가 11% 빨리 찬다, 스킬 피해 +6%")
                 .Stage(GrowthStage.Hatchling).Cost(Fire, 4).FxLv(UpgradeEffectKind.OrbCooldown, 0.93f, 0.91f, 0.89f).FxAt(1, UpgradeEffectKind.OrbBurst, 1.05f).FxAt(2, UpgradeEffectKind.SkillDamage, 1.06f),
             N("s_charge", "세 번째 용옥", "구체 충전 +1", UpgradeBranch.Skill, "sparkle", -200, 1, "s_cooldown")
-                .Stage(GrowthStage.Hatchling).Cost(Fire, 4).Cost(Earth, 4).Fx(UpgradeEffectKind.OrbCharges, 1f),
+                .Stage(GrowthStage.Hatchling).Cost(Fire, 4).Cost(Ice, 4).Fx(UpgradeEffectKind.OrbCharges, 1f),
             N("s_burst", "작열 폭발", "구체 폭발 범위 · 재충전 · 효과 지속", UpgradeBranch.Skill, "boom", -40, 1, "s_cooldown")
                 .Steps("구체 폭발 범위 +7%", "구체 폭발 범위 +10%, 구체가 5% 빨리 찬다", "구체 폭발 범위 +13%, 기절·잠·화상 8% 오래")
                 .Stage(GrowthStage.Hatchling).Cost(Water, 4).Cost(Wind, 4).FxLv(UpgradeEffectKind.OrbBurst, 1.07f, 1.1f, 1.13f).FxAt(1, UpgradeEffectKind.OrbCooldown, 0.95f).FxAt(2, UpgradeEffectKind.SkillDuration, 1.08f),
             // 폭발 크기 전용: 맞히는 범위와 폭발 연출이 함께 커진다 (세 단계를 다 배우면 약 1.5배)
             N("s_blast", "거대 폭발", "모아 쏘기 · 최대 크기 · 모으는 시간", UpgradeBranch.Skill, "boom", -120, 2, "s_burst")
                 .Steps("모아 쏘기: 구체를 누르고 있다가 떼면 최대 1.4배로 터진다", "모아 쏘기 최대 크기 +0.3배", "모으는 시간 -40%")
-                .Stage(GrowthStage.Hatchling).Cost(Fire, 6).Cost(Earth, 4).FxAt(0, UpgradeEffectKind.ChargeShot, 0.4f).FxAt(1, UpgradeEffectKind.ChargeShot, 0.3f).FxAt(2, UpgradeEffectKind.ChargeTime, 0.6f),
+                .Stage(GrowthStage.Hatchling).Cost(Fire, 6).Cost(Ice, 4).FxAt(0, UpgradeEffectKind.ChargeShot, 0.4f).FxAt(1, UpgradeEffectKind.ChargeShot, 0.3f).FxAt(2, UpgradeEffectKind.ChargeTime, 0.6f),
             // 추적 볼트: 겨눈 대상을 따라 휘지만 휘는 힘에 한계가 있어 빠르게 방향을 트는 대상은 빗나간다
             N("s_homing", "추적 볼트", "추적 · 재충전 · 스킬 피해", UpgradeBranch.Skill, "target", -120, 3, "s_blast")
                 .Steps("추적 볼트: 구체가 겨눈 대상을 따라 휜다 (초당 45도)", "휘는 힘 초당 70도, 구체가 5% 빨리 찬다", "휘는 힘 초당 100도, 스킬 피해 +6%")
@@ -442,11 +442,11 @@ namespace DragonRecipe.Upgrades
             N("n_storage1", "용의 보물고", "먹이 창고 +4칸", UpgradeBranch.Nest, "basket", 300, 0)
                 .Cost(Wind, 2).Fx(UpgradeEffectKind.StorageSlots, 4f),
             N("n_pen1", "가축 우리", "우리가 한 단계 넓어진다", UpgradeBranch.Nest, "fence", 200, 1, "n_storage1")
-                .Cost(Earth, 2).Cost(Wind, 1).Fx(UpgradeEffectKind.PenLevel, 1f),
+                .Cost(Ice, 2).Cost(Wind, 1).Fx(UpgradeEffectKind.PenLevel, 1f),
             N("n_storage2", "거대한 보물고", "먹이 창고 +4칸", UpgradeBranch.Nest, "basket", 400, 1, "n_storage1")
                 .Cost(Wind, 2).Cost(Water, 2).Fx(UpgradeEffectKind.StorageSlots, 4f),
             N("n_pen2", "용골 울타리", "우리가 한 단계 넓어진다", UpgradeBranch.Nest, "fence", 140, 2, "n_pen1")
-                .Cost(Earth, 3).Cost(Wind, 2).Fx(UpgradeEffectKind.PenLevel, 1f),
+                .Cost(Ice, 3).Cost(Wind, 2).Fx(UpgradeEffectKind.PenLevel, 1f),
             N("n_combine", "두 번째 연금솥", "조합을 하나 더 돌린다", UpgradeBranch.Nest, "potion", 260, 2, "n_pen1")
                 .Cost(Fire, 2).Cost(Water, 2).Fx(UpgradeEffectKind.CombineSlots, 1f),
             N("n_combine2", "세 번째 연금솥", "조합을 하나 더 돌린다", UpgradeBranch.Nest, "potion", 260, 3, "n_combine")
@@ -461,37 +461,37 @@ namespace DragonRecipe.Upgrades
                 .Cost(Fire, 5).Cost(Wind, 3).FxAt(0, UpgradeEffectKind.Inspire, 0.1f).FxAt(1, UpgradeEffectKind.Inspire, 0.05f).FxAt(2, UpgradeEffectKind.Inspire, 0.05f),
             // 펫 둥지: 하늘 동물을 공격해 기절시킨 뒤 낚아채면 데려온다. 칸 수만큼 기르고, 한 마리를 데리고 난다
             N("n_pet", "펫 둥지", "기절시킨 하늘 동물을 한 마리 더 데려와 기른다", UpgradeBranch.Nest, "egg", 200, 3, "n_pen1")
-                .Levels(3).Cost(Wind, 3).Cost(Earth, 2).Fx(UpgradeEffectKind.PetNest, 1f),
+                .Levels(3).Cost(Wind, 3).Cost(Ice, 2).Fx(UpgradeEffectKind.PetNest, 1f),
             // 둥지 높이: 날아오르는 둥지(고향 절벽의 동굴, 먼 둥지의 바위산)가 그만큼 높아진다
             N("n_height", "하늘 둥지", "둥지가 높아진다", UpgradeBranch.Nest, "wing", 400, 2, "n_storage1")
                 .Steps("둥지가 6m 높아진다", "둥지가 8m 더 높아진다", "둥지가 10m 더 높아진다")
-                .Cost(Earth, 3).Cost(Wind, 2).FxLv(UpgradeEffectKind.NestHeight, 6f, 8f, 10f),
+                .Cost(Ice, 3).Cost(Wind, 2).FxLv(UpgradeEffectKind.NestHeight, 6f, 8f, 10f),
             N("n_hunger", "강철 위장", "든든한 한 끼 · 지속 시간 · 희귀 먹이", UpgradeBranch.Nest, "meat", 400, 2, "n_storage2")
                 .Steps("든든한 한 끼: 큰 먹이를 먹으면 1시간 동안 배가 꺼지지 않는다", "든든한 한 끼 +1시간", "희귀 먹이면 두 배 오래")
-                .Cost(Earth, 2).Cost(Water, 2).FxAt(0, UpgradeEffectKind.BigMeal, 1f).FxAt(1, UpgradeEffectKind.BigMeal, 1f).FxAt(2, UpgradeEffectKind.BigMealRare, 2f),
+                .Cost(Ice, 2).Cost(Water, 2).FxAt(0, UpgradeEffectKind.BigMeal, 1f).FxAt(1, UpgradeEffectKind.BigMeal, 1f).FxAt(2, UpgradeEffectKind.BigMealRare, 2f),
             N("n_pen3", "끝없는 목장", "우리가 한 단계 넓어진다", UpgradeBranch.Nest, "fence", 140, 3, "n_pen2")
-                .Cost(Earth, 4).Cost(Wind, 3).Fx(UpgradeEffectKind.PenLevel, 1f),
+                .Cost(Ice, 4).Cost(Wind, 3).Fx(UpgradeEffectKind.PenLevel, 1f),
             N("n_heal", "생명의 둥지", "다쳐도 둥지에 돌아오면 확률로 낫는다", UpgradeBranch.Nest, "leaf", 400, 3, "n_hunger")
                 .Steps("다쳐도 둥지에 돌아오면 20% 확률로 낫는다", "낫는 확률 +30%p (모두 50%)", "낫는 확률 +40%p (모두 90%)")
                 .Cost(Wind, 6).FxLv(UpgradeEffectKind.HealOnReturn, 0.2f, 0.3f, 0.4f),
             N("n_garden1", "비밀 텃밭", "텃밭이 한 칸 늘어난다", UpgradeBranch.Nest, "sprout", 540, 1, "n_storage1")
-                .Cost(Earth, 2).Cost(Water, 1).Fx(UpgradeEffectKind.GardenPlots, 1f),
+                .Cost(Ice, 2).Cost(Water, 1).Fx(UpgradeEffectKind.GardenPlots, 1f),
             N("n_garden2", "잿빛 거름", "텃밭 자람 · 조합 시간 · 황금빛 열매", UpgradeBranch.Nest, "leaf", 540, 2, "n_garden1")
                 .Steps("텃밭 식물이 9% 빨리 자란다", "텃밭 식물 11% 빨리 자람, 조합 5% 빨리 끝남", "텃밭 식물 13% 빨리 자람, 황금빛 열매 +5%p")
-                .Cost(Earth, 3).Cost(Water, 2).FxLv(UpgradeEffectKind.GardenGrowth, 0.91f, 0.89f, 0.87f).FxAt(1, UpgradeEffectKind.CombineTime, 0.95f).FxAt(2, UpgradeEffectKind.GardenRare, 0.05f),
+                .Cost(Ice, 3).Cost(Water, 2).FxLv(UpgradeEffectKind.GardenGrowth, 0.91f, 0.89f, 0.87f).FxAt(1, UpgradeEffectKind.CombineTime, 0.95f).FxAt(2, UpgradeEffectKind.GardenRare, 0.05f),
             N("n_garden3", "황금 정원", "텃밭이 한 칸 늘고 황금빛 열매가 더 자주 열린다", UpgradeBranch.Nest, "sprout", 540, 3, "n_garden2")
-                .Cost(Earth, 6).Cost(Water, 3).Fx(UpgradeEffectKind.GardenPlots, 1f).Fx(UpgradeEffectKind.GardenRare, 0.1f),
+                .Cost(Ice, 6).Cost(Water, 3).Fx(UpgradeEffectKind.GardenPlots, 1f).Fx(UpgradeEffectKind.GardenRare, 0.1f),
 
             // ───────── 먹이 ─────────
             N("h_carry1", "억센 발톱", "드는 힘 · 날개 돌풍 · 짐 무게", UpgradeBranch.Hunt, "claw", 0, 0)
                 .Steps("드는 힘 +6%", "드는 힘 +7%, 돌풍이 0.4 m 더 끌어온다", "드는 힘 +8%, 들고 날 때 짐 무게 -10%")
-                .Cost(Earth, 2).StatLv(BuffStat.CarryStrength, 1.06f, 1.07f, 1.08f).FxAt(1, UpgradeEffectKind.SnatchGust, 0.4f).StatAt(2, BuffStat.Payload, 0.9f),
+                .Cost(Ice, 2).StatLv(BuffStat.CarryStrength, 1.06f, 1.07f, 1.08f).FxAt(1, UpgradeEffectKind.SnatchGust, 0.4f).StatAt(2, BuffStat.Payload, 0.9f),
             N("h_quiet1", "소리 없는 날개", "인기척 · 들판의 동물 · 희귀 동물", UpgradeBranch.Hunt, "target", 0, 0, "h_carry1")
                 .Steps("드래곤의 인기척 -6%", "드래곤의 인기척 -7%, 들판의 동물 +3%", "드래곤의 인기척 -8%, 희귀 동물 6% 더 자주")
                 .Cost(Wind, 2).FxLv(UpgradeEffectKind.PreyAwareness, 0.94f, 0.93f, 0.92f).FxAt(1, UpgradeEffectKind.PreyCount, 1.03f).FxAt(2, UpgradeEffectKind.PreyRare, 1.06f),
             N("h_carry2", "강철 다리", "외골수 사냥 · 보너스 · 보너스", UpgradeBranch.Hunt, "strength", 0, 0, "h_carry1")
                 .Steps("외골수 사냥: 한 마리만 들고 있으면 드는 힘 +25%", "외골수 보너스 +10%p", "외골수 보너스 +10%p")
-                .Cost(Earth, 3).FxAt(0, UpgradeEffectKind.SoloCarry, 0.25f).FxAt(1, UpgradeEffectKind.SoloCarry, 0.1f).FxAt(2, UpgradeEffectKind.SoloCarry, 0.1f),
+                .Cost(Ice, 3).FxAt(0, UpgradeEffectKind.SoloCarry, 0.25f).FxAt(1, UpgradeEffectKind.SoloCarry, 0.1f).FxAt(2, UpgradeEffectKind.SoloCarry, 0.1f),
             N("h_belly", "느긋한 소화", "허기 · 최대 스태미나 · 스태미나 회복", UpgradeBranch.Hunt, "meat", 0, 0, "h_carry1")
                 .Steps("배가 6% 천천히 꺼진다", "배가 7% 천천히 꺼진다, 최대 스태미나 +3%", "배가 8% 천천히 꺼진다, 스태미나 회복 +5%")
                 .Cost(Water, 2).FxLv(UpgradeEffectKind.HungerDecay, 0.94f, 0.93f, 0.92f).StatAt(1, BuffStat.MaxStamina, 1.03f).StatAt(2, BuffStat.StaminaRegen, 1.05f),
@@ -500,25 +500,25 @@ namespace DragonRecipe.Upgrades
                 .Cost(Wind, 3).Cost(Water, 1).FxAt(0, UpgradeEffectKind.GlideStealth, 0.7f).FxAt(1, UpgradeEffectKind.GlideStealth, 0.79f).FxAt(2, UpgradeEffectKind.ShadowFreeze, 0.05f),
             N("h_lift", "천둥 날갯짓", "날갯짓 상승력 · 오르는 속도 · 날갯짓 가속", UpgradeBranch.Hunt, "wing", 0, 0, "h_carry2")
                 .Steps("날갯짓 상승력 +6%", "날갯짓 상승력 +7%, 오르는 속도 한계 +10%", "날갯짓 상승력 +8%, 날갯짓 가속 +8%")
-                .Cost(Earth, 3).Cost(Fire, 1).StatLv(BuffStat.FlapLift, 1.06f, 1.07f, 1.08f).StatAt(1, BuffStat.Climb, 1.1f).StatAt(2, BuffStat.Thrust, 1.08f),
+                .Cost(Ice, 3).Cost(Fire, 1).StatLv(BuffStat.FlapLift, 1.06f, 1.07f, 1.08f).StatAt(1, BuffStat.Climb, 1.1f).StatAt(2, BuffStat.Thrust, 1.08f),
             // 날개 돌풍: 살짝 비켜 간 동물도 돌풍으로 발 아래까지 끌어와 낚아챈다 (몸은 그대로, 흙먼지가 빨려 드는 연출)
             N("h_claw1", "날개 돌풍", "낚아챌 때 돌풍이 더 먼 동물까지 끌어온다", UpgradeBranch.Hunt, "wind", 0, 0, "h_carry1")
                 .Steps("돌풍이 0.8 m 더 먼 동물까지 끌어온다", "돌풍 +1.2 m, 드는 힘 +3%", "돌풍 +1.6 m, 드래곤의 인기척 -4%")
-                .Cost(Earth, 2).Cost(Fire, 1).FxLv(UpgradeEffectKind.SnatchGust, 0.8f, 1.2f, 1.6f).StatAt(1, BuffStat.CarryStrength, 1.03f).FxAt(2, UpgradeEffectKind.PreyAwareness, 0.96f),
+                .Cost(Ice, 2).Cost(Fire, 1).FxLv(UpgradeEffectKind.SnatchGust, 0.8f, 1.2f, 1.6f).StatAt(1, BuffStat.CarryStrength, 1.03f).FxAt(2, UpgradeEffectKind.PreyAwareness, 0.96f),
             // 그림자 덮치기: 그림자가 덮는 순간 확률로 얼어붙는다
             N("h_claw2", "그림자 덮치기", "드래곤 그림자에 덮인 동물이 확률로 얼어붙는다", UpgradeBranch.Hunt, "target", 0, 0, "h_claw1")
                 .Steps("그림자에 덮인 동물이 10% 확률로 얼어붙는다", "얼어붙는 확률 +15%p, 드래곤의 인기척 -3%", "얼어붙는 확률 +20%p, 돌풍 +0.6 m")
-                .Cost(Earth, 5).Cost(Fire, 2).FxLv(UpgradeEffectKind.ShadowFreeze, 0.1f, 0.15f, 0.2f).FxAt(1, UpgradeEffectKind.PreyAwareness, 0.97f).FxAt(2, UpgradeEffectKind.SnatchGust, 0.6f),
+                .Cost(Ice, 5).Cost(Fire, 2).FxLv(UpgradeEffectKind.ShadowFreeze, 0.1f, 0.15f, 0.2f).FxAt(1, UpgradeEffectKind.PreyAwareness, 0.97f).FxAt(2, UpgradeEffectKind.SnatchGust, 0.6f),
             N("h_carry3", "거인의 악력", "두 마리까지 · 외골수 보너스 · 짐 무게", UpgradeBranch.Hunt, "claw", 0, 0, "h_carry2")
                 .Steps("외골수 보너스가 두 마리까지 이어진다", "외골수 보너스 +10%p", "들고 날 때 짐 무게 -15%")
-                .Cost(Earth, 6).FxAt(0, UpgradeEffectKind.SoloCarryCount, 1f).FxAt(1, UpgradeEffectKind.SoloCarry, 0.1f).StatAt(2, BuffStat.Payload, 0.85f),
+                .Cost(Ice, 6).FxAt(0, UpgradeEffectKind.SoloCarryCount, 1f).FxAt(1, UpgradeEffectKind.SoloCarry, 0.1f).StatAt(2, BuffStat.Payload, 0.85f),
             // 드래곤 피어: 동물과 유닛(주민·병사·사냥꾼·그리핀)이 겁에 질려 느려진다
             N("h_fear1", "위압의 포효", "동물·유닛 움직임 · 효과 지속 · 스킬 피해", UpgradeBranch.Hunt, "boom", 0, 0, "h_quiet1")
                 .Steps("동물·유닛의 움직임 -6%", "동물·유닛의 움직임 -7%, 기절·잠·화상 5% 오래", "동물·유닛의 움직임 -8%, 스킬 피해 +5%")
-                .Cost(Fire, 2).Cost(Earth, 2).FxLv(UpgradeEffectKind.Fear, 0.94f, 0.93f, 0.92f).FxAt(1, UpgradeEffectKind.SkillDuration, 1.05f).FxAt(2, UpgradeEffectKind.SkillDamage, 1.05f),
+                .Cost(Fire, 2).Cost(Ice, 2).FxLv(UpgradeEffectKind.Fear, 0.94f, 0.93f, 0.92f).FxAt(1, UpgradeEffectKind.SkillDuration, 1.05f).FxAt(2, UpgradeEffectKind.SkillDamage, 1.05f),
             N("h_fear2", "드래곤 피어", "급강하 위압 · 범위 · 굳는 시간", UpgradeBranch.Hunt, "boom", 0, 0, "h_fear1")
                 .Steps("급강하 위압: 높은 데서 내리꽂으면 주변 동물이 1.5초 굳는다", "위압 범위 +6 m", "굳는 시간 +1초")
-                .Cost(Fire, 5).Cost(Earth, 2).FxAt(0, UpgradeEffectKind.DiveFear, 1.5f).FxAt(0, UpgradeEffectKind.DiveFearRadius, 14f)
+                .Cost(Fire, 5).Cost(Ice, 2).FxAt(0, UpgradeEffectKind.DiveFear, 1.5f).FxAt(0, UpgradeEffectKind.DiveFearRadius, 14f)
                 .FxAt(1, UpgradeEffectKind.DiveFearRadius, 6f).FxAt(2, UpgradeEffectKind.DiveFear, 1f),
             // 천리안: 둥지에서 동물을 지정해 두면 비행 중 멀리서도 빛기둥과 동물 표시로 보인다 (화면 밖이면 가장자리 화살표)
             N("h_eye1", "용의 눈", "둥지에서 지정한 동물 1종이 멀리서도 보인다", UpgradeBranch.Hunt, "target", 0, 0, "h_quiet1")
@@ -530,19 +530,19 @@ namespace DragonRecipe.Upgrades
             N("h_eye_rare", "탐욕의 눈", "희귀 동물도 멀리서 보인다", UpgradeBranch.Hunt, "star", 0, 0, "h_eye1")
                 .Cost(Fire, 4).Cost(Wind, 2).Fx(UpgradeEffectKind.SeeRare, 1f),
             N("h_eye_raid", "파수의 눈", "쳐들어온 침입자도 멀리서 보인다", UpgradeBranch.Hunt, "boom", 0, 0, "h_eye1")
-                .Cost(Earth, 2).Cost(Fire, 2).Fx(UpgradeEffectKind.SeeRaiders, 1f),
+                .Cost(Ice, 2).Cost(Fire, 2).Fx(UpgradeEffectKind.SeeRaiders, 1f),
             // 들판: 비행 맵에 동물이 더 많이, 희귀 동물이 더 자주 나온다
             N("h_herd1", "넓은 사냥터", "들판의 동물 · 희귀 동물 · 인기척", UpgradeBranch.Hunt, "sprout", 0, 0, "h_carry1")
                 .Steps("들판의 동물 +6%", "들판의 동물 +8%, 희귀 동물 5% 더 자주", "들판의 동물 +10%, 드래곤의 인기척 -3%")
-                .Cost(Earth, 2).Cost(Water, 1).FxLv(UpgradeEffectKind.PreyCount, 1.06f, 1.08f, 1.1f).FxAt(1, UpgradeEffectKind.PreyRare, 1.05f).FxAt(2, UpgradeEffectKind.PreyAwareness, 0.97f),
+                .Cost(Ice, 2).Cost(Water, 1).FxLv(UpgradeEffectKind.PreyCount, 1.06f, 1.08f, 1.1f).FxAt(1, UpgradeEffectKind.PreyRare, 1.05f).FxAt(2, UpgradeEffectKind.PreyAwareness, 0.97f),
             N("h_herd2", "풍요의 사냥터", "무르익는 들판 · 느는 속도 · 상한", UpgradeBranch.Hunt, "sprout", 0, 0, "h_herd1")
                 .Steps("무르익는 들판: 비행 1분마다 들판의 동물 +5% (최대 +25%)", "1분마다 +3%p 더", "최대 +25%p 더")
-                .Cost(Earth, 3).Cost(Water, 2).FxAt(0, UpgradeEffectKind.RipenField, 0.05f).FxAt(0, UpgradeEffectKind.RipenCap, 0.25f)
+                .Cost(Ice, 3).Cost(Water, 2).FxAt(0, UpgradeEffectKind.RipenField, 0.05f).FxAt(0, UpgradeEffectKind.RipenCap, 0.25f)
                 .FxAt(1, UpgradeEffectKind.RipenField, 0.03f).FxAt(2, UpgradeEffectKind.RipenCap, 0.25f),
             // 살찐 사냥감: 들판의 동물이 크게 자라 잡으면 배가 더 부르다 (힘·무게는 그대로)
             N("h_bigprey", "살찐 사냥감", "동물 크기 · 큰 무리 · 짐 무게", UpgradeBranch.Hunt, "sprout", 0, 0, "h_herd1")
                 .Steps("동물이 100% 크게 자란다 (먹이 양 +100%)", "들판의 동물 +6%", "동물이 50% 더 크게 자란다, 매단 먹이 무게 -10%")
-                .Cost(Earth, 5).Cost(Water, 2).FxAt(0, UpgradeEffectKind.PreySize, 2f).FxAt(1, UpgradeEffectKind.PreyCount, 1.06f)
+                .Cost(Ice, 5).Cost(Water, 2).FxAt(0, UpgradeEffectKind.PreySize, 2f).FxAt(1, UpgradeEffectKind.PreyCount, 1.06f)
                 .FxAt(2, UpgradeEffectKind.PreySize, 1.5f).StatAt(2, BuffStat.Payload, 0.9f),
             N("h_rare", "황금 사냥터", "희귀 동물 · 들판의 동물 · 황금빛 열매", UpgradeBranch.Hunt, "star", 0, 0, "h_herd1")
                 .Steps("희귀 동물이 11% 더 자주 나온다", "희귀 동물 15% 더 자주, 들판의 동물 +4%", "희귀 동물 19% 더 자주, 황금빛 열매 +5%p")
@@ -560,37 +560,37 @@ namespace DragonRecipe.Upgrades
             // 제물: 사람은 고르게, 오크는 드물지만 배부르게, 엘프는 자주 오지만 가볍게.
 
             // 사람: 갑옷 · 곳간
-            T("th_a1", "덧댄 가죽", "땅에 닿을 때 피해 -5%", Tribe.Human, "bandage", "n_storage1").Cost(Earth, 1).Stat(BuffStat.DamageTaken, 0.95f),
+            T("th_a1", "덧댄 가죽", "땅에 닿을 때 피해 -5%", Tribe.Human, "bandage", "n_storage1").Cost(Ice, 1).Stat(BuffStat.DamageTaken, 0.95f),
             T("th_a2", "곡식 자루", "먹이 창고 +2칸", Tribe.Human, "basket", "th_a1").Cost(Wind, 2).Fx(UpgradeEffectKind.StorageSlots, 2f),
             T("th_s1", "건초 더미", "배가 5% 천천히 꺼진다", Tribe.Human, "sprout", "th_a1").Cost(Wind, 2).Fx(UpgradeEffectKind.HungerDecay, 0.95f),
-            T("th_t1", "사람의 제물", "사람들이 5시간마다 양을 바친다", Tribe.Human, "meat", "th_a2").Tier(1).Cost(Earth, 2).Cost(Wind, 1).Fx(UpgradeEffectKind.TimedOffering, 5f),
-            T("th_b1", "넉넉한 제물", "사람의 제물이 25% 자주 온다", Tribe.Human, "clock", "th_t1").Cost(Earth, 2).Cost(Wind, 1).Fx(UpgradeEffectKind.OfferingInterval, 0.75f),
-            T("th_s2", "큰 광주리", "먹이 창고 +3칸", Tribe.Human, "basket", "th_t1").Cost(Wind, 2).Cost(Earth, 1).Fx(UpgradeEffectKind.StorageSlots, 3f),
-            T("th_b2", "대장장이의 손길", "땅에 닿을 때 피해 -8%", Tribe.Human, "bandage", "th_b1").Cost(Earth, 2).Cost(Fire, 2).Stat(BuffStat.DamageTaken, 0.92f),
-            T("th_t2", "곡물 창고", "사람들이 지어 준 곳간. 먹이 창고 +6칸, 배가 10% 천천히 꺼진다", Tribe.Human, "basket", "th_b2").Tier(2).Cost(Earth, 3).Cost(Wind, 3)
+            T("th_t1", "사람의 제물", "사람들이 5시간마다 양을 바친다", Tribe.Human, "meat", "th_a2").Tier(1).Cost(Ice, 2).Cost(Wind, 1).Fx(UpgradeEffectKind.TimedOffering, 5f),
+            T("th_b1", "넉넉한 제물", "사람의 제물이 25% 자주 온다", Tribe.Human, "clock", "th_t1").Cost(Ice, 2).Cost(Wind, 1).Fx(UpgradeEffectKind.OfferingInterval, 0.75f),
+            T("th_s2", "큰 광주리", "먹이 창고 +3칸", Tribe.Human, "basket", "th_t1").Cost(Wind, 2).Cost(Ice, 1).Fx(UpgradeEffectKind.StorageSlots, 3f),
+            T("th_b2", "대장장이의 손길", "땅에 닿을 때 피해 -8%", Tribe.Human, "bandage", "th_b1").Cost(Ice, 2).Cost(Fire, 2).Stat(BuffStat.DamageTaken, 0.92f),
+            T("th_t2", "곡물 창고", "사람들이 지어 준 곳간. 먹이 창고 +6칸, 배가 10% 천천히 꺼진다", Tribe.Human, "basket", "th_b2").Tier(2).Cost(Ice, 3).Cost(Wind, 3)
                 .Fx(UpgradeEffectKind.StorageSlots, 6f).Fx(UpgradeEffectKind.HungerDecay, 0.9f),
-            T("th_c1", "쇠 덧판", "땅에 닿을 때 피해 -10%", Tribe.Human, "bandage", "th_t2").Cost(Earth, 2).Cost(Fire, 3).Stat(BuffStat.DamageTaken, 0.9f),
-            T("th_s3", "지하 저장고", "먹이 창고 +4칸", Tribe.Human, "basket", "th_t2").Cost(Wind, 3).Cost(Earth, 1).Fx(UpgradeEffectKind.StorageSlots, 4f),
-            T("th_s4", "소금 절임", "배가 8% 천천히 꺼진다", Tribe.Human, "meat", "th_t2").Cost(Earth, 2).Cost(Wind, 2).Fx(UpgradeEffectKind.HungerDecay, 0.92f),
-            T("th_c2", "튼튼한 대들보", "최대 체력 +10%", Tribe.Human, "heart", "th_c1").Cost(Earth, 3).Cost(Wind, 2).Stat(BuffStat.MaxHealth, 1.1f),
-            T("th_t3", "사람의 갑옷", "드래곤이 갑옷을 입는다. 땅에 닿을 때 피해 -20%, 최대 체력 +10%", Tribe.Human, "bandage", "th_c2").Tier(3).Cost(Earth, 6).Cost(Fire, 3)
+            T("th_c1", "쇠 덧판", "땅에 닿을 때 피해 -10%", Tribe.Human, "bandage", "th_t2").Cost(Ice, 2).Cost(Fire, 3).Stat(BuffStat.DamageTaken, 0.9f),
+            T("th_s3", "지하 저장고", "먹이 창고 +4칸", Tribe.Human, "basket", "th_t2").Cost(Wind, 3).Cost(Ice, 1).Fx(UpgradeEffectKind.StorageSlots, 4f),
+            T("th_s4", "소금 절임", "배가 8% 천천히 꺼진다", Tribe.Human, "meat", "th_t2").Cost(Ice, 2).Cost(Wind, 2).Fx(UpgradeEffectKind.HungerDecay, 0.92f),
+            T("th_c2", "튼튼한 대들보", "최대 체력 +10%", Tribe.Human, "heart", "th_c1").Cost(Ice, 3).Cost(Wind, 2).Stat(BuffStat.MaxHealth, 1.1f),
+            T("th_t3", "사람의 갑옷", "드래곤이 갑옷을 입는다. 땅에 닿을 때 피해 -20%, 최대 체력 +10%", Tribe.Human, "bandage", "th_c2").Tier(3).Cost(Ice, 6).Cost(Fire, 3)
                 .Stat(BuffStat.DamageTaken, 0.8f).Stat(BuffStat.MaxHealth, 1.1f),
 
             // 오크: 힘 · 훈련장
-            T("to_a1", "거친 발톱", "드는 힘 +5%", Tribe.Orc, "claw", "h_carry1").Cost(Earth, 1).Stat(BuffStat.CarryStrength, 1.05f),
-            T("to_a2", "두꺼운 목", "드는 힘 +5%", Tribe.Orc, "strength", "to_a1").Cost(Earth, 2).Stat(BuffStat.CarryStrength, 1.05f),
-            T("to_s1", "질긴 힘줄", "최대 스태미나 +5%", Tribe.Orc, "stamina", "to_a1").Cost(Earth, 2).Stat(BuffStat.MaxStamina, 1.05f),
-            T("to_t1", "오크의 제물", "오크들이 6시간마다 멧돼지를 바친다", Tribe.Orc, "meat", "to_a2").Tier(1).Cost(Earth, 2).Cost(Fire, 1).Fx(UpgradeEffectKind.TimedOffering, 6f),
-            T("to_b1", "넉넉한 제물", "오크의 제물이 25% 자주 온다", Tribe.Orc, "clock", "to_t1").Cost(Earth, 2).Cost(Fire, 1).Fx(UpgradeEffectKind.OfferingInterval, 0.75f),
-            T("to_s2", "통나무 끌기", "날갯짓 상승력 +8%", Tribe.Orc, "wing", "to_t1").Cost(Earth, 2).Cost(Fire, 1).Stat(BuffStat.FlapLift, 1.08f),
-            T("to_b2", "바위 들기", "드는 힘 +8%", Tribe.Orc, "strength", "to_b1").Cost(Earth, 3).Cost(Fire, 1).Stat(BuffStat.CarryStrength, 1.08f),
-            T("to_t2", "훈련장", "오크들이 지어 준 훈련장. 드는 힘 +15%, 최대 스태미나 +10%", Tribe.Orc, "strength", "to_b2").Tier(2).Cost(Earth, 4).Cost(Fire, 2)
+            T("to_a1", "거친 발톱", "드는 힘 +5%", Tribe.Orc, "claw", "h_carry1").Cost(Ice, 1).Stat(BuffStat.CarryStrength, 1.05f),
+            T("to_a2", "두꺼운 목", "드는 힘 +5%", Tribe.Orc, "strength", "to_a1").Cost(Ice, 2).Stat(BuffStat.CarryStrength, 1.05f),
+            T("to_s1", "질긴 힘줄", "최대 스태미나 +5%", Tribe.Orc, "stamina", "to_a1").Cost(Ice, 2).Stat(BuffStat.MaxStamina, 1.05f),
+            T("to_t1", "오크의 제물", "오크들이 6시간마다 멧돼지를 바친다", Tribe.Orc, "meat", "to_a2").Tier(1).Cost(Ice, 2).Cost(Fire, 1).Fx(UpgradeEffectKind.TimedOffering, 6f),
+            T("to_b1", "넉넉한 제물", "오크의 제물이 25% 자주 온다", Tribe.Orc, "clock", "to_t1").Cost(Ice, 2).Cost(Fire, 1).Fx(UpgradeEffectKind.OfferingInterval, 0.75f),
+            T("to_s2", "통나무 끌기", "날갯짓 상승력 +8%", Tribe.Orc, "wing", "to_t1").Cost(Ice, 2).Cost(Fire, 1).Stat(BuffStat.FlapLift, 1.08f),
+            T("to_b2", "바위 들기", "드는 힘 +8%", Tribe.Orc, "strength", "to_b1").Cost(Ice, 3).Cost(Fire, 1).Stat(BuffStat.CarryStrength, 1.08f),
+            T("to_t2", "훈련장", "오크들이 지어 준 훈련장. 드는 힘 +15%, 최대 스태미나 +10%", Tribe.Orc, "strength", "to_b2").Tier(2).Cost(Ice, 4).Cost(Fire, 2)
                 .Stat(BuffStat.CarryStrength, 1.15f).Stat(BuffStat.MaxStamina, 1.1f),
-            T("to_c1", "무거운 날개", "날갯짓 상승력 +10%", Tribe.Orc, "wing", "to_t2").Cost(Earth, 3).Cost(Fire, 2).Stat(BuffStat.FlapLift, 1.1f),
-            T("to_s3", "모래 주머니", "최대 스태미나 +8%", Tribe.Orc, "stamina", "to_t2").Cost(Earth, 3).Cost(Fire, 1).Stat(BuffStat.MaxStamina, 1.08f),
-            T("to_s4", "굳은살", "날갯짓 스태미나 소모 -8%", Tribe.Orc, "stamina", "to_t2").Cost(Earth, 2).Cost(Fire, 2).Stat(BuffStat.StaminaCost, 0.92f),
-            T("to_c2", "굳은 어깨", "드는 힘 +10%", Tribe.Orc, "strength", "to_c1").Cost(Earth, 3).Cost(Fire, 2).Stat(BuffStat.CarryStrength, 1.1f),
-            T("to_t3", "오크의 완력", "드는 힘 +30%, 날갯짓 상승력 +10%", Tribe.Orc, "claw", "to_c2").Tier(3).Cost(Earth, 6).Cost(Fire, 3)
+            T("to_c1", "무거운 날개", "날갯짓 상승력 +10%", Tribe.Orc, "wing", "to_t2").Cost(Ice, 3).Cost(Fire, 2).Stat(BuffStat.FlapLift, 1.1f),
+            T("to_s3", "모래 주머니", "최대 스태미나 +8%", Tribe.Orc, "stamina", "to_t2").Cost(Ice, 3).Cost(Fire, 1).Stat(BuffStat.MaxStamina, 1.08f),
+            T("to_s4", "굳은살", "날갯짓 스태미나 소모 -8%", Tribe.Orc, "stamina", "to_t2").Cost(Ice, 2).Cost(Fire, 2).Stat(BuffStat.StaminaCost, 0.92f),
+            T("to_c2", "굳은 어깨", "드는 힘 +10%", Tribe.Orc, "strength", "to_c1").Cost(Ice, 3).Cost(Fire, 2).Stat(BuffStat.CarryStrength, 1.1f),
+            T("to_t3", "오크의 완력", "드는 힘 +30%, 날갯짓 상승력 +10%", Tribe.Orc, "claw", "to_c2").Tier(3).Cost(Ice, 6).Cost(Fire, 3)
                 .Stat(BuffStat.CarryStrength, 1.3f).Stat(BuffStat.FlapLift, 1.1f),
 
             // 엘프: 바람 · 샘

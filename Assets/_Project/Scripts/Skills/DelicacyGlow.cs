@@ -88,9 +88,9 @@ namespace DragonRecipe.Skills
                     _wisp = System("Mist", 7f, false, false, 26f, .5f, new Color(.85f, .95f, 1f, .7f), new Color(c.r, c.g, c.b, .6f), rise: .3f, drift: .6f);
                     _mote = System("Droplets", 6f, true, true, 16f, .45f, Color.white, Color.Lerp(c, Color.white, .3f), rise: -1.5f, drift: 1.6f);
                     break;
-                case FoodTrait.Earth:
-                    _wisp = System("Dust", 7f, false, false, 24f, .6f, new Color(.78f, .66f, .5f, .65f), new Color(c.r, c.g, c.b, .5f), rise: .5f, drift: .7f);
-                    _mote = System("Grit", 6f, false, true, 18f, .5f, new Color(.6f, .5f, .38f), new Color(.42f, .33f, .25f), rise: -2.5f, drift: 1.4f);
+                case FoodTrait.Ice:
+                    _wisp = System("Frost mist", 7f, false, false, 24f, .6f, new Color(.88f, .97f, 1f, .6f), new Color(c.r, c.g, c.b, .45f), rise: -.2f, drift: .6f);
+                    _mote = System("Snow glints", 8f, true, true, 16f, .5f, Color.white, new Color(.7f, .92f, 1f), rise: -1.2f, drift: 1.2f);
                     break;
                 default: // 바람
                     _wisp = System("Gusts", 7f, true, false, 22f, .42f, new Color(.85f, 1f, .95f, .55f), new Color(c.r, c.g, c.b, .4f), rise: .2f, drift: 1.8f);

@@ -38,8 +38,8 @@ namespace DragonRecipe.Skills
             root.position = at;
             if (velocity.sqrMagnitude > 0.001f) root.rotation = Quaternion.LookRotation(velocity);
             root.localScale = Vector3.one * spec.BoltDiameter;
-            bool rock = spec.id == book.rockOrb.id;
-            bool seed = spec.id == book.seedOrb.id;
+            bool rock = spec.id == book.iceOrb.id;      // 얼음: 각진 결정 (R-428, 예전 바위 모양을 그대로 쓴다)
+            bool seed = spec.id == book.poisonOrb.id;   // 독: 길쭉한 독침 지느러미 (예전 씨앗 모양)
             bool fire = spec.id == book.fireOrb.id;
             Color highlight = Color.Lerp(spec.color, Color.white, 0.65f);
             var shell = new GameObject("Spinning shell").transform;
@@ -54,7 +54,7 @@ namespace DragonRecipe.Skills
                 var fin = Shape(rock ? PrimitiveType.Cube : PrimitiveType.Sphere, "Facet", shell,
                     twist * new Vector3(0f, rock ? .48f : .36f, -.38f - i * .09f),
                     new Vector3(seed ? .42f : .23f, seed ? .11f : .22f, fire ? 1.64f - i*.19f : seed ? 1.24f : .77f),
-                    seed ? Color.Lerp(spec.color, Color.yellow, 0.35f) : fire ? spec.color : highlight);
+                    seed ? new Color(0.6f, 0.95f, 0.3f) : fire ? spec.color : highlight);
                 fin.transform.localRotation = twist * Quaternion.Euler(seed ? 34f : 17f, 0f, 0f);
             }
             var trail = bolt.AddComponent<TrailRenderer>();

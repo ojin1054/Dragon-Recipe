@@ -18,7 +18,8 @@ namespace DragonRecipe.Skills
         RailBreaker
     }
 
-    public enum BoltElement { Fire, Water, Rock, Seed }
+    /// <summary>구슬 속성 (R-428: 바위 → 얼음, 씨앗 → 독)</summary>
+    public enum BoltElement { Fire, Water, Ice, Poison }
 
     /// <summary>
     /// 볼트 발사(입가 충격파)와 명중(폭발) 연출. 시안 셋이 같은 부품(섬광·빛·충격 고리·증기 원뿔·입자·돌 조각·카메라 반동)을
@@ -53,8 +54,8 @@ namespace DragonRecipe.Skills
             if (book != null)
             {
                 if (spec.id == book.waterOrb.id) return BoltElement.Water;
-                if (spec.id == book.rockOrb.id) return BoltElement.Rock;
-                if (spec.id == book.seedOrb.id) return BoltElement.Seed;
+                if (spec.id == book.iceOrb.id) return BoltElement.Ice;
+                if (spec.id == book.poisonOrb.id) return BoltElement.Poison;
             }
             return BoltElement.Fire;
         }
@@ -69,8 +70,8 @@ namespace DragonRecipe.Skills
         static Palette PaletteOf(BoltElement e, Color skill) => e switch
         {
             BoltElement.Water => new Palette { core = new Color(.92f, 1f, 1f), main = new Color(.38f, .74f, 1f), deep = new Color(.15f, .42f, .85f), smoke = new Color(.78f, .9f, 1f) },
-            BoltElement.Rock => new Palette { core = new Color(1f, .95f, .82f), main = new Color(.78f, .62f, .44f), deep = new Color(.48f, .38f, .29f), smoke = new Color(.55f, .48f, .4f) },
-            BoltElement.Seed => new Palette { core = new Color(1f, 1f, .78f), main = new Color(.5f, .9f, .38f), deep = new Color(.22f, .55f, .2f), smoke = new Color(.78f, .9f, .62f) },
+            BoltElement.Ice => new Palette { core = new Color(.96f, 1f, 1f), main = new Color(.62f, .9f, 1f), deep = new Color(.3f, .56f, .86f), smoke = new Color(.86f, .95f, 1f) },
+            BoltElement.Poison => new Palette { core = new Color(.86f, 1f, .5f), main = new Color(.64f, .34f, .9f), deep = new Color(.3f, .1f, .46f), smoke = new Color(.5f, .78f, .28f) },
             _ => new Palette { core = new Color(1f, .97f, .78f), main = Color.Lerp(skill, new Color(1f, .55f, .14f), .5f), deep = new Color(.92f, .27f, .06f), smoke = new Color(.24f, .2f, .18f) }
         };
 
@@ -141,7 +142,7 @@ namespace DragonRecipe.Skills
                     }
                     break;
                 }
-                case BoltElement.Rock:
+                case BoltElement.Ice:
                     for (int i = 0; i < 14; i++)
                     {
                         Vector3 o = Cone(spread);
@@ -149,18 +150,19 @@ namespace DragonRecipe.Skills
                             Color.Lerp(pal.deep, pal.main, Random.value * .5f), 1.2f);
                     }
                     break;
-                case BoltElement.Seed:
+                case BoltElement.Poison:
                 {
-                    var leaves = fx.System("Leaf burst", 10, false, Fx.Mode.Billboard, gravity: .12f, drag: 2.4f, size: Curve(.6f, 1f, .7f));
-                    for (int i = 0; i < 44; i++)
+                    // 독: 보랏빛 독기가 뿜어져 나오고 초록 독방울이 흩날린다
+                    var fumes = fx.System("Venom fumes", 7, false, Fx.Mode.Billboard, gravity: -.03f, drag: 2.6f, size: Curve(.5f, 1f, 1.6f));
+                    for (int i = 0; i < 30; i++)
                     {
                         Vector3 o = Cone(spread);
-                        var col = Random.value < .3f ? new Color(1f, .74f, .84f) : Color.Lerp(pal.main, pal.deep, Random.value * .6f);
-                        fx.Emit(leaves, c + o * d * .3f, o * Random.Range(9f, 18f), d * Random.Range(.3f, .5f), Random.Range(.7f, 1.2f), col,
-                            Random.Range(0f, 360f), Random.Range(-540f, 540f));
+                        var col = Color.Lerp(pal.main, pal.deep, Random.value * .6f);
+                        fx.Emit(fumes, c + o * d * .3f, o * Random.Range(8f, 16f), d * Random.Range(.35f, .6f), Random.Range(.7f, 1.2f), WithAlpha(col, .75f),
+                            Random.Range(0f, 360f), Random.Range(-90f, 90f));
                     }
-                    ConeSpray(fx, c, "Pollen", 12, true, -.03f, spread * 1.2f, 24, 6f, 14f, d * .12f, d * .22f, .6f, 1.1f,
-                        new Color(1f, .9f, .45f), new Color(1f, .97f, .7f));
+                    ConeSpray(fx, c, "Venom drops", 12, true, .05f, spread * 1.2f, 24, 6f, 14f, d * .1f, d * .2f, .6f, 1.1f,
+                        pal.smoke, pal.core);
                     break;
                 }
                 default:
@@ -350,7 +352,7 @@ namespace DragonRecipe.Skills
                 fx.Emit(sparks, o * r * .1f, o * Random.Range(14f, rail ? 44f : 34f), r * Random.Range(.03f, .06f), Random.Range(.3f, .7f),
                     Color.Lerp(pal.core, pal.main, Random.value));
             }
-            if (e == BoltElement.Rock)
+            if (e == BoltElement.Ice)
                 for (int i = 0; i < 10; i++)
                 {
                     Vector3 o = Random.onUnitSphere;
@@ -405,9 +407,9 @@ namespace DragonRecipe.Skills
                     fx.After(.15f, () => fx.Emit(ripple, Vector3.down * r * .2f, Vector3.zero, r * 3f, .7f, WithAlpha(pal.main, .9f)));
                     break;
                 }
-                case BoltElement.Rock:
+                case BoltElement.Ice:
                 {
-                    // 돌 조각이 튀고 흙먼지 돔이 부푼다
+                    // 얼음 조각이 튀고 서리 안개 돔이 부푼다
                     for (int i = 0; i < 22; i++)
                     {
                         Vector3 o = Random.onUnitSphere;
@@ -415,7 +417,7 @@ namespace DragonRecipe.Skills
                         fx.Chunk(o * r * .2f, o.normalized * Random.Range(7f, 17f), r * Random.Range(.08f, .2f), Random.Range(.9f, 1.5f),
                             Color.Lerp(pal.deep, pal.main, Random.value * .5f), 2f);
                     }
-                    var dust = fx.System("Dust dome", 7, false, Fx.Mode.Billboard, gravity: -.02f, size: Curve(.5f, 1f, 2.2f), drag: 3f);
+                    var dust = fx.System("Frost dome", 7, false, Fx.Mode.Billboard, gravity: -.02f, size: Curve(.5f, 1f, 2.2f), drag: 3f);
                     for (int i = 0; i < 22; i++)
                     {
                         Vector3 o = Random.onUnitSphere;
@@ -433,20 +435,27 @@ namespace DragonRecipe.Skills
                     }
                     break;
                 }
-                case BoltElement.Seed:
+                case BoltElement.Poison:
                 {
-                    // 잎과 꽃잎이 터져 나와 팔랑이며 내려앉는다
-                    var leaves = fx.System("Leaf burst", 10, false, Fx.Mode.Billboard, gravity: .16f, drag: 2.6f, size: Curve(.5f, 1f, .8f));
-                    for (int i = 0; i < 64; i++)
+                    // 독: 보랏빛 독구름이 낮게 부풀어 오래 머물고, 초록 독방울이 튀어 떨어진다
+                    var cloud = fx.System("Venom cloud", 7, false, Fx.Mode.Billboard, gravity: -.01f, drag: 3.2f, size: Curve(.5f, 1f, 2.4f));
+                    for (int i = 0; i < 30; i++)
                     {
                         Vector3 o = Random.onUnitSphere;
-                        o.y = Mathf.Abs(o.y) * .9f + .15f;
-                        var c = Random.value < .3f ? new Color(1f, .74f, .84f) : Color.Lerp(pal.main, pal.deep, Random.value * .7f);
-                        fx.Emit(leaves, o * r * .2f, o * Random.Range(8f, 18f), r * Random.Range(.12f, .22f), Random.Range(1f, 1.7f), c,
-                            Random.Range(0f, 360f), Random.Range(-420f, 420f));
+                        o.y = Mathf.Abs(o.y) * .5f + .05f;
+                        var c = Color.Lerp(pal.main, pal.deep, Random.value * .7f);
+                        fx.Emit(cloud, o * r * .3f, o * r * Random.Range(1.2f, 2.6f), r * Random.Range(.55f, .95f), Random.Range(1.6f, 2.4f), WithAlpha(c, .7f),
+                            Random.Range(0f, 360f), Random.Range(-40f, 40f));
                     }
-                    Glitter(fx, new Color(1f, .92f, .5f), r * .6f, 36, 10f);
-                    var ring = fx.System("Bloom ring", 11, true, Fx.Mode.Flat, size: Curve(.15f, 1f, 1f));
+                    var drops = fx.System("Venom drops", 6, true, Fx.Mode.Stretch, gravity: .9f, drag: 1.5f);
+                    for (int i = 0; i < 28; i++)
+                    {
+                        Vector3 o = Random.onUnitSphere;
+                        o.y = Mathf.Abs(o.y) + .2f;
+                        fx.Emit(drops, o * r * .1f, o.normalized * Random.Range(9f, 20f), r * Random.Range(.04f, .07f), Random.Range(.5f, .9f),
+                            Color.Lerp(pal.core, pal.smoke, Random.value));
+                    }
+                    var ring = fx.System("Venom ring", 11, true, Fx.Mode.Flat, size: Curve(.15f, 1f, 1f));
                     fx.Emit(ring, Vector3.down * r * .2f, Vector3.zero, r * 3.6f, .6f, WithAlpha(pal.main, .9f));
                     break;
                 }

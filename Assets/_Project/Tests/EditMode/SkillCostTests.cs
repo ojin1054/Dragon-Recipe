@@ -108,9 +108,9 @@ namespace DragonRecipe.Tests
             Assert.AreEqual(orb.maxCharges + 1, wind.maxCharges);
             Assert.AreEqual(orb.cooldown * DelicacyLogic.WindCooldown, wind.cooldown, 1e-4f);
 
-            DelicacyLogic.Serve(s, FoodTrait.Earth, true);
+            DelicacyLogic.Serve(s, FoodTrait.Ice, true);
             var earth = DelicacyLogic.Apply(orb, s);
-            Assert.AreEqual(orb.burstRadius * DelicacyLogic.EarthBurst, earth.burstRadius, 1e-4f);
+            Assert.AreEqual(orb.burstRadius * DelicacyLogic.IceBurst, earth.burstRadius, 1e-4f);
             Assert.IsTrue((earth.enemyEffects & SkillEffect.Push) != 0);
 
             DelicacyLogic.Serve(s, FoodTrait.Water, true);
@@ -120,7 +120,7 @@ namespace DragonRecipe.Tests
             var wb = DelicacyLogic.Apply(breath, s);
             Assert.AreEqual(breath.staminaPerSecond * DelicacyLogic.WaterStamina, wb.staminaPerSecond, 1e-4f);
             Assert.AreEqual(breath.range * DelicacyLogic.WaterBreathRange, wb.range, 1e-3f);
-            Assert.AreEqual(1.5f, DelicacyLogic.EarthBurst, 1e-5f, "땅 별미는 범위 150%");
+            Assert.AreEqual(1.5f, DelicacyLogic.IceBurst, 1e-5f, "땅 별미는 범위 150%");
 
             DelicacyLogic.Serve(s, FoodTrait.Fire, true);
             Assert.AreSame(orb, DelicacyLogic.Apply(orb, s), "불은 갈래만 늘고 수치는 그대로");
@@ -148,7 +148,7 @@ namespace DragonRecipe.Tests
         {
             Assert.AreEqual(_ts.giftFavoriteRep, TribeGifts.RepFor(Tribe.Orc, FoodTrait.Fire, _ts));
             Assert.AreEqual(_ts.giftRep, TribeGifts.RepFor(Tribe.Orc, FoodTrait.Water, _ts));
-            Assert.AreEqual(FoodTrait.Earth, TribeGifts.Favorite(Tribe.Human));
+            Assert.AreEqual(FoodTrait.Ice, TribeGifts.Favorite(Tribe.Human));
             Assert.AreEqual(FoodTrait.Wind, TribeGifts.Favorite(Tribe.Elf));
             Assert.IsFalse(TribeGifts.Accepts(Standing.Hostile));
             Assert.IsTrue(TribeGifts.Accepts(Standing.Wary));

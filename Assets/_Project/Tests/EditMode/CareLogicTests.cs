@@ -37,9 +37,9 @@ namespace DragonRecipe.Tests
             s.hunger = 0f;
             s.growthXp = c.xpToJuvenile - 5f;
             GrowthGates.OpenAll(s);
-            CareLogic.Feed(s, c, 2f, FoodTrait.Earth);
+            CareLogic.Feed(s, c, 2f, FoodTrait.Ice);
             Assert.IsTrue(s.injured, "자라지 않으면 그대로 다친 채");
-            var o = CareLogic.Feed(s, c, 30f, FoodTrait.Earth);
+            var o = CareLogic.Feed(s, c, 30f, FoodTrait.Ice);
             Assert.IsTrue(o.stageChanged);
             Assert.IsFalse(s.injured, "자라면 다친 곳이 나아야 함");
         }
@@ -50,7 +50,7 @@ namespace DragonRecipe.Tests
             var c = new CareSettings();
             var s = DragonState.CreateNew(c, T0);
             s.hunger = 0f;
-            var o = CareLogic.Feed(s, c, 60f, FoodTrait.Earth);
+            var o = CareLogic.Feed(s, c, 60f, FoodTrait.Ice);
             Assert.Greater(o.absorbed, 0f);
             Assert.AreEqual(0f, s.growthXp, 1e-4f, "먹어서는 자라지 않는다");
 
@@ -149,7 +149,7 @@ namespace DragonRecipe.Tests
         {
             var c = Settings();
             var s = DragonState.CreateNew(c, T0); // 50
-            var o = CareLogic.Feed(s, c, 70f, FoodTrait.Earth);
+            var o = CareLogic.Feed(s, c, 70f, FoodTrait.Ice);
             Assert.AreEqual(100f, s.hunger, 0.01f);
             Assert.AreEqual(50f, o.absorbed, 0.01f);
             Assert.AreEqual(20f, o.wasted, 0.01f);
@@ -175,7 +175,7 @@ namespace DragonRecipe.Tests
             var c = Settings();
             var s = DragonState.CreateNew(c, T0);
             s.hunger = 0f;
-            var o = CareLogic.Feed(s, c, 30f, FoodTrait.Earth);
+            var o = CareLogic.Feed(s, c, 30f, FoodTrait.Ice);
             Assert.AreEqual(30f, s.hunger, 0.01f);
             Assert.AreEqual(10f, o.xpGained, 0.01f);
         }
@@ -188,13 +188,13 @@ namespace DragonRecipe.Tests
             s.growthXp = 140f;
             s.hunger = 0.5f; // 굶주림 아님
             GrowthGates.OpenAll(s);
-            var o = CareLogic.Feed(s, c, 20f, FoodTrait.Earth);
+            var o = CareLogic.Feed(s, c, 20f, FoodTrait.Ice);
             Assert.IsTrue(o.stageChanged);
             Assert.AreEqual(GrowthStage.Juvenile, s.stage);
 
             s.growthXp = 449f;
             s.hunger = 50f;
-            CareLogic.Feed(s, c, 5f, FoodTrait.Earth);
+            CareLogic.Feed(s, c, 5f, FoodTrait.Ice);
             Assert.AreEqual(GrowthStage.Adult, s.stage);
         }
 

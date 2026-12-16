@@ -21,12 +21,12 @@ namespace DragonRecipe.Care
         public const float SideBoltDamage = 0.5f;
         public const float WaterStamina = 0.6f;
         public const float WaterBreathRange = 1.25f;
-        public const float EarthBurst = 1.5f;
-        public const float EarthPush = 14f;
+        public const float IceBurst = 1.5f;
+        public const float IcePush = 14f;
         public const float WindCooldown = 0.7f;
 
-        /// <summary>별미가 되는 원소 (물·불·땅·바람. 보류된 빛·어둠은 빠진다, R-375)</summary>
-        public static bool IsDelicacy(FoodTrait t) => t >= FoodTrait.Earth && t <= FoodTrait.Wind;
+        /// <summary>별미가 되는 원소 (물·불·얼음·바람. 보류된 빛·어둠은 빠진다, R-375)</summary>
+        public static bool IsDelicacy(FoodTrait t) => t >= FoodTrait.Ice && t <= FoodTrait.Wind;
 
         /// <summary>희귀 먹이를 먹였을 때 부른다. 원소 먹이면 별미를 건다 (걸었으면 true)</summary>
         public static bool Serve(DragonState s, FoodTrait trait, bool rare, bool hybrid = false)
@@ -72,12 +72,12 @@ namespace DragonRecipe.Care
                     }
                     return c;
                 }
-                case FoodTrait.Earth when orb:
+                case FoodTrait.Ice when orb:
                 {
                     var c = spec.Clone();
-                    c.burstRadius *= EarthBurst;
+                    c.burstRadius *= IceBurst;
                     c.enemyEffects |= SkillEffect.Push;
-                    c.pushForce = Mathf.Max(c.pushForce, EarthPush);
+                    c.pushForce = Mathf.Max(c.pushForce, IcePush);
                     return c;
                 }
                 case FoodTrait.Wind when orb:

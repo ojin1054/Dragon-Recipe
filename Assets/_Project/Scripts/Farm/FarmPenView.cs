@@ -298,7 +298,7 @@ namespace DragonRecipe.Farm
 
         public static Color TraitColor(FoodTrait t) => t switch
         {
-            FoodTrait.Earth => new Color(0.72f, 0.55f, 0.38f),
+            FoodTrait.Ice => new Color(0.66f, 0.88f, 1f),
             FoodTrait.Water => new Color(0.45f, 0.68f, 0.95f),
             FoodTrait.Fire => new Color(1f, 0.45f, 0.2f),
             FoodTrait.Wind => new Color(0.55f, 0.88f, 0.78f),

@@ -144,12 +144,12 @@ namespace DragonRecipe.Tests
             Stock(s, FoodTrait.Wind, 1, satiety: 20f);
             Assert.IsFalse(UpgradeLogic.CanAfford(n, new List<StoredFood> { s.storage[0] }));
             Stock(s, FoodTrait.Wind, 1, satiety: 5f);
-            Stock(s, FoodTrait.Earth, 1);
+            Stock(s, FoodTrait.Ice, 1);
             Assert.IsTrue(UpgradeLogic.Buy(n, s, _ts));
             // 희귀 먹이와 고기는 남는다
             Assert.AreEqual(2, s.storage.Count);
             Assert.IsTrue(s.storage.Exists(f => f.rare && f.trait == FoodTrait.Wind));
-            Assert.IsTrue(s.storage.Exists(f => f.trait == FoodTrait.Earth));
+            Assert.IsTrue(s.storage.Exists(f => f.trait == FoodTrait.Ice));
             Assert.IsFalse(UpgradeLogic.Buy(n, s, _ts), "두 번은 못 배움");
         }
 
@@ -162,11 +162,11 @@ namespace DragonRecipe.Tests
             var n = Node("f_health"); // 고기 6, 첫 레벨 0.6배 = 4, 앞서 셋을 배워 x1.15 → 5
             int earth = UpgradeLogic.CostNow(n, n.costs[0], s);
             Assert.AreEqual(5, earth);
-            Stock(s, FoodTrait.Earth, earth - 1);
-            Stock(s, FoodTrait.Earth, 3, rare: true);
-            Assert.AreEqual(earth - 1, UpgradeLogic.CountTrait(s.storage, FoodTrait.Earth), "희귀 먹이는 세지 않는다");
+            Stock(s, FoodTrait.Ice, earth - 1);
+            Stock(s, FoodTrait.Ice, 3, rare: true);
+            Assert.AreEqual(earth - 1, UpgradeLogic.CountTrait(s.storage, FoodTrait.Ice), "희귀 먹이는 세지 않는다");
             Assert.IsFalse(UpgradeLogic.CanAfford(n, s));
-            Stock(s, FoodTrait.Earth, 1);
+            Stock(s, FoodTrait.Ice, 1);
             Assert.IsTrue(UpgradeLogic.Buy(n, s, _ts));
             Assert.AreEqual(3, s.storage.Count, "희귀 먹이 셋은 그대로 남는다");
             Assert.IsTrue(s.storage.TrueForAll(f => f.rare));
@@ -335,7 +335,7 @@ namespace DragonRecipe.Tests
             Assert.AreEqual(UpgradeStatus.Gated, UpgradeLogic.StatusOf(n, s, _ts), "필요 호감도 바로 아래");
             s.tribes.Get(Tribe.Human).reputation = n.minReputation;
             Assert.AreEqual(UpgradeStatus.Available, UpgradeLogic.StatusOf(n, s, _ts));
-            Stock(s, FoodTrait.Earth, 3);
+            Stock(s, FoodTrait.Ice, 3);
             Stock(s, FoodTrait.Wind, 3);
             Assert.IsTrue(UpgradeLogic.Buy(n, s, _ts));
             Assert.AreEqual(before + 6, UpgradeLogic.BonusOf(s, _ts).storageSlots);
@@ -608,7 +608,7 @@ namespace DragonRecipe.Tests
         {
             var s = NewState();
             s.upgrades.owned.Add("n_storage1");
-            Stock(s, FoodTrait.Earth, 2);
+            Stock(s, FoodTrait.Ice, 2);
             Stock(s, FoodTrait.Wind, 1);
             Assert.IsTrue(UpgradeLogic.Buy(Node("n_pen1"), s, _ts));
             Assert.AreEqual(1, s.farm.penUpgradeLevel);
