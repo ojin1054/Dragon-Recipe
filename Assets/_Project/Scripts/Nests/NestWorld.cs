@@ -496,13 +496,8 @@ namespace DragonRecipe.Nests
             int seed = site.id.GetHashCode() & 0xffff;
             bool cave = site.biome == NestBiome.RockCave;
 
-            // 땅 색: 구역과 바위산을 덮는 땅. 네모난 판이 아니라 가장자리가 들쭉날쭉한 얼룩이고, 둘레는 들판 색과 섞인다
-            // 동굴 둥지는 굴이 길어서 둥지와 구역이 멀다: 땅 얼룩은 구역(굴 입구 앞 들판)에만 깐다
-            var mid = cave ? site.areaCenter : (site.areaCenter + foot) * 0.5f;
-            float span = Mathf.Max(site.areaSize.x, site.areaSize.y) + (cave ? 60f : NestCatalog.NestToArea + 160f);
-            var meadow = new Color(0.42f, 0.66f, 0.36f);
-            MeshPiece(root, "GroundPatch", new Vector3(mid.x, 0.05f, mid.z), rot, Vector3.one, RockMesh.Patch(span * 0.62f, seed),
-                collider: false, Tint(look.ground), Tint(Color.Lerp(look.ground, meadow, 0.5f)));
+            // 땅 색은 땅 판에 구운 색 지도(NestGround)가 맡는다. 예전에는 여기에 단색 땅 얼룩을 한 장 더 깔았는데,
+            // 그 가장자리가 아래 색 지도와 색이 달라 풍토 사이에 선처럼 끊겨 보여서 뺐다
 
             // 바위산: 위가 평평한(둥지·도움닫기) 길쭉한 바위 봉우리. 아래로 갈수록 층층이 넓어지고, 달려 나가는 끝은 가파르다
             float h = floor.y;

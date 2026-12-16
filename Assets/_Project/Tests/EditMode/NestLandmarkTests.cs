@@ -148,5 +148,38 @@ namespace DragonRecipe.Tests
             Assert.AreEqual(NestBiome.EmberPeak, NestScatterLogic.BiomeAt(ember.areaCenter + new Vector3(260f, 0f, 0f)));
             Assert.AreEqual(NestBiome.Meadow, NestScatterLogic.BiomeAt(new Vector3(260f, 0f, 200f)));
         }
+
+        [Test]
+        public void GroundColor_BlendsAcrossBiomeBorders_WithoutLines()
+        {
+            // 풍토가 섞이는 비율이 2 m 옆에서 툭 바뀌지 않는다 (R-428). 예전처럼 가장 가까운 둘만 섞으면
+            // 셋째 풍토가 끼어드는 자리에서 비율이 반쯤 한꺼번에 뛰어 땅에 선이 생겼다
+            var area = NestGround.Area;
+            var w = new float[8];
+            var prev = new float[8];
+            float worst = 0f;
+            const float step = 2f;
+            for (float z = area.yMin + 300f; z < area.yMax - 300f; z += 200f)
+            {
+                float sum = NestGround.Weights(new Vector3(area.xMin + 300f, 0f, z), prev, out _);
+                for (int k = 0; k < 8; k++) prev[k] /= sum;
+                for (float x = area.xMin + 300f + step; x < area.xMax - 300f; x += step)
+                {
+                    sum = NestGround.Weights(new Vector3(x, 0f, z), w, out _);
+                    for (int k = 0; k < 8; k++)
+                    {
+                        w[k] /= sum;
+                        worst = Mathf.Max(worst, Mathf.Abs(w[k] - prev[k]));
+                        prev[k] = w[k];
+                    }
+                }
+            }
+            Assert.Less(worst, 0.25f, "풍토 경계에서 섞이는 비율이 끊김");
+
+            // 경계 둘레의 풍경은 이웃 풍토와 섞이지만, 둥지 가까이는 그 둥지 풍토 그대로
+            var ember = NestCatalog.Find("ember_peak");
+            for (int i = 0; i < 20; i++)
+                Assert.AreEqual(NestBiome.EmberPeak, NestScatterLogic.BlendedBiomeAt(ember.areaCenter + new Vector3(200f + i * 3.1f, 0f, i * 7.3f)));
+        }
     }
 }

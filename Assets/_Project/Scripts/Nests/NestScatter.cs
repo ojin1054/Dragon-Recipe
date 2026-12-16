@@ -103,6 +103,13 @@ namespace DragonRecipe.Nests
             return best;
         }
 
+        /// <summary>
+        /// 풍경 하나의 환경: 경계에서 멀면 <see cref="BiomeAt"/>과 같고, 경계 둘레에서는 땅 색이 섞이는 비율대로 이웃 환경도 고른다.
+        /// 나무·바위·덤불이 경계에서 한 줄로 딱 바뀌지 않고 서로 스며든다 (자리가 같으면 언제나 같은 답)
+        /// </summary>
+        public static NestBiome BlendedBiomeAt(Vector3 p, IReadOnlyList<NestSite> all = null) =>
+            NestGround.PickBiome(p, NestGround.Hash01(p, 17), all);
+
         /// <summary>가까운 먼 둥지의 환경이 얼마나 짙은지 0~1 (둥지 구역에 가까울수록 1). 땅 얼룩 색을 서서히 바꾼다</summary>
         public static float BiomeDepth(Vector3 p, IReadOnlyList<NestSite> all = null)
         {
@@ -156,7 +163,7 @@ namespace DragonRecipe.Nests
                 float roll = rng.Next();
                 // 풀밭 얼룩은 넓적해서 물에 걸치면 물 위에 초록 막처럼 뜬다: 제 크기만큼 물에서 떨어뜨린다
                 if (roll > 0.7f || Blocked(p, -20f, all) || NestRivers.NearHomeWater(p, size * 0.6f + NestRivers.BankWidth + 2f)) continue;
-                into.Add(new ScatterItem { kind = ScatterKind.Patch, biome = BiomeAt(p, all), pos = p, size = size, variant = variant, yaw = rng.Next() * 360f });
+                into.Add(new ScatterItem { kind = ScatterKind.Patch, biome = BlendedBiomeAt(p, all), pos = p, size = size, variant = variant, yaw = rng.Next() * 360f });
             }
 
             // 나무: 숲 무늬가 짙은 곳에 몰려 선다
@@ -168,7 +175,7 @@ namespace DragonRecipe.Nests
                 float chance = (0.04f + 0.9f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.38f, 0.68f, ForestAt(p)))) * density;
                 if (roll > chance || Blocked(p, 4f, all)) continue;
                 if (NestGrove.Weight(p) > 0.25f || NestGrove.InLane(p, 4f) || NestWilds.WeightAt(p) > 0.25f) continue; // 큰 수림·지역 경관 안은 아래 격자가 심는다
-                var biome = BiomeAt(p, all);
+                var biome = BlendedBiomeAt(p, all);
                 var item = new ScatterItem { kind = ScatterKind.Tree, biome = biome, pos = p, yaw = yaw, variant = variant };
                 switch (biome)
                 {
@@ -194,7 +201,7 @@ namespace DragonRecipe.Nests
             {
                 var p = Spot();
                 float roll = rng.Next(), s = rng.Next(), hh = rng.Next(), yaw = rng.Next() * 360f;
-                var biome = BiomeAt(p, all);
+                var biome = BlendedBiomeAt(p, all);
                 float chance = (biome == NestBiome.EmberPeak ? 0.55f : i < 2 ? 0.22f : 0f) * density;
                 if (roll > chance || Blocked(p, 5f, all) || NestGrove.InLane(p, 6f)) continue;
                 into.Add(new ScatterItem { kind = ScatterKind.Rock, biome = biome, pos = p, size = Mathf.Lerp(1.6f, 5.5f, s * s), height = Mathf.Lerp(0.6f, 1.6f, hh), yaw = yaw });
@@ -208,7 +215,7 @@ namespace DragonRecipe.Nests
                 int variant = rng.Next() < 0.5f ? 0 : 1;
                 float chance = (0.25f + 0.4f * ForestAt(p)) * density;
                 if (roll > chance || Blocked(p, 2f, all)) continue;
-                into.Add(new ScatterItem { kind = ScatterKind.Bush, biome = BiomeAt(p, all), pos = p, size = Mathf.Lerp(1.2f, 2.8f, s), yaw = yaw, variant = variant });
+                into.Add(new ScatterItem { kind = ScatterKind.Bush, biome = BlendedBiomeAt(p, all), pos = p, size = Mathf.Lerp(1.2f, 2.8f, s), yaw = yaw, variant = variant });
             }
 
             FillGrove(cx, cz, into, density, all);
@@ -826,7 +833,9 @@ namespace DragonRecipe.Nests
             var piece = Take(it.kind);
             // 땅 색 지도와 같은 풍토를 따른다: 둥지에서 멀어 들판으로 돌아간 곳은 나무·바위도 들판 것
             float strength = NestGround.Strength(it.pos);
-            var biome = strength < 0.45f && !it.grove ? NestBiome.Meadow : it.biome;
+            // 들판으로 돌아가는 선도 한 줄이 아니라 0.3~0.6 사이에서 자리마다 다르게 넘어간다
+            float cut = Mathf.Lerp(0.3f, 0.6f, NestGround.Hash01(it.pos, 29));
+            var biome = strength < cut && !it.grove ? NestBiome.Meadow : it.biome;
             var pal = PaletteOf(biome, strength);
             var t = piece.root;
             switch (it.kind)
