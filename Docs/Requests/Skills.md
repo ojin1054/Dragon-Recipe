@@ -234,7 +234,7 @@
   - 아이콘: 얼음 결정 아이콘 `Art/Icons/icon_ice.png`(16px, 기존 아이콘 화풍), `UIIconSet.ice`(예전 `earth` 필드를 이어받음).
   - 시안: [IcePoisonPalette.png](../Art/Skills/IcePoisonPalette.png)
 - 확인: 런타임·에디터·PlayMode·EditMode 빌드 오류 0. EditMode 500 통과 / 95 실패. 실패 중 94개는 원래 실패하는 엔진 호출 테스트이고, 나머지 1개 `PerfectLaunch_FillsOverflow_AndBoosts`는 R-425(완벽한 도약 넘침 30%)에서 생긴 것으로 이번 변경과 상관없다. Unity 화면에서는 못 봤다.
-- 커밋: (작업 트리 반영)
+- 커밋: ebf9e3a
 - 남은 일: Unity에서 얼음 브레스·얼음/독 구슬 연출과 얼음 드레이크 색 확인. 얼음·독 구슬 소리는 아직 바위·씨앗 소리를 쓴다(새 소리는 시안부터). 얼음 성체 모습의 뿔·가시 모양 자체는 그대로(색만 바뀜). 소·멧돼지 같은 고기 먹이가 얼음 원소인 게 어색하면 먹이별 원소를 다시 정해야 한다. 독에 지속 피해를 줄지는 미정(지금은 묶기·둔화).
 
 ## 질문 (구현 요청 아님)
