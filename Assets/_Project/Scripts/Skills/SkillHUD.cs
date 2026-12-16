@@ -287,7 +287,7 @@ namespace DragonRecipe.Skills
             var form = DragonCare.IsLoaded ? SkillLearning.BreathForm(DragonCare.State) : DragonForm.Prism;
             return form switch
             {
-                DragonForm.Frost => icons.claw,
+                DragonForm.Frost => icons.Trait(FoodTrait.Ice), // 얼음 모습 브레스 (R-428)
                 DragonForm.Tide => icons.fish,
                 DragonForm.Ember => icons.flame,
                 DragonForm.Grove => icons.wind,

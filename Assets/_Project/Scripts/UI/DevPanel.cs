@@ -37,7 +37,7 @@ namespace DragonRecipe.UI
             },
             new[]
             {
-                new Choice { label = "드래곤\n사냥꾼", stage = GrowthStage.Adult, form = DragonForm.Frost },
+                new Choice { label = "드래곤\n얼음", stage = GrowthStage.Adult, form = DragonForm.Frost },
                 new Choice { label = "드래곤\n물빛", stage = GrowthStage.Adult, form = DragonForm.Tide },
                 new Choice { label = "드래곤\n불꽃", stage = GrowthStage.Adult, form = DragonForm.Ember },
                 new Choice { label = "드래곤\n바람", stage = GrowthStage.Adult, form = DragonForm.Grove },
