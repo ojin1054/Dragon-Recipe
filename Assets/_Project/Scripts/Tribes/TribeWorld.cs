@@ -1015,17 +1015,17 @@ namespace DragonRecipe.Tribes
                 {
                     case Tribe.Human: HumanHouse(house, size == VillageKind.Capital ? i % 3 != 2 : !hamlet && i % 3 == 0); break;
                     case Tribe.Orc: OrcHut(house, R(0f, 360f)); break;
-                    default: ElfTree(house, R(0.85f, 1.25f)); break;
+                    default: ElfHome(house, inner ? i : i % 2, R(0.9f, 1.1f)); break;
                 }
                 // 집은 콜라이더가 없어 동물이 뚫고 지나가지 않게 바닥 원으로 막는다 (엘프 나무집은 줄기만)
                 DragonRecipe.Food.PreyObstacles.AddCircle(house.gameObject, house.position,
-                    tribe == Tribe.Human ? 2.4f : tribe == Tribe.Orc ? 2.1f : 0.6f);
+                    tribe == Tribe.Human ? 2.4f : tribe == Tribe.Orc ? 2.1f : 2.5f);
             }
 
             // 테두리 모양: 종족·마을마다 다르고 땅을 따른다 (R-412). 전쟁 맵 마을은 라인 배치에 맞춘 동그라미 그대로
             if (!_warMap) v.wall = PlanOutline(v, root.name, hamlet);
-            // 성벽: 인간은 돌 성벽, 오크는 통나무 방책. 엘프는 벽 없이 숲이 마을을 감싼다
-            if (tribe != Tribe.Elf) BuildWall(tribe, root, center, v.radius, hamlet, v.wall);
+            // 성벽: 인간은 돌 성벽, 오크는 통나무 방책, 엘프는 낮은 덩굴 울타리 (R-428). 엘프 마을은 울타리 바깥을 숲이 한 번 더 감싼다
+            BuildWall(tribe, root, center, v.radius, hamlet, v.wall);
             // 밭(성벽 밖)·장작 패는 자리·집 앞 쉼터 (R-400)
             BuildOutskirts(v, rng, houses);
 
@@ -1060,7 +1060,9 @@ namespace DragonRecipe.Tribes
                     var t = new GameObject("ForestTree").transform;
                     t.SetParent(root, false);
                     t.localPosition = new Vector3(Mathf.Cos(ang) * dist, 0, Mathf.Sin(ang) * dist);
-                    ElfTree(t, R(1.2f, 1.8f), house: false);
+                    if (!DragonRecipe.Nests.LandscapeArt.Place(ElfForestModels[i % ElfForestModels.Length], t, Vector3.zero,
+                            Quaternion.Euler(0f, R(0f, 360f), 0f), Vector3.one * R(0.95f, 1.35f)))
+                        ElfTree(t, R(1.2f, 1.8f), house: false);
                     DragonRecipe.Food.PreyObstacles.AddCircle(t.gameObject, t.position, 0.6f);
                 }
             }
@@ -1091,8 +1093,22 @@ namespace DragonRecipe.Tribes
             }
         }
 
+        /// <summary>엘프 숲 나무 모델 세 가지 (R-428): 은빛 큰 나무, 달빛 버드나무, 꼬인 쌍둥이 나무</summary>
+        static readonly string[] ElfForestModels = { "ElfTallTree", "ElfWillowTree", "ElfSpiralTree" };
+
         /// <summary>
-        /// 엘프 나무: 다른 나무(둥근 초록 한 덩이)와 달리 은빛 줄기가 높이 뻗고, 청록 잎이 세 층으로 쌓이며, 꼭대기에 빛나는 꽃이 달린다.
+        /// 엘프 집 세 가지 (R-428): 큰 나무 뿌리에 들어앉은 뿌리 집, 아치 뿌리 위 꼬투리 집, 큰 잎을 인 잎 지붕 집. 문은 +z (마을 가운데).
+        /// 앞뒤로 긴 잎 지붕 집은 울타리에 닿지 않게 안쪽 고리에만 선다 (바깥 고리는 index를 0·1로 넘긴다)
+        /// </summary>
+        void ElfHome(Transform t, int index, float scale)
+        {
+            string model = (index % 3) switch { 0 => "ElfRootHome", 1 => "ElfPodHome", _ => "ElfLeafHall" };
+            if (DragonRecipe.Nests.LandscapeArt.Place(model, t, Vector3.zero, Quaternion.identity, Vector3.one * scale)) return;
+            ElfTree(t, scale);
+        }
+
+        /// <summary>
+        /// 엘프 나무 (모델이 없을 때 쓰는 기본 도형): 다른 나무(둥근 초록 한 덩이)와 달리 은빛 줄기가 높이 뻗고, 청록 잎이 세 층으로 쌓이며, 꼭대기에 빛나는 꽃이 달린다.
         /// </summary>
         void ElfTree(Transform t, float scale, bool house = true)
         {
@@ -1162,7 +1178,7 @@ namespace DragonRecipe.Tribes
         /// </summary>
         void BuildWall(Tribe tribe, Transform root, Vector3 center, float radius, bool low = false, WallOutline outline = null)
         {
-            bool orc = tribe == Tribe.Orc;
+            bool orc = tribe == Tribe.Orc, elf = tribe == Tribe.Elf;
             int n = outline != null ? outline.Count : WallSegments(radius);
             // 길이 나가는 쪽 칸도 성문으로 비운다 (R-403)
             var roadGates = new HashSet<int>();
@@ -1171,9 +1187,9 @@ namespace DragonRecipe.Tribes
                 float u = Mathf.Repeat(a / (Mathf.PI * 2f), 1f) * n;
                 roadGates.Add(Mathf.FloorToInt(u) % n);
             }
-            float h = orc ? 3.2f : 3.6f, thick = orc ? 0.9f : 1.2f;
-            Color body = orc ? new Color(0.27f, 0.2f, 0.15f) : new Color(0.62f, 0.62f, 0.6f);
-            Color top = orc ? new Color(0.9f, 0.88f, 0.8f) : new Color(0.72f, 0.72f, 0.7f);
+            float h = elf ? 1.5f : orc ? 3.2f : 3.6f, thick = elf ? 0.25f : orc ? 0.9f : 1.2f;
+            Color body = elf ? new Color(0.84f, 0.86f, 0.82f) : orc ? new Color(0.27f, 0.2f, 0.15f) : new Color(0.62f, 0.62f, 0.6f);
+            Color top = elf ? new Color(0.37f, 0.6f, 0.49f) : orc ? new Color(0.9f, 0.88f, 0.8f) : new Color(0.72f, 0.72f, 0.7f);
             int gate = n / 2;
             var wall = new GameObject("Wall").transform;
             wall.SetParent(root, false);
@@ -1203,6 +1219,13 @@ namespace DragonRecipe.Tribes
                     {
                         if (InWater(center + corner, 1.5f)) continue;
                         var c = OnGround(corner);
+                        // 엘프 문 기둥: 바깥으로 휜 은빛 기둥에 수정 등불 (R-428)
+                        if (elf)
+                        {
+                            if (!DragonRecipe.Nests.LandscapeArt.Place("ElfFenceGate", wall, c, Quaternion.LookRotation(corner.normalized), Vector3.one * (low ? 0.8f : 1f)))
+                                Part(PrimitiveType.Cylinder, "GatePost", wall, c + Vector3.up * 1.6f, new Vector3(0.35f, 1.6f, 0.35f), body);
+                            continue;
+                        }
                         // 사람 성문은 파란 고깔 지붕을 인 둥근 문탑 (R-400)
                         if (!orc && DragonRecipe.Nests.LandscapeArt.Place("HumanWallTower", wall, c, Quaternion.LookRotation(corner.normalized), Vector3.one * (low ? 0.6f : 0.9f)))
                             continue;
@@ -1220,13 +1243,22 @@ namespace DragonRecipe.Tribes
                 if (InWater(center + mid, 2f)) continue;
                 // 사람 성벽 벽탑 (R-400): 각진 성벽은 모서리마다, 동그란 성벽은 성문 사이 가운데쯤
                 bool tower = outline != null && outline.corners.Length > 0 ? cornerAt.Contains(i) : i % gate == gate / 2;
-                if (!orc && !low && tower && !InWater(center + p, 2f) && !IsGate(i - 1))
+                if (!orc && !elf && !low && tower && !InWater(center + p, 2f) && !IsGate(i - 1))
                     DragonRecipe.Nests.LandscapeArt.Place("HumanWallTower", wall, OnGround(p), Quaternion.LookRotation(p.normalized), Vector3.one);
                 float len = (q - p).magnitude + 0.25f;
                 var look = Quaternion.LookRotation((q - p).normalized);
                 var m = OnGround(mid);
-                var section = DragonRecipe.Nests.LandscapeArt.Place(orc ? "LogWall" : "StoneWall", wall, m, look, new Vector3(1f, low ? 0.7f : 1f, len / 6f));
+                var section = DragonRecipe.Nests.LandscapeArt.Place(elf ? "ElfFence" : orc ? "LogWall" : "StoneWall", wall, m, look,
+                    new Vector3(1f, low ? (elf ? 0.85f : 0.7f) : 1f, len / 6f));
                 if (section) continue;
+                if (elf)
+                {
+                    // 모델이 없을 때: 말뚝 하나 + 가로대 두 줄
+                    Part(PrimitiveType.Cylinder, "FencePost", wall, p + Vector3.up * (h * 0.5f), new Vector3(0.22f, h * 0.5f, 0.22f), body);
+                    for (int k = 1; k <= 2; k++)
+                        Part(PrimitiveType.Cube, "FenceRail", wall, m + Vector3.up * (h * 0.36f * k), new Vector3(0.12f, 0.12f, len), top).transform.localRotation = look;
+                    continue;
+                }
                 Part(PrimitiveType.Cube, "WallSeg", wall, m + Vector3.up * (h * 0.5f), new Vector3(thick, h, len), body).transform.localRotation = look;
                 if (orc)
                 {
