@@ -22,6 +22,10 @@ namespace DragonRecipe.Skills
 
         GroundZoneKind _kind;
         float _radius, _born, _ends, _endAt = -1f, _seed;
+        /// <summary>띠의 끝 (시작점 기준). 동그란 지대는 0</summary>
+        Vector3 _endLocal;
+        Transform _emitters;
+        readonly List<float> _rates = new List<float>();
         GroundZoneKind _endedBy;
         Mesh _mesh;
         MeshRenderer _mark;
@@ -59,6 +63,7 @@ namespace DragonRecipe.Skills
         {
             _kind = z.kind;
             _radius = z.radius;
+            _endLocal = z.end - z.center;
             _born = Time.time;
             _ends = Time.time + (z.ends - z.born);
             _seed = Random.Range(0f, 50f);
@@ -76,15 +81,17 @@ namespace DragonRecipe.Skills
         public void Refresh(GroundZone z)
         {
             _ends = Time.time + Mathf.Max(0f, z.ends - z.born);
-            if (z.radius > _radius * 1.08f)
+            var end = z.end - z.center;
+            bool longer = (end - _endLocal).sqrMagnitude > .09f;
+            if (z.radius > _radius * 1.08f || longer)
             {
-                _radius = z.radius;
+                float was = Length;
+                _radius = Mathf.Max(_radius, z.radius);
+                _endLocal = end;
                 Conform();
-                foreach (var ps in _systems)
-                {
-                    var shape = ps.shape;
-                    shape.radius = _radius * .85f;
-                }
+                Reshape();
+                // 띠가 늘어난 만큼 얼음송곳이 새로 솟는다
+                if (_kind == GroundZoneKind.Ice && Length > was + .3f) AddSpikes(was, Length, true);
             }
         }
 
@@ -114,8 +121,8 @@ namespace DragonRecipe.Skills
         {
             for (int i = 0; i < n; i++)
             {
-                var o = Random.insideUnitCircle * _radius * .7f;
-                SkillFx.Puff(at + new Vector3(o.x, 0f, o.y), Vector3.up * Random.Range(2f, 4.5f) + Random.insideUnitSphere,
+                var o = RandomPoint() - transform.position;
+                SkillFx.Puff(at + new Vector3(o.x, 0f, o.z), Vector3.up * Random.Range(2f, 4.5f) + Random.insideUnitSphere,
                     _radius * .35f, _radius * .9f, Random.Range(.8f, 1.4f), c);
             }
         }
@@ -210,52 +217,70 @@ namespace DragonRecipe.Skills
         }
 
         /// <summary>원판 메시를 땅 굴곡에 맞춘다 (꼭짓점마다 아래로 쏴서 땅 높이를 찾는다)</summary>
+        /// <summary>
+        /// 바닥 무늬 메시를 땅 굴곡에 맞춘다 (꼭짓점마다 아래로 쏴서 땅 높이를 찾는다).
+        /// 동그란 지대는 원판, 브레스 띠는 양 끝이 둥근 막대. uv0 = 가운데 선(띠는 선분)에서 떨어진 거리를 반지름으로 나눈 값(무늬의 테두리),
+        /// uv1 = 바닥 좌표 (무늬 결: 이어진 띠 토막끼리 무늬가 맞물린다)
+        /// </summary>
         void Conform()
         {
-            int count = 1 + Rings * Segments;
+            var origin = transform.position;
+            float len = Flat(_endLocal).magnitude;
+            Vector3 along = len > .01f ? new Vector3(_endLocal.x, 0f, _endLocal.z) / len : Vector3.forward;
+            Vector3 across = Vector3.Cross(Vector3.up, along);
+            float r = _radius, margin = r * 1.12f;
+            float step = Mathf.Max(.35f, r / 3.5f);
+            int nu = Mathf.Max(2, Mathf.CeilToInt((len + margin * 2f) / step) + 1);
+            int nv = Mathf.Max(2, Mathf.CeilToInt(margin * 2f / step) + 1);
+            int count = nu * nv;
             var verts = new Vector3[count];
             var uvs = new Vector2[count];
+            var uv1 = new Vector2[count];
             var cols = new Color[count];
-            var origin = transform.position;
-            for (int ring = 0, v = 0; ring <= Rings; ring++)
+            for (int iu = 0, v = 0; iu < nu; iu++)
             {
-                int segs = ring == 0 ? 1 : Segments;
-                for (int s = 0; s < segs; s++, v++)
+                float u = -margin + (len + margin * 2f) * iu / (nu - 1);
+                float t = len > .01f ? Mathf.Clamp01(u / len) : 0f;
+                float near = origin.y + _endLocal.y * t;
+                for (int iv = 0; iv < nv; iv++, v++)
                 {
-                    float f = ring / (float)Rings;
-                    float ang = s / (float)Segments * Mathf.PI * 2f;
-                    var dir = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang));
-                    var flat = dir * f * _radius;
-                    var world = origin + new Vector3(flat.x, 0f, flat.y);
+                    float w = -margin + margin * 2f * iv / (nv - 1);
+                    var flat = along * u + across * w;
+                    var world = origin + flat;
                     float alpha = 1f;
-                    float y = GroundY(world, origin.y, out bool found);
-                    if (!found || Mathf.Abs(y - origin.y) > _radius * .8f) { y = origin.y; alpha = 0f; }
-                    verts[v] = new Vector3(flat.x, y - origin.y + .04f, flat.y);
-                    uvs[v] = dir * f;
+                    float y = GroundY(world, near, out bool found);
+                    if (!found || Mathf.Abs(y - near) > r * .8f) { y = near; alpha = 0f; }
+                    verts[v] = new Vector3(flat.x, y - origin.y + .04f, flat.z);
+                    float beyond = u < 0f ? u : u > len ? u - len : 0f;
+                    uvs[v] = new Vector2(w, beyond) / r;
+                    uv1[v] = new Vector2(world.x, world.z) / 2.6f;
                     cols[v] = new Color(1f, 1f, 1f, alpha);
                 }
             }
-            var tris = new List<int>(Segments * (Rings * 2 - 1) * 3);
-            for (int s = 0; s < Segments; s++)
-            {
-                tris.Add(0); tris.Add(1 + (s + 1) % Segments); tris.Add(1 + s);
-            }
-            for (int ring = 1; ring < Rings; ring++)
-            {
-                int a0 = 1 + (ring - 1) * Segments, b0 = 1 + ring * Segments;
-                for (int s = 0; s < Segments; s++)
+            var tris = new List<int>((nu - 1) * (nv - 1) * 6);
+            for (int iu = 0; iu < nu - 1; iu++)
+                for (int iv = 0; iv < nv - 1; iv++)
                 {
-                    int s1 = (s + 1) % Segments;
-                    tris.Add(a0 + s); tris.Add(a0 + s1); tris.Add(b0 + s);
-                    tris.Add(a0 + s1); tris.Add(b0 + s1); tris.Add(b0 + s);
+                    int a = iu * nv + iv, b = a + nv;
+                    tris.Add(a); tris.Add(a + 1); tris.Add(b);
+                    tris.Add(a + 1); tris.Add(b + 1); tris.Add(b);
                 }
-            }
             _mesh.Clear();
             _mesh.vertices = verts;
             _mesh.uv = uvs;
+            _mesh.uv2 = uv1;
             _mesh.colors = cols;
             _mesh.SetTriangles(tris, 0);
             _mesh.RecalculateBounds();
+        }
+
+        static Vector2 Flat(Vector3 v) => new Vector2(v.x, v.z);
+        float Length => Flat(_endLocal).magnitude;
+        /// <summary>지대 안 아무 자리 (띠면 선분 둘레)</summary>
+        Vector3 RandomPoint(float spread = .7f)
+        {
+            var o = Random.insideUnitCircle * _radius * spread;
+            return transform.position + _endLocal * Random.value + new Vector3(o.x, 0f, o.y);
         }
 
         float GroundY(Vector3 at, float near, out bool found)
@@ -293,9 +318,14 @@ namespace DragonRecipe.Skills
 
         ParticleSystem System(string name, float style, bool glow, float rate, int max)
         {
+            if (!_emitters)
+            {
+                _emitters = new GameObject("Emitters").transform;
+                _emitters.SetParent(transform, false);
+            }
             var go = new GameObject(name);
-            go.transform.SetParent(transform, false);
-            go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f); // 원 모양 방출을 바닥에 눕힌다
+            go.transform.SetParent(_emitters, false);
+            go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f); // 원(띠면 상자) 모양 방출을 바닥에 눕힌다
             var ps = go.AddComponent<ParticleSystem>();
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = ps.main;
@@ -305,12 +335,8 @@ namespace DragonRecipe.Skills
             main.startSpeed = 0f;
             var shape = ps.shape;
             shape.enabled = true;
-            shape.shapeType = ParticleSystemShapeType.Circle;
-            shape.radius = _radius * .85f;
-            shape.radiusThickness = 1f;
             var em = ps.emission;
             em.enabled = true;
-            em.rateOverTime = rate;
             var r = go.GetComponent<ParticleSystemRenderer>();
             r.sharedMaterial = glow ? BoltBlast.Glow : SkillFx.RibbonMaterial;
             var block = new MaterialPropertyBlock();
@@ -319,7 +345,47 @@ namespace DragonRecipe.Skills
             r.renderMode = ParticleSystemRenderMode.Billboard;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             _systems.Add(ps);
+            _rates.Add(rate / Area); // 넓이당 양: 띠가 늘어나면 그만큼 늘린다
+            Reshape();
             return ps;
+        }
+
+        /// <summary>방출 자리·양을 지금 모양(원판 / 띠)에 맞춘다</summary>
+        void Reshape()
+        {
+            if (_emitters)
+            {
+                _emitters.localPosition = _endLocal * .5f;
+                var flat = new Vector3(_endLocal.x, 0f, _endLocal.z);
+                _emitters.localRotation = flat.sqrMagnitude > .01f ? Quaternion.LookRotation(flat) : Quaternion.identity;
+            }
+            for (int i = 0; i < _systems.Count; i++)
+            {
+                var ps = _systems[i];
+                var shape = ps.shape;
+                if (Length < .5f)
+                {
+                    shape.shapeType = ParticleSystemShapeType.Circle;
+                    shape.radius = _radius * .85f;
+                    shape.radiusThickness = 1f;
+                    shape.scale = Vector3.one;
+                }
+                else
+                {
+                    // 띠: 눕힌 상자 (가로 = 폭, 세로 = 길이). 눕히면 세로축이 띠 방향을 따른다
+                    shape.shapeType = ParticleSystemShapeType.Box;
+                    shape.scale = new Vector3(_radius * 1.6f, Length + _radius * 1.2f, .05f);
+                }
+                var em = ps.emission;
+                em.rateOverTime = _rates[i] * Area;
+                var main = ps.main;
+                main.maxParticles = Mathf.Max(main.maxParticles, Mathf.RoundToInt(_rates[i] * Area * 3f));
+            }
+            if (_light)
+            {
+                _light.transform.localPosition = _endLocal * .5f + Vector3.up * .8f;
+                _light.range = _radius * 2.5f + Length * .6f + 3f;
+            }
         }
 
         static void Fade(ParticleSystem ps, Gradient g)
@@ -370,7 +436,8 @@ namespace DragonRecipe.Skills
             n.quality = ParticleSystemNoiseQuality.Low;
         }
 
-        float Area => Mathf.Max(1f, _radius * _radius);
+        /// <summary>바닥 넓이 (반지름² 단위: 원판이면 r², 띠면 그만큼 더 넓게)</summary>
+        float Area => Mathf.Max(1f, _radius * _radius + .64f * _radius * Length);
 
         void AddLight(Color c, float intensity, float range)
         {
@@ -504,39 +571,82 @@ namespace DragonRecipe.Skills
                 _spikeMeshes = new Mesh[4];
                 for (int i = 0; i < _spikeMeshes.Length; i++) _spikeMeshes[i] = CrystalMesh(5 + i % 3, 1000 + i * 17);
             }
+            if (Length >= .5f)
+            {
+                AddSpikes(0f, Length, erupt);
+                return;
+            }
             int count = Mathf.Clamp(Mathf.RoundToInt(4f + _radius * 2.6f), 5, 18);
-            var origin = transform.position;
             for (int i = 0; i < count; i++)
             {
                 // 가운데는 크고 바깥은 작게, 바깥 것은 바깥쪽으로 기운다 (안에서 밀고 올라온 것처럼)
                 float f = i == 0 ? 0f : Mathf.Sqrt((i + Random.value * .6f) / count);
                 float ang = i * 2.39996f + _seed;
                 var flat = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * f * _radius * .82f;
-                var at = origin + new Vector3(flat.x, 0f, flat.y);
-                float y = GroundY(at, origin.y, out bool found);
-                if (!found) continue;
-                float height = Mathf.Lerp(2.4f, .7f, f) * Random.Range(.75f, 1.2f) * Mathf.Clamp(_radius / 3f, .7f, 1.4f);
-                float girth = height * Random.Range(.2f, .28f);
-                var go = new GameObject("Ice spike");
-                go.transform.SetParent(transform, false);
-                go.transform.position = new Vector3(at.x, y - .15f, at.z);
                 var outward = new Vector3(flat.x, 0f, flat.y);
-                var tiltAxis = outward.sqrMagnitude > .01f ? Vector3.Cross(Vector3.up, outward.normalized) : Random.onUnitSphere;
-                go.transform.rotation = Quaternion.AngleAxis(Mathf.Lerp(4f, 32f, f) + Random.Range(-6f, 6f), tiltAxis)
-                                        * Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
-                go.AddComponent<MeshFilter>().sharedMesh = _spikeMeshes[i % _spikeMeshes.Length];
-                var r = go.AddComponent<MeshRenderer>();
-                r.sharedMaterial = _spikeMat;
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
-                var block = new MaterialPropertyBlock();
-                float tint = Random.Range(-.06f, .06f);
-                block.SetColor("_Deep", new Color(.2f + tint, .46f + tint, .8f));
-                block.SetColor("_Light", new Color(.86f, .97f, 1f));
-                r.SetPropertyBlock(block);
-                var scale = new Vector3(girth, height, girth);
-                go.transform.localScale = erupt ? new Vector3(girth, .01f, girth) : scale * .01f;
-                _spikes.Add(new Spike { t = go.transform, scale = scale, delay = erupt ? f * .12f : f * .3f, block = block, r = r });
+                MakeSpike(outward, outward, f, i, erupt ? f * .12f : f * .3f);
             }
+        }
+
+        /// <summary>
+        /// 브레스 띠를 따라 얼음송곳을 세운다 (from~to m 구간). 가운데 선 가까이는 크고, 양옆은 작게 바깥으로 기운다.
+        /// 띠가 늘어날 때마다 새 구간만 더해, 브레스가 지나간 자리를 따라 송곳이 줄지어 솟는다
+        /// </summary>
+        void AddSpikes(float from, float to, bool erupt)
+        {
+            if (!_spikeMat || _spikeMeshes == null) return;
+            var along = new Vector3(_endLocal.x, 0f, _endLocal.z).normalized;
+            var across = Vector3.Cross(Vector3.up, along);
+            float spacing = Mathf.Max(.45f, _radius * .5f);
+            float now = Time.time - _born;
+            int i = _spikes.Count;
+            for (float u = from + spacing * Random.Range(.2f, .8f); u <= to; u += spacing * Random.Range(.75f, 1.25f), i++)
+            {
+                float side = Random.Range(-1f, 1f);
+                float f = Mathf.Abs(side) * Random.Range(.7f, 1f);
+                var flat = along * u + across * side * _radius * .78f;
+                // 막 늘어난 구간은 지나간 순서대로 이어 솟는다
+                float delay = erupt ? f * .12f : now + (u - from) / Mathf.Max(.01f, to - from) * .2f + f * .06f;
+                MakeSpike(flat, across * side, f, i, delay);
+                // 굵은 줄기 옆에 작은 송곳 하나씩 더 (빽빽하게)
+                if (Random.value < .55f)
+                {
+                    float side2 = Mathf.Clamp(side + Random.Range(-.5f, .5f), -1f, 1f);
+                    float f2 = Mathf.Clamp01(Mathf.Abs(side2) * .8f + .35f);
+                    MakeSpike(along * (u + spacing * .4f) + across * side2 * _radius * .78f, across * side2, f2, i + 7, delay + .03f);
+                }
+            }
+        }
+
+        /// <summary>얼음송곳 하나. flat = 지대 시작점 기준 바닥 자리, outward = 기우는 쪽, f = 0(가운데·큼) ~ 1(바깥·작음)</summary>
+        void MakeSpike(Vector3 flat, Vector3 outward, float f, int i, float delay)
+        {
+            var origin = transform.position;
+            var at = origin + flat;
+            float near = origin.y + _endLocal.y * Mathf.Clamp01(Length > .01f ? Vector3.Dot(flat, new Vector3(_endLocal.x, 0f, _endLocal.z)) / (Length * Length) : 0f);
+            float y = GroundY(at, near, out bool found);
+            if (!found) return;
+            float height = Mathf.Lerp(2.4f, .7f, f) * Random.Range(.75f, 1.2f) * Mathf.Clamp(_radius / 3f, .7f, 1.4f);
+            float girth = height * Random.Range(.2f, .28f);
+            var go = new GameObject("Ice spike");
+            go.transform.SetParent(transform, false);
+            go.transform.position = new Vector3(at.x, y - .15f, at.z);
+            outward.y = 0f;
+            var tiltAxis = outward.sqrMagnitude > .01f ? Vector3.Cross(Vector3.up, outward.normalized) : Random.onUnitSphere;
+            go.transform.rotation = Quaternion.AngleAxis(Mathf.Lerp(4f, 32f, f) + Random.Range(-6f, 6f), tiltAxis)
+                                    * Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+            go.AddComponent<MeshFilter>().sharedMesh = _spikeMeshes[i % _spikeMeshes.Length];
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = _spikeMat;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            var block = new MaterialPropertyBlock();
+            float tint = Random.Range(-.06f, .06f);
+            block.SetColor("_Deep", new Color(.2f + tint, .46f + tint, .8f));
+            block.SetColor("_Light", new Color(.86f, .97f, 1f));
+            r.SetPropertyBlock(block);
+            var scale = new Vector3(girth, height, girth);
+            go.transform.localScale = scale * .01f;
+            _spikes.Add(new Spike { t = go.transform, scale = scale, delay = delay, block = block, r = r });
         }
 
         void UpdateSpikes(float age)

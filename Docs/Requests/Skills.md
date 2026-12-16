@@ -256,7 +256,12 @@
   - 사라질 때: 불꽃·거품이 먼저 줄고 무늬가 옅어진다. 얼음송곳은 가라앉고, 불에 녹을 때는 가늘어지며 김이 오른다.
   - 파일: `Skills/GroundZoneRules.cs`(규칙·`GroundZoneSet`), `Skills/GroundZones.cs`(놓기·효과), `Skills/GroundZoneView.cs`(모습), `Resources/Shaders/GroundMark.shader`(바닥 무늬 네 가지), `Resources/Shaders/IceSpike.shader`(얼음), `Skills/DragonSkills.cs`(볼트 폭발·브레스 물줄기가 땅에 닿을 때 남김, `ZoneHit`)
   - 시안: [GroundZones.png](../Art/Skills/GroundZones.png) (바닥 무늬는 셰이더와 같은 계산으로 그림)
-- 확인: EditMode `GroundZoneTests` 5개(원소별 지대, 같은 원소 합치기, 원소끼리 만남, 수명·간격·개수 상한, 효과) 통과. 전체 505 통과 / 96 실패: 94개는 원래 실패하는 엔진 호출 테스트, `PerfectLaunch_FillsOverflow_AndBoosts`는 R-425, `GroundColor_BlendsAcrossBiomeBorders_WithoutLines`는 다른 세션의 풍토 땅 색 작업에서 생긴 것으로 이번 변경과 상관없다. 런타임·에디터·PlayMode 빌드 오류 0. Unity 화면에서는 못 봤다(셰이더 컴파일도 Unity에서 처음 된다).
+  - 📌 추가 수정(사용자 지적: 브레스가 원형으로 뚝뚝 끊겨 박힘): 브레스 지대는 맞은 자리마다 동그라미를 따로 남기지 않고, 지나간 자리를 따라 한 줄로 이어 긋는 띠(양 끝이 둥근 막대)가 된다.
+    - 같은 원소 띠를 0.35초 안에, 반지름 5배 거리 안에서 다시 맞히면 그 띠의 끝을 새 자리까지 끌어 늘인다. 한 토막은 8m까지, 넘치거나 휘어 꺾이면(늘인 선이 지금 끝에서 반지름의 35% 넘게 벗어나면) 끝에서 새 토막을 빈틈없이 잇는다. 이미 그은 자리 안쪽이 또 맞으면 늘이지 않고 시간만 채운다.
+    - 바닥 무늬는 띠 모양 메시(땅 굴곡 따름), 무늬 결은 바닥 좌표로 그려 토막 사이 이음매가 안 보인다. 불꽃·거품·냉기 입자는 띠 모양 상자에서 넓이만큼 나오고, 얼음송곳은 띠를 따라 줄지어(늘어날 때마다 새 구간에) 솟는다. 효과 범위도 띠를 따라 간다. 볼트는 그대로 동그란 지대.
+    - 한꺼번에 남는 지대 28 → 40개.
+    - 시안: [BreathStroke.png](../Art/Skills/BreathStroke.png)
+- 확인: EditMode `GroundZoneTests` 6개(띠 이어 긋기·꺾임 추가 후 전체 506 통과 / 96 실패, 실패는 아래와 같은 것들). 처음(원소별 지대, 같은 원소 합치기, 원소끼리 만남, 수명·간격·개수 상한, 효과) 통과. 전체 505 통과 / 96 실패: 94개는 원래 실패하는 엔진 호출 테스트, `PerfectLaunch_FillsOverflow_AndBoosts`는 R-425, `GroundColor_BlendsAcrossBiomeBorders_WithoutLines`는 다른 세션의 풍토 땅 색 작업에서 생긴 것으로 이번 변경과 상관없다. 런타임·에디터·PlayMode 빌드 오류 0. Unity 화면에서는 못 봤다(셰이더 컴파일도 Unity에서 처음 된다).
 - 커밋: e2c43df
 - 남은 일: Unity에서 셰이더가 잘 컴파일되는지, 불꽃·거품 양과 휴대폰 부담, 얼음송곳 크기·각도, 바닥 무늬가 땅에 묻히거나 뜨지 않는지 확인. 효과 수치(피해·둔화 시간)가 너무 세거나 약하지 않은지 플레이로 확인. 지대 소리(불 타닥임·얼음 솟음·거품)는 아직 없음(시안부터).
 

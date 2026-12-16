@@ -24,9 +24,10 @@ namespace DragonRecipe.Skills
 
         /// <summary>
         /// 땅에 닿은 자리에 지대를 남긴다. point·normal = 닿은 곳 (normal을 모르면 zero: 아래로 땅을 찾는다).
-        /// spikeDamage = 얼음송곳이 처음 솟을 때 주는 피해
+        /// spikeDamage = 얼음송곳이 처음 솟을 때 주는 피해. stroke = 브레스: 방금 그은 자국에 이어 한 줄로 긋는다
         /// </summary>
-        public void Leave(GroundZoneKind kind, Vector3 point, Vector3 normal, float radius, float duration, float tickDamage, float spikeDamage)
+        public void Leave(GroundZoneKind kind, Vector3 point, Vector3 normal, float radius, float duration, float tickDamage, float spikeDamage,
+            bool stroke = false)
         {
             if (kind == GroundZoneKind.None || !_skills) return;
             if (!FindGround(point, normal, radius, out var ground)) return;
@@ -34,7 +35,7 @@ namespace DragonRecipe.Skills
             var dragon = _skills.dragon;
             if (dragon && dragon.Ponds != null && DragonRecipe.Flight.WaterRules.DepthAt(dragon.Ponds, ground) > 0.05f) return;
 
-            _set.Add(kind, ground, radius, duration, tickDamage, Time.time);
+            _set.Add(kind, ground, radius, duration, tickDamage, Time.time, stroke);
             foreach (var z in _set.Ended) EndView(z);
             foreach (var z in _set.Changed)
             {
@@ -42,7 +43,12 @@ namespace DragonRecipe.Skills
                 if (_views.TryGetValue(z.id, out var old) && old) old.End(kind);
                 _views[z.id] = GroundZoneView.Create(z, DragonTransform, erupt: true);
             }
-            if (_set.Grown != null && _views.TryGetValue(_set.Grown.id, out var grown) && grown) grown.Refresh(_set.Grown);
+            var g = _set.Grown;
+            if (g != null && _views.TryGetValue(g.id, out var grown) && grown) grown.Refresh(g);
+            // 얼음 띠가 늘어나면 새로 솟은 송곳에 찔린다
+            if (g != null && g.stroke && g.kind == GroundZoneKind.Ice && spikeDamage > 0f)
+                _skills.ZoneHit(SkillArea.Sphere(ground + Vector3.up * .6f, radius),
+                    new SkillHit { damage = spikeDamage, stun = GroundZoneRules.SpikeStun }, ground, 0f, false);
             var made = _set.Created;
             if (made != null)
             {
@@ -50,10 +56,20 @@ namespace DragonRecipe.Skills
                 if (made.kind == GroundZoneKind.Ice && spikeDamage > 0f)
                 {
                     // 얼음송곳이 솟는 순간 위에 있던 것이 찔린다
-                    _skills.ZoneHit(SkillArea.Sphere(made.center + Vector3.up * .6f, made.radius),
+                    _skills.ZoneHit(AreaOf(made),
                         new SkillHit { damage = spikeDamage, stun = GroundZoneRules.SpikeStun }, made.center, 0f, false);
                 }
             }
+        }
+
+        /// <summary>지대가 닿는 범위: 동그란 지대는 구, 브레스 띠는 그 선분을 따라 반지름 폭</summary>
+        static SkillArea AreaOf(GroundZone z)
+        {
+            var lift = Vector3.up * .6f;
+            var d = z.end - z.center;
+            if (!z.stroke || d.sqrMagnitude < .01f) return SkillArea.Sphere(z.center + lift, z.radius);
+            float len = d.magnitude;
+            return new SkillArea { shape = SkillShape.Line, origin = z.center + lift, dir = d / len, range = len, width = z.radius };
         }
 
         Transform DragonTransform => _skills && _skills.dragon ? _skills.dragon.transform : null;
@@ -98,7 +114,7 @@ namespace DragonRecipe.Skills
             _set.DueTicks(now, _due);
             foreach (var z in _due)
             {
-                var area = SkillArea.Sphere(z.center + Vector3.up * .6f, z.radius);
+                var area = AreaOf(z);
                 float hold = GroundZoneRules.PreyHold(z.kind, out bool scatter);
                 _skills.ZoneHit(area, GroundZoneRules.EnemyTick(z), z.center, hold, scatter,
                     z.kind == GroundZoneKind.Poison ? SkillEffect.Bind : SkillEffect.Stun); // 독은 묶임, 얼음은 언 발(기절 표시)

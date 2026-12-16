@@ -697,7 +697,8 @@ namespace DragonRecipe.Skills
                     {
                         var kind = GroundZoneRules.KindOf(_water.Element);
                         Zones.Leave(kind, contact, normal, GroundZoneRules.BreathRadius(hitRadius), GroundZoneRules.Duration(kind, false),
-                            GroundZoneRules.TickDamage(kind, pulse.spec.damage, false), pulse.spec.damage * GroundZoneRules.SpikeDamage * 0.5f);
+                            GroundZoneRules.TickDamage(kind, pulse.spec.damage, false), pulse.spec.damage * GroundZoneRules.SpikeDamage * 0.5f,
+                            stroke: true); // 브레스는 지나간 자리를 따라 한 줄로 이어 긋는다
                     }
                     BreathHitPoint = contact;
                     BreathHitStrength = strength;

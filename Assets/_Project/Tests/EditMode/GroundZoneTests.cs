@@ -38,6 +38,50 @@ namespace DragonRecipe.Tests
         }
 
         [Test]
+        public void BreathStroke_JoinsHitsIntoOneUnbrokenLine()
+        {
+            var set = new GroundZoneSet();
+            // 빠르게 날며 뿜어 맞은 자리가 0.05초마다 1.5m씩 벌어진다
+            for (int i = 0; i < 20; i++)
+                set.Add(GroundZoneKind.Fire, new Vector3(i * 1.5f, 0f, 0f), 1.5f, 3.5f, 1f, i * 0.05f, stroke: true);
+            Assert.Greater(set.Zones.Count, 1, "길어지면 여러 토막으로 나뉜다");
+            for (int i = 0; i < set.Zones.Count; i++)
+            {
+                Assert.IsTrue(set.Zones[i].stroke);
+                Assert.LessOrEqual(set.Zones[i].Length, GroundZoneRules.MaxStroke + 1e-3f);
+                if (i > 0) Assert.AreEqual(set.Zones[i - 1].end, set.Zones[i].center, "토막이 빈틈없이 이어진다");
+            }
+            for (float x = 0f; x <= 28.5f; x += 0.5f)
+            {
+                bool covered = false;
+                foreach (var z in set.Zones) covered |= z.DistanceTo(new Vector3(x, 0f, 0.5f)) <= z.radius;
+                Assert.IsTrue(covered, $"{x}m 자리가 비었다");
+            }
+
+            // 한 프레임에 이미 그은 자리 안쪽이 또 맞아도 띠가 되돌아가지 않는다
+            var tip = set.Zones[set.Zones.Count - 1].end;
+            set.Add(GroundZoneKind.Fire, new Vector3(27f, 0f, 0f), 1.5f, 3.5f, 1f, 0.96f, stroke: true);
+            Assert.AreEqual(tip, set.Zones[set.Zones.Count - 1].end);
+
+            // 휘며 그으면 꺾이는 자리에서 새 토막이 이어진다 (모서리가 비지 않게)
+            int straightCount = set.Zones.Count;
+            for (int i = 1; i <= 6; i++)
+                set.Add(GroundZoneKind.Fire, new Vector3(28.5f, 0f, i * 1.5f), 1.5f, 3.5f, 1f, 0.96f + i * 0.05f, stroke: true);
+            Assert.Greater(set.Zones.Count, straightCount);
+            foreach (var p in new[] { new Vector3(28.5f, 0f, 0f), new Vector3(28.5f, 0f, 4.5f), new Vector3(28.5f, 0f, 9f) })
+            {
+                bool covered = false;
+                foreach (var z in set.Zones) covered |= z.DistanceTo(p) <= z.radius;
+                Assert.IsTrue(covered, $"꺾인 자리 {p} 가 비었다");
+            }
+
+            // 한참 뒤에 다시 뿜으면 이어지지 않고 새로 긋는다
+            int before = set.Zones.Count;
+            set.Add(GroundZoneKind.Fire, new Vector3(100f, 0f, 0f), 1.5f, 3.5f, 1f, 5f, stroke: true);
+            Assert.AreEqual(before + 1, set.Zones.Count);
+        }
+
+        [Test]
         public void ElementsMeet_WaterPutsOutFire_FireMeltsIce_IceFreezesWater()
         {
             var set = new GroundZoneSet();

@@ -1,7 +1,8 @@
 Shader "DragonRecipe/GroundMark"
 {
     // 브레스·볼트가 땅에 남긴 원소 지대의 바닥 무늬 (R-431).
-    // 메시 uv는 원판 안쪽 좌표(-1~1), 꼭짓점 알파는 비탈 아래로 크게 떨어진 곳을 옅게 한다.
+    // 메시 uv0 = 가운데(브레스 띠면 가운데 선분)에서 떨어진 거리 / 반지름 (테두리 모양), uv1 = 바닥 좌표 (무늬 결: 이어진 띠 토막끼리 무늬가 맞물린다).
+    // 꼭짓점 알파는 비탈 아래로 크게 떨어진 곳을 옅게 한다.
     // _Kind: 0 그을린 땅과 숯불 틈 · 1 서리와 얼음판 · 2 독웅덩이 · 3 물웅덩이
     Properties
     {
@@ -27,8 +28,8 @@ Shader "DragonRecipe/GroundMark"
             #pragma vertex vert
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; half4 color : COLOR; };
-            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; half fade : TEXCOORD1; };
+            struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; float2 world : TEXCOORD1; half4 color : COLOR; };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; half fade : TEXCOORD1; float2 world : TEXCOORD2; };
             CBUFFER_START(UnityPerMaterial)
             half4 _ColorA, _ColorB;
             float _Kind, _Fade, _Heat, _Seed, _Grow;
@@ -68,6 +69,7 @@ Shader "DragonRecipe/GroundMark"
                 Varyings output;
                 output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
                 output.uv = input.uv;
+                output.world = input.world;
                 output.fade = input.color.a;
                 return output;
             }
@@ -76,7 +78,7 @@ Shader "DragonRecipe/GroundMark"
             {
                 float2 p = input.uv;
                 float t = _Time.y;
-                float2 sp = p + _Seed;
+                float2 sp = input.world;   // 무늬 결은 바닥 좌표로 (띠 토막 사이 이음매가 안 보이게)
                 float r = length(p);
                 // 가장자리를 울퉁불퉁하게 (바닥에 번진 자국처럼)
                 float n = Fbm(sp * 2.3);
@@ -108,8 +110,10 @@ Shader "DragonRecipe/GroundMark"
                 else if (_Kind < 1.5)
                 {
                     // 얼음: 가운데는 매끈한 얼음판, 바깥은 하얀 서리. 결정 줄기가 사방으로 뻗고 반짝인다
-                    float ang = atan2(p.y, p.x);
-                    float rays = pow(abs(sin(ang * 7 + n * 4 + _Seed)), 18) * smoothstep(.1, .8, r);
+                    // 서리 별: 칸마다 한가운데서 사방으로 뻗는 결정 줄기
+                    float2 rc = frac(sp * 1.3) - .5;
+                    float ang = atan2(rc.y, rc.x);
+                    float rays = pow(abs(sin(ang * 7 + n * 4 + Hash(floor(sp * 1.3)) * 9)), 18) * smoothstep(.05, .45, length(rc));
                     float2 c = Cells(sp * 6);
                     float facets = smoothstep(.0, .05, c.y - c.x);
                     float sheet = 1 - smoothstep(.15, .6, edge);
@@ -126,9 +130,8 @@ Shader "DragonRecipe/GroundMark"
                 else if (_Kind < 2.5)
                 {
                     // 독: 보랏빛 웅덩이가 천천히 소용돌이치고, 초록 독이 섞여 흐른다. 가장자리는 형광 초록으로 번들거린다
-                    float sw = t * .25 * (1.2 - r);
-                    float2 q = float2(p.x * cos(sw) - p.y * sin(sw), p.x * sin(sw) + p.y * cos(sw));
-                    float m = Fbm(q * 3 + _Seed + t * .12);
+                    float2 q = sp * 1.2 + float2(sin(t * .3 + sp.y * 1.7), cos(t * .27 + sp.x * 1.5)) * .35; // 일렁이는 소용돌이
+                    float m = Fbm(q * 3 + t * .12);
                     col = lerp(_ColorA.rgb * .75, _ColorA.rgb * 1.15, m);
                     col = lerp(col, _ColorB.rgb, smoothstep(.55, .78, m) * .85);
                     float rim = smoothstep(.55, .8, edge) * (1 - smoothstep(.8, .97, edge));
@@ -142,7 +145,7 @@ Shader "DragonRecipe/GroundMark"
                     float bubble = (1 - smoothstep(.0, .05, abs(bd - ph * .35))) * (1 - ph) * step(Hash(gi + 5), .55);
                     col += half3(.75, 1, .5) * bubble * (1 - smoothstep(.6, .9, edge));
                     // 번들거리는 윤기
-                    col += smoothstep(.93, 1, sin(p.x * 3.1 + p.y * 2.3 + t * .4)) * .18;
+                    col += smoothstep(.93, 1, sin(sp.x * 3.1 + sp.y * 2.3 + t * .4)) * .18;
                     a = mask * .9;
                 }
                 else
@@ -150,19 +153,22 @@ Shader "DragonRecipe/GroundMark"
                     // 물: 하늘이 비치는 웅덩이. 빗방울 같은 잔물결이 번지고, 둘레 흙은 젖어 짙어진다
                     float depth = 1 - smoothstep(.0, .68, edge);
                     col = lerp(_ColorB.rgb, _ColorA.rgb, depth);
-                    col = lerp(col, half3(.66, .82, .96), saturate(p.y * .4 + .55) * depth * .7); // 하늘 반사
+                    col = lerp(col, half3(.66, .82, .96), saturate(Fbm(sp * .6) * .6 + .35) * depth * .7); // 하늘 반사
                     float ripples = 0;
                     for (int k = 0; k < 4; k++)
                     {
-                        float cyc = t * (.55 + .12 * k) + k * .37 + _Seed;
+                        // 바닥 칸마다 어긋난 때에 동그란 물결이 번진다
+                        float2 g = sp * 1.1 + k * .37;
+                        float2 gi = floor(g);
+                        float cyc = t * (.55 + .12 * k) + Hash(gi + k) * 7;
                         float id = floor(cyc);
                         float ph = frac(cyc);
-                        float2 c = (float2(Hash(float2(id, k)), Hash(float2(k, id + 9))) * 2 - 1) * .55;
-                        float d = length(p - c);
+                        float2 c = gi + .25 + .5 * float2(Hash(gi + id), Hash(gi + id + 9));
+                        float d = length(g - c);
                         ripples += exp(-abs(d - ph * .6) * 45) * (1 - ph) * (1 - ph);
                     }
                     col += ripples * .85 * depth;
-                    col += smoothstep(.96, 1, sin(p.x * 2.4 - p.y * 1.7 + t * .3)) * .2 * depth; // 반짝이는 띠
+                    col += smoothstep(.96, 1, sin(sp.x * 2.4 - sp.y * 1.7 + t * .3)) * .2 * depth; // 반짝이는 띠
                     // 웅덩이 바깥 젖은 흙 (어둡게만)
                     float wet = smoothstep(.7, .84, edge);
                     col = lerp(col, _ColorB.rgb * .35, wet);
