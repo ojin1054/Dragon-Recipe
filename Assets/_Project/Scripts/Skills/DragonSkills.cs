@@ -590,6 +590,52 @@ namespace DragonRecipe.Skills
             HitEnemies(s, area, travelDir, 1f);
             BoltBlast.Impact(at, travelDir, s, book);
             Sfx.Play(DragonSfxRules.OrbImpact(BoltBlast.ElementOf(s, book), UnityEngine.Random.Range(-1f, 1f)), at);
+            // 땅에 원소 지대를 남긴다 (R-431): 불은 타오르는 땅, 얼음은 얼음송곳, 독은 독웅덩이, 물은 물웅덩이
+            var kind = GroundZoneRules.KindOf(BoltBlast.ElementOf(s, book));
+            Zones.Leave(kind, at, Vector3.zero, GroundZoneRules.BoltRadius(s.burstRadius), GroundZoneRules.Duration(kind, true),
+                GroundZoneRules.TickDamage(kind, s.damage, true), s.damage * GroundZoneRules.SpikeDamage);
+        }
+
+        GroundZones _zones;
+        /// <summary>땅에 남은 원소 지대 (R-431)</summary>
+        public GroundZones Zones
+        {
+            get
+            {
+                if (_zones) return _zones;
+                _zones = GetComponent<GroundZones>();
+                if (!_zones) _zones = gameObject.AddComponent<GroundZones>();
+                _zones.Init(this);
+                return _zones;
+            }
+        }
+
+        /// <summary>원소 지대의 효과 한 번: 안에 있는 적에게 hit, 먹이는 hold초 멈추거나(얼음·독) 놀라 흩어진다(불)</summary>
+        internal void ZoneHit(SkillArea area, SkillHit hit, Vector3 from, float preyHold, bool scatter, SkillEffect preyMark = SkillEffect.Stun)
+        {
+            hit.weak = DragonCare.IsLoaded ? DragonCare.Upgrades.weakPoint : 0f;
+            foreach (var t in SkillTargets.All)
+            {
+                _hits.Clear();
+                t.ApplySkill(area, hit, _hits);
+                foreach (var h in _hits)
+                {
+                    if (hit.stun > 0f) SkillFx.Mark(h, SkillEffect.Stun, hit.stun);
+                    if (hit.burn > 0f) SkillFx.Mark(h, SkillEffect.Burn, hit.burn);
+                    if (hit.slow > 0f) SkillFx.Mark(h, SkillEffect.Slow, hit.slow);
+                }
+            }
+            if (!Spawner || (preyHold <= 0f && !scatter)) return;
+            foreach (var prey in Spawner.All)
+            {
+                if (!prey || !prey.IsAvailable || !area.Contains(prey.transform.position, 0.6f)) continue;
+                if (preyHold > 0f)
+                {
+                    prey.Hold(preyHold);
+                    SkillFx.Mark(prey.transform, preyMark, preyHold);
+                }
+                else prey.Scatter(from, 2f);
+            }
         }
 
         // ───────── 브레스 ─────────
@@ -646,6 +692,13 @@ namespace DragonRecipe.Skills
                     HitPrey(pulse.spec, area, contact, strength);
                     HitEnemies(pulse.spec, area, pulse.direction, pulse.hitScale, strength);
                     _water.Splash(contact, normal, pulse.direction, hitRadius, strength, pulse.spec.color);
+                    // 땅에 원소 지대를 남긴다 (R-431). 끝자락의 약한 물줄기는 남기지 않는다
+                    if (strength > 0.35f)
+                    {
+                        var kind = GroundZoneRules.KindOf(_water.Element);
+                        Zones.Leave(kind, contact, normal, GroundZoneRules.BreathRadius(hitRadius), GroundZoneRules.Duration(kind, false),
+                            GroundZoneRules.TickDamage(kind, pulse.spec.damage, false), pulse.spec.damage * GroundZoneRules.SpikeDamage * 0.5f);
+                    }
                     BreathHitPoint = contact;
                     BreathHitStrength = strength;
                     BreathHitTime = Time.time;
